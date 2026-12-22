@@ -45,6 +45,10 @@ public static class TargetFrameworks
         ["Microsoft.EntityFrameworkCore.Design"] = "10.0.16",
         ["Npgsql.EntityFrameworkCore.PostgreSQL"] = "10.0.4",
         ["Marten"] = "10.6.0",
+        // The Migrations project: grate runs the SQL files (Marten); dotnet-ef is a local tool (EF Core).
+        ["grate.postgresql"] = "2.3.0",
+        ["dotnet-ef"] = "10.0.16",
+        ["Microsoft.Extensions.Hosting"] = "10.0.16",
         ["Microsoft.Extensions.Diagnostics.HealthChecks"] = "10.0.16",
         ["Microsoft.Extensions.Hosting.Abstractions"] = "10.0.16",
 
@@ -92,6 +96,8 @@ public static class TargetFrameworks
         ["Microsoft.EntityFrameworkCore.SqlServer"] = "11.0.1",
         ["Microsoft.EntityFrameworkCore.Design"] = "11.0.1",
         ["Npgsql.EntityFrameworkCore.PostgreSQL"] = "11.0.0",
+        ["dotnet-ef"] = "11.0.1",
+        ["Microsoft.Extensions.Hosting"] = "11.0.1",
         ["Microsoft.Extensions.Diagnostics.HealthChecks"] = "11.0.1",
         ["Microsoft.Extensions.Hosting.Abstractions"] = "11.0.1",
         ["Serilog.AspNetCore"] = "11.0.1",

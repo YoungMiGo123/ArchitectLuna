@@ -148,9 +148,13 @@ keys are errors, so typos never pass silently.
   handlers without storage.
 - **architecture**: `clean-architecture` makes Api, Application, Domain and Infrastructure
   projects; `vertical-slice` makes one Api project with a folder per feature.
-- **database.applyMode**: `manual` applies nothing for you; `on-generate` runs
-  `dotnet ef database update` after generating (EF Core, best effort); `on-startup` makes the app
-  apply schema changes when it starts.
+- **database.applyMode**: only the solution's runnable `src/<Solution>.Migrations` project changes the
+  schema; the AppHost and `docker compose` run it before the API, and the API stops at startup if the
+  database is behind. `on-generate` also runs it after each `apply` (best effort); `manual` and
+  `on-startup` don't. (In solutions made before that project, `on-startup` makes the app apply changes.)
+- **After an entity change** with EF Core, `apply` adds the migration itself and names it in its output.
+  Read it before running it, above all when `apply` says it drops data. With Marten, extra SQL
+  (views, functions, indexes) goes in `src/<Solution>.Migrations/Scripts`, run by grate.
 
 ### Modules and multi-file specs
 

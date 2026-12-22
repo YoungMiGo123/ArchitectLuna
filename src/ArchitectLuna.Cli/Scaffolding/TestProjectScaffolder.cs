@@ -22,7 +22,7 @@ public static class TestProjectScaffolder
     /// <summary>Packages the Api integration-test project gets (unit-test packages + WebApplicationFactory).</summary>
     public static readonly IReadOnlyList<string> ApiTestPackages = UnitTestPackages.Append("Microsoft.AspNetCore.Mvc.Testing").ToArray();
 
-    public static string CreateApiTests(string root, string solutionName, string apiCsprojRelativePath, string adapterName, PersistenceProvider provider, DatabaseApplyMode applyMode, string targetFramework = TargetFrameworks.Default)
+    public static string CreateApiTests(string root, string solutionName, string apiCsprojRelativePath, string adapterName, PersistenceProvider provider, string targetFramework = TargetFrameworks.Default)
     {
         var projectDir = Path.Combine(root, "tests", $"{solutionName}.Api.Tests");
         Directory.CreateDirectory(projectDir);
@@ -31,7 +31,7 @@ public static class TestProjectScaffolder
         var reference = RelativePosix(Path.Combine(root, apiCsprojRelativePath), projectDir);
         File.WriteAllText(csprojPath, ProjectFiles.TestProject(new[] { reference }));
 
-        foreach (var (name, content) in ApiTestFiles(solutionName, adapterName, provider, applyMode))
+        foreach (var (name, content) in ApiTestFiles(solutionName, adapterName, provider))
         {
             File.WriteAllText(Path.Combine(projectDir, name), content);
         }
@@ -74,10 +74,10 @@ public static class TestProjectScaffolder
     /// The Api tests start the whole app. When that takes a running database, they use
     /// <c>[DatabaseFact]</c>, which reports them as skipped (not passed) if there is none.
     /// </summary>
-    public static IReadOnlyDictionary<string, string> ApiTestFiles(string solutionName, string adapterName, PersistenceProvider provider, DatabaseApplyMode applyMode)
+    public static IReadOnlyDictionary<string, string> ApiTestFiles(string solutionName, string adapterName, PersistenceProvider provider)
     {
         var needsDatabase = InfrastructureFiles.NeedsConnectionString(provider)
-            && (applyMode == DatabaseApplyMode.OnStartup || MessagingIntegration.Applies(adapterName, provider));
+            && MessagingIntegration.Applies(adapterName, provider); // Wolverine opens its message store at startup
         var files = new Dictionary<string, string> { ["HealthCheckTests.cs"] = BuildHealthCheckTests(solutionName, needsDatabase ? "DatabaseFact" : "Fact") };
         if (needsDatabase)
         {
@@ -139,7 +139,7 @@ public static class TestProjectScaffolder
                     // Nothing is listening.
                 }
 
-                Skip = $"No database at {host}:{port}. Start it with 'docker compose up -d db', or set ConnectionStrings__Default.";
+                Skip = $"No database at {host}:{port}. Start it with 'docker compose up -d db' and run the Migrations project, or set ConnectionStrings__Default.";
             }
         }
         """;

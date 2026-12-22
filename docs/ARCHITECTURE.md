@@ -168,15 +168,12 @@ regenerated on every `generate` with the full entity list (and emitted at scaffo
 entities, like the DbContext). The foundation-owned `AddInfrastructure` just calls
 `services.AddPersistence(configuration)`. Giving the provider whole-model visibility at
 registration time is what lets **Marten** register each generated document type
-(`RegisterDocumentType<T>`) and apply schema at startup (`ApplyAllDatabaseChangesOnStartup()`), and
-lets **EF Core** register a `DatabaseInitializer` hosted service (migrate-if-migrations-exist-else-
-`EnsureCreated`) plus a `DatabaseHealthCheck` — so a generated `efcore-*`/`marten` solution creates
-its own schema and serves real CRUD against a live database with no manual migration step. EF Core
-deliberately does **not** scaffold `Microsoft.EntityFrameworkCore.Design`: as a `PrivateAssets=all`
-dev dependency it pins EF Core's `Relational` assembly to Microsoft's latest patch while the Npgsql
-provider tracks its own, and the private version never reaches the startup project's runtime output
-— an app that compiles but throws a `Relational` `FileNotFoundException` at boot; migrations remain
-an opt-in step (add Design + `dotnet ef migrations add`). Health is split by `EndpointExtensions`
+(`RegisterDocumentType<T>`). The schema belongs to the runnable `{Solution}.Migrations` project
+(`MigrationsFiles`, written once at scaffold time; docs/plans/015-migrations-project-and-rental-gaps.md):
+EF Core migrations, which `EfMigrations` adds after a run that changed an entity, or Marten's own
+changes followed by grate's SQL files. The app only registers a `DatabaseSchemaCheck`.
+`database.migrationsProject` in `model.yaml` says a solution has the project; without it, the
+provider generates the older startup code (`DatabaseInitializer`, `ApplyAllDatabaseChangesOnStartup()`). Health is split by `EndpointExtensions`
 into `/health` (liveness) and `/health/ready` (readiness — the DB-tagged checks).
 
 Synthesized `GetAll` is **paged**: `CrudSynthesizer` gives it `Page`/`PageSize` params

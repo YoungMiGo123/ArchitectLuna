@@ -215,8 +215,7 @@ Sample: [custom-operations](../../samples/custom-operations/).
 
 ## Run with a database on my machine
 
-Set `database: { applyMode: on-startup }` (tables are created when the API starts), then from the
-solution folder:
+From the solution folder (this starts the database, creates its tables, then starts the API):
 
 ```bash
 docker compose up --build

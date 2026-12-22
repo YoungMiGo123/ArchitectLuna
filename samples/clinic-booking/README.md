@@ -25,7 +25,7 @@ docker compose up --build        # PostgreSQL plus the API on http://localhost:2
 ```
 
 Without Docker, start PostgreSQL yourself, set `ConnectionStrings__Default` to point at it, and run
-`dotnet run --project src/ClinicBooking.Api`. The API creates its tables when it starts.
+`dotnet run --project src/ClinicBooking.Migrations` (creates the tables), then `dotnet run --project src/ClinicBooking.Api`.
 
 With the database running, `dotnet test` runs the generated tests.
 

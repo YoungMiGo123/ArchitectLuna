@@ -55,7 +55,7 @@ public static class SolutionReadme
         sb.AppendLine();
         sb.AppendLine(database is null
             ? "That starts the API and the Aspire dashboard. Nothing else is needed: storage is in-process."
-            : $"That starts {database.Engine} in a Docker container, the API (with its connection string handed over by Aspire) and the Aspire dashboard.");
+            : $"That starts {database.Engine} in a Docker container, the migrations (which create or update its tables), the API (with its connection string handed over by Aspire) and the Aspire dashboard.");
         sb.AppendLine();
         sb.AppendLine($"- **Aspire dashboard:** http://localhost:{dashboardPort}. The console prints a login link with a token; open that one.");
         sb.AppendLine("  It shows every resource, its logs, traces and metrics.");
@@ -69,6 +69,11 @@ public static class SolutionReadme
         sb.AppendLine("| Project | What it's for |");
         sb.AppendLine("| --- | --- |");
         sb.AppendLine($"| `src/{name}.AppHost` | Start here. .NET Aspire app host: runs the API{(database is null ? string.Empty : $", {database.Engine}")} and the dashboard together. |");
+        if (database is not null)
+        {
+            sb.AppendLine($"| `src/{name}.Migrations` | Brings the database schema up to date, then exits: {(provider == PersistenceProvider.Marten ? "Marten's tables, then the SQL files in `Scripts/`, run by grate" : "the EF Core migrations")}. The only thing that changes the schema. |");
+        }
+
         if (isClean)
         {
             sb.AppendLine($"| `src/{name}.Api` | HTTP only: {(settings.ApiStyle == ApiStyle.Controllers ? "one controller per route group" : "one endpoint per operation")} under `Features/` (`Features/<Module>/` for a feature in a module), middleware, Swagger and the composition root (`Program.cs`). |");
@@ -104,6 +109,7 @@ public static class SolutionReadme
         if (database is not null)
         {
             sb.AppendLine("docker compose up -d db                     # just the database");
+            sb.AppendLine($"dotnet run --project src/{name}.Migrations   # create or update its tables; the API won't start without them");
         }
 
         sb.AppendLine($"dotnet run --project src/{name}.Api          # the API alone, {apiUrl}");
@@ -160,24 +166,32 @@ public static class SolutionReadme
 
         sb.AppendLine("## Database");
         sb.AppendLine();
-        sb.AppendLine($"Apply mode is `{applyModeName}`: `manual` applies nothing by itself, `on-generate` applies schema changes when");
-        sb.AppendLine("`apply`/`generate` runs, `on-startup` applies them when the API starts (fine for local and internal");
-        sb.AppendLine("environments). Change it with `architect-luna config set database.applyMode on-startup`.");
+        if (database is not null)
+        {
+            sb.AppendLine($"Only `src/{name}.Migrations` changes the schema. The AppHost and `docker compose` run it before the API. In a");
+            sb.AppendLine("pipeline, run it before the deploy with `ConnectionStrings__Default` set, or build it as an image:");
+            sb.AppendLine("`docker build --target migrations .`. The API checks at startup and stops if the database is behind.");
+            sb.AppendLine($"Apply mode is `{applyModeName}`: with `on-generate`, `apply`/`generate` also runs it; `manual` and `on-startup` leave it");
+            sb.AppendLine("to the AppHost, `docker compose` or you.");
+        }
+
         switch (provider)
         {
             case PersistenceProvider.EfCorePostgres or PersistenceProvider.EfCoreSqlServer:
                 sb.AppendLine();
-                sb.AppendLine("EF Core migrations (`database update` needs the database running, and reads its connection string from `ConnectionStrings__Default` or `--connection`):");
+                sb.AppendLine($"`apply` adds an EF Core migration to `src/{name}.Migrations/Migrations` whenever an entity changes: read it, commit it,");
+                sb.AppendLine("run it. After changing an entity configuration by hand, add one yourself:");
                 sb.AppendLine();
                 sb.AppendLine("```bash");
-                sb.AppendLine($"dotnet ef migrations add Initial --project src/{(isClean ? name + ".Infrastructure" : name + ".Api")} --startup-project src/{name}.Api");
-                sb.AppendLine($"dotnet ef database update --project src/{(isClean ? name + ".Infrastructure" : name + ".Api")} --startup-project src/{name}.Api");
+                sb.AppendLine("dotnet tool restore");
+                sb.AppendLine($"dotnet ef migrations add AddMyIndex --project src/{name}.Migrations");
+                sb.AppendLine($"dotnet run --project src/{name}.Migrations");
                 sb.AppendLine("```");
                 break;
             case PersistenceProvider.Marten:
                 sb.AppendLine();
-                sb.AppendLine("Marten has no migrations step: it creates missing schema objects itself, and in `on-startup` mode it");
-                sb.AppendLine("also updates existing ones when the API starts.");
+                sb.AppendLine("Marten works out its own table changes. Anything else (views, functions, indexes, data changes) goes in a `.sql`");
+                sb.AppendLine($"file under `src/{name}.Migrations/Scripts`, which grate runs; the README there says which folder.");
                 break;
             case PersistenceProvider.InMemory:
                 sb.AppendLine();

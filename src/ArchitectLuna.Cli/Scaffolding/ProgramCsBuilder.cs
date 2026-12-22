@@ -63,6 +63,8 @@ public static class ProgramCsBuilder
                 var (integrationUsings, integrationLines) = MessagingIntegration.WolverineOptions(persistence);
                 usings.AddRange(integrationUsings);
                 wolverineHostLines.AddRange(integrationLines);
+                wolverineHostLines.Add("    // The Migrations project creates Wolverine's tables; the Api never changes the schema.");
+                wolverineHostLines.Add("    opts.AutoBuildMessageStorageOnStartup = AutoCreate.None;");
             }
 
             // Validation runs as Wolverine middleware before every handler whose message has a

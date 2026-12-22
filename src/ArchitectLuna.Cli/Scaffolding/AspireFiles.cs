@@ -119,6 +119,11 @@ public static class AspireFiles
             sb.AppendLine("    .WithDataVolume();");
             sb.AppendLine($"var database = databaseServer.AddDatabase(\"{DatabaseName(solutionName, provider)}\");");
             sb.AppendLine();
+            sb.AppendLine("// Brings the schema up to date, then exits; the Api waits for it and never changes the schema itself.");
+            sb.AppendLine($"var migrations = builder.AddDotnetProject(\"migrations\", \"../{MigrationsFiles.ProjectName(solutionName)}/{MigrationsFiles.ProjectName(solutionName)}.csproj\")");
+            sb.AppendLine("    .WithReference(database, \"Default\")");
+            sb.AppendLine("    .WaitFor(database);");
+            sb.AppendLine();
             sb.AppendLine("// The Api reads ConnectionStrings:Default; Aspire supplies it from the database above.");
         }
 
@@ -126,7 +131,7 @@ public static class AspireFiles
         if (hasDatabase)
         {
             sb.AppendLine("    .WithReference(database, \"Default\")");
-            sb.AppendLine("    .WaitFor(database)");
+            sb.AppendLine("    .WaitForCompletion(migrations)");
         }
 
         sb.AppendLine("    .WithHttpHealthCheck(\"/health/ready\")");

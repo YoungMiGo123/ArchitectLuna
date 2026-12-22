@@ -87,11 +87,17 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         var files = new List<GeneratedFile>(EntityFiles.Common(context))
         {
             new($"{context.Infrastructure.ProjectRoot}/{DbContextName(context)}.cs", RenderDbContext(context, entities)),
-            new($"{context.Infrastructure.ProjectRoot}/Persistence/{DbContextName(context)}Factory.cs", RenderDbContextFactory(context)),
-            new($"{context.Infrastructure.ProjectRoot}/DatabaseInitializer.cs", RenderDatabaseInitializer(context)),
+            new($"{context.Infrastructure.ProjectRoot}/DatabaseSchemaCheck.cs", RenderDatabaseSchemaCheck(context)),
             new($"{context.Infrastructure.ProjectRoot}/DatabaseHealthCheck.cs", RenderDatabaseHealthCheck(context)),
             new($"{context.Infrastructure.ProjectRoot}/PersistenceRegistration.cs", RenderAddPersistence(context, applyMode)),
         };
+
+        // With a Migrations project, that project has both.
+        if (context.MigrationsProjectRoot is null)
+        {
+            files.Add(new($"{context.Infrastructure.ProjectRoot}/Persistence/{DbContextName(context)}Factory.cs", RenderDbContextFactory(context)));
+            files.Add(new($"{context.Infrastructure.ProjectRoot}/DatabaseInitializer.cs", RenderDatabaseInitializer(context)));
+        }
 
         if (context.HasSeparateInfrastructure)
         {
@@ -191,7 +197,12 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         // "on-generate" apply schema changes explicitly instead (a developer running migrations by
         // hand, or `generate` itself shelling out to `dotnet ef database update`), so a stray
         // deploy never mutates a shared database without the operator asking for it.
-        if (applyMode == DatabaseApplyMode.OnStartup)
+        // With a Migrations project, only that one applies them, and the app checks that it has.
+        if (context.MigrationsProjectRoot is not null)
+        {
+            lines.Add("        services.AddHostedService<DatabaseSchemaCheck>();");
+        }
+        else if (applyMode == DatabaseApplyMode.OnStartup)
         {
             lines.Add("        services.AddHostedService<DatabaseInitializer>();");
         }
@@ -209,8 +220,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
 
         /// <summary>
         /// Everything EF Core persistence registers: the DbContext factory (with connection resilience),
-        /// the Application-owned factory interface (Clean Architecture), a startup schema
-        /// initializer (only when database.applyMode is "on-startup"), and a database readiness
+        /// the Application-owned factory interface (Clean Architecture), {{(context.MigrationsProjectRoot is null ? "a startup schema\n        /// initializer (only when database.applyMode is \"on-startup\"), and" : "a check at startup that the\n        /// Migrations project has run, and")}} a database readiness
         /// health check. Regenerated on every `generate`.
         /// </summary>
         public static class PersistenceRegistration
@@ -275,14 +285,90 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
                     }
                     catch (DbException)
                     {
-                        // The tables exist from an earlier start. To evolve the schema, add migrations.
+                        // The tables exist from an earlier start; the check below says if they are out of date.
                     }
                 }
+
+                await DatabaseSchemaCheck.EnsureUpToDateAsync(dbContext, cancellationToken);
             }
 
             public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         }
         """;
+
+    private static string RenderDatabaseSchemaCheck(GenerationContext context)
+    {
+        var remedy = context.MigrationsProjectRoot is { } migrations
+            ? $"Run: dotnet run --project {migrations}"
+            : "Update it with an EF Core migration (dotnet ef migrations add).";
+        return $$"""
+        using System.Data.Common;
+        using Microsoft.EntityFrameworkCore;
+        using Microsoft.EntityFrameworkCore.Infrastructure;
+        using Microsoft.EntityFrameworkCore.Storage;
+        using Microsoft.Extensions.DependencyInjection;
+        using Microsoft.Extensions.Hosting;
+
+        namespace {{context.Infrastructure.RootNamespace}};
+
+        /// <summary>
+        /// Stops the app from starting on a database without the tables and columns it needs, instead of
+        /// failing on the first request. Changes nothing. A database that can't be reached doesn't stop
+        /// it: the readiness health check reports that.
+        /// </summary>
+        public sealed class DatabaseSchemaCheck : IHostedLifecycleService
+        {
+            private readonly IServiceProvider _services;
+
+            public DatabaseSchemaCheck(IServiceProvider services)
+            {
+                _services = services;
+            }
+
+            public async Task StartingAsync(CancellationToken cancellationToken)
+            {
+                using var scope = _services.CreateScope();
+                var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<{{DbContextName(context)}}>>();
+                await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
+                await EnsureUpToDateAsync(dbContext, cancellationToken);
+            }
+
+            public static async Task EnsureUpToDateAsync(DbContext dbContext, CancellationToken cancellationToken)
+            {
+                if (!await dbContext.Database.CanConnectAsync(cancellationToken))
+                {
+                    return;
+                }
+
+                var sql = dbContext.GetService<ISqlGenerationHelper>();
+                await dbContext.Database.OpenConnectionAsync(cancellationToken);
+                foreach (var table in dbContext.Model.GetRelationalModel().Tables)
+                {
+                    await using var command = dbContext.Database.GetDbConnection().CreateCommand();
+                    command.CommandText = $"SELECT {string.Join(", ", table.Columns.Select(column => sql.DelimitIdentifier(column.Name)))} FROM {sql.DelimitIdentifier(table.Name, table.Schema)} WHERE 1 = 0";
+                    try
+                    {
+                        await command.ExecuteNonQueryAsync(cancellationToken);
+                    }
+                    catch (DbException exception)
+                    {
+                        throw new InvalidOperationException($"The database is out of date. {{remedy}} ({exception.Message})", exception);
+                    }
+                }
+            }
+
+            public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        }
+        """;
+    }
 
     private static string RenderDatabaseHealthCheck(GenerationContext context) =>
         $$"""

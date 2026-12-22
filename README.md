@@ -539,18 +539,19 @@ same `ApiResponse<T>` envelope.
 ### Runnable against a real database, immediately
 
 Persistence isn't just "compiles" — a generated `efcore-postgres`, `efcore-sqlserver`, or `marten`
-solution **creates its own schema at startup and serves real CRUD against a live database with no
-manual migration step**. Each provider generates an `AddPersistence` extension (regenerated on
+solution has a runnable **`src/<Solution>.Migrations`** project that creates and updates its schema; the
+AppHost and `docker compose` run it before the API, so there is no manual step. The API itself never
+changes the schema, and stops at startup if it is behind. Each provider generates an `AddPersistence` extension (regenerated on
 every `generate` so it knows every entity) that wires:
 
-- **EF Core**: the `DbContext` (with `EnableRetryOnFailure` resilience), a `DatabaseInitializer`
-  hosted service that applies migrations when any exist and otherwise `EnsureCreated`, and a
-  `DatabaseHealthCheck`. Migrations are an opt-in production step — add
-  `Microsoft.EntityFrameworkCore.Design` and `dotnet ef migrations add`, and the initializer
-  applies them instead of `EnsureCreated`.
-- **Marten**: every generated document registered with the store plus
-  `ApplyAllDatabaseChangesOnStartup()`, so document tables are created at boot, and a Marten health
-  check.
+- **EF Core**: the `DbContext` (with `EnableRetryOnFailure` resilience), the schema check and a
+  `DatabaseHealthCheck`. `apply` adds an EF Core migration whenever an entity changes, and the
+  Migrations project applies them.
+- **Marten**: every generated document registered with the store, the schema check and a Marten health
+  check. The Migrations project applies Marten's own table changes, then runs your SQL files with
+  [grate](https://grate-devs.github.io/grate/).
+
+Solutions created by an earlier version keep changing the schema the way they did.
 
 Two health probes are exposed: `/health` (liveness — the process is up) and `/health/ready`
 (readiness — the database is reachable), so an orchestrator can tell "started" from "can serve

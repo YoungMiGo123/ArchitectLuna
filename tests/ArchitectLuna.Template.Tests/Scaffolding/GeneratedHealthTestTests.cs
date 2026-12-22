@@ -8,15 +8,15 @@ namespace ArchitectLuna.Template.Tests.Scaffolding;
 public sealed class GeneratedHealthTestTests
 {
     [Theory]
-    [InlineData("mediator", PersistenceProvider.Marten, DatabaseApplyMode.OnStartup, true)]
-    [InlineData("mediator", PersistenceProvider.EfCoreSqlServer, DatabaseApplyMode.OnStartup, true)]
-    [InlineData("wolverine", PersistenceProvider.EfCorePostgres, DatabaseApplyMode.Manual, true)] // Wolverine opens its message store at startup
-    [InlineData("mediator", PersistenceProvider.EfCorePostgres, DatabaseApplyMode.Manual, false)] // starts without its database
-    [InlineData("wolverine", PersistenceProvider.InMemory, DatabaseApplyMode.OnStartup, false)]
-    [InlineData("mediator", PersistenceProvider.None, DatabaseApplyMode.OnStartup, false)]
-    public void OnlyAnAppThatNeedsItsDatabaseToStart_GetsASkippableTest(string adapter, PersistenceProvider provider, DatabaseApplyMode mode, bool skippable)
+    [InlineData("wolverine", PersistenceProvider.Marten, true)]
+    [InlineData("wolverine", PersistenceProvider.EfCorePostgres, true)] // Wolverine opens its message store at startup
+    [InlineData("mediator", PersistenceProvider.EfCorePostgres, false)] // starts without its database
+    [InlineData("mediator", PersistenceProvider.Marten, false)]
+    [InlineData("wolverine", PersistenceProvider.InMemory, false)]
+    [InlineData("mediator", PersistenceProvider.None, false)]
+    public void OnlyAnAppThatNeedsItsDatabaseToStart_GetsASkippableTest(string adapter, PersistenceProvider provider, bool skippable)
     {
-        var files = TestProjectScaffolder.ApiTestFiles("Billing", adapter, provider, mode);
+        var files = TestProjectScaffolder.ApiTestFiles("Billing", adapter, provider);
 
         Assert.Contains(skippable ? "[DatabaseFact]" : "[Fact]", files["HealthCheckTests.cs"]);
         Assert.Equal(skippable, files.ContainsKey("DatabaseFactAttribute.cs"));

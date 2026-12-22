@@ -219,18 +219,19 @@ The `efcore-postgres`, `efcore-sqlserver` and `marten` solutions include the dat
 outside Docker, `src/<Solution>.Api/appsettings.Development.json` has one pointing at that database on
 `localhost`; the `ConnectionStrings__Default` environment variable overrides it (the AppHost sets it for you).
 
-**The quickest way to a working API with a database** is `database.applyMode: on-startup` and
-Docker:
+**The quickest way to a working API with a database** is the AppHost (`dotnet run --project
+src/ClinicBooking.AppHost`) or Docker:
 
 ```bash
 cd ClinicBooking
-docker compose up --build        # starts PostgreSQL and the API; the API creates the tables
+docker compose up --build        # PostgreSQL, then the migrations, then the API
 ```
 
 or, with the database running elsewhere, run the API yourself:
 
 ```bash
 export ConnectionStrings__Default="Host=localhost;Port=5432;Database=clinic;Username=postgres;Password=postgres"
+dotnet run --project src/ClinicBooking.Migrations   # creates or updates the tables, then exits
 dotnet run --project src/ClinicBooking.Api
 ```
 
@@ -239,33 +240,29 @@ dotnet run --project src/ClinicBooking.Api
 `/health` answers as soon as the process is up; `/health/ready` only when the database is
 reachable.
 
-**Migrations (EF Core).** With `applyMode: manual` nothing creates tables for you. The usual EF
-Core steps work on the generated solution. The project holding the `DbContext` already references
-`Microsoft.EntityFrameworkCore.Design`; the EF tools also need it in the startup project, which for
-Clean Architecture is the Api project. For the clinic-booking sample (Clean Architecture, run from
-the solution folder):
+**The Migrations project.** Only `src/<Solution>.Migrations` changes the schema. The AppHost and
+`docker compose` run it before the API; a pipeline runs it before the deploy, with
+`ConnectionStrings__Default` set (or builds it as an image: `docker build --target migrations .`).
+The API never changes tables. It checks at startup, and stops with the command to run if the
+database is behind.
+
+*EF Core:* `apply` adds a migration to `src/<Solution>.Migrations/Migrations` whenever an entity
+changes, and warns when it drops a column or table. Read it, commit it, run the project. After
+changing a mapping by hand, add one yourself:
 
 ```bash
-dotnet tool install --global dotnet-ef
-dotnet add src/ClinicBooking.Api package Microsoft.EntityFrameworkCore.Design --version 10.0.16
-dotnet ef migrations add Initial --project src/ClinicBooking.Infrastructure --startup-project src/ClinicBooking.Api
-dotnet ef database update --project src/ClinicBooking.Infrastructure --startup-project src/ClinicBooking.Api
+dotnet tool restore
+dotnet ef migrations add AddMyIndex --project src/ClinicBooking.Migrations
 ```
 
-Use the version that the Infrastructure project already references for `Design` (look in its
-`.csproj`).
-`dotnet ef` reads the connection string from `src/<Solution>.Api/appsettings.Development.json`,
-which points at a local database.
+*Marten:* the project applies Marten's own table changes, then runs the `.sql` files in
+`src/<Solution>.Migrations/Scripts` with [grate](https://grate-devs.github.io/grate/): `up` once each,
+`views` and `functions` when they change. Marten owns its `mt_doc_*` tables: indexes and constraints you
+add there are kept, but a column it doesn't know is dropped with its data.
 
-For a vertical-slice solution everything is in the Api project, which already has `Design`:
-`dotnet ef migrations add Initial --project src/CatalogService.Api`.
-
-After adding fields or entities with `apply`, add another migration the same way. With
-`applyMode: on-startup`, migrations you've added are applied when the API starts, instead of
-`EnsureCreated`. With `applyMode: on-generate`, `apply` runs the `database update` step for you
-once migrations exist.
-
-Marten needs no migrations: it creates and updates its document tables itself.
+**Solutions created before the Migrations project** keep working as they did: `on-startup` lets the API
+create the tables (or apply EF Core migrations you added), and `apply` warns when an entity change
+needs a migration.
 
 ## Run the generated tests
 

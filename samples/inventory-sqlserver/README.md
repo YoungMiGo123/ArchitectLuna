@@ -1,6 +1,6 @@
 # Inventory: EF Core + SQL Server, controllers, apply on generate
 
-EF Core with SQL Server in Clean Architecture, MVC controllers, and `database.applyMode: on-generate`: each `apply` tries `dotnet ef database update` and only warns when it can't (no `dotnet-ef`, no migrations yet, or no database). A bespoke `update` command with its own rules (`AdjustStock`) and a query whose single `...Id` param goes in the URL (`FindLowStock`).
+EF Core with SQL Server in Clean Architecture, MVC controllers, and `database.applyMode: on-generate`: each `apply` also runs the solution's Migrations project against the database, and only warns when it can't reach one. A bespoke `update` command with its own rules (`AdjustStock`) and a query whose single `...Id` param goes in the URL (`FindLowStock`).
 
 | Option | Value |
 |---|---|
@@ -25,8 +25,8 @@ docker compose up --build        # SQL Server plus the API on http://localhost:2
 ```
 
 Without Docker, start SQL Server yourself, set `ConnectionStrings__Default` to point at it, and run
-`dotnet run --project src/InventoryService.Api`. With this sample's apply mode nothing creates the tables for you: add an EF Core
-migration first ([workflows](../../docs/guide/workflows.md#databases-and-migrations)).
+`dotnet run --project src/InventoryService.Migrations` (creates the tables), then
+`dotnet run --project src/InventoryService.Api` ([workflows](../../docs/guide/workflows.md#databases-and-migrations)).
 
 With the database running, `dotnet test` runs the generated tests.
 

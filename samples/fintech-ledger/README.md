@@ -25,7 +25,7 @@ docker compose up --build        # PostgreSQL plus the API on http://localhost:2
 ```
 
 Without Docker, start PostgreSQL yourself, set `ConnectionStrings__Default` to point at it, and run
-`dotnet run --project src/LedgerService.Api`. The API creates its tables when it starts. Marten doesn't create the database itself, so create it first (`createdb ledgerservice`); Docker does that for you.
+`dotnet run --project src/LedgerService.Migrations` (creates the tables), then `dotnet run --project src/LedgerService.Api`. Marten doesn't create the database itself, so create it first (`createdb ledgerservice`); Docker does that for you.
 
 With the database running, `dotnet test` runs the generated tests.
 

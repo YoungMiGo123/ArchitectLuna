@@ -153,9 +153,9 @@ Only matters for `efcore-postgres`, `efcore-sqlserver` and `marten`.
 
 | Value | Behaviour |
 |---|---|
-| `manual` | Nothing automatic: the tool generates the database code and you create and change tables yourself, usually with EF Core migrations (see [workflows](workflows.md#databases-and-migrations)). Until you do, a fresh database has no tables and requests fail. The safe choice for shared and production databases. |
-| `on-generate` | Each `apply`/`generate` also runs `dotnet ef database update`. This is best effort: if `dotnet-ef` isn't installed, there are no migrations yet, or the database isn't reachable, it prints a warning and carries on. Marten has no command-line step, so for Marten this behaves like `manual`. |
-| `on-startup` | The API applies changes when it starts: EF Core applies migrations if the project has any, otherwise creates the tables from the entities (`EnsureCreated`); Marten creates its document tables. Easiest for local development, demos and the samples; think twice before using it against a shared database. |
+| `manual` | The tool never touches a database. The AppHost and `docker compose` run the solution's Migrations project before the API; anywhere else you run it ([workflows](workflows.md#databases-and-migrations)). |
+| `on-generate` | Each `apply`/`generate` also runs the Migrations project. Best effort: if the database isn't reachable, it prints a warning and carries on. |
+| `on-startup` | The same as `manual` for a solution with a Migrations project, because its API never changes the schema. In a solution made before that project existed, the API applies changes when it starts. |
 
 `database` must be a mapping with only `applyMode` in it.
 

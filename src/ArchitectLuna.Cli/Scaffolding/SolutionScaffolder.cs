@@ -52,7 +52,12 @@ public static class SolutionScaffolder
         var (apiCsprojRelative, context) = layout == SolutionLayout.CleanArchitecture
             ? ScaffoldCleanArchitecture(root, solutionName, adapterName, adapter, persistence, applyMode, targetFramework, solutionProjects)
             : ScaffoldVerticalSlice(root, solutionName, adapterName, adapter, persistence, applyMode, targetFramework, solutionProjects);
-        context = context with { MessagingIntegration = MessagingIntegration.Applies(adapterName, persistenceProvider) };
+        var hasMigrations = InfrastructureFiles.NeedsConnectionString(persistenceProvider);
+        context = context with
+        {
+            MessagingIntegration = MessagingIntegration.Applies(adapterName, persistenceProvider),
+            MigrationsProjectRoot = hasMigrations ? MigrationsFiles.ProjectRoot(solutionName) : null,
+        };
 
         // The production foundation: Result pattern, abstractions, middleware, and
         // the extension methods Program.cs is built from. Scaffold-time only — `generate` never
@@ -65,11 +70,17 @@ public static class SolutionScaffolder
         // are added).
         WriteGeneratedFiles(root, persistence.GenerateSolutionPersistence(context, Array.Empty<EntityReference>(), applyMode));
 
+        if (hasMigrations)
+        {
+            WriteGeneratedFiles(root, MigrationsFiles.BuildAll(context, persistenceProvider, targetFramework));
+            solutionProjects.Add(MigrationsFiles.Csproj(solutionName));
+        }
+
         // .NET Aspire: an AppHost that starts the Api with its database and the dashboard (docs/plans/011).
         WriteGeneratedFiles(root, AspireFiles.BuildAll(solutionName, persistenceProvider, targetFramework));
         solutionProjects.Add(AspireFiles.AppHostCsproj(solutionName));
 
-        File.WriteAllText(Path.Combine(root, "Dockerfile"), InfrastructureFiles.Dockerfile(solutionName, solutionFile, targetFramework));
+        File.WriteAllText(Path.Combine(root, "Dockerfile"), InfrastructureFiles.Dockerfile(solutionName, solutionFile, targetFramework, hasMigrations));
         File.WriteAllText(Path.Combine(root, "docker-compose.yml"), InfrastructureFiles.DockerCompose(solutionName, persistenceProvider));
         File.WriteAllText(Path.Combine(root, ".gitignore"), InfrastructureFiles.GitIgnoreContent);
         File.WriteAllText(Path.Combine(root, ".editorconfig"), InfrastructureFiles.EditorConfig());
@@ -89,7 +100,7 @@ public static class SolutionScaffolder
             Namespace = solutionName,
             Adapter = adapterName,
             Persistence = persistenceProvider,
-            Database = new DatabaseSettings { ApplyMode = applyMode },
+            Database = new DatabaseSettings { ApplyMode = applyMode, MigrationsProject = hasMigrations },
             Layout = layout,
             ApiStyle = apiStyle,
             Features = new List<FeatureModel>(),
@@ -103,7 +114,7 @@ public static class SolutionScaffolder
             solutionProjects.Add(TestProjectScaffolder.CreateInfrastructureTests(root, solutionName, Path.Combine("src", $"{solutionName}.Infrastructure", $"{solutionName}.Infrastructure.csproj"), targetFramework));
         }
 
-        solutionProjects.Add(TestProjectScaffolder.CreateApiTests(root, solutionName, apiCsprojRelative, adapterName, persistenceProvider, applyMode, targetFramework));
+        solutionProjects.Add(TestProjectScaffolder.CreateApiTests(root, solutionName, apiCsprojRelative, adapterName, persistenceProvider, targetFramework));
 
         // One `dotnet sln add` for every project, in the order they were created (the order a
         // classic .sln lists them in), instead of one process per project.

@@ -45,13 +45,21 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         return new[] { new GeneratedFile(documentPath, EntityFiles.RenderClass(context, DocumentNamespace(context, feature), entity)) };
     }
 
-    public IReadOnlyList<GeneratedFile> GenerateSolutionPersistence(GenerationContext context, IReadOnlyList<EntityReference> entities, DatabaseApplyMode applyMode) =>
-        new List<GeneratedFile>(EntityFiles.Common(context))
+    public IReadOnlyList<GeneratedFile> GenerateSolutionPersistence(GenerationContext context, IReadOnlyList<EntityReference> entities, DatabaseApplyMode applyMode)
+    {
+        var files = new List<GeneratedFile>(EntityFiles.Common(context))
         {
             new GeneratedFile($"{context.Application.ProjectRoot}/Persistence/DocumentSessionFactory.cs", RenderSessionFactory(context)),
             new GeneratedFile($"{context.Infrastructure.ProjectRoot}/MartenHealthCheck.cs", RenderMartenHealthCheck(context)),
             new GeneratedFile($"{context.Infrastructure.ProjectRoot}/PersistenceRegistration.cs", RenderAddPersistence(context, entities, applyMode)),
         };
+        if (context.MigrationsProjectRoot is { } migrations)
+        {
+            files.Add(new GeneratedFile($"{context.Infrastructure.ProjectRoot}/DatabaseSchemaCheck.cs", RenderSchemaCheck(context, migrations)));
+        }
+
+        return files;
+    }
 
     public HandlerBinding BindBespokeHandler(GenerationContext context, FeatureModel feature) =>
         Bind(context, feature, HandlerBinding.Stub);
@@ -116,8 +124,10 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         // yet, applied lazily on first use — no automatic startup mutation of a shared database);
         // on-startup additionally allows Marten to update existing schema objects and applies them
         // eagerly via ApplyAllDatabaseChangesOnStartup (docs/requirements/003-improvements.md §11).
-        var autoCreate = applyMode == DatabaseApplyMode.OnStartup ? "JasperFx.AutoCreate.All" : "JasperFx.AutoCreate.CreateOrUpdate";
-        var applyOnStartupCall = applyMode == DatabaseApplyMode.OnStartup ? ".ApplyAllDatabaseChangesOnStartup()" : string.Empty;
+        // With a Migrations project only that one changes the schema, in every mode.
+        var hasMigrations = context.MigrationsProjectRoot is not null;
+        var autoCreate = hasMigrations ? "JasperFx.AutoCreate.None" : applyMode == DatabaseApplyMode.OnStartup ? "JasperFx.AutoCreate.All" : "JasperFx.AutoCreate.CreateOrUpdate";
+        var applyOnStartupCall = !hasMigrations && applyMode == DatabaseApplyMode.OnStartup ? ".ApplyAllDatabaseChangesOnStartup()" : string.Empty;
 
         // Wolverine on Marten (plan 012): Wolverine's durable inbox/outbox lives in this store.
         if (context.MessagingIntegration)
@@ -127,6 +137,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
             usings.Add("Wolverine.Marten");
         }
 
+        var schemaCheck = hasMigrations ? "\n        services.AddHostedService<DatabaseSchemaCheck>();" : string.Empty;
         var usingBlock = string.Join("\n", usings.Distinct().Select(u => $"using {u};"));
 
         // RegisterDocumentType makes Marten aware of every generated document up front;
@@ -140,8 +151,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
 
         /// <summary>
         /// Everything Marten persistence registers: the document store (with every generated
-        /// document type registered), startup schema application (only when database.applyMode is
-        /// "on-startup"), and a database readiness health check. Regenerated on every `generate` so
+        /// document type registered), {{(hasMigrations ? "a check at startup that the Migrations project has\n        /// run," : "startup schema application (only when database.applyMode is\n        /// \"on-startup\"),")}} and a database readiness health check. Regenerated on every `generate` so
         /// newly added documents are registered.
         /// </summary>
         public static class PersistenceRegistration
@@ -160,13 +170,67 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
                     options.AutoCreateSchemaObjects = {{autoCreate}};
                 }){{applyOnStartupCall}};
 
-                services.AddScoped<DocumentSessionFactory>();
+                services.AddScoped<DocumentSessionFactory>();{{schemaCheck}}
                 services.AddHealthChecks().AddCheck<MartenHealthCheck>("database", tags: new[] { "ready" });
                 return services;
             }
         }
         """;
     }
+
+    private static string RenderSchemaCheck(GenerationContext context, string migrationsProject) =>
+        $$"""
+        using Marten;
+        using Microsoft.Extensions.Hosting;
+        using Npgsql;
+
+        namespace {{context.Infrastructure.RootNamespace}};
+
+        /// <summary>
+        /// Stops the app from starting on a database without its document tables, instead of failing on the
+        /// first request. Changes nothing. A database that can't be reached doesn't stop it: the readiness
+        /// health check reports that.
+        /// </summary>
+        public sealed class DatabaseSchemaCheck : IHostedLifecycleService
+        {
+            private readonly IDocumentStore _store;
+
+            public DatabaseSchemaCheck(IDocumentStore store)
+            {
+                _store = store;
+            }
+
+            public async Task StartingAsync(CancellationToken cancellationToken)
+            {
+                var expected = _store.Options.AllKnownDocumentTypes().Select(type => type.TableName.QualifiedName);
+                List<string> missing;
+                try
+                {
+                    var existing = await _store.Storage.Database.DocumentTables();
+                    missing = expected.Except(existing.Select(table => table.QualifiedName)).ToList();
+                }
+                catch (NpgsqlException)
+                {
+                    return;
+                }
+
+                if (missing.Count > 0)
+                {
+                    throw new InvalidOperationException($"The database is out of date. Run: dotnet run --project {{migrationsProject}} (not found: {string.Join(", ", missing)})");
+                }
+            }
+
+            public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        }
+        """;
 
     private static string RenderMartenHealthCheck(GenerationContext context) =>
         $$"""

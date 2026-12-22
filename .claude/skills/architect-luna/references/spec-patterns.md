@@ -93,7 +93,7 @@ adapter: wolverine
 persistence: efcore-sqlserver
 apiStyle: controllers
 database:
-  applyMode: on-startup   # the app applies schema changes when it starts
+  applyMode: on-generate  # apply also runs the Migrations project
 features:
   - name: Orders
     entities:

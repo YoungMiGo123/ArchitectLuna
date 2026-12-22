@@ -96,23 +96,24 @@ public sealed class ReadMeContentTests
     }
 
     [Theory]
-    [InlineData(SolutionLayout.CleanArchitecture, "src/BillingService.Infrastructure")]
-    [InlineData(SolutionLayout.VerticalSlice, "src/BillingService.Api")]
-    public void ReadMe_EfCoreSolution_IncludesMigrationCommandsForTheProjectHoldingTheDbContext(SolutionLayout layout, string project)
+    [InlineData(SolutionLayout.CleanArchitecture)]
+    [InlineData(SolutionLayout.VerticalSlice)]
+    public void ReadMe_EfCoreSolution_SaysHowToAddAndRunAMigration(SolutionLayout layout)
     {
         var readme = ReadMe("efcore-postgres", layout);
 
-        Assert.Contains($"dotnet ef migrations add Initial --project {project} --startup-project src/BillingService.Api", readme);
-        Assert.Contains("dotnet ef database update", readme);
-        Assert.DoesNotContain("Marten has no migrations step", readme);
+        Assert.Contains("dotnet ef migrations add AddMyIndex --project src/BillingService.Migrations", readme);
+        Assert.Contains("dotnet run --project src/BillingService.Migrations", readme);
+        Assert.DoesNotContain("grate", readme);
     }
 
     [Fact]
-    public void ReadMe_MartenSolution_IncludesSchemaHandlingNote_NotEfCommands()
+    public void ReadMe_MartenSolution_SaysWhereSqlFilesGo_NotEfCommands()
     {
         var readme = ReadMe("marten");
 
-        Assert.Contains("Marten has no migrations step", readme);
+        Assert.Contains("src/BillingService.Migrations/Scripts", readme);
+        Assert.Contains("grate", readme);
         Assert.DoesNotContain("dotnet ef migrations add", readme);
     }
 
@@ -122,6 +123,6 @@ public sealed class ReadMeContentTests
         var readme = ReadMe("in-memory");
 
         Assert.DoesNotContain("dotnet ef migrations add", readme);
-        Assert.DoesNotContain("Marten has no migrations step", readme);
+        Assert.DoesNotContain("BillingService.Migrations", readme);
     }
 }

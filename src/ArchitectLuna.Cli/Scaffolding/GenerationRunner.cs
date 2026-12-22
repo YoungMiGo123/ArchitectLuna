@@ -33,6 +33,9 @@ public static class GenerationRunner
     {
         /// <summary>Hand-edited regions kept although the generator's code for them changed (<c>path (region 'name')</c>).</summary>
         public IReadOnlyList<string> StaleRegions { get; init; } = Array.Empty<string>();
+
+        /// <summary>The EF Core migration this run added, or why it couldn't; null when none was needed.</summary>
+        public MigrationResult? Migration { get; init; }
     }
 
     public static bool Run(string root, string modelPath, bool format) =>
@@ -72,6 +75,7 @@ public static class GenerationRunner
         var files = Produce(model);
         Timings.Report($"render {files.Count} file(s)", renderTimer.Elapsed);
 
+        var schemaBefore = EfMigrations.ReadSchemaFiles(root, model);
         var writeTimer = System.Diagnostics.Stopwatch.StartNew();
         foreach (var (file, stale) in FileWriter.WriteAll(root, files, manifest, WriteParallelism))
         {
@@ -115,13 +119,21 @@ public static class GenerationRunner
             SolutionScaffolder.TryRunDotnetFormat(root, model.SolutionName);
         }
 
+        var migration = EfMigrations.AddIfNeeded(root, model, schemaBefore);
+        if (migration is not null)
+        {
+            AnsiConsole.MarkupLineInterpolated(migration.Problem is null
+                ? (FormattableString)$"[{(migration.LosesData ? "yellow" : "green")}]{migration.Message}[/]"
+                : $"[yellow]Warning: {migration.Message}[/]");
+        }
+
         if (model.Database.ApplyMode == DatabaseApplyMode.OnGenerate)
         {
             TryApplyOnGenerate(root, model, ContextFor(model));
         }
 
         AnsiConsole.MarkupLineInterpolated($"[green]Generated {fileCount} file(s) using the '{model.Adapter}' adapter (persistence: {model.Persistence}).[/]");
-        return new Outcome(true, fileCount, pruned) { StaleRegions = staleRegions };
+        return new Outcome(true, fileCount, pruned) { StaleRegions = staleRegions, Migration = migration };
     }
 
     /// <summary>
@@ -178,6 +190,7 @@ public static class GenerationRunner
         {
             MessagingIntegration = MessagingIntegration.Applies(model.Adapter, model.Persistence),
             ApiVersion = model.ApiVersion,
+            MigrationsProjectRoot = model.Database.MigrationsProject ? MigrationsFiles.ProjectRoot(model.SolutionName) : null,
             Entities = model.Features.SelectMany(f => f.Entities.Select(e => new EntityReference(f, e))).ToList(),
         };
 
@@ -192,6 +205,21 @@ public static class GenerationRunner
     /// </summary>
     private static void TryApplyOnGenerate(string root, ArchitectModel model, GenerationContext generationContext)
     {
+        if (generationContext.MigrationsProjectRoot is { } migrations)
+        {
+            try
+            {
+                SolutionScaffolder.RunDotnet(root, "run", "--project", migrations);
+                AnsiConsole.MarkupLineInterpolated($"[green]Applied database changes ({migrations}).[/]");
+            }
+            catch (Exception ex)
+            {
+                AnsiConsole.MarkupLineInterpolated($"[yellow]Warning: could not apply database changes automatically: {ex.Message}[/]");
+            }
+
+            return;
+        }
+
         if (model.Persistence is not (PersistenceProvider.EfCorePostgres or PersistenceProvider.EfCoreSqlServer))
         {
             return;

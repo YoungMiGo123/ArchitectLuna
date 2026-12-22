@@ -127,9 +127,10 @@ minutes; a warning doesn't fail the run. Use `--no-format` to skip it.
 *this repository* (not a generated solution). Known; it's a warning only.
 
 **A request returns 500 and the log mentions a missing table or `relation "..." does not
-exist`.** The solution uses a database with `applyMode: manual` (or `on-generate` without
-migrations), so no tables were created. For local work set `database: { applyMode: on-startup }`
-in the spec and apply again, or add migrations: [workflows](workflows.md#databases-and-migrations).
+exist`, or the API stops with `The database is out of date`.** The tables are missing or older than
+the code. Run `dotnet run --project src/<Solution>.Migrations`. A solution without that project (made by
+an earlier version) needs an EF Core migration, or `applyMode: on-startup` for a new database:
+[workflows](workflows.md#databases-and-migrations).
 
 **The API stops at startup with `No database connection string`.** The API isn't running in
 Development, where `appsettings.Development.json` has one. Set `ConnectionStrings__Default`.
@@ -166,7 +167,7 @@ region with `.ToUniversalTime()`.
 **A Marten solution stops at startup with `3D000: database "ledger" does not exist`.** Marten
 creates its tables but not the database itself. `docker compose up` creates it for you (the
 `POSTGRES_DB` setting); with your own PostgreSQL run `createdb ledger` (or `CREATE DATABASE`) first.
-EF Core with `applyMode: on-startup` creates the database itself.
+The EF Core Migrations project creates the database itself.
 
 **`docker compose up` fails with `Cannot connect to the Docker daemon`.** Docker Desktop (or the
 Docker service) isn't running. Start it and try again.

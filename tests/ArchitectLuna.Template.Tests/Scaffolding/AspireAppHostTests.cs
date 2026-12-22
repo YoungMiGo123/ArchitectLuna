@@ -67,7 +67,7 @@ public sealed class AspireAppHostTests
         Assert.Contains(addDatabase, appHost);
         // ConnectionStrings:Default is what every persistence provider's AddPersistence reads.
         Assert.Contains(".WithReference(database, \"Default\")", appHost);
-        Assert.Contains(".WaitFor(database)", appHost);
+        Assert.Contains(".WaitFor(database);", appHost);
         Assert.Contains("password: databasePassword", appHost);
         Assert.Contains("\"db-password\"", AspireFiles.AppHostAppSettings(provider));
     }

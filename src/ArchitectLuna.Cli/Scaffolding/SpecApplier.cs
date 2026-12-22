@@ -147,6 +147,7 @@ public static partial class SpecApplier
             ApiVersion = built.Model.ApiVersion,
             Features = new List<FeatureModel>(),
         };
+        built.Model.Database.MigrationsProject = InfrastructureFiles.NeedsConnectionString(persistence);
         assessment = assessment with { Desired = built.Model, Diff = SpecDiff.Compare(empty, built.Model) };
 
         if (TargetFrameworks.MissingSdkError(spec.Framework) is { } missingSdk)
@@ -199,7 +200,8 @@ public static partial class SpecApplier
             };
         }
 
-        var diff = SpecDiff.Compare(current, built.Model!);
+        built.Model!.Database.MigrationsProject = current.Database.MigrationsProject;
+        var diff = SpecDiff.Compare(current, built.Model);
         assessment = assessment with { Desired = built.Model, Diff = diff };
         if (diff.Removed.Count > 0 && !allowRemovals)
         {

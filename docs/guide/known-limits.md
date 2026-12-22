@@ -91,11 +91,15 @@ services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder
 solutions from one spec differ in those lines. Applying to an existing solution doesn't touch
 them. `.slnx` (the default) has no ids. `samples/regenerate.sh` ignores the ids when it compares.
 
-## `on-generate` needs migrations and `dotnet-ef`
+## `on-generate` needs a reachable database
 
-`database.applyMode: on-generate` runs `dotnet ef database update`, which needs the `dotnet-ef`
-tool, at least one migration, and a reachable database. Missing any of these is a warning, not an
-error, and leaves the database as it was. For local work, `on-startup` is simpler.
+`database.applyMode: on-generate` runs the Migrations project after each `apply`. If the database
+can't be reached that is a warning, not an error, and the database stays as it was.
+
+## A renamed field loses its data
+
+A rename is a removal plus an addition to the tool, so the EF Core migration drops the old column.
+`apply` says so. Edit the migration to use `RenameColumn` before you run it.
 
 ## Things you can only check by building
 

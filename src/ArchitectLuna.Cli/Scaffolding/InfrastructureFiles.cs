@@ -13,13 +13,29 @@ namespace ArchitectLuna.Cli.Scaffolding;
 /// </summary>
 public static class InfrastructureFiles
 {
-    public static string Dockerfile(string solutionName, string? solutionFile = null, string targetFramework = TargetFrameworks.Default) =>
-        $$"""
+    public static string Dockerfile(string solutionName, string? solutionFile = null, string targetFramework = TargetFrameworks.Default, bool hasMigrations = false)
+    {
+        var publishMigrations = hasMigrations
+            ? $"\nRUN dotnet publish \"{MigrationsFiles.Csproj(solutionName)}\" -c Release -o /app/migrations --no-restore"
+            : string.Empty;
+        var migrationsImage = hasMigrations
+            ? $"""
+
+
+              # Updates the database, then exits: docker build --target migrations .
+              FROM mcr.microsoft.com/dotnet/aspnet:{TargetFrameworks.DockerTag(targetFramework)} AS migrations
+              WORKDIR /app
+              COPY --from=build /app/migrations .
+              USER $APP_UID
+              ENTRYPOINT ["dotnet", "{MigrationsFiles.ProjectName(solutionName)}.dll"]
+              """
+            : string.Empty;
+        return $$"""
         FROM mcr.microsoft.com/dotnet/sdk:{{TargetFrameworks.DockerTag(targetFramework)}} AS build
         WORKDIR /src
         COPY . .
         RUN dotnet restore "{{solutionFile ?? solutionName + ".slnx"}}"
-        RUN dotnet publish "src/{{solutionName}}.Api/{{solutionName}}.Api.csproj" -c Release -o /app/publish --no-restore
+        RUN dotnet publish "src/{{solutionName}}.Api/{{solutionName}}.Api.csproj" -c Release -o /app/publish --no-restore{{publishMigrations}}{{migrationsImage}}
 
         FROM mcr.microsoft.com/dotnet/aspnet:{{TargetFrameworks.DockerTag(targetFramework)}} AS runtime
         WORKDIR /app
@@ -33,6 +49,7 @@ public static class InfrastructureFiles
           CMD curl -f http://localhost:8080/health/live || exit 1
         ENTRYPOINT ["dotnet", "{{solutionName}}.Api.dll"]
         """;
+    }
 
     /// <summary>True only for providers that need an actual connection string / external database — not `none` or the zero-setup `in-memory` store.</summary>
     public static bool NeedsConnectionString(PersistenceProvider provider) =>
@@ -117,6 +134,18 @@ public static class InfrastructureFiles
               timeout: 5s
               retries: 3
               start_period: 20s
+            depends_on:
+              migrations:
+                condition: service_completed_successfully
+
+          # Updates the database, then exits; the API starts after it.
+          migrations:
+            build:
+              context: .
+              dockerfile: Dockerfile
+              target: migrations
+            environment:
+              ConnectionStrings__Default: "{{DockerConnectionString(solutionName, provider)}}"
             depends_on:
               db:
                 condition: service_healthy
@@ -232,6 +261,10 @@ public static class InfrastructureFiles
         [*.{json,yml,yaml}]
         indent_size = 2
 
+        # `dotnet ef` writes these.
+        [**/Migrations/*.cs]
+        generated_code = true
+
         [*.cs]
         dotnet_sort_system_directives_first = true
         csharp_style_namespace_declarations = file_scoped:warning
@@ -305,7 +338,8 @@ public static class InfrastructureFiles
         sb.AppendLine();
         if (NeedsConnectionString(provider))
         {
-            sb.AppendLine("It starts the database in a Docker container (Docker must be running), then the API with");
+            sb.AppendLine($"It starts the database in a Docker container (Docker must be running), then `{MigrationsFiles.ProjectName(solutionName)}` to");
+            sb.AppendLine("bring the schema up to date, then the API with");
             sb.AppendLine("`ConnectionStrings:Default` supplied by Aspire, then the Aspire dashboard (open the login link the");
             sb.AppendLine("console prints). To open the database in a client, use the");
             sb.AppendLine($"connection string in `src/{solutionName}.Api/appsettings.Development.json`.");
@@ -325,6 +359,7 @@ public static class InfrastructureFiles
         if (NeedsConnectionString(provider))
         {
             sb.AppendLine("docker compose up -d db   # start just the database");
+            sb.AppendLine($"dotnet run --project {MigrationsFiles.ProjectRoot(solutionName)}   # create or update its tables");
         }
 
         sb.AppendLine($"dotnet run --project src/{solutionName}.Api");
