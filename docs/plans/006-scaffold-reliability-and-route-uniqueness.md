@@ -106,6 +106,13 @@ Shipped as planned. Verified locally on the .NET 10.0.116 SDK:
   refuses it with a clear message when the SDK is missing. The net11.0 pins were chosen from each
   package's published target frameworks. CI should add a .NET 11 cell to confirm.
 
+Found during E2E verification and fixed here: with formatting finally running, `dotnet format`
+hung indefinitely when the CLI itself was started by another process that holds its stdin open
+(the E2E test host did; a CI runner or IDE task could too). `SolutionScaffolder.RunDotnet` now
+closes the child's stdin, drains stdout/stderr concurrently (sequential `ReadToEnd` could
+deadlock on a full pipe), and `dotnet format` runs under a 3-minute cap that kills the process
+tree and logs a warning instead of hanging.
+
 Found but out of scope (not fixed here): a generated `GET` list endpoint called **without**
 `page`/`pageSize` returns 500 ("Required parameter int PageSize was not provided"), although the
 README says both default (1/20). Pre-existing; separate fix.

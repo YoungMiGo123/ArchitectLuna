@@ -108,6 +108,9 @@ public static class SolutionScaffolder
     /// or generation, since the files it would have reformatted are already valid, buildable
     /// output — formatting is a polish step, not a correctness gate.
     /// </summary>
+    /// <summary>`dotnet format` is best-effort; it must never be able to hang `new api`/`generate`.</summary>
+    private static readonly TimeSpan FormatTimeout = TimeSpan.FromMinutes(3);
+
     internal static void TryRunDotnetFormat(string root, string solutionName)
     {
         var solutionFile = SolutionFiles.Find(root, solutionName);
@@ -119,7 +122,7 @@ public static class SolutionScaffolder
 
         try
         {
-            RunDotnet(root, "format", solutionFile, "--verbosity", "quiet");
+            RunDotnet(root, FormatTimeout, "format", solutionFile, "--verbosity", "quiet");
         }
         catch (Exception ex)
         {
@@ -260,13 +263,23 @@ public static class SolutionScaffolder
         File.WriteAllText(Path.Combine(apiProjectDir, "appsettings.Development.json"), InfrastructureFiles.AppSettingsDevelopment(context.RootNamespace, persistenceProvider));
     }
 
-    internal static void RunDotnet(string workingDirectory, params string[] arguments)
+    internal static void RunDotnet(string workingDirectory, params string[] arguments) =>
+        RunDotnet(workingDirectory, timeout: null, arguments);
+
+    /// <summary>
+    /// Runs `dotnet` with the given arguments and throws if it exits non-zero. stdout/stderr are
+    /// drained concurrently (reading one to the end before the other can deadlock once the child
+    /// fills the other pipe), stdin is closed so a child can never sit waiting on input, and an
+    /// optional <paramref name="timeout"/> kills the whole process tree instead of hanging the CLI.
+    /// </summary>
+    internal static void RunDotnet(string workingDirectory, TimeSpan? timeout, params string[] arguments)
     {
         var psi = new ProcessStartInfo("dotnet")
         {
             WorkingDirectory = workingDirectory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            RedirectStandardInput = true,
             UseShellExecute = false,
         };
 
@@ -276,9 +289,28 @@ public static class SolutionScaffolder
         }
 
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start 'dotnet' process.");
-        var stdout = process.StandardOutput.ReadToEnd();
-        var stderr = process.StandardError.ReadToEnd();
+        process.StandardInput.Close();
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+
+        if (timeout is { } limit && !process.WaitForExit(limit))
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                // best effort
+            }
+
+            throw new TimeoutException($"'dotnet {string.Join(' ', arguments)}' did not finish within {limit.TotalMinutes:0.#} minute(s) and was stopped.");
+        }
+
         process.WaitForExit();
+        var stdout = stdoutTask.GetAwaiter().GetResult();
+        var stderr = stderrTask.GetAwaiter().GetResult();
 
         if (process.ExitCode != 0)
         {
