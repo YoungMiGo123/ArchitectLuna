@@ -141,6 +141,11 @@ CRUD API immediately — no database to stand up first (see "The core idea" abov
 
 ### 4. Publishing — automatic on every merge to `master`
 
+> **Paused (2026-12-22):** both GitHub Actions workflows (`ci.yml` and `publish-nuget.yml`) are
+> currently manual-only (`workflow_dispatch`) until the tool does end-to-end project generation.
+> Run them from the repo's Actions tab with "Run workflow". To restore automatic runs, put back the
+> `push`/`pull_request` triggers noted in the comment at the top of each workflow file.
+
 `.github/workflows/publish-nuget.yml` packs the tool and pushes it to the Azure Artifacts feed
 (`Nuget-Packages` in the `LoadshednomoConsulting` org) on every push to `master`. Nobody runs
 `dotnet nuget push` by hand:
