@@ -123,7 +123,6 @@ public static class GenerationRunner
                 AnsiConsole.MarkupLineInterpolated($"  [yellow]- {file.RelativePath} had hand-edited code; a copy was kept at {file.BackupPath}.[/]");
             }
         }
-        }
 
         if (staleRegions.Count > 0)
         {

@@ -8,14 +8,19 @@
 
 ## Sprint backlog
 
+Order of work: 1.1 → 1.5, then 1.7, then 1.6 last so the sample solutions and end-to-end proof
+run on Mediator. 1.7 was added on 2026-12-22 at Martin's decision to replace MediatR, whose
+versions 13+ need a commercial licence that generated client projects would inherit.
+
 | Story | Title | Status |
 |---|---|---|
 | 1.1 | Spec file format and loader | done |
 | 1.2 | Spec turned into the Intent Model | done |
 | 1.3 | `apply` builds a new solution from a spec | review |
 | 1.4 | Re-apply a changed spec safely | review |
-| 1.5 | Export a spec from an existing project | ready-for-dev |
+| 1.5 | Export a spec from an existing project | done |
 | 1.6 | Prove it with two sample solutions, and document it | ready-for-dev |
+| 1.7 | Replace MediatR with Mediator in generated solutions (added mid-sprint) | ready-for-dev |
 
 ## Stories that have gone in
 

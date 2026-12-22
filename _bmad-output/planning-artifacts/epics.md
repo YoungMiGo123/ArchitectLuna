@@ -92,3 +92,28 @@ the feature and copy a starting point.
 - Two sample specs live in `samples/` and differ in adapter, persistence and architecture.
 - An end-to-end test applies each, builds it, re-applies a changed version, and builds again.
 - README, ARCHITECTURE and ROADMAP describe the spec workflow; plan 007 has its Outcome filled.
+
+### Story 1.7: Replace MediatR with Mediator in generated solutions
+
+Added to Sprint 1 on 2026-12-22 at Martin's decision ("Replace MediatR"). MediatR 13 and later
+needs a paid licence for commercial use, and every solution ArchitectLuna generates would inherit
+it, including ones for larger clients. [Mediator](https://github.com/martinothamar/Mediator)
+(MIT licence, source-generated, nearly the same handler shape) replaces it. Wolverine is
+unaffected.
+
+As Martin, I want generated solutions to use a freely licensed mediator, so that client projects
+never carry a commercial licence obligation.
+
+**Acceptance criteria**
+
+- **Given** `new api`, a spec or `apply` with no adapter named, **when** a solution is created,
+  **then** it uses the `mediator` adapter: `Mediator.Abstractions` + `Mediator.SourceGenerator`
+  packages (pinned per framework), `Mediator` handler/message shapes, `ISender` dispatch from
+  endpoints and controllers, and the same HTTP surface as Wolverine.
+- **Given** the old value `mediatr` in `--adapter`, a spec or an existing `model.yaml`, **when**
+  the CLI runs, **then** it stops with a clear message saying MediatR was replaced by Mediator,
+  why, and what to change. It never silently generates Mediator code into a project whose
+  packages are still MediatR.
+- **Given** the full test suites, **when** they run, **then** every MediatR case runs against
+  Mediator and passes, and a generated Mediator solution builds and its own tests pass.
+- No `MediatR` package reference remains anywhere in ArchitectLuna's generated output.

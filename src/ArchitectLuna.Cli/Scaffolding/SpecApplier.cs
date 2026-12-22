@@ -182,8 +182,7 @@ public static partial class SpecApplier
         Check("adapter", current.Adapter, spec.Adapter);
         if (current.Persistence != persistence)
         {
-            var currentName = PersistenceRegistry.KnownProviders.FirstOrDefault(p => PersistenceRegistry.ParseProvider(p) == current.Persistence) ?? current.Persistence.ToString();
-            Check("persistence", currentName, spec.Persistence);
+            Check("persistence", PersistenceName(current.Persistence), spec.Persistence);
         }
 
         Check("architecture", SpecModelBuilder.ToSpecValue(current.Layout), spec.Architecture);
@@ -202,7 +201,12 @@ public static partial class SpecApplier
         return conflicts;
     }
 
-    private static string? CurrentFramework(string root)
+    /// <summary>The CLI/spec name of a persistence provider, e.g. <c>efcore-postgres</c>.</summary>
+    public static string PersistenceName(PersistenceProvider provider) =>
+        PersistenceRegistry.KnownProviders.FirstOrDefault(p => PersistenceRegistry.ParseProvider(p) == provider) ?? provider.ToString();
+
+    /// <summary>The solution's target framework, read from Directory.Build.props (null if it can't be read).</summary>
+    public static string? CurrentFramework(string root)
     {
         var props = Path.Combine(root, "Directory.Build.props");
         if (!File.Exists(props))

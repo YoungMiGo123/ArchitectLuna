@@ -50,6 +50,13 @@ app.Configure(config =>
     config.AddCommand<ApplyCommand>("apply")
         .WithDescription("Build or update a whole solution from one spec file.")
         .WithExample("apply", "architect.yaml");
+
+    config.AddBranch("spec", specBranch =>
+    {
+        specBranch.SetDescription("Work with solution spec files.");
+        specBranch.AddCommand<SpecExportCommand>("export")
+            .WithDescription("Write a spec file describing the current project.");
+    });
 });
 
 return app.Run(args);
