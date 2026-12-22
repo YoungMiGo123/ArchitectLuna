@@ -89,7 +89,7 @@ the view model in the adapter (and to its twin in the other adapter).
    persistence combination) and the sample check:
 
    ```bash
-   dotnet test ArchitectLuna.sln
+   dotnet test ArchitectLuna.slnx
    samples/regenerate.sh --check --build
    ```
 

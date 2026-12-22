@@ -21,7 +21,7 @@ plain-language description into a spec and a building solution.
 
 - Installed tool: `architect-luna <command>` (see README, *Installing*).
 - From this repo, no install: `dotnet run --project src/ArchitectLuna.Cli -- <command>`, or build
-  once (`dotnet build ArchitectLuna.sln`) and run
+  once (`dotnet build ArchitectLuna.slnx`) and run
   `dotnet src/ArchitectLuna.Cli/bin/Debug/net10.0/architect-luna.dll <command>`.
 - Needs the .NET 10 SDK. Every command has `--help` with examples.
 

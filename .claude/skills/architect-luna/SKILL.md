@@ -16,7 +16,7 @@ format; this skill is the procedure. `references/spec-patterns.md` has worked ex
 Use the first that works, and keep using it as `$AL` below:
 
 1. `architect-luna --version` (installed tool): `AL="architect-luna"`.
-2. Inside the ArchitectLuna repo: from the repo root run `dotnet build ArchitectLuna.sln -v q`
+2. Inside the ArchitectLuna repo: from the repo root run `dotnet build ArchitectLuna.slnx -v q`
    once, then `AL="dotnet $PWD/src/ArchitectLuna.Cli/bin/Debug/net10.0/architect-luna.dll"`.
 3. `dotnet run --project <repo>/src/ArchitectLuna.Cli --` (slower; builds each time).
 
