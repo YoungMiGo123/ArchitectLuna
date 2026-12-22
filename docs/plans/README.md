@@ -22,3 +22,4 @@ delete completed plans — they are the design history of the project.
 | 012 | [Modules, split specs/models, grouped controllers, Wolverine at the DB level](012-modules-split-specs-wolverine-db.md) | Done |
 | 013 | [DbContext factories, entity behaviour interfaces, always-formatted output](013-db-factory-entity-interfaces-formatting.md) | Done |
 | 014 | [Close nine engine gaps](014-close-engine-gaps.md) | In progress |
+| 015 | [Migrations project and the RentalService gaps](015-migrations-project-and-rental-gaps.md) | In progress |
