@@ -1,0 +1,10 @@
+{
+  "yaml.schemas": {
+    "./schema/architect-luna.spec.schema.json": [
+      "samples/*.yaml",
+      "samples/**/*.yaml",
+      "architect.yaml",
+      "*.architect.yaml"
+    ]
+  }
+}

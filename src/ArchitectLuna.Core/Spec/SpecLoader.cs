@@ -4,10 +4,13 @@ using YamlDotNet.RepresentationModel;
 
 namespace ArchitectLuna.Core.Spec;
 
-/// <summary>Outcome of <see cref="SpecLoader.Load"/>: the spec, or every error found (never both).</summary>
-public sealed record SpecLoadResult(SolutionSpec? Spec, IReadOnlyList<string> Errors)
+/// <summary>Outcome of <see cref="SpecLoader.Load"/>: the spec, or every problem found (never both).</summary>
+public sealed record SpecLoadResult(SolutionSpec? Spec, IReadOnlyList<SpecDiagnostic> Diagnostics)
 {
-    public bool Success => Spec is not null && Errors.Count == 0;
+    public bool Success => Spec is not null && Diagnostics.Count == 0;
+
+    /// <summary>The diagnostics as the one-line messages `apply` prints.</summary>
+    public IReadOnlyList<string> Errors => Diagnostics.Select(d => d.ToString()).ToList();
 }
 
 /// <summary>
@@ -19,21 +22,22 @@ public sealed record SpecLoadResult(SolutionSpec? Spec, IReadOnlyList<string> Er
 /// </summary>
 public static partial class SpecLoader
 {
-    private static readonly string[] RootKeys = { "solution", "adapter", "persistence", "architecture", "apiStyle", "framework", "solutionFormat", "database", "features" };
-    private static readonly string[] DatabaseKeys = { "applyMode" };
-    private static readonly string[] FeatureKeys = { "name", "entities", "commands", "queries" };
-    private static readonly string[] EntityKeys = { "name", "fields" };
-    private static readonly string[] FieldKeys = { "name", "type", "rules" };
-    private static readonly string[] CommandKeys = { "name", "kind", "fields", "route" };
-    private static readonly string[] QueryKeys = { "name", "params", "route" };
-    private static readonly string[] ParamKeys = { "name", "type" };
+    // Allowed keys come from SpecDefinition, the same definition the JSON Schema is built from.
+    private static readonly string[] RootKeys = SpecDefinition.Names(SpecDefinition.Root);
+    private static readonly string[] DatabaseKeys = SpecDefinition.Names(SpecDefinition.Database);
+    private static readonly string[] FeatureKeys = SpecDefinition.Names(SpecDefinition.Feature);
+    private static readonly string[] EntityKeys = SpecDefinition.Names(SpecDefinition.Entity);
+    private static readonly string[] FieldKeys = SpecDefinition.Names(SpecDefinition.Field);
+    private static readonly string[] CommandKeys = SpecDefinition.Names(SpecDefinition.Command);
+    private static readonly string[] QueryKeys = SpecDefinition.Names(SpecDefinition.Query);
+    private static readonly string[] ParamKeys = SpecDefinition.Names(SpecDefinition.Param);
 
     public static SpecLoadResult LoadFile(string path, SpecVocabulary vocabulary) =>
         Load(File.ReadAllText(path), vocabulary);
 
     public static SpecLoadResult Load(string yaml, SpecVocabulary vocabulary)
     {
-        var errors = new List<string>();
+        var errors = new List<SpecDiagnostic>();
         var stream = new YamlStream();
         try
         {
@@ -41,17 +45,20 @@ public static partial class SpecLoader
         }
         catch (YamlException ex)
         {
-            return new SpecLoadResult(null, new[] { $"line {ex.Start.Line}: not valid YAML: {ex.InnerException?.Message ?? ex.Message}" });
+            return new SpecLoadResult(null, new[]
+            {
+                new SpecDiagnostic(SpecErrorCodes.YamlSyntax, $"line {ex.Start.Line}: not valid YAML: {ex.InnerException?.Message ?? ex.Message}", Line: (int)ex.Start.Line, Column: (int)ex.Start.Column),
+            });
         }
         catch (ArgumentException ex)
         {
             // YamlDotNet reports a repeated key in one mapping this way.
-            return new SpecLoadResult(null, new[] { $"not valid YAML: {ex.Message}" });
+            return new SpecLoadResult(null, new[] { new SpecDiagnostic(SpecErrorCodes.YamlSyntax, $"not valid YAML: {ex.Message}") });
         }
 
         if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root)
         {
-            return new SpecLoadResult(null, new[] { "the spec must be a YAML mapping with at least a 'solution' key." });
+            return new SpecLoadResult(null, new[] { new SpecDiagnostic(SpecErrorCodes.NotAMapping, "the spec must be a YAML mapping with at least a 'solution' key.") });
         }
 
         var reader = new Reader(errors);
@@ -94,7 +101,7 @@ public static partial class SpecLoader
 
         return new SpecLoadResult(
             new SolutionSpec(solution, adapter, persistence, architecture, apiStyle, framework, solutionFormat, applyMode, features),
-            Array.Empty<string>());
+            Array.Empty<SpecDiagnostic>());
     }
 
     private static FeatureSpec? ReadFeature(Reader reader, YamlNode node, string path)
@@ -169,7 +176,7 @@ public static partial class SpecLoader
                 var parts = (scalar.Value ?? string.Empty).Split(':', 2);
                 if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[0]) || string.IsNullOrWhiteSpace(parts[1]))
                 {
-                    reader.Error(node, path, $"expected 'Name: Type' or 'Name:Type', got '{scalar.Value}'.");
+                    reader.Error(node, path, SpecErrorCodes.InvalidField, $"expected 'Name: Type' or 'Name:Type', got '{scalar.Value}'.");
                     return null;
                 }
 
@@ -186,7 +193,7 @@ public static partial class SpecLoader
                 var name = key.Value ?? string.Empty;
                 if (map.Children.Values.Single() is not YamlScalarNode { Value: { Length: > 0 } type })
                 {
-                    reader.Error(node, path, $"the type of field '{name}' must be a plain value, e.g. '{name}: string'.");
+                    reader.Error(node, path, SpecErrorCodes.InvalidField, $"the type of field '{name}' must be a plain value, e.g. '{name}: string'.");
                     return null;
                 }
 
@@ -203,7 +210,7 @@ public static partial class SpecLoader
             }
 
             default:
-                reader.Error(node, path, "expected a field: 'Name: Type' or a mapping with name/type.");
+                reader.Error(node, path, SpecErrorCodes.InvalidField, "expected a field: 'Name: Type' or a mapping with name/type.");
                 return null;
         }
     }
@@ -212,10 +219,10 @@ public static partial class SpecLoader
     private static partial Regex IdentifierPattern();
 
     /// <summary>Small helper that turns node lookups into values plus path-and-line errors.</summary>
-    private sealed class Reader(List<string> errors)
+    private sealed class Reader(List<SpecDiagnostic> errors)
     {
-        public void Error(YamlNode node, string path, string message) =>
-            errors.Add($"{path} (line {node.Start.Line}): {message}");
+        public void Error(YamlNode node, string path, string code, string message, string? suggestion = null) =>
+            errors.Add(new SpecDiagnostic(code, message, path, (int)node.Start.Line, (int)node.Start.Column, suggestion));
 
         public void CheckKeys(YamlMappingNode map, string path, string[] allowed)
         {
@@ -224,7 +231,7 @@ public static partial class SpecLoader
                 var name = (key as YamlScalarNode)?.Value;
                 if (name is null || !allowed.Contains(name, StringComparer.Ordinal))
                 {
-                    Error(key, path, $"unknown key '{name}'. Allowed keys: {string.Join(", ", allowed)}.");
+                    Error(key, path, SpecErrorCodes.UnknownKey, $"unknown key '{name}'. Allowed keys: {string.Join(", ", allowed)}.", SpecSuggestions.Closest(name, allowed));
                 }
             }
         }
@@ -242,7 +249,7 @@ public static partial class SpecLoader
                 return map;
             }
 
-            Error(node, path, "expected a mapping (key: value pairs).");
+            Error(node, path, SpecErrorCodes.WrongShape, "expected a mapping (key: value pairs).");
             return null;
         }
 
@@ -253,7 +260,7 @@ public static partial class SpecLoader
                 return sequence;
             }
 
-            Error(node, path, "expected a list (items starting with '-').");
+            Error(node, path, SpecErrorCodes.WrongShape, "expected a list (items starting with '-').");
             return null;
         }
 
@@ -289,7 +296,7 @@ public static partial class SpecLoader
                 return value.Trim();
             }
 
-            Error(node, $"{path}.{key}", "expected a plain value.");
+            Error(node, $"{path}.{key}", SpecErrorCodes.WrongShape, "expected a plain value.");
             return null;
         }
 
@@ -297,7 +304,7 @@ public static partial class SpecLoader
         {
             if (Child(map, key) is null)
             {
-                Error(map, path, $"'{key}' is required.");
+                Error(map, path, SpecErrorCodes.Required, $"'{key}' is required.");
                 return null;
             }
 
@@ -317,7 +324,7 @@ public static partial class SpecLoader
                 return true;
             }
 
-            Error(node, path, $"'{value}' is not a valid C# name (letters, digits and '_', not starting with a digit).");
+            Error(node, path, SpecErrorCodes.InvalidName, $"'{value}' is not a valid C# name (letters, digits and '_', not starting with a digit).");
             return false;
         }
 
@@ -334,12 +341,19 @@ public static partial class SpecLoader
                 return value;
             }
 
-            Error(
-                Child(map, key)!,
-                $"{path}.{key}",
-                option.Retired is not null && option.Retired.TryGetValue(value, out var replacement)
-                    ? replacement
-                    : $"unknown value '{value}'. Valid values: {string.Join(", ", option.Allowed)}.");
+            if (option.Retired is not null && option.Retired.TryGetValue(value, out var replacement))
+            {
+                Error(Child(map, key)!, $"{path}.{key}", SpecErrorCodes.RetiredValue, replacement);
+            }
+            else
+            {
+                Error(
+                    Child(map, key)!,
+                    $"{path}.{key}",
+                    SpecErrorCodes.InvalidValue,
+                    $"unknown value '{value}'. Valid values: {string.Join(", ", option.Allowed)}.",
+                    SpecSuggestions.Closest(value, option.Allowed));
+            }
             return option.Default;
         }
 
@@ -370,7 +384,7 @@ public static partial class SpecLoader
                 }
                 else
                 {
-                    Error(sequence.Children[i], $"{path}.{key}[{i}]", "expected a rule expression such as 'GreaterThan(0)'.");
+                    Error(sequence.Children[i], $"{path}.{key}[{i}]", SpecErrorCodes.WrongShape, "expected a rule expression such as 'GreaterThan(0)'.");
                 }
             }
 
