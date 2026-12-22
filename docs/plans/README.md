@@ -21,3 +21,4 @@ delete completed plans — they are the design history of the project.
 | 011 | [.NET Aspire AppHost and a runnable README in every solution](011-aspire-apphost-and-solution-readme.md) | Done |
 | 012 | [Modules, split specs/models, grouped controllers, Wolverine at the DB level](012-modules-split-specs-wolverine-db.md) | Done |
 | 013 | [DbContext factories, entity behaviour interfaces, always-formatted output](013-db-factory-entity-interfaces-formatting.md) | Done |
+| 014 | [Close nine engine gaps](014-close-engine-gaps.md) | In progress |
