@@ -438,6 +438,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     /// <summary>
     /// No table or schema mapping: every table, whatever its module, goes in the database's default
     /// schema (public on PostgreSQL). Entity names are unique in a solution, so tables can't clash.
+    /// The region comes last, so hand-written configuration can override what the spec gives.
     /// </summary>
     private static string RenderEntityConfiguration(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
@@ -456,6 +457,10 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
             public void Configure(EntityTypeBuilder<{{entity.Name}}> builder)
             {
                 builder.HasKey(x => x.Id);{{softDelete}}{{foreignKeys}}
+
+                // Your own indexes and constraints. Kept when the solution is regenerated:
+                // <architect:region name="configuration">
+                // </architect:region>
             }
         }
         """;

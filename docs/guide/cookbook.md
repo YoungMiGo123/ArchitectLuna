@@ -33,6 +33,7 @@ a full solution.
 
 - [Write the logic of a bespoke operation](#write-the-logic-of-a-bespoke-operation)
 - [Add a service a handler needs](#add-a-service-a-handler-needs)
+- [Add a database constraint of your own](#add-a-database-constraint-of-your-own)
 - [Recover code from a removed feature](#recover-code-from-a-removed-feature)
 - [Try a change without touching my solution](#try-a-change-without-touching-my-solution)
 - [Bring an older solution under a spec](#bring-an-older-solution-under-a-spec)
@@ -315,6 +316,33 @@ in that project: usings at the top of a generated file are rewritten.
 
 Only bespoke handlers have a `services` region. Give a CRUD operation extra services by leaving it to
 the generated handler and adding a bespoke command for what is different.
+
+## Add a database constraint of your own
+
+With EF Core, every entity has a configuration class (`Configurations/<Entity>Configuration.cs`, in the
+Infrastructure project or the `Persistence` folder). Its region runs last and is kept on every `apply`:
+
+```csharp
+// <architect:region name="configuration">
+builder.HasIndex(x => new { x.EquipmentId, x.StartDate });
+builder.ToTable(t => t.HasCheckConstraint("CK_Booking_Dates", "\"EndDate\" >= \"StartDate\""));
+// </architect:region>
+```
+
+Add an EF Core migration afterwards. What EF Core can't describe goes in the migration itself, for example a
+PostgreSQL exclusion constraint against overlapping bookings:
+
+```csharp
+migrationBuilder.Sql("""
+    CREATE EXTENSION IF NOT EXISTS btree_gist;
+    ALTER TABLE "Bookings" ADD CONSTRAINT "EX_Bookings_NoOverlap"
+        EXCLUDE USING gist ("EquipmentId" WITH =, daterange("StartDate", "EndDate", '[]') WITH &&);
+    """);
+```
+
+A request that breaks a unique, foreign key, check or exclusion constraint gets 409 Conflict, with every
+database. The response doesn't name the constraint; the log does. A solution created by an older version
+answers 500 until you [change its exception handler](troubleshooting.md#building-and-running-the-generated-solution).
 
 ## Recover code from a removed feature
 

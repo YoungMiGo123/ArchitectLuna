@@ -252,6 +252,10 @@ Write only the operations CRUD doesn't cover.
   (Mediator). For an extra namespace, add a `global using` to a file of your own in that project.
 - **Results:** say what a bespoke query or command returns with `returns`; only its handler body is then left
   to write. Without it a query repeats its parameters and a command returns the `Id`.
+- **Indexes and constraints of your own** (EF Core): write them in the `configuration` region of
+  `Configurations/<Entity>Configuration.cs`, then add a migration. A request that breaks a unique, foreign
+  key, check or exclusion constraint answers 409, with every database. (A solution created by an older
+  version answers 500; `docs/guide/troubleshooting.md` has the change for its exception handler.)
 - **Links between entities:** a `Guid` field named `<Entity>Id` with `references`, for example
   `{ name: CustomerId, type: Guid, references: Customer }`. Create and Update answer 400 when that
   customer doesn't exist (or is soft-deleted), and deleting a row that others still use answers 409.
@@ -269,7 +273,7 @@ Write only the operations CRUD doesn't cover.
 ## Working in a generated solution
 
 - **Protected regions** (`// <architect:region name="...">` … `// </architect:region>`) hold
-  hand-written code, such as handler bodies. They survive every `apply`/`generate`. Everything
+  hand-written code, such as handler bodies and EF Core constraints. They survive every `apply`/`generate`. Everything
   else in a generated file is overwritten. `plan` lists the files whose edits would go
   (`files.overwrittenEdits`), and `apply` first copies each one to `.architect/overwritten/`. Files the generator doesn't list in
   `.architect/manifest.json` (such as `Program.cs`) are written once and are yours.

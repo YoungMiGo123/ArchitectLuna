@@ -182,6 +182,40 @@ DateTimeOffset with Offset=02:00:00 to PostgreSQL type 'timestamp with time zone
 UTC instants. Send UTC values from the client (`2027-01-05T07:00:00Z`), or convert in the handler
 region with `.ToUniversalTime()`.
 
+**A broken unique, foreign key, check or exclusion constraint returns 500 (`"title":"A database error
+occurred."`) instead of 409.** The solution was created by an older version, and `ProblemDetailsExceptionHandler.cs`
+(in the Api project's `Common` folder) is written only once. Add `using System.Data.Common;`, this case above
+`_ => new ProblemDetails`:
+
+```csharp
+_ when IsConstraintViolation(exception) => new ProblemDetails
+{
+    Status = StatusCodes.Status409Conflict,
+    Title = "The request conflicts with the current state of the resource.",
+    Detail = "It breaks a rule about data that is already stored, such as a value that must be unique.",
+    Extensions = { ["code"] = "conflict" },
+},
+```
+
+and this method:
+
+```csharp
+private static bool IsConstraintViolation(Exception exception)
+{
+    for (Exception? current = exception; current is not null; current = current.InnerException)
+    {
+        if (current is DbException database
+            && (database.SqlState is "23001" or "23503" or "23505" or "23514" or "23P01"
+                || database.GetType().GetProperty("Number")?.GetValue(database) is 547 or 2601 or 2627))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+```
+
 **A Marten solution stops at startup with `3D000: database "ledger" does not exist`.** Marten
 creates its tables but not the database itself. `docker compose up` creates it for you (the
 `POSTGRES_DB` setting); with your own PostgreSQL run `createdb ledger` (or `CREATE DATABASE`) first.

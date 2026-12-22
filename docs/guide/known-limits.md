@@ -58,12 +58,15 @@ A bespoke query returns what its `returns` says: an entity, or a list of fields,
 `collection` or `paged`. Without `returns` the result repeats the parameters. A bespoke command takes
 `returns` and `collection` too; without it, it returns the id it acted on (`VoidInvoiceResult(Guid Id)`).
 
-## Only handler bodies are protected
+## Only handler bodies and EF Core configurations are protected
 
 Edits anywhere else in a generated file are overwritten by the next `apply` (`plan` names the files, and
 `apply` keeps a copy in `.architect/overwritten/`). You can't, through
 the spec, add an attribute to one endpoint, a property to a response, or a method to an entity
 class.
+
+Indexes and constraints are the exception: each EF Core entity configuration has a region for them (see
+[the cookbook](cookbook.md#add-a-database-constraint-of-your-own)).
 
 **Workarounds:** put extra code in your own files (new classes, `partial` classes you declare
 yourself, extension methods); put response shaping in the handler region; if every file needs a
