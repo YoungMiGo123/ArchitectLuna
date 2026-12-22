@@ -117,3 +117,149 @@ never carry a commercial licence obligation.
 - **Given** the full test suites, **when** they run, **then** every MediatR case runs against
   Mediator and passes, and a generated Mediator solution builds and its own tests pass.
 - No `MediatR` package reference remains anywhere in ArchitectLuna's generated output.
+
+
+## Epic 2: Modules, split specs and models, grouped controllers, Wolverine at the DB level
+
+Done (2026-12-22). Technical design and outcome: `docs/plans/008-modules-split-specs-wolverine-db.md`.
+Delivered: modules (bounded contexts) with per-module folders/namespaces/routes/DB schema; `include:`
+multi-file specs and per-feature model files; one controller per route group with
+`[Route("api/.../[controller]")]` and relative action routes; Wolverine durable storage and
+transactions on Postgres/SQL Server/Marten; Kubernetes-ready health probes and manifest; samples
+`commerce` and `clinic`.
+
+## Epic 3: Language-neutral core (multi-language readiness)
+
+Make Core language-independent so Java, Python, TypeScript, ... can be added as language packs
+without changing Core. Covers PRD FR10–FR15. Backlog — stories only, implementation scheduled
+separately. Each L-sized story gets its plan in `docs/plans/` before work starts.
+
+### Story 3.1: Neutral field-type vocabulary
+
+As a platform developer, I want specs and the model to use language-neutral field types, so that
+one spec can be generated in any language.
+
+**Acceptance criteria**
+
+- **Given** a spec with `uuid`, `string`, `int32`, `int64`, `decimal`, `bool`, `date`,
+  `datetime`, `time` or any of them with `?`, **when** it is loaded, **then** the model stores the
+  neutral type.
+- **Given** a spec with today's C# names (`Guid`, `int`, `long`, `DateTime`, `DateOnly`, `string?`),
+  **when** it is loaded, **then** they are accepted as aliases and stored as the neutral type.
+- **Given** an unknown type, **when** loaded, **then** an error names the line and the valid types.
+- **Given** CRUD synthesis, **then** the `Id` field is `uuid`, not `Guid`.
+- **Given** the C# pack, **when** generating, **then** output is byte-identical to today's.
+
+### Story 3.2: Neutral validation-rule vocabulary
+
+As a platform developer, I want validation rules described neutrally, so that each language
+renders them with its own validation library.
+
+**Acceptance criteria**
+
+- **Given** rules `required`, `minLength: 3`, `maxLength: 3`, `length: 2`, `min: 0`, `max: 100`,
+  `range: [5, 240]`, `email`, `pattern: '^[A-Z]+$'`, **when** loaded, **then** the model stores
+  structured rules.
+- **Given** today's FluentValidation strings (`GreaterThan(0)`), **when** loaded for the C# pack,
+  **then** they still work (mapped when recognised, passed through as raw C# otherwise, with a
+  warning that they are C#-only).
+- **Given** type-based defaults (`DefaultValidationRules`), **then** they produce neutral rules.
+
+### Story 3.3: `language:` setting and pack-owned vocabularies
+
+As a platform developer, I want the spec to name its language and the pack to own the valid
+adapters, persistence providers and API styles, so that Core stops naming .NET frameworks.
+
+**Acceptance criteria**
+
+- **Given** a spec without `language:`, **then** it means `csharp`.
+- **Given** `language: csharp`, **then** adapter/persistence/apiStyle are validated by the C# pack;
+  `ApiStyle`/`PersistenceProvider` enums and the adapter list leave Core (stored as strings).
+- **Given** an existing model.yaml, **when** loaded, **then** it is upgraded via `schemaVersion`
+  with no change to generated output.
+
+### Story 3.4: Language-pack seam
+
+As a platform developer, I want one plug-in per language, so that adding a language never touches
+Core or another language.
+
+**Acceptance criteria**
+
+- **Given** an `ILanguagePack` contract in Core, **then** it supplies: name, type mapping, naming
+  (type/member/file casing, file extension), comment syntax, layer layout (where api/application/
+  domain/infrastructure code and module folders go), its adapters and persistence providers, and
+  its scaffolder.
+- **Given** today's adapters, providers and scaffolding, **then** they move into an
+  `ArchitectLuna.Languages.CSharp` pack and every existing test passes unchanged.
+- **Given** a spec combining an adapter of one pack with a provider of another, **then** it is
+  rejected at load time.
+
+### Story 3.5: Language-neutral generation context
+
+As a platform developer, I want `GenerationContext`/`ProjectTarget` to describe logical layers and
+module scoping, not .NET namespaces and projects, so that any language can place its files.
+
+**Acceptance criteria**
+
+- **Given** a pack, **then** it maps each logical layer (+ module) to a physical folder and a
+  package/namespace identifier in its own style (Java packages, Python modules, TS paths).
+- **Given** the C# pack, **then** paths and namespaces are identical to today's (including
+  `Modules/{Module}/`).
+
+### Story 3.6: Comment-syntax-aware protected regions
+
+As a developer in any language, I want my hand-written code regions kept on regeneration.
+
+**Acceptance criteria**
+
+- **Given** a pack's comment syntax (`//`, `#`), **then** region markers use it and
+  `ProtectedRegionMerger` finds, keeps and hashes them as today.
+- **Given** existing C# files, **then** regions behave exactly as before.
+
+### Story 3.7: Pack-owned handler bodies and persistence
+
+As a platform developer, I want persistence providers to belong to a language pack, so that the
+handler-body seam (`HandlerBinding`) never carries one language's code into another.
+
+**Acceptance criteria**
+
+- **Given** `HandlerBinding`, **then** its body and dependency type are documented as pack-language
+  source, produced only by a provider of the same pack.
+- **Given** the Wolverine/database integration (plan 008), **then** it is expressed as a C#-pack
+  messaging × persistence integration, not as a Core flag named for one framework.
+
+### Story 3.8: Neutral operational contract
+
+As an operator, I want every generated service, in any language, to expose the same health
+probes and ship the same deployment shape.
+
+**Acceptance criteria**
+
+- **Given** any pack, **then** the generated service exposes `/health/live` (no dependency checks),
+  `/health/ready` and `/health/startup` (dependency checks), a non-root container image, and a
+  Kubernetes Deployment + Service with those probes — specified once, language-independently.
+- **Given** the C# pack, **then** today's Dockerfile, compose file and `deploy/kubernetes/app.yaml`
+  satisfy it.
+
+### Story 3.9: Cross-language conformance suite
+
+As a platform developer, I want one test suite every pack must pass, so that languages can't drift.
+
+**Acceptance criteria**
+
+- **Given** a sample spec, **when** a pack generates it, **then** the suite checks: it builds, the
+  route table (verb + path) matches a golden file shared by all packs, the response envelope and
+  status codes match, and the health probes answer.
+- **Given** the C# pack, **then** the suite passes for `samples/clinic` and `samples/commerce`.
+
+### Story 3.10: Second-language spike (TypeScript)
+
+As the team, we want one non-C# pack generating a real service, so that we know the seam holds
+before investing in Java and Python.
+
+**Acceptance criteria**
+
+- **Given** `samples/clinic` with `language: typescript`, **when** applied, **then** a TypeScript
+  service (framework chosen in the story's plan) is generated, builds, and passes the conformance
+  suite with the same route table as the C# output.
+- **Given** the spike, **then** gaps found in the seam are fixed in Core or recorded as stories.

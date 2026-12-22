@@ -70,3 +70,53 @@ solution up to date without losing hand-written code.
   separate roadmap item).
 - UI support for editing a spec.
 - Renames that keep identity (a rename is a removal plus an addition).
+
+
+---
+
+# Initiative 3: Language-neutral core (multi-language readiness)
+
+Status: planned (backlog). Stories: Epic 3 in `epics.md`. No implementation yet.
+
+## Problem
+
+ArchitectLuna is meant to generate all of the team's services, in C# today and later in Java,
+Python, TypeScript and others. The spec format, the Intent Model, CRUD synthesis, route inference,
+modules and validation are already language-neutral, but C# leaks into Core's vocabulary:
+
+- field types are C# names (`Guid`, `long`, `DateTime?`) and CRUD's `Id` is hard-coded `Guid`;
+- validation rules are FluentValidation expressions (`GreaterThan(0)`);
+- `HandlerBinding.Body` is C# source; `ApiStyle`, `PersistenceProvider` and `ModelValidator`'s
+  adapter list name .NET frameworks inside Core;
+- `GenerationContext` speaks namespaces and .NET projects; protected regions assume `//` comments;
+- all scaffolding (`dotnet new`, packages, Program.cs, Docker, Kubernetes) lives in the .NET CLI.
+
+## Goal
+
+A Core that knows *what* a service is (modules, features, entities, fields, operations, routes,
+rules, health, deployment) and nothing about *how* a language expresses it; each language is a
+**language pack** that owns its types, naming, comment syntax, project layout, frameworks,
+persistence providers and scaffolding. Adding Java must not change Core.
+
+## Functional requirements
+
+- **FR10** A neutral field-type vocabulary in specs and the model (`uuid`, `string`, `int32`,
+  `int64`, `decimal`, `bool`, `date`, `datetime`, `time`, optional `?`), mapped per language. Existing
+  C# names keep working as aliases.
+- **FR11** A neutral validation-rule vocabulary (`required`, `minLength`, `maxLength`, `length`,
+  `min`, `max`, `range`, `email`, `pattern`), rendered per language. Existing FluentValidation
+  strings keep working for the C# pack.
+- **FR12** A spec/model `language:` setting (default `csharp`) selecting the language pack; adapter,
+  persistence and API style values are validated by that pack, not by Core.
+- **FR13** A language-pack seam: one plug-in per language owning type mapping, naming, comment
+  syntax, layer/project layout, adapters, persistence providers and scaffolding.
+- **FR14** Every language pack produces the same HTTP surface (routes, envelope, status codes) and
+  the same operational contract (health probes `/health/live|ready|startup`, container image,
+  Kubernetes manifest) from the same spec, proven by a shared conformance suite.
+- **FR15** Existing C# solutions and models keep working unchanged (model `schemaVersion` upgrade).
+
+## Non-functional requirements
+
+- **NFR4** Core references no language- or framework-specific package or name.
+- **NFR5** A second language is proven end to end (one sample spec, build, HTTP-surface match)
+  before the seam is called done.
