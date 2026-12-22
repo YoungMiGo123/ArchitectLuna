@@ -53,7 +53,7 @@ public sealed class TargetFrameworkAndSolutionFormatTests
     [Fact]
     public void Net10_UsesThe10xLineOfFrameworkCoupledPackages()
     {
-        foreach (var package in new[] { "Microsoft.AspNetCore.Mvc.Testing", "Microsoft.EntityFrameworkCore", "Npgsql.EntityFrameworkCore.PostgreSQL", "Microsoft.Extensions.DependencyInjection.Abstractions" })
+        foreach (var package in new[] { "Microsoft.AspNetCore.Mvc.Testing", "Microsoft.EntityFrameworkCore", "Npgsql.EntityFrameworkCore.PostgreSQL", "Microsoft.Extensions.Hosting.Abstractions" })
         {
             Assert.StartsWith("10.", TargetFrameworks.PackageVersion("net10.0", package));
             Assert.StartsWith("11.", TargetFrameworks.PackageVersion("net11.0", package));

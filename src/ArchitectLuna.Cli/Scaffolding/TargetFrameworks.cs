@@ -43,8 +43,12 @@ public static class TargetFrameworks
         ["Swashbuckle.AspNetCore"] = "11.0.1",
         ["Serilog.AspNetCore"] = "10.0.0",
         ["Serilog.Sinks.Console"] = "6.1.2",
-        ["Microsoft.Extensions.DependencyInjection.Abstractions"] = "10.0.16",
-        ["Microsoft.Extensions.Configuration.Abstractions"] = "10.0.16",
+        // 11.x on purpose, even for net10.0 (both ship a net10.0 build): Marten 10.6's graph pulls
+        // Microsoft.Extensions.Logging.Abstractions 11.x, which needs DependencyInjection.Abstractions
+        // >= 11, so an explicit 10.x pin here is a NU1605 downgrade error in Clean Architecture's
+        // Infrastructure project. A higher explicit version is always safe for the EF Core graph.
+        ["Microsoft.Extensions.DependencyInjection.Abstractions"] = "11.0.1",
+        ["Microsoft.Extensions.Configuration.Abstractions"] = "11.0.1",
 
         // Test projects
         ["Microsoft.NET.Test.Sdk"] = "18.13.0",
