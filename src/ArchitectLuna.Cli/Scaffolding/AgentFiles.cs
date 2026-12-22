@@ -53,7 +53,8 @@ public static class AgentFiles
         sb.AppendLine("- Every entity's CRUD (create, get by id, paged list, update, delete) works as generated.");
         sb.AppendLine("- Bespoke commands and queries are stubs: their handler body throws `NotImplementedException`");
         sb.AppendLine("  (the endpoint answers 500) until someone writes it. `architect-luna plan <spec>` lists them as");
-        sb.AppendLine("  `handlersToWrite`.");
+        sb.AppendLine("  `handlersToWrite`. The database is already open inside it, and the `services` region takes");
+        sb.AppendLine("  any other service the handler needs.");
         sb.AppendLine("- The generated tests are smoke tests (startup, health checks), not business-logic tests.");
         sb.AppendLine();
         sb.AppendLine("## What you may edit");

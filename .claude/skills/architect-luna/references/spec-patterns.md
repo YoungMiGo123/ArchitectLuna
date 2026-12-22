@@ -27,7 +27,7 @@ features:
           - DueDate: DateOnly
       - name: LineItem
         fields:
-          - InvoiceId: Guid
+          - { name: InvoiceId, type: Guid, references: Invoice }
           - Description: string
           - name: Quantity
             type: int
@@ -42,7 +42,8 @@ features:
 ```
 
 Notes: "line items" belong to invoices, so they are a second entity in the same feature (routes
-`/api/v1/invoices/line-items`). A link to another entity is a `Guid` field named `<Entity>Id`.
+`/api/v1/invoices/line-items`). A link to another entity is a `Guid` field named `<Entity>Id` with
+`references`, so that an unknown id answers 400.
 
 ## "...and let me void an invoice with a reason, and search invoices by customer"
 
@@ -58,9 +59,12 @@ Add bespoke operations to the feature:
       - name: SearchInvoices
         params:
           - CustomerId: Guid  # GET /api/v1/invoices/search-invoices/{customerId}
+        returns: Invoice      # an entity, or a list of fields
+        paged: true           # or collection: true
 ```
 
-Give a `route` (e.g. `route: /api/invoices/{id}/void`) when the person names one.
+If voiding sets a field, give the entity `{ name: VoidedAt, type: "DateTime?", readOnly: true }`: a normal
+PUT then can't clear it. Give a `route` (e.g. `route: /api/invoices/{id}/void`) when the person names one.
 
 ## "A small task tracker, one project, no database"
 

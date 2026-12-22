@@ -103,8 +103,8 @@ populate a feature. It expands one entity definition into:
   overrides whatever `Id` was in the body (`command with { Id = id }`), validated.
 - `Delete{Entity}` — `DELETE /api/v1/{feature}/{id}`, no body, no validator.
 - `Get{Entity}ById` — `GET /api/v1/{feature}/{id}`, returns the entity's full field set (not just the
-  id — a plain `add query ... --param Id:Guid` still defaults to echoing the id back, since it has
-  no entity to draw a result shape from).
+  id — a plain `add query ... --param Id:Guid` echoes its parameters back; in a spec, `returns` says
+  what a query really returns).
 - `GetAll{Entities}` — `GET /api/v1/{feature}`, same per-item shape as GetById, wrapped as
   `IReadOnlyList<T>`.
 

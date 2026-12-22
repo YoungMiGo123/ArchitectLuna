@@ -148,6 +148,9 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
                 type: long
                 rules: [GreaterThan(0)]
               - Notes: string?              # ? makes a field optional
+              - name: CancelledAt           # set by CancelOrder below; Create and Update can't change it
+                type: DateTimeOffset?
+                readOnly: true
         commands:                           # bespoke only; CRUD comes from the entity
           - name: CancelOrder
             kind: update                    # create (POST) | update (PUT, gets an Id) | delete (DELETE)

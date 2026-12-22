@@ -245,40 +245,52 @@ stored procedures. Sample: [no-persistence](../../samples/no-persistence/).
 ## Write the logic of a bespoke operation
 
 Open the handler (`Features/<Feature>/<Operation>/<Operation>Handler.cs`; in Clean Architecture
-it's in the Application project) and replace the `throw` between the region markers. Logic that
-needs only the request works today:
+it's in the Application project) and replace the `throw` between the region markers. The database is
+already open: `dbContext` with EF Core, `session` with Marten, `store` in memory. Keep that first line.
 
 ```csharp
 // <architect:region name="handler-body">
-if (message.Delta == 0)
+await using var session = sessionFactory.CreateSession();
+
+var appointment = await session.LoadAsync<Appointment>(message.Id, cancellationToken);
+if (appointment is null)
 {
-    return Result<AdjustStockResult>.Failure(Error.Validation("Delta must not be 0."));
+    return Result<CancelAppointmentResult>.Failure(Error.NotFound($"Appointment '{message.Id}' was not found."));
 }
-...
+
+appointment.CancelledAt = DateTimeOffset.UtcNow;
+session.Store(appointment);
+await session.SaveChangesAsync(cancellationToken);
+return Result<CancelAppointmentResult>.Success(new CancelAppointmentResult(appointment.Id));
 // </architect:region>
 ```
 
-**Limit:** bespoke handlers are generated with no dependencies, so the region can't reach the
-database or your services (CRUD handlers get the storage object; bespoke ones don't). And the
-constructor (Mediator) or method parameters (Wolverine) are outside the region, so adding one
-there is undone by the next `apply`. Until the tool can inject into bespoke handlers, use one of:
-
-- **Write the operation in your own files.** Leave it out of the spec, copy the generated slice
-  (command or query, handler, result, request/response, endpoint) under a new name, and add the
-  dependencies you need. The tool never touches files it didn't generate. This is the reliable
-  option for anything that reads or writes data.
-- **Extend a CRUD handler instead,** when the operation is really "update with a rule": the
-  `Update<Entity>` handler already has storage, and its region is yours.
-
-See [known limits](known-limits.md#bespoke-commands-and-queries-are-placeholders-with-fixed-result-shapes).
+Everything between the markers is kept on every `apply`. `plan` lists the handlers that are still
+placeholders. Mark a field like `CancelledAt` `readOnly: true` in the spec, so that Create and Update
+can't change it, and say what a query returns with [`returns`](spec-reference.md#queries).
 
 ## Add a service a handler needs
 
 Put the service in your own file (e.g. `src/<Solution>.Application/Services/ApprovalPolicy.cs`)
 and register it in the scaffolded `ApplicationDependencyInjection.cs`, which the tool writes only
-once: `services.AddScoped<ApprovalPolicy>();`. Then use it from code you own: an operation you
-wrote yourself as above, or your own endpoint. A generated handler can't receive it, for the
-reason in the previous answer.
+once: `services.AddScoped<ApprovalPolicy>();`. Then take it in the handler's `services` region,
+which is kept on every `apply` too.
+
+Wolverine, a method parameter that ends with a comma:
+
+```csharp
+// <architect:region name="services">
+ApprovalPolicy policy,
+// </architect:region>
+```
+
+Mediator, a field and a constructor parameter: edit the constructor in the region.
+
+If the handler needs another namespace, put `global using MyCompany.Approvals;` in a file of your own
+in that project: usings at the top of a generated file are rewritten.
+
+Only bespoke handlers have a `services` region. Give a CRUD operation extra services by leaving it to
+the generated handler and adding a bespoke command for what is different.
 
 ## Recover code from a removed feature
 

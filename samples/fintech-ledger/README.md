@@ -35,7 +35,7 @@ Run against PostgreSQL 16: create, paged list and the `Type` rule work; `post-tr
 
 - `LedgerService/src/LedgerService.Domain/Documents/`: Marten documents instead of EF entities
 - `LedgerService/src/LedgerService.Infrastructure/PersistenceRegistration.cs`: Marten registration and schema creation at startup
-- `LedgerService/src/LedgerService.Application/Features/Journal/PostTransfer/PostTransferHandler.cs`: where transfer logic would go; bespoke handlers get no dependencies yet (see [known limits](../../docs/guide/known-limits.md))
+- `LedgerService/src/LedgerService.Application/Features/Journal/PostTransfer/PostTransferHandler.cs`: where transfer logic goes; the Marten session is already open there
 
 ## Routes
 

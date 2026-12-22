@@ -34,6 +34,7 @@ features:                           # list of features
           - name: AmountCents       # long form: needed for rules
             type: long
             rules: [GreaterThan(0)]
+          - { name: VoidedAt, type: "DateTime?", readOnly: true }   # only your own command sets it
     commands:                       # optional: operations beyond CRUD
       - name: VoidInvoice           # required
         kind: update                # create | update | delete
@@ -42,6 +43,8 @@ features:                           # list of features
     queries:                        # optional
       - name: SearchInvoices        # required
         params: [CustomerId: Guid]
+        returns: Invoice            # an entity, or a list of fields
+        paged: true                 # or collection: true
         route: /api/invoices/search      # optional
 ```
 
@@ -230,6 +233,24 @@ fields:
 | `name` | C# name | yes | Property name, PascalCase by convention (`DueDate`). JSON uses camelCase (`dueDate`). |
 | `type` | C# type | yes | See [field types](#field-types). |
 | `rules` | list of strings | no | Validation rules. Not allowed on query `params`. |
+| `readOnly` | `true` \| `false` | no | Entity fields only. The field is stored and returned, but Create and Update don't accept it: only a handler you write sets it. Use it for state such as `CancelledAt`, so that an ordinary PUT can't undo a cancel. Takes no `rules`. |
+| `references` | entity name | no | Entity fields only, type `Guid` or `Guid?`. See [links between entities](#links-between-entities). |
+
+### Links between entities
+
+```yaml
+- name: CustomerId
+  type: Guid
+  references: Customer
+```
+
+- Create and Update answer 400 (`Customer '...' was not found.`) when the customer doesn't exist or is
+  soft-deleted. An empty optional link (`Guid?`) isn't checked.
+- Deleting a row another entity still points to answers 409. A soft-deleted entity's row stays, so it
+  can always be deleted.
+- EF Core also gets a foreign key. On an existing database that is a new migration, which fails while
+  rows with an unknown id are there. Marten gets the checks but no foreign key.
+- `Customer` can be in any feature. Without `references` nothing is checked.
 
 A short list can also be written inline: `fields: [Reason: string, Notes: string?]`.
 
@@ -248,7 +269,7 @@ can store works. These are used in the samples and build with every persistence 
 | `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset` (and `?` forms) | With EF Core + PostgreSQL, send instants in UTC (`2027-01-05T07:00:00Z`): Npgsql refuses other offsets for both `DateTime` and `DateTimeOffset`. |
 
 A `?` at the end makes a field optional: no `NotEmpty()` is added and the JSON value may be
-`null`. There are no enums, collections or relationships between entities yet; see
+`null`. There are no enums or collections yet; see
 [known limits](known-limits.md) for the workarounds.
 
 ## rules
@@ -295,14 +316,15 @@ rules and the build fails. Quote it, or use a block list with one rule per line.
 
 Bespoke commands: operations that change data and aren't plain CRUD (approve, cancel, transfer).
 Their handlers are generated as placeholders that throw `NotImplementedException` inside a
-protected region, where you write the logic. Your code there is kept on every later `apply`.
+protected region, where you write the logic. Your code there is kept on every later `apply`. The
+database is ready to use in it; see [the cookbook](cookbook.md#write-the-logic-of-a-bespoke-operation).
 
 | Key | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `name` | C# name | yes | | Operation name, verb first (`CancelOrder`). |
 | `kind` | `create` \| `update` \| `delete` | no | `create` | `create` → POST; `update` → PUT with `{id}` in the URL; `delete` → DELETE with `{id}`. |
 | `fields` | list of [fields](#fields) | no | | The request body. Rules allowed. For `update` and `delete`, the `{id}` from the URL is added for you; don't list `Id`. Without fields the endpoint takes no body. |
-| `route` | string | no | inferred | Explicit URL, e.g. `/api/v1/requests/{id}/reject`. |
+| `route` | string | no | inferred | Explicit URL, e.g. `/api/requests/{id}/reject`. Under `/api` it gets the [version](#apiversion) too. |
 
 ## queries
 
@@ -312,7 +334,25 @@ Bespoke reads beyond GetById and GetAll. Handlers are placeholders, like bespoke
 |---|---|---|---|
 | `name` | C# name | yes | Operation name (`SearchInvoices`). |
 | `params` | list of [fields](#fields) without rules | no | Bound from the query string, or from the URL when the route has a matching `{param}`. |
+| `returns` | entity name, or list of [fields](#fields) without rules | no | What comes back: an entity (its `Id` and fields) or fields of its own. Without it, the result repeats the parameters. |
+| `collection` | `true` \| `false` | no | Returns a list of `returns`. |
+| `paged` | `true` \| `false` | no | Returns one page of a list, with `page` and `pageSize` in the query string, like GetAll. |
 | `route` | string | no | Explicit URL. |
+
+```yaml
+queries:
+  - name: ListCustomerInvoices
+    params: [CustomerId: Guid]
+    returns: Invoice
+    paged: true
+  - name: GetMonthlyTotals
+    params: [Year: int]
+    returns: [Month: int, TotalCents: long]
+    collection: true
+```
+
+The result, response, mapping, endpoint and OpenAPI types follow from this; only the handler body is
+left to write. A result that names an entity follows it when its fields change.
 
 ## Routes
 
@@ -325,7 +365,7 @@ always wins, apart from the version ([`apiVersion`](#apiversion)); otherwise:
 | CRUD of a later entity in the same feature | `/api/v1/invoices/line-items`, `/api/v1/invoices/line-items/{id}` (entity name, plural, kebab-case) |
 | bespoke command in a feature with entities | `POST /api/v1/invoices/issue-invoice`; `update`/`delete`: `PUT /api/v1/invoices/{id}/void-invoice` |
 | bespoke query in a feature with entities | `GET /api/v1/invoices/search-invoices?customerId=…`; with exactly one param ending in `Id`: `GET /api/v1/invoices/list-for-customer/{customerId}` |
-| bespoke command in a feature without entities | the plain feature route: `POST /api/reports`; `update`/`delete`: `PUT /api/reports/{id}` |
+| bespoke command in a feature without entities | the plain feature route: `POST /api/v1/reports`; `update`/`delete`: `PUT /api/v1/reports/{id}` |
 | bespoke query in a feature without entities | no params: `GET /api/v1/reports`; one param ending in `Id`: `GET /api/v1/reports/{reportId}`; otherwise `GET /api/v1/reports/get-statistics?from=…` |
 
 Adding a second entity never changes the first entity's routes. If two operations would end up

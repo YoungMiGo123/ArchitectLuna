@@ -1,6 +1,6 @@
 # Clinic booking (domain sample): Mediator, EF Core + PostgreSQL
 
-A booking API: patients, practitioners, and appointments with notes. Clean Architecture, minimal APIs, PostgreSQL with tables created at startup. Shows date and time types, a phone-number regex (written with C#'s `@"..."` so the backslash survives), a range rule, two entities in one feature, and bespoke cancel/reschedule commands and slot/appointment queries.
+A booking API: patients, practitioners, and appointments with notes. Clean Architecture, minimal APIs, PostgreSQL with tables created at startup. Shows date and time types, a phone-number regex (written with C#'s `@"..."` so the backslash survives), a range rule, two entities in one feature, links between entities (`references`), fields only a command can set (`readOnly`), and bespoke cancel/reschedule commands and slot/appointment queries that say what they return (`returns`, `collection`, `paged`).
 
 | Option | Value |
 |---|---|
@@ -33,7 +33,8 @@ Send times in UTC (`...Z`); see [troubleshooting](../../docs/guide/troubleshooti
 
 ## What to look at
 
-- `ClinicBooking/src/ClinicBooking.Application/Features/Appointments/`: CRUD for two entities plus four bespoke operations
+- `ClinicBooking/src/ClinicBooking.Application/Features/Appointments/`: CRUD for two entities plus four bespoke operations. Their handlers have the DbContext ready; only the body is yours to write
+- `ClinicBooking/src/ClinicBooking.Infrastructure/Configurations/AppointmentConfiguration.cs`: the foreign keys that come from `references`
 - `ClinicBooking/src/ClinicBooking.Infrastructure/ClinicBookingDbContext.cs`: one `DbSet` per entity
 - `ClinicBooking/src/ClinicBooking.Application/Features/Patients/CreatePatient/CreatePatientValidator.cs`: the regex and the automatic email rule
 

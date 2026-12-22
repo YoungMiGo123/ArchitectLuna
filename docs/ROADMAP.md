@@ -227,6 +227,12 @@
   carry the request context; entities implement `IAudit`/`ICorrelation`/`ISoftDelete` per the spec's
   `behaviours`; the only connection string in the app is the development one; output is linted by `dotnet format`.
 
+- **Engine gaps from a real solution (plan 014).** Bespoke handlers get their storage and a `services`
+  region; queries say what they return (`returns`, `collection`, `paged`); `readOnly` fields and
+  `references` between entities; required dates are validated; each solution has its own local ports;
+  the health test skips without a database; `handlersToWrite` lists only what is left; commands without
+  fields take no body; routes are versioned (`/api/v1`, `apiVersion`).
+
 ## Near-term — get to a demoable prototype
 
 - **Language-neutral Core (before the first non-C# language).** Core still carries C# in its
@@ -248,9 +254,8 @@
 - **CI cell for .NET 11.** `--framework net11.0` pins are in place but unverified by a build;
   add a .NET 11 SDK smoke cell.
 
-- **Spec gaps found by the Sprint 2 agent run.** A spec key for a bespoke query's result shape
-  (today its result record starts as its parameters), relationships/foreign keys between entities,
-  enums, and read-only/server-set fields (a field set only by a command such as `CancelledAt`).
+- **Enums in the spec.** The last of the spec gaps found by the Sprint 2 agent run; result shapes, links
+  between entities and read-only fields shipped with plan 014.
 - **MCP server for the CLI.** With `--json` and stable exit codes (plan 008) an MCP wrapper is
   thin: tools for validate/plan/apply/schema so any MCP client can drive ArchitectLuna directly.
 - **`invero doctor` / `--verify`.** Run `dotnet build` after `generate` and map errors back to the

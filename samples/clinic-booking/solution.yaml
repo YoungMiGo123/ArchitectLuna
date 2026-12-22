@@ -27,6 +27,7 @@ features:
       - name: FindPatientByEmail
         params:
           - Email: string
+        returns: Patient            # one patient; its Id and fields
 
   - name: Practitioners
     entities:
@@ -43,19 +44,33 @@ features:
     entities:
       - name: Appointment
         fields:
-          - PatientId: Guid
-          - PractitionerId: Guid
+          - name: PatientId
+            type: Guid
+            references: Patient       # Create and Update answer 400 when there is no such patient
+          - name: PractitionerId
+            type: Guid
+            references: Practitioner
           - StartsAt: DateTimeOffset
           - EndsAt: DateTimeOffset
           - Status: string
           - name: Reason
             type: string?
             rules: [MaximumLength(1000)]
+          - name: CancelledAt
+            type: DateTimeOffset?
+            readOnly: true            # only CancelAppointment sets it; a normal PUT can't
+          - name: CancellationReason
+            type: string?
+            readOnly: true
       # A second entity in the same feature nests under its route: /api/appointments/appointment-notes
       - name: AppointmentNote
         fields:
-          - AppointmentId: Guid
-          - AuthorId: Guid
+          - name: AppointmentId
+            type: Guid
+            references: Appointment
+          - name: AuthorId
+            type: Guid
+            references: Practitioner
           - Text: string
     commands:
       - name: CancelAppointment
@@ -74,6 +89,12 @@ features:
         params:
           - PractitionerId: Guid
           - Date: DateOnly
+        returns:                      # a result of its own, as a list
+          - StartsAt: DateTimeOffset
+          - EndsAt: DateTimeOffset
+        collection: true
       - name: ListPatientAppointments
         params:
           - PatientId: Guid
+        returns: Appointment
+        paged: true                   # page and pageSize, like GetAll
