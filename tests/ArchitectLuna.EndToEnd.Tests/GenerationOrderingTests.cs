@@ -44,7 +44,6 @@ public sealed class GenerationOrderingTests
             var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "OrderingApi", "--adapter", "mediator", "--persistence", "none", "--architecture", "vertical-slice");
             Assert.True(newApi.ExitCode == 0, $"'new api' failed:\n{newApi}");
             var solutionRoot = Path.Combine(workDir, "OrderingApi");
-            var modelPath = Path.Combine(solutionRoot, ".architect", "model.yaml");
 
             // Rule 2: a feature must exist before entities can be added to it.
             var entityWithoutFeature = ProcessRunner.RunCli(cliDllPath, solutionRoot, "add", "entity", "Invoices", "Invoice", "--field", "AmountCents:long");
@@ -63,11 +62,11 @@ public sealed class GenerationOrderingTests
             Assert.True(addEntity.ExitCode == 0, $"'add entity' failed:\n{addEntity}");
 
             // Duplicates fail safely: clear error, and the model file is untouched.
-            var modelBeforeDuplicate = File.ReadAllText(modelPath);
+            var modelBeforeDuplicate = TempWorkspace.ReadModel(solutionRoot);
             var duplicateEntity = ProcessRunner.RunCli(cliDllPath, solutionRoot, "add", "entity", "Invoices", "Invoice", "--field", "AmountCents:long");
             Assert.NotEqual(0, duplicateEntity.ExitCode);
             Assert.Contains("already exists", duplicateEntity.CombinedOutputNormalized());
-            Assert.Equal(modelBeforeDuplicate, File.ReadAllText(modelPath));
+            Assert.Equal(modelBeforeDuplicate, TempWorkspace.ReadModel(solutionRoot));
 
             var duplicateFeature = ProcessRunner.RunCli(cliDllPath, solutionRoot, "add", "feature", "Invoices");
             Assert.NotEqual(0, duplicateFeature.ExitCode);

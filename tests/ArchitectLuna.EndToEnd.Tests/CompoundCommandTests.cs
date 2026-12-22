@@ -30,7 +30,7 @@ public sealed class CompoundCommandTests
             Assert.NotEqual(0, addEntity.ExitCode);
             Assert.Contains("--yes", addEntity.StandardOutput + addEntity.StandardError);
 
-            var modelYaml = File.ReadAllText(Path.Combine(solutionRoot, ".architect", "model.yaml"));
+            var modelYaml = TempWorkspace.ReadModel(solutionRoot);
             Assert.DoesNotContain("Payments", modelYaml);
         }
         finally
@@ -55,7 +55,7 @@ public sealed class CompoundCommandTests
             Assert.True(addEntity.ExitCode == 0, $"'add entity --yes' failed:\n{addEntity}");
             Assert.Contains("Created feature 'Payments'", addEntity.CombinedOutputNormalized());
 
-            var modelYaml = File.ReadAllText(Path.Combine(solutionRoot, ".architect", "model.yaml"));
+            var modelYaml = TempWorkspace.ReadModel(solutionRoot);
             Assert.Contains("Payments", modelYaml);
             Assert.Contains("PaymentRequest", modelYaml);
         }

@@ -107,7 +107,7 @@ can't run commands, so it uses `write_spec` to save specs and `build_solution` t
 | --- | --- | --- |
 | `get_guide` | The usage guide (Markdown): spec format, workflow, guardrails, exit codes. | no |
 | `get_schema` | The JSON Schema for spec files. | no |
-| `list_samples` / `get_sample` | The sample specs that ship with the tool, with their settings. | no |
+| `list_samples` / `get_sample` | The sample specs that ship with the tool, with their settings. Each is returned as one self-contained spec, ready to save and apply. | no |
 | `init_spec` | A commented starter spec (+ schema beside it). `path`, `solution`, `adapter`, `persistence`, `architecture`, `apiStyle`, `overwrite`. | spec |
 | `write_spec` | Saves spec YAML (`path`, `text`) and validates it. For clients that can't write files. | spec |
 | `validate_spec` | Checks a spec (`specPath` or `specText`): every error with line, column, path, code and a suggestion; the endpoints; the bespoke handlers to write. | no |

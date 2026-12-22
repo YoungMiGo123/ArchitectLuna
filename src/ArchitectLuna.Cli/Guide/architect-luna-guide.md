@@ -147,6 +147,24 @@ keys are errors, so typos never pass silently.
   `dotnet ef database update` after generating (EF Core, best effort); `on-startup` makes the app
   apply schema changes when it starts.
 
+### Modules and multi-file specs
+
+A feature can belong to a **module** (bounded context) with `module: Billing`. Its code goes under
+`Modules/Billing/`, its routes under `/api/billing/...` and, with EF Core or Marten, its tables in
+the `billing` schema. Entity and feature names stay unique across the whole solution.
+
+A larger spec can be split. `include:` lists files or folders inside the spec's own folder (a folder
+means every `*.yaml`/`*.yml` beneath it); each included file is one feature, with the same keys as an
+entry under `features:`:
+
+```text
+solution.yaml                    solution: BillingService
+                                 include: [modules]
+modules/billing/invoices.yaml    module: Billing
+                                 name: Invoices
+                                 entities: ...
+```
+
 ### Features, entities, fields
 
 - A **feature** groups entities, commands and queries. Its first entity's routes are
@@ -178,7 +196,7 @@ Write only the operations CRUD doesn't cover.
 - **Works out of the box:** every entity's CRUD (create, get by id, paged list, update, delete)
   with validation (run in the dispatcher pipeline), persistence, endpoints, the standard success
   envelope and RFC 7807 Problem Details for every error. `apiStyle: controllers` gives one
-  `[ApiController]` per feature under `/api/<feature>`.
+  `[ApiController]` per route group: `/api/<feature>`, and one for each later entity.
 - **Stubs to fill in:** every bespoke command and query. Its handler body is a protected region
   that throws `NotImplementedException` (the endpoint answers 500) until you write it. `validate`,
   `plan` and `apply` list them as `handlersToWrite`.

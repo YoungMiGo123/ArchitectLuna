@@ -13,6 +13,16 @@ public static class TempWorkspace
         return path;
     }
 
+    /// <summary>The solution's whole stored model: .architect/model.yaml plus every feature file.</summary>
+    public static string ReadModel(string solutionRoot)
+    {
+        var architect = Path.Combine(solutionRoot, ".architect");
+        var features = Path.Combine(architect, "features");
+        var files = new[] { Path.Combine(architect, "model.yaml") }
+            .Concat(Directory.Exists(features) ? Directory.GetFiles(features, "*.yaml", SearchOption.AllDirectories).Order(StringComparer.Ordinal) : Array.Empty<string>());
+        return string.Join("\n", files.Select(File.ReadAllText));
+    }
+
     /// <summary>
     /// Best-effort recursive delete. Generated solutions include bin/obj output that can briefly
     /// hold file locks (e.g. from an MSBuild node not yet torn down) — swallow failures rather

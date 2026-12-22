@@ -93,7 +93,7 @@ public sealed class EntityFieldSyncTests
             var update = ProcessRunner.RunCli(cliDllPath, solutionRoot, "update", "entity", "Invoices", "Invoice", "--add-field", "Reference:string", "--no-format");
             Assert.True(update.ExitCode == 0, $"'update entity --add-field' failed:\n{update}");
 
-            var modelYaml = File.ReadAllText(Path.Combine(solutionRoot, ".architect", "model.yaml"));
+            var modelYaml = TempWorkspace.ReadModel(solutionRoot);
             Assert.Contains("Reference", modelYaml);
         }
         finally
@@ -117,7 +117,7 @@ public sealed class EntityFieldSyncTests
             var configSet = ProcessRunner.RunCli(cliDllPath, solutionRoot, "config", "set", "database.applyMode", "on-startup");
             Assert.True(configSet.ExitCode == 0, $"'config set' failed:\n{configSet}");
 
-            var modelYaml = File.ReadAllText(Path.Combine(solutionRoot, ".architect", "model.yaml"));
+            var modelYaml = TempWorkspace.ReadModel(solutionRoot);
             Assert.Contains("applyMode", modelYaml, StringComparison.OrdinalIgnoreCase);
 
             var badValue = ProcessRunner.RunCli(cliDllPath, solutionRoot, "config", "set", "database.applyMode", "sometimes");

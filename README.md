@@ -44,7 +44,7 @@ never edits `Program.cs`. There's nothing to bolt on by hand before the first `g
 
 | Project | What it is | Run it |
 | --- | --- | --- |
-| `src/ArchitectLuna.Cli` | The `architect-luna` CLI: spec file in, whole .NET API solution out | `dotnet run --project src/ArchitectLuna.Cli -- apply samples/billing.yaml --output ./out` |
+| `src/ArchitectLuna.Cli` | The `architect-luna` CLI: spec file in, whole .NET API solution out | `dotnet run --project src/ArchitectLuna.Cli -- apply samples/billing/solution.yaml --output ./out` |
 | `src/ArchitectLuna.Mcp` | The `architect-luna-mcp` MCP server: the same tool for AI agents (Claude Code, Claude Desktop, any MCP client) | `claude mcp add architect-luna -- architect-luna-mcp` (see [docs/mcp.md](docs/mcp.md)) |
 | `src/ArchitectLuna.Ui` | Razor Pages viewer/editor for a solution's model | `dotnet run --project src/ArchitectLuna.Ui` |
 | `src/ArchitectLuna.Core`, `.Templates`, `.Adapters.*`, `.Persistence.*` | The generator's libraries (model, templates, Mediator/Wolverine, in-memory/EF Core/Marten) | used by the three above |
@@ -381,7 +381,7 @@ ASP.NET way:
 ```csharp
 [ApiController]
 [Route("api/billing/[controller]")]                      // InvoicesController → /api/billing/invoices
-public sealed partial class InvoicesController(ISender sender) : ControllerBase { ... }
+public sealed class InvoicesController(ISender sender) : ControllerBase { ... }
 
 [HttpPut("{id}/void-invoice")]                           // the action carries only its own part
 public async Task<IActionResult> VoidInvoice(Guid id, VoidInvoiceRequest request, ...)
@@ -391,7 +391,7 @@ A later entity in the feature gets its own controller nested under it
 (`[Route("api/billing/invoices/[controller]")]` on `LineItemsController` →
 `/api/billing/invoices/line-items`). `[controller]` is kebab-cased by a generated route-token
 transformer, so URLs are identical to the Minimal API style. The dispatcher is constructor-injected
-once per controller; each action is a partial-class part in `Controllers/{Group}/{Operation}.cs`.
+once per controller, which is one file: `Features/{Feature}/{Group}Controller.cs`.
 An explicit `route:` that leaves the controller's prefix stays absolute on its action. Minimal API
 endpoints get the group as their OpenAPI tag, so Swagger groups the same in both styles.
 
@@ -414,7 +414,7 @@ Samples: eight solutions in this layout (commerce, clinic, logistics, hr, events
 catalog) covering every adapter, persistence provider, architecture and API style — see
 [`samples/README.md`](samples/README.md).
 
-**How long it takes.** A first `apply` of `samples/billing.yaml` takes about 17 seconds once NuGet
+**How long it takes.** A first `apply` of `samples/billing/solution.yaml` takes about 17 seconds once NuGet
 packages are in your local cache (about 30 seconds on a cold cache, while packages download), and
 under 2 seconds with `--no-format`. Scaffolding writes the pinned package references straight into
 each project, restores the solution once, and writes generated files in parallel; nearly all the
@@ -484,9 +484,9 @@ Wolverine solutions turn on its FluentValidation middleware (`opts.UseFluentVali
 `errors`. Unhandled exceptions, unreadable requests and unknown routes come back as Problem Details
 too (`UseExceptionHandler()` + `UseStatusCodePages()`).
 
-**Controllers style** (`apiStyle: controllers`) generates one `[ApiController]` per feature, e.g.
+**Controllers style** (`apiStyle: controllers`) generates one `[ApiController]` per route group, e.g.
 `InvoicesController` with `[Route("api/[controller]")]` (kebab-cased, so `/api/invoices`), holding
-every command and query of the feature as actions. URLs are identical to the Minimal API style.
+that group's commands and queries as actions; a feature's later entities get their own controller. URLs are identical to the Minimal API style.
 
 Failure status codes (all Problem Details): Validation→400, NotFound→404, Conflict→409, Unauthorized→401, Forbidden→403,
 anything else→500 — the same mapping regardless of adapter, persistence provider, or `--api-style`.

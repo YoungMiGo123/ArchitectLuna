@@ -213,7 +213,7 @@
   context): code under `Modules/{Module}/` in every project, routes under `/api/{module}/`, a
   database schema per module. Specs `include:` files/folders (one feature per file) and
   `.architect/model.yaml` is split into one file per feature. `apiStyle: controllers` generates one
-  controller per route group (partial classes). Wolverine + EF Core/Marten uses Wolverine's
+  controller per route group. Wolverine + EF Core/Marten uses Wolverine's
   durable storage and transactional middleware. Controllers use `[Route("api/.../[controller]")]`
   (kebab-case token transformer) with relative action routes and a constructor-injected dispatcher.
   Every scaffold is Kubernetes-ready: `/health/live|ready|startup` probes, non-root image,

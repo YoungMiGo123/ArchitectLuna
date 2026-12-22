@@ -1,6 +1,6 @@
 # Plan 011: Modules, split specs/models, grouped controllers, Wolverine at the database level
 
-- **Status:** In progress
+- **Status:** Done
 - **Complexity:** L (model schema change, `Core/Generation/` change, both adapters, three persistence providers, adapter × persistence integration)
 - **Author:** Claude (2026-12-22)
 - **Date started:** 2026-12-22
@@ -168,4 +168,13 @@ Errors in included files are prefixed with the file path relative to the root sp
 
 ## Outcome
 
-_To be filled in on completion._
+Delivered 2026-12-22 and merged with master's AI-native CLI and MCP server. What differs from the
+design above:
+
+- **Controllers are one plain file per route group**, not partial classes. Master had meanwhile
+  introduced a single-file controller generator (plan 010); it is now called once per route group,
+  so the shell template and the per-action parts are gone. Files sit in `Features/{Feature}/`.
+- **`include:` entries must stay inside the spec's folder**, because the MCP server's workspace guard
+  only checks the root spec's path.
+- **This plan was 008** until the merge; master already used that number.
+- The MCP server serves each sample folder as one self-contained spec.

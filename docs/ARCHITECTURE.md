@@ -192,8 +192,7 @@ beyond one call: `ProjectTarget.ForModule(feature.Module)` scopes a project targ
 `RouteInference` prefixes `/api/{module}`. Shared foundation code (Common, Results, persistence
 abstractions, the one DbContext/store) stays on the unscoped targets. EF Core and Marten map a
 module's entities to a `{module}` database schema. `RouteInference.ControllerName` defines the
-route group (one controller per group, rendered as partial-class parts plus an identical
-`[ApiController]` shell from every operation; `GenerationRunner` writes a repeated path once).
+route group (one controller file per group, from `IFrameworkAdapter.GenerateControllers`).
 `GenerationContext.MessagingIntegration` is set by the CLI (`Adapters/MessagingIntegration`) when
 Wolverine runs on a real database; Program.cs gets Wolverine's storage/transaction options and
 Marten's registration chains `IntegrateWithWolverine()`.
