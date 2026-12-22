@@ -111,7 +111,7 @@ public sealed class GeneratedSolutionBuildTests
             Assert.True(File.Exists(controllerPath), $"Expected the feature's one generated controller at {controllerPath}");
             var controller = File.ReadAllText(controllerPath);
             Assert.Contains("[ApiController]", controller);
-            Assert.Contains("[Route(\"api/[controller]\")]", controller);
+            Assert.Contains("[Route(\"api/v1/[controller]\")]", controller);
             Assert.Contains("public async Task<IActionResult> CreateWidget(", controller);
             Assert.Contains("public async Task<IActionResult> GetAllWidgets(", controller);
 
