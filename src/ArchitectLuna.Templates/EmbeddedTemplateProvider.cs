@@ -6,9 +6,23 @@ namespace ArchitectLuna.Templates;
 /// Reads .sbn template text from this assembly's embedded resources
 /// (Templates/{adapterName}/{templateFileName}).
 /// </summary>
-public sealed class EmbeddedTemplateProvider
+public sealed class EmbeddedTemplateProvider : ITemplateProvider
 {
     private readonly Assembly _assembly = typeof(EmbeddedTemplateProvider).Assembly;
+
+    private const string ResourcePrefix = "ArchitectLuna.Templates.Templates.";
+
+    /// <summary>
+    /// Every built-in template as <c>{Group}/{File}</c> (e.g. <c>Shared/Validator.cs.sbn</c>), the keys a
+    /// template pack uses to override one.
+    /// </summary>
+    public IReadOnlySet<string> Keys => _keys ??= _assembly.GetManifestResourceNames()
+        .Where(n => n.StartsWith(ResourcePrefix, StringComparison.Ordinal))
+        .Select(n => n[ResourcePrefix.Length..])
+        .Select(n => n.IndexOf('.') is var dot and > 0 ? $"{n[..dot]}/{n[(dot + 1)..]}" : n)
+        .ToHashSet(StringComparer.Ordinal);
+
+    private IReadOnlySet<string>? _keys;
 
     public string GetTemplate(string adapterName, string templateFileName)
     {

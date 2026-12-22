@@ -54,8 +54,14 @@ public static class GenerationRunner
             return new Outcome(false, 0, Array.Empty<PrunedFile>());
         }
 
+        // Plan 008 spike: template packs listed in .architect/packs.yaml override built-in templates.
+        if (!TryLoadTemplatePacks(root, out var templates))
+        {
+            return new Outcome(false, 0, Array.Empty<PrunedFile>());
+        }
+
         var persistence = PersistenceRegistry.Resolve(model.Persistence);
-        var adapter = AdapterRegistry.Resolve(model.Adapter, persistence);
+        var adapter = AdapterRegistry.Resolve(model.Adapter, persistence, templates);
         var generationContext = model.Layout == SolutionLayout.CleanArchitecture
             ? GenerationContext.ForCleanArchitecture(
                 model.Namespace,
@@ -151,6 +157,40 @@ public static class GenerationRunner
 
         AnsiConsole.MarkupLineInterpolated($"[green]Generated {fileCount} file(s) using the '{model.Adapter}' adapter (persistence: {model.Persistence}).[/]");
         return new Outcome(true, fileCount, pruned);
+    }
+
+    /// <summary>
+    /// SPIKE (docs/plans/008-template-packs-and-language-neutral-core.md): reads
+    /// .architect/packs.yaml, if present, and layers its packs over the built-in templates. Prints
+    /// each pack with its content hash so a run says exactly which pack content shaped its output.
+    /// </summary>
+    private static bool TryLoadTemplatePacks(string root, out ArchitectLuna.Templates.ITemplateProvider? templates)
+    {
+        templates = null;
+        var builtIn = new ArchitectLuna.Templates.EmbeddedTemplateProvider();
+        IReadOnlyList<ArchitectLuna.Core.Packs.TemplatePack> packs;
+        try
+        {
+            packs = ArchitectLuna.Core.Packs.WorkspacePacks.Load(root, builtIn.Keys);
+        }
+        catch (ArchitectLuna.Core.Packs.TemplatePackException ex)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{ex.Message}[/]");
+            return false;
+        }
+
+        if (packs.Count == 0)
+        {
+            return true;
+        }
+
+        foreach (var pack in packs)
+        {
+            AnsiConsole.MarkupLineInterpolated($"Template pack [bold]{pack.Id}[/] {pack.Version} (content {pack.ShortHash}) overrides: {string.Join(", ", pack.Templates.Keys)}");
+        }
+
+        templates = new ArchitectLuna.Templates.LayeredTemplateProvider(builtIn, packs);
+        return true;
     }
 
     /// <summary>

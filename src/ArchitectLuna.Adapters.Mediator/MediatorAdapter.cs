@@ -48,12 +48,17 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     };
 
     private readonly TemplateEngine _templateEngine = new();
-    private readonly EmbeddedTemplateProvider _templateProvider = new();
+    private readonly ITemplateProvider _templateProvider;
     private readonly IPersistenceGenerator _persistence;
 
-    public MediatorAdapter(IPersistenceGenerator? persistence = null)
+    /// <param name="templates">
+    /// Where templates come from; the built-in ones when null. Plan 008 spike: a
+    /// <see cref="LayeredTemplateProvider"/> lets a template pack override a built-in template.
+    /// </param>
+    public MediatorAdapter(IPersistenceGenerator? persistence = null, ITemplateProvider? templates = null)
     {
         _persistence = persistence ?? new NullPersistenceGenerator();
+        _templateProvider = templates ?? new EmbeddedTemplateProvider();
     }
 
     public string Name => AdapterKey;
@@ -491,6 +496,6 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     private string Render(string folder, string templateFileName, object model)
     {
         var templateText = _templateProvider.GetTemplate(folder, templateFileName);
-        return _templateEngine.Render(templateText, $"{folder}/{templateFileName}", model);
+        return _templateEngine.Render(templateText, $"{folder}/{templateFileName}", model, _templateProvider.IsStrict(folder, templateFileName));
     }
 }

@@ -26,10 +26,10 @@ public static class AdapterRegistry
     public static string? RetiredMessage(string adapterName) =>
         RetiredAdapters.TryGetValue(adapterName, out var message) ? message : null;
 
-    public static IFrameworkAdapter Resolve(string adapterName, IPersistenceGenerator? persistence = null) => adapterName switch
+    public static IFrameworkAdapter Resolve(string adapterName, IPersistenceGenerator? persistence = null, ArchitectLuna.Templates.ITemplateProvider? templates = null) => adapterName switch
     {
-        "mediator" => new ArchitectLuna.Adapters.Mediator.MediatorAdapter(persistence),
-        "wolverine" => new ArchitectLuna.Adapters.Wolverine.WolverineAdapter(persistence),
+        "mediator" => new ArchitectLuna.Adapters.Mediator.MediatorAdapter(persistence, templates),
+        "wolverine" => new ArchitectLuna.Adapters.Wolverine.WolverineAdapter(persistence, templates),
         _ => throw new InvalidOperationException(
             RetiredMessage(adapterName) ?? $"Unknown adapter '{adapterName}'. Valid values: {string.Join(", ", KnownAdapters)}."),
     };

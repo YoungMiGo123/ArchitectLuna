@@ -9,7 +9,11 @@ namespace ArchitectLuna.Templates;
 /// </summary>
 public sealed class TemplateEngine
 {
-    public string Render(string templateText, string templateName, object model)
+    /// <param name="strict">
+    /// Fail on a variable the model does not have instead of rendering it as empty text. Used for
+    /// templates from packs (plan 008 spike), where a typo would otherwise go unnoticed.
+    /// </param>
+    public string Render(string templateText, string templateName, object model, bool strict = false)
     {
         var template = Template.Parse(templateText, templateName);
         if (template.HasErrors)
@@ -22,12 +26,20 @@ public sealed class TemplateEngine
         {
             MemberRenamer = StandardMemberRenamer.Rename,
             LoopLimit = 100_000,
+            StrictVariables = strict,
         };
 
         var scriptObject = new ScriptObject();
         scriptObject.Import(model, renamer: StandardMemberRenamer.Rename);
         context.PushGlobal(scriptObject);
 
-        return template.Render(context);
+        try
+        {
+            return template.Render(context);
+        }
+        catch (Scriban.Syntax.ScriptRuntimeException ex) when (strict)
+        {
+            throw new InvalidOperationException($"Template '{templateName}' failed to render: {ex.Message}", ex);
+        }
     }
 }
