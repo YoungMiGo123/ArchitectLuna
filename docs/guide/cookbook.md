@@ -96,6 +96,16 @@ Use the long form and list FluentValidation calls under `rules`:
     - Must(code => code == code.ToUpperInvariant())
 ```
 
+A rule can compare two fields. The same works on a query's `params`, where a broken rule answers 400 too:
+
+```yaml
+params:
+  - StartDate: DateOnly
+  - name: EndDate
+    type: DateOnly
+    rules: [GreaterThan(x => x.StartDate)]
+```
+
 The [spec reference](spec-reference.md#rules) lists the rules added for you. Sample:
 [fields-and-rules](../../samples/fields-and-rules/).
 

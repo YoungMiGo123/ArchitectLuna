@@ -46,7 +46,7 @@ public static class SpecExporter
             feature.Module);
 
     private static List<ParamSpec> ToParamSpecs(IEnumerable<ParamModel> fields) =>
-        fields.Select(p => new ParamSpec(p.Name, p.Type)).ToList();
+        fields.Select(p => new ParamSpec(p.Name, p.Type, p.Rules.ToList())).ToList();
 
     private static CommandSpec ExportCommand(CommandModel command)
     {

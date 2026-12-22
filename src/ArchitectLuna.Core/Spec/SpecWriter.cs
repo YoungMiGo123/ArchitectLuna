@@ -97,7 +97,7 @@ public static partial class SpecWriter
                 foreach (var query in feature.Queries)
                 {
                     sb.AppendLine($"      - name: {Scalar(query.Name)}");
-                    WriteFields(sb, "        ", "params", query.Params.Select(p => new FieldSpec(p.Name, p.Type, Array.Empty<string>())).ToList());
+                    WriteFields(sb, "        ", "params", query.Params.Select(p => new FieldSpec(p.Name, p.Type, p.Rules ?? Array.Empty<string>())).ToList());
                     WriteReturns(sb, query.Returns, query.ResultFields);
                     if (query.Paged || query.Collection)
                     {
@@ -122,7 +122,7 @@ public static partial class SpecWriter
             sb.AppendLine($"        returns: {Scalar(entity)}");
         }
 
-        WriteFields(sb, "        ", "returns", (fields ?? Array.Empty<ParamSpec>()).Select(p => new FieldSpec(p.Name, p.Type, Array.Empty<string>())).ToList());
+        WriteFields(sb, "        ", "returns", (fields ?? Array.Empty<ParamSpec>()).Select(p => new FieldSpec(p.Name, p.Type, p.Rules ?? Array.Empty<string>())).ToList());
     }
 
     private static void WriteFields(StringBuilder sb, string indent, string key, IReadOnlyList<FieldSpec> fields)

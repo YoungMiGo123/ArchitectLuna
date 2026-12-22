@@ -74,4 +74,5 @@ public sealed record QuerySpec(
     bool Collection = false,
     bool Paged = false);
 
-public sealed record ParamSpec(string Name, string Type);
+/// <summary>A query parameter, or a field an operation returns (which has no <see cref="Rules"/>).</summary>
+public sealed record ParamSpec(string Name, string Type, IReadOnlyList<string>? Rules = null);

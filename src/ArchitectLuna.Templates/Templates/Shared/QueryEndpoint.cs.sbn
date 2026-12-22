@@ -34,7 +34,11 @@ public sealed class {{ endpoint_name }} : IEndpointDefinition
         })
         {{~ end ~}}
             .Produces<ApiResponse<{{ success_response_type }}>>(StatusCodes.Status200OK)
+        {{~ if has_validator ~}}
+            .ProducesValidationProblem()
+        {{~ else ~}}
             .ProducesProblem(StatusCodes.Status400BadRequest)
+        {{~ end ~}}
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError)
             .WithTags("{{ tag }}");

@@ -31,6 +31,7 @@ dotnet run --project src/ApprovalsService.AppHost    # PostgreSQL (needs Docker)
 - `ApprovalsService/src/ApprovalsService.Application/Features/Requests/ApproveRequest/ApproveRequestResult.cs`: a command that `returns` an entity
 - `ApprovalsService/src/ApprovalsService.Api/Features/Requests/PreviewApproval/PreviewApprovalEndpoint.cs`: an `action`, which answers 200 without a `Location`
 - `ApprovalsService/src/ApprovalsService.Application/Features/Reports/`: a feature without an entity: only placeholders
+- `ApprovalsService/src/ApprovalsService.Application/Features/Reports/GetApprovalStatistics/GetApprovalStatisticsValidator.cs`: `rules` on a query parameter, checked against another one
 - `ApprovalsService/src/ApprovalsService.Application/Features/Requests/ListPendingRequests/ListPendingRequestsResult.cs`: a bespoke query without `returns` repeats its params (see [queries](../../docs/guide/spec-reference.md#queries))
 
 ## Routes

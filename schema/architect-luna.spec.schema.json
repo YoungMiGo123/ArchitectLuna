@@ -402,7 +402,68 @@
       ]
     },
     "param": {
-      "description": "A parameter: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name and type.",
+      "description": "A parameter: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules.",
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "Shorthand: 'Name: Type'.",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "not": {
+              "enum": [
+                "name",
+                "type",
+                "rules"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/typeName"
+          }
+        },
+        {
+          "type": "string",
+          "description": "Shorthand: \"Name:Type\".",
+          "pattern": "^\\s*[A-Za-z_][A-Za-z0-9_]*\\s*:\\s*\\S"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "type"
+          ],
+          "properties": {
+            "name": {
+              "description": "Parameter name, a C# name such as CustomerId.",
+              "$ref": "#/$defs/identifier"
+            },
+            "type": {
+              "description": "C# type of the parameter, e.g. Guid, string, int.",
+              "$ref": "#/$defs/typeName"
+            },
+            "rules": {
+              "description": "FluentValidation rules, as on a field. A rule can compare parameters: GreaterThan(x => x.StartDate). A broken one answers 400.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/rule"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/rule"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "resultField": {
+      "description": "A returned field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name and type.",
       "anyOf": [
         {
           "type": "object",
@@ -436,11 +497,11 @@
           ],
           "properties": {
             "name": {
-              "description": "Parameter name, a C# name such as CustomerId.",
+              "description": "Name of the returned field, a C# name such as TotalCents.",
               "$ref": "#/$defs/identifier"
             },
             "type": {
-              "description": "C# type of the parameter, e.g. Guid, string, int.",
+              "description": "C# type of the returned field, e.g. Guid, string, int.",
               "$ref": "#/$defs/typeName"
             }
           }
@@ -490,7 +551,7 @@
                 "null"
               ],
               "items": {
-                "$ref": "#/$defs/param"
+                "$ref": "#/$defs/resultField"
               }
             }
           ]
@@ -518,7 +579,7 @@
           "$ref": "#/$defs/identifier"
         },
         "params": {
-          "description": "Query parameters ('Name: Type'). Bound from the query string, or the route for an inferred {id}.",
+          "description": "Query parameters ('Name: Type', or the long form with name, type and rules). Bound from the query string, or the route for an inferred {id}.",
           "type": [
             "array",
             "null"
@@ -539,7 +600,7 @@
                 "null"
               ],
               "items": {
-                "$ref": "#/$defs/param"
+                "$ref": "#/$defs/resultField"
               }
             }
           ]

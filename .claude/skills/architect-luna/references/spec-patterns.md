@@ -64,6 +64,9 @@ Add bespoke operations to the feature:
         paged: true           # or collection: true
 ```
 
+`params` take `rules` like fields, for example
+`{ name: EndDate, type: DateOnly, rules: [GreaterThan(x => x.StartDate)] }`.
+
 For something that stores nothing (a price quote, a check), use `kind: action` with `returns`: a POST that
 answers 200 without a `Location`.
 

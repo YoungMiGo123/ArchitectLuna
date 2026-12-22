@@ -72,4 +72,6 @@ features:
       - name: GetApprovalStatistics
         params:
           - From: DateOnly
-          - To: DateOnly
+          - name: To
+            type: DateOnly
+            rules: [GreaterThanOrEqualTo(x => x.From)]   # 400 when To is before From

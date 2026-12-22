@@ -99,13 +99,14 @@ public static class SpecSchema
                 }),
                 ["entityField"] = Field(SpecDefinition.EntityField, "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, rules, readOnly and references."),
                 ["field"] = Field(SpecDefinition.Field, "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules."),
-                ["param"] = Field(SpecDefinition.Param, "A parameter: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name and type."),
+                ["param"] = Field(SpecDefinition.Param, "A parameter: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules."),
+                ["resultField"] = Field(SpecDefinition.ResultField, "A returned field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name and type."),
                 ["command"] = MappingOf(SpecDefinition.Command, k => k.Name switch
                 {
                     "name" => Described(Ref("identifier"), k),
                     "kind" => Option(new SpecOption(SpecVocabulary.CommandKinds, "create"), k),
                     "fields" => Described(ListOf(Ref("field")), k),
-                    "returns" => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("identifier"), ListOf(Ref("param"))) }, k),
+                    "returns" => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("identifier"), ListOf(Ref("resultField"))) }, k),
                     "collection" => Described(new JsonObject { ["type"] = "boolean" }, k),
                     _ => Described(new JsonObject { ["type"] = "string", ["pattern"] = "^/" }, k),
                 }),
@@ -113,7 +114,7 @@ public static class SpecSchema
                 {
                     "name" => Described(Ref("identifier"), k),
                     "params" => Described(ListOf(Ref("param")), k),
-                    "returns" => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("identifier"), ListOf(Ref("param"))) }, k),
+                    "returns" => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("identifier"), ListOf(Ref("resultField"))) }, k),
                     "collection" or "paged" => Described(new JsonObject { ["type"] = "boolean" }, k),
                     _ => Described(new JsonObject { ["type"] = "string", ["pattern"] = "^/" }, k),
                 }),

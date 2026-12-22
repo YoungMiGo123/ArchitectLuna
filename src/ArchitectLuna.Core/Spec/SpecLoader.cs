@@ -33,6 +33,7 @@ public static partial class SpecLoader
     private static readonly string[] CommandKeys = SpecDefinition.Names(SpecDefinition.Command);
     private static readonly string[] QueryKeys = SpecDefinition.Names(SpecDefinition.Query);
     private static readonly string[] ParamKeys = SpecDefinition.Names(SpecDefinition.Param);
+    private static readonly string[] ResultFieldKeys = SpecDefinition.Names(SpecDefinition.ResultField);
 
     public static SpecLoadResult LoadFile(string path, SpecVocabulary vocabulary) =>
         Load(File.ReadAllText(path), vocabulary, Path.GetDirectoryName(Path.GetFullPath(path)));
@@ -290,7 +291,7 @@ public static partial class SpecLoader
         }
 
         return (null, reader.Items(map, "returns", path, (n, p) =>
-            ReadField(reader, n, p, ParamKeys) is { } f ? new ParamSpec(f.Name, f.Type) : null));
+            ReadField(reader, n, p, ResultFieldKeys) is { } f ? new ParamSpec(f.Name, f.Type) : null));
     }
 
     private static QuerySpec? ReadQuery(Reader reader, YamlNode node, string path)
@@ -303,7 +304,7 @@ public static partial class SpecLoader
         reader.CheckKeys(map, path, QueryKeys);
         var name = reader.RequiredIdentifier(map, "name", path);
         var parameters = reader.Items(map, "params", path, (n, p) =>
-            ReadField(reader, n, p, ParamKeys) is { } f ? new ParamSpec(f.Name, f.Type) : null);
+            ReadField(reader, n, p, ParamKeys) is { } f ? new ParamSpec(f.Name, f.Type, f.Rules) : null);
         var (returns, resultFields) = ReadReturns(reader, map, path);
         var collection = reader.Flag(map, "collection", path);
         var paged = reader.Flag(map, "paged", path);

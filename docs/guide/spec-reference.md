@@ -233,7 +233,7 @@ fields:
 |---|---|---|---|
 | `name` | C# name | yes | Property name, PascalCase by convention (`DueDate`). JSON uses camelCase (`dueDate`). |
 | `type` | C# type | yes | See [field types](#field-types). |
-| `rules` | list of strings | no | Validation rules. Not allowed on query `params`. |
+| `rules` | list of strings | no | Validation [rules](#rules). Also on query `params`, but not on `returns`. |
 | `readOnly` | `true` \| `false` | no | Entity fields only. The field is stored and returned, but Create and Update don't accept it: only a handler you write sets it. Use it for state such as `CancelledAt`, so that an ordinary PUT can't undo a cancel. Takes no `rules`. |
 | `references` | entity name | no | Entity fields only, type `Guid` or `Guid?`. See [links between entities](#links-between-entities). |
 
@@ -287,6 +287,7 @@ rules:
   - 'Matches(@"^\+?[0-9 ]{7,15}$")'              # backslash: make it a C# verbatim string with @
   - 'NotEmpty().WithMessage("Say why.")'          # rules can be chained
   - Must(code => code == code.ToUpperInvariant()) # any expression FluentValidation accepts
+  - GreaterThan(x => x.StartDate)                 # compares with another field or query parameter
 ```
 
 Rules are not checked by the tool; a mistake shows up as a compile error in the generated
@@ -348,7 +349,7 @@ Bespoke reads beyond GetById and GetAll. Handlers are placeholders, like bespoke
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `name` | C# name | yes | Operation name (`SearchInvoices`). |
-| `params` | list of [fields](#fields) without rules | no | Bound from the query string, or from the URL when the route has a matching `{param}`. |
+| `params` | list of [fields](#fields) | no | Bound from the query string, or from the URL when the route has a matching `{param}`. Once one of them has `rules`, the query gets a validator, which also adds the automatic rules to the others. Removing the last rule deletes that validator, so it needs `--allow-removals`; without it the old rules stay in force. |
 | `returns` | entity name, or list of [fields](#fields) without rules | no | What comes back: an entity (its `Id` and fields) or fields of its own. Without it, the result repeats the parameters. |
 | `collection` | `true` \| `false` | no | Returns a list of `returns`. |
 | `paged` | `true` \| `false` | no | Returns one page of a list, with `page` and `pageSize` in the query string, like GetAll. |
@@ -363,6 +364,12 @@ queries:
   - name: GetMonthlyTotals
     params: [Year: int]
     returns: [Month: int, TotalCents: long]
+    collection: true
+  - name: SearchAvailableEquipment
+    params:
+      - StartDate: DateOnly
+      - { name: EndDate, type: DateOnly, rules: [GreaterThan(x => x.StartDate)] }
+    returns: Equipment
     collection: true
 ```
 

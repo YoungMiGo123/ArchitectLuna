@@ -170,18 +170,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
 
         if (hasValidator)
         {
-            var validatorModel = new ValidatorRenderModel
-            {
-                Namespace = slice.ApplicationNamespace,
-                MessageName = names.Message,
-                ValidatorName = names.Validator,
-                Fields = command.Fields.Select(f => new ValidatorFieldRenderModel
-                {
-                    Name = f.Name,
-                    Rules = DefaultValidationRules.RulesFor(f),
-                }).ToList(),
-            };
-            files.Add(new GeneratedFile($"{slice.ApplicationPath}/{names.Validator}.cs", RenderShared("Validator.cs.sbn", validatorModel)));
+            files.Add(ValidatorFile(slice, names, command.Fields));
         }
 
         if (hasResponse)
@@ -296,6 +285,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             HasContractsUsing = hasContractsUsing,
             SuccessExpression = successExpression,
             SuccessResponseType = successResponseType,
+            HasValidator = HasValidator(query),
         };
 
         var files = new List<GeneratedFile>
@@ -327,6 +317,11 @@ public sealed class MediatorAdapter : IFrameworkAdapter
                 ToResponseArgs = string.Join(", ", resultFields.Select(f => $"result.{f.Name}")),
             })),
         };
+
+        if (HasValidator(query))
+        {
+            files.Add(ValidatorFile(slice, names, query.Params.Select(p => new FieldModel { Name = p.Name, Type = p.Type, Rules = p.Rules })));
+        }
 
         if (apiStyle != ApiStyle.Controllers)
         {
@@ -468,7 +463,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             Produces = new[]
             {
                 $"typeof(ApiResponse<{QuerySuccessResponseType(context, names, query)}>), StatusCodes.Status200OK",
-                "typeof(ProblemDetails), StatusCodes.Status400BadRequest",
+                HasValidator(query) ? "typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest" : "typeof(ProblemDetails), StatusCodes.Status400BadRequest",
                 "typeof(ProblemDetails), StatusCodes.Status404NotFound",
                 "typeof(ProblemDetails), StatusCodes.Status500InternalServerError",
             },
@@ -489,6 +484,18 @@ public sealed class MediatorAdapter : IFrameworkAdapter
          command.Kind is CommandKind.Update ? command.Fields.Any(f => f.Name != "Id") : command.Kind is not CommandKind.Delete && command.Fields.Count > 0,
          command.Kind is not CommandKind.Delete,
          command.Kind is not CommandKind.Delete && command.Fields.Count > 0);
+
+    /// <summary>Only when a parameter has a rule: a query without rules gets no validator, not even for the default ones.</summary>
+    private static bool HasValidator(QueryModel query) => query.Params.Any(p => p.Rules.Count > 0);
+
+    private GeneratedFile ValidatorFile(SlicePaths slice, SliceNames names, IEnumerable<FieldModel> fields) =>
+        new($"{slice.ApplicationPath}/{names.Validator}.cs", RenderShared("Validator.cs.sbn", new ValidatorRenderModel
+        {
+            Namespace = slice.ApplicationNamespace,
+            MessageName = names.Message,
+            ValidatorName = names.Validator,
+            Fields = fields.Select(f => new ValidatorFieldRenderModel { Name = f.Name, Rules = DefaultValidationRules.RulesFor(f) }).ToList(),
+        }));
 
     private static string CommandDispatchCall(SliceNames names, CommandModel command, string wrappedResultType)
     {

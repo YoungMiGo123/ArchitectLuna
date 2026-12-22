@@ -74,7 +74,7 @@ public static class SpecDefinition
     public static readonly IReadOnlyList<SpecKey> Query = new SpecKey[]
     {
         new("name", "Query name, such as SearchInvoices.", Required: true),
-        new("params", "Query parameters ('Name: Type'). Bound from the query string, or the route for an inferred {id}."),
+        new("params", "Query parameters ('Name: Type', or the long form with name, type and rules). Bound from the query string, or the route for an inferred {id}."),
         new("returns", "What the query returns: an entity's name (its Id and fields), or a list of fields ('Name: Type'). Leave it out and the result repeats the parameters."),
         new("collection", "true when the query returns a list of 'returns'. Default: false."),
         new("paged", "true when it returns one page of a list. Adds page and pageSize to the query string, like GetAll. Default: false."),
@@ -85,6 +85,13 @@ public static class SpecDefinition
     {
         new("name", "Parameter name, a C# name such as CustomerId.", Required: true),
         new("type", "C# type of the parameter, e.g. Guid, string, int.", Required: true),
+        new("rules", "FluentValidation rules, as on a field. A rule can compare parameters: GreaterThan(x => x.StartDate). A broken one answers 400."),
+    };
+
+    public static readonly IReadOnlyList<SpecKey> ResultField = new SpecKey[]
+    {
+        new("name", "Name of the returned field, a C# name such as TotalCents.", Required: true),
+        new("type", "C# type of the returned field, e.g. Guid, string, int.", Required: true),
     };
 
     /// <summary>Common C# types offered for autocomplete. Any C# type is accepted.</summary>
