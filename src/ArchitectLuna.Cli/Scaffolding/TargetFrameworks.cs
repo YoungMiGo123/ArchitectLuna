@@ -81,6 +81,21 @@ public static class TargetFrameworks
             ["net11.0"] = Net11,
         };
 
+    /// <summary>
+    /// Packages whose nuspec sets developmentDependency=true. `dotnet add package` gives these
+    /// IncludeAssets/PrivateAssets metadata; <see cref="ProjectFiles.WithPackageReferences"/> writes
+    /// the same, so a scaffold's .csproj files match what `dotnet add package` produced. Check a new
+    /// package's nuspec when adding it to the catalog.
+    /// </summary>
+    private static readonly HashSet<string> DevelopmentDependencies = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Mediator.SourceGenerator",
+        "Microsoft.EntityFrameworkCore.Design",
+        "xunit.runner.visualstudio",
+    };
+
+    public static bool IsDevelopmentDependency(string package) => DevelopmentDependencies.Contains(package);
+
     public static IReadOnlyList<string> Supported { get; } = Catalog.Keys.OrderBy(k => MajorVersion(k)).ToList();
 
     public static bool IsSupported(string framework) => Catalog.ContainsKey(framework);

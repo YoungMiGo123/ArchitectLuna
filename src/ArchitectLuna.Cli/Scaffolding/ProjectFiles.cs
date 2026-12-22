@@ -66,4 +66,58 @@ public static class ProjectFiles
         sb.Append("</Project>");
         return sb.ToString();
     }
+
+    /// <summary>
+    /// <paramref name="csprojContent"/> with one new ItemGroup of pinned PackageReferences for
+    /// <paramref name="packages"/>, laid out exactly as `dotnet add package --version` lays it
+    /// out: appended before &lt;/Project&gt; after a blank line, sorted by package id, and with
+    /// IncludeAssets/PrivateAssets on development-dependency packages.
+    /// </summary>
+    public static string WithPackageReferences(string csprojContent, IEnumerable<string> packages, string targetFramework)
+    {
+        var ids = packages.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
+        if (ids.Count == 0)
+        {
+            return csprojContent;
+        }
+
+        const string closing = "</Project>";
+        if (!csprojContent.TrimEnd().EndsWith(closing, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Expected a project file ending in </Project>.");
+        }
+
+        var head = csprojContent.TrimEnd()[..^closing.Length];
+
+        // MSBuild (and so `dotnet add package`) keeps the blank-line spacing of a project that
+        // already has children, but writes a project whose only child is the new ItemGroup
+        // without blank lines. Match both shapes exactly.
+        var isEmptyProject = head.TrimEnd().LastIndexOf('<') == 0;
+        var sb = new StringBuilder(isEmptyProject ? head.TrimEnd() + Environment.NewLine : head);
+        sb.AppendLine("  <ItemGroup>");
+        foreach (var id in ids)
+        {
+            var version = TargetFrameworks.PackageVersion(targetFramework, id);
+            if (TargetFrameworks.IsDevelopmentDependency(id))
+            {
+                sb.AppendLine($"    <PackageReference Include=\"{id}\" Version=\"{version}\">");
+                sb.AppendLine("      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>");
+                sb.AppendLine("      <PrivateAssets>all</PrivateAssets>");
+                sb.AppendLine("    </PackageReference>");
+            }
+            else
+            {
+                sb.AppendLine($"    <PackageReference Include=\"{id}\" Version=\"{version}\" />");
+            }
+        }
+
+        sb.AppendLine("  </ItemGroup>");
+        if (!isEmptyProject)
+        {
+            sb.AppendLine();
+        }
+
+        sb.Append(closing);
+        return sb.ToString();
+    }
 }
