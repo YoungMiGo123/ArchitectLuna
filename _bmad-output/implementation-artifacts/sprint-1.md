@@ -30,7 +30,7 @@ versions 13+ need a commercial licence that generated client projects would inhe
 | 1.1, 1.2 | `cb897d2` | 2026-12-22 | Spec loader and spec-to-model builder |
 | 1.3, 1.4 | `c82de92` | 2026-12-22 | `apply`, safe re-apply, pruning with backups, samples |
 | 1.5 | `0ffafd9` | 2026-12-22 | `spec export`; Story 1.7 added to the sprint |
-| 1.7, 1.6 | see the commit that closes this sprint | 2026-12-22 | Mediator replaces MediatR; E2E proof and docs |
+| 1.7, 1.6 | `d25c76d` | 2026-12-22 | Mediator replaces MediatR; E2E proof and docs |
 
 ## Retrospective
 

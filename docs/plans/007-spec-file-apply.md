@@ -154,7 +154,7 @@ Defaults match `new api`'s, so a minimal spec is `solution:` plus `features:`. T
 
 - **Shipped** on branch `claude/project-thread-53o05h` (built on `claude/project-thread-bwt05f`):
   BMAD setup `07de9a8`; Stories 1.1–1.2 `cb897d2`; 1.3–1.4 `c82de92`; 1.5 `0ffafd9`; 1.6 and 1.7
-  in the sprint-closing commit. Story-by-story record: `_bmad-output/implementation-artifacts/sprint-1.md`.
+  `d25c76d`. Story-by-story record: `_bmad-output/implementation-artifacts/sprint-1.md`.
 - **Deviation: Story 1.7 added mid-sprint.** MediatR was replaced by Mediator (MIT) at Martin's
   decision, because MediatR 13+ needs a commercial licence that generated projects would inherit.
   The adapter project, templates, registry, packages, docs and tests were renamed; `mediatr` stops
