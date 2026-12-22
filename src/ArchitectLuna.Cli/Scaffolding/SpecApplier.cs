@@ -229,17 +229,18 @@ public static partial class SpecApplier
         {
             if (assessment.Action == "create")
             {
-                SolutionScaffolder.Scaffold(
-                    Path.GetDirectoryName(root)!,
-                    spec.Solution,
-                    spec.Adapter,
-                    spec.Persistence,
-                    model.Layout!.Value,
-                    model.ApiStyle,
-                    format: false,
-                    applyMode: model.Database.ApplyMode,
-                    targetFramework: spec.Framework,
-                    solutionFormat: SolutionFiles.Parse(spec.SolutionFormat));
+                Timings.Step("scaffold (new solution, projects, packages)", () =>
+                    SolutionScaffolder.Scaffold(
+                        Path.GetDirectoryName(root)!,
+                        spec.Solution,
+                        spec.Adapter,
+                        spec.Persistence,
+                        model.Layout!.Value,
+                        model.ApiStyle,
+                        format: false,
+                        applyMode: model.Database.ApplyMode,
+                        targetFramework: spec.Framework,
+                        solutionFormat: SolutionFiles.Parse(spec.SolutionFormat)));
             }
 
             ModelSerializer.Save(modelPath, model);

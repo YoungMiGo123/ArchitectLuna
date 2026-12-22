@@ -9,13 +9,17 @@ namespace ArchitectLuna.Cli.Scaffolding;
 /// </summary>
 public static class TestProjectScaffolder
 {
+    // Each Create*Tests method writes the project (with its pinned package references) and
+    // returns its solution-relative path; the caller adds all projects to the solution in one
+    // `dotnet sln add` call.
+
     /// <summary>Packages every unit-test project gets.</summary>
     public static readonly IReadOnlyList<string> UnitTestPackages = new[] { "Microsoft.NET.Test.Sdk", "xunit", "xunit.runner.visualstudio" };
 
     /// <summary>Packages the Api integration-test project gets (unit-test packages + WebApplicationFactory).</summary>
     public static readonly IReadOnlyList<string> ApiTestPackages = UnitTestPackages.Append("Microsoft.AspNetCore.Mvc.Testing").ToArray();
 
-    public static void CreateApiTests(string root, string solutionName, string apiCsprojRelativePath, string targetFramework = TargetFrameworks.Default)
+    public static string CreateApiTests(string root, string solutionName, string apiCsprojRelativePath, string targetFramework = TargetFrameworks.Default)
     {
         var projectDir = Path.Combine(root, "tests", $"{solutionName}.Api.Tests");
         Directory.CreateDirectory(projectDir);
@@ -26,14 +30,11 @@ public static class TestProjectScaffolder
 
         File.WriteAllText(Path.Combine(projectDir, "HealthCheckTests.cs"), BuildHealthCheckTests(solutionName));
 
-        SolutionScaffolder.AddToSolution(root, Path.Combine("tests", $"{solutionName}.Api.Tests", $"{solutionName}.Api.Tests.csproj"));
-        foreach (var package in ApiTestPackages)
-        {
-            SolutionScaffolder.AddPackage(root, csprojPath, package, targetFramework);
-        }
+        SolutionScaffolder.AddPackages(csprojPath, ApiTestPackages, targetFramework);
+        return Path.Combine("tests", $"{solutionName}.Api.Tests", $"{solutionName}.Api.Tests.csproj");
     }
 
-    public static void CreateApplicationTests(string root, string solutionName, string applicationCsprojRelativePath, string targetFramework = TargetFrameworks.Default)
+    public static string CreateApplicationTests(string root, string solutionName, string applicationCsprojRelativePath, string targetFramework = TargetFrameworks.Default)
     {
         var projectDir = Path.Combine(root, "tests", $"{solutionName}.Application.Tests");
         Directory.CreateDirectory(projectDir);
@@ -44,14 +45,11 @@ public static class TestProjectScaffolder
 
         File.WriteAllText(Path.Combine(projectDir, "SmokeTests.cs"), BuildApplicationSmokeTests(solutionName));
 
-        SolutionScaffolder.AddToSolution(root, Path.Combine("tests", $"{solutionName}.Application.Tests", $"{solutionName}.Application.Tests.csproj"));
-        foreach (var package in UnitTestPackages)
-        {
-            SolutionScaffolder.AddPackage(root, csprojPath, package, targetFramework);
-        }
+        SolutionScaffolder.AddPackages(csprojPath, UnitTestPackages, targetFramework);
+        return Path.Combine("tests", $"{solutionName}.Application.Tests", $"{solutionName}.Application.Tests.csproj");
     }
 
-    public static void CreateInfrastructureTests(string root, string solutionName, string infrastructureCsprojRelativePath, string targetFramework = TargetFrameworks.Default)
+    public static string CreateInfrastructureTests(string root, string solutionName, string infrastructureCsprojRelativePath, string targetFramework = TargetFrameworks.Default)
     {
         var projectDir = Path.Combine(root, "tests", $"{solutionName}.Infrastructure.Tests");
         Directory.CreateDirectory(projectDir);
@@ -62,11 +60,8 @@ public static class TestProjectScaffolder
 
         File.WriteAllText(Path.Combine(projectDir, "SystemDateTimeProviderTests.cs"), BuildInfrastructureSmokeTests(solutionName));
 
-        SolutionScaffolder.AddToSolution(root, Path.Combine("tests", $"{solutionName}.Infrastructure.Tests", $"{solutionName}.Infrastructure.Tests.csproj"));
-        foreach (var package in UnitTestPackages)
-        {
-            SolutionScaffolder.AddPackage(root, csprojPath, package, targetFramework);
-        }
+        SolutionScaffolder.AddPackages(csprojPath, UnitTestPackages, targetFramework);
+        return Path.Combine("tests", $"{solutionName}.Infrastructure.Tests", $"{solutionName}.Infrastructure.Tests.csproj");
     }
 
     private static string BuildHealthCheckTests(string solutionName) =>

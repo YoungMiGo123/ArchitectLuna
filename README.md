@@ -336,6 +336,14 @@ from the current model (CRUD operations left out, since they come from the entit
 specs live in [`samples/`](samples/): `billing.yaml` (Mediator, in-memory, Clean Architecture) and
 `catalog.yaml` (Wolverine, EF Core + Postgres, vertical slice, controllers, `.sln`).
 
+**How long it takes.** A first `apply` of `samples/billing.yaml` takes about 17 seconds once NuGet
+packages are in your local cache (about 30 seconds on a cold cache, while packages download), and
+under 2 seconds with `--no-format`. Scaffolding writes the pinned package references straight into
+each project, restores the solution once, and writes generated files in parallel; nearly all the
+remaining time is `dotnet format`. With `--no-format` the solution is restored by your first
+`dotnet build` instead. To see where time goes, set
+`ARCHITECT_LUNA_TIMINGS=1` and every `dotnet` step prints its duration.
+
 **Check and preview before you apply.** `architect-luna validate <spec>` reports every problem
 with its line, column and a did-you-mean hint; `architect-luna plan <spec>` (or `apply --dry-run`)
 shows what `apply` would create, change or delete and the HTTP endpoints, and writes nothing.

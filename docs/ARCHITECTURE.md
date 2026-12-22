@@ -209,13 +209,18 @@ resource silently ends up in a separate satellite assembly instead of the main o
 applied in `ArchitectLuna.Templates.csproj`, is `WithCulture="false"` on the `EmbeddedResource`
 item.
 
-## Why shell out to `dotnet` for scaffolding
+## What scaffolding shells out to `dotnet` for
 
-`new api` calls `dotnet new sln`, `dotnet sln add`, and `dotnet add package` as real subprocesses
-rather than hand-writing `.sln`/`.csproj` XML with pinned package versions. This means a scaffolded
-solution always resolves current NuGet versions and always has a `.sln`/`.slnx` MSBuild itself
-considers valid, at the cost of requiring the `dotnet` CLI to be on `PATH` when running
-`architect-luna new api`.
+`new api` (and a first `apply`) calls `dotnet new sln` and one `dotnet sln add` (all projects in
+one call) as real subprocesses, so the `.sln`/`.slnx` is always one MSBuild itself considers
+valid. Package references are **not** added with `dotnet add package`: every package version is
+pinned per target framework in `Cli/Scaffolding/TargetFrameworks.cs`, so
+`ProjectFiles.WithPackageReferences` writes them straight into each `.csproj`, in exactly the
+layout `dotnet add package --version` produces (one sorted ItemGroup, asset metadata on
+development-dependency packages). `dotnet add package` runs a full NuGet restore per package;
+with ~20 packages that was most of a scaffold's time. The solution is restored once, before
+`dotnet format` (which then runs with `--no-restore`), or by the first build when formatting is
+skipped. Set `ARCHITECT_LUNA_TIMINGS=1` to print each step's duration.
 
 ## Two more gotchas, found while wiring up persistence
 
