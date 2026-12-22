@@ -99,9 +99,10 @@ new solution):`** (exit code 2)
 Put the old values back in the spec. To really switch, see
 [known limits](known-limits.md#switching-adapter-persistence-or-layout).
 
-**`The spec removes these, which deletes their generated code. Nothing was changed. Re-run with
---allow-removals to go ahead (files with hand-edited code are copied to .architect/removed/ first):`**
-(exit code 2) The spec no longer lists something the solution has. If that's intended, run again with
+**`The spec removes these, which deletes their generated code. Nothing was changed. If you
+go ahead, files with hand-edited code are copied to .architect/removed/ first:`**
+(exit code 2) The spec no longer lists something the solution has. Each line says what would go and what
+happens to its data. If that's intended, run again with
 `--allow-removals`; edited files are backed up to `.architect/removed/` first. If not, put it
 back in the spec. A renamed item shows up as a removal plus an addition.
 

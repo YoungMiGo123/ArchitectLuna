@@ -138,10 +138,14 @@ Removing a feature, entity, field, command or query from the spec stops `apply` 
 without writing anything:
 
 ```
-The spec removes these, which deletes their generated code. Nothing was changed. Re-run with --allow-removals to go
-ahead (files with hand-edited code are copied to .architect/removed/ first):
-  - field Events.Session.SpeakerId
-  - feature Speakers
+The spec removes these, which deletes their generated code. Nothing was changed. If you go ahead, files with
+hand-edited code are copied to .architect/removed/ first:
+  - field Events.Session.SpeakerId is no longer in the spec. Removing it takes it out of the entity, its requests,
+responses and validation. Its data is only in memory, so it is gone when the app restarts. To allow it: --allow-removals
+(CLI) or allowRemovals: true (MCP).
+  - feature Speakers is no longer in the spec. Removing it deletes all its entities, commands, queries and endpoints. Its
+data is only in memory, so it is gone when the app restarts. To allow it: --allow-removals (CLI) or allowRemovals: true
+(MCP).
 ```
 
 Run it again with `--allow-removals` to go ahead:

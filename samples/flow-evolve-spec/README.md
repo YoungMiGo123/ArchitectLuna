@@ -59,10 +59,14 @@ their 'handler-body' region: Events.ListUpcomingEvents.
 Next: dotnet build "<folder>/EventsApi" && dotnet test "<folder>/EventsApi"
 
 === Step 3: the spec drops Speakers; apply refuses without --allow-removals
-The spec removes these, which deletes their generated code. Nothing was changed. Re-run with --allow-removals to go 
-ahead (files with hand-edited code are copied to .architect/removed/ first):
-  - field Events.Session.SpeakerId
-  - feature Speakers
+The spec removes these, which deletes their generated code. Nothing was changed. If you go ahead, files with
+hand-edited code are copied to .architect/removed/ first:
+  - field Events.Session.SpeakerId is no longer in the spec. Removing it takes it out of the entity, its requests,
+responses and validation. Its data is only in memory, so it is gone when the app restarts. To allow it: --allow-removals
+(CLI) or allowRemovals: true (MCP).
+  - feature Speakers is no longer in the spec. Removing it deletes all its entities, commands, queries and endpoints. Its
+data is only in memory, so it is gone when the app restarts. To allow it: --allow-removals (CLI) or allowRemovals: true
+(MCP).
 
 === Step 3 again with --allow-removals: files go, the edited handler is backed up first
 Removed 33 generated file(s) that are no longer in the model.

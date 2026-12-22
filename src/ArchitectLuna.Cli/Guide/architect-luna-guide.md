@@ -79,13 +79,13 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 | `wrong-shape` | A list where a mapping was expected, or the other way round. |
 | `invalid-field` | A field that isn't `Name: Type`, `"Name:Type"` or a name/type mapping. |
 | `invalid-include` | An `include:` entry that doesn't exist or is outside the spec's folder, or a spec passed as text that uses `include:`. |
-| `model-invalid` | The spec is well formed but describes an invalid model: duplicates, a delete command with fields, two operations on one route. |
+| `model-invalid` | The spec is well formed but describes an invalid model: duplicates, a delete command with fields, two operations on one route. For a duplicate or clash, the line is the last one written. |
 | `unknown-type` | Warning: a field or param type the tool doesn't know. Fix the typo (`suggestion`), or ignore it if the type is your own. |
 | `unknown-rule` | Warning: not a FluentValidation rule. Fix the typo (`suggestion`), or ignore it if it is your own extension method. |
 | `spec-not-found` | The spec file doesn't exist. |
 | `target-exists` | The target folder exists but isn't an ArchitectLuna solution. |
 | `fixed-setting-changed` | The spec changes a setting fixed at scaffold time (see below). |
-| `removal-needs-flag` | The spec removes something; re-run with `--allow-removals` if that is intended. |
+| `removal-needs-flag` | The spec removes something. The message says what goes and what happens to its data; re-run with `--allow-removals` (MCP: `allowRemovals: true`) if that is intended. |
 | `retired-adapter` | The existing solution uses a retired adapter. |
 | `sdk-missing` | The .NET SDK for the spec's `framework` isn't installed (a warning in `validate`). |
 | `dotnet-failed` | A `dotnet` command failed while scaffolding. |

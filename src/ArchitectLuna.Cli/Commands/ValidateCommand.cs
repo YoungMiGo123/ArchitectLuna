@@ -84,7 +84,7 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
         var built = SpecModelBuilder.Build(spec, PersistenceRegistry.ParseProvider(spec.Persistence), isWholeSolution: featureFile is null);
         if (!built.Success)
         {
-            return Failed(SpecApplier.ModelErrors(built.Errors, spec), spec) with { IsFeatureFile = featureFile is not null, Warnings = warnings };
+            return Failed(SpecModelErrors.Locate(built.Errors, spec, source), spec) with { IsFeatureFile = featureFile is not null, Warnings = warnings };
         }
 
         if (TargetFrameworks.MissingSdkError(spec.Framework) is { } missingSdk)
