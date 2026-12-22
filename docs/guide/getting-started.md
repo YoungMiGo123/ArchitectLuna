@@ -131,6 +131,13 @@ curl -s http://localhost:5080/api/todos
 # {"success":true,"payload":{"items":[{"id":"6f1c...","title":"Write the docs","done":false}],"page":1,"pageSize":20,...},"error":null}
 ```
 
+Or start it with the .NET Aspire app host, which also opens a dashboard with logs and traces (the
+solution's own `README.md` has the address and login details):
+
+```bash
+dotnet run --project src/TodoApi.AppHost
+```
+
 Also try http://localhost:5080/swagger in a browser (every endpoint, with a "Try it out" button)
 and http://localhost:5080/health.
 
