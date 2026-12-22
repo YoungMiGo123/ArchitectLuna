@@ -28,7 +28,8 @@ public sealed class SchemaCommand : Command<SchemaCommandSettings>
         var target = Path.GetFullPath(settings.Output);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.WriteAllText(target, schema);
-        AnsiConsole.MarkupLineInterpolated($"[green]Wrote {target}.[/] Point a spec at it with this first line: {SpecSchema.EditorHint("./" + Path.GetFileName(target))}");
+        AnsiConsole.MarkupLineInterpolated($"[green]Wrote {target}.[/] Point a spec at it with this first line:");
+        Console.Out.WriteLine(SpecSchema.EditorHint("./" + Path.GetFileName(target))); // unwrapped, so it copies cleanly
         return 0;
     }
 }

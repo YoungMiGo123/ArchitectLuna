@@ -29,11 +29,11 @@ development_status:
   # Epic 2: AI native, and easy to learn (Sprint 2, two parallel tracks)
   # Track A (AI-native surface): 2.1-2.4, 2.7. Track B (samples and human docs): 2.5, 2.6.
   epic-2: in-progress
-  2-1-agent-guide: ready-for-dev
-  2-2-json-schema-and-validate: ready-for-dev
-  2-3-one-surface-for-humans-and-agents: ready-for-dev
-  2-4-claude-skill: ready-for-dev
+  2-1-agent-guide: done
+  2-2-json-schema-and-validate: done
+  2-3-one-surface-for-humans-and-agents: done
+  2-4-claude-skill: done
   2-5-sample-gallery: ready-for-dev
   2-6-user-guide-and-cookbook: ready-for-dev
-  2-7-prove-both-flows: ready-for-dev
+  2-7-prove-both-flows: done
   epic-2-retrospective: optional

@@ -38,13 +38,17 @@ Each error has `code` (stable, see below), `message`, `text` (one readable line)
 comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `line` and `column`
 (1-based), and `suggestion` (the closest valid key or value for a typo).
 
-- `validate --json` adds `solution`, `settings`, `summary` (counts), `endpoints`, `warnings`.
+- `validate --json` adds `solution`, `settings`, `summary` (counts), `endpoints`,
+  `handlersToWrite`, `warnings`.
 - `plan --json` adds `action` (`create`, `update` or `none`), `wouldApply`, `root`, `settings`,
   `changes` (`added`/`changed`/`removed`), `endpoints` (`method`, `route`, `feature`, `operation`,
   `kind`, `entity`) and `files` (`scaffold`, `create`, `regenerate`, `delete` with `handEdited`,
   `keptRegions`, `staleRegions`).
-- `apply --json` adds `action`, `root`, `settings`, `changes`, `files` (`generated`, `removed`,
-  `staleRegions`) and `next` (the build and test commands to run).
+- `apply --json` adds `action`, `root`, `settings`, `changes`, `files` (`generated`: a count;
+  `removed`: a list of `path`/`backup`; `staleRegions`: a list) and `next` (the build and test
+  commands to run).
+- All three list `handlersToWrite`: bespoke commands and queries whose handler bodies are stubs
+  until written (see *What you get*).
 
 ### Exit codes
 
@@ -167,6 +171,27 @@ Write only the operations CRUD doesn't cover.
 - **queries**: always GET. `params` are bound from the query string, or from the route when the
   only parameter ends in `Id`.
 - Two operations on the same method and route are rejected (`model-invalid`); give one a `route`.
+
+## What you get, and what is yours to write
+
+- **Works out of the box:** every entity's CRUD (create, get by id, paged list, update, delete)
+  with validation, persistence, endpoints and the standard response envelope.
+- **Stubs to fill in:** every bespoke command and query. Its handler body is a protected region
+  that throws `NotImplementedException` (the endpoint answers 500) until you write it. `validate`,
+  `plan` and `apply` list them as `handlersToWrite`.
+- **Query results:** a bespoke query's result record starts with its parameters; there is no
+  spec key for the result shape yet. Shape it in the handler region, or use the entity's paged
+  `GetAll` when a filter isn't needed.
+- **No relationships:** a link to another entity is a `Guid` field named `<Entity>Id`, with no
+  foreign key or existence check. No enums yet: use `string` or `int` with rules.
+- **A state-changing command** (cancel, approve, void): add the nullable fields it sets to the
+  entity (`CancelledAt: DateTimeOffset?`, `CancellationReason: string?`) and set them in the
+  command's handler. Entity fields are also settable through Create/Update; enforce the rest in
+  handlers.
+- **Tests:** a new solution's test projects hold smoke tests (the app starts, health checks
+  answer). Passing tests mean it builds and runs, not that business logic is covered.
+- **Routes:** inferred routes for bespoke operations are `/api/<feature>/<operation>`; give a
+  `route` for a REST-style one, such as `route: /api/appointments/by-practitioner/{practitionerId}`.
 
 ## Working in a generated solution
 

@@ -15,9 +15,9 @@ format; this skill is the procedure. `references/spec-patterns.md` has worked ex
 
 Use the first that works, and keep using it as `$AL` below:
 
-1. `architect-luna --version` (installed tool).
-2. Inside the ArchitectLuna repo: `dotnet build ArchitectLuna.sln -v q` once, then
-   `dotnet <repo>/src/ArchitectLuna.Cli/bin/Debug/net10.0/architect-luna.dll`.
+1. `architect-luna --version` (installed tool): `AL="architect-luna"`.
+2. Inside the ArchitectLuna repo: from the repo root run `dotnet build ArchitectLuna.sln -v q`
+   once, then `AL="dotnet $PWD/src/ArchitectLuna.Cli/bin/Debug/net10.0/architect-luna.dll"`.
 3. `dotnet run --project <repo>/src/ArchitectLuna.Cli --` (slower; builds each time).
 
 If none works, stop and say the .NET 10 SDK or the tool is missing. If anything about the spec
@@ -37,6 +37,13 @@ Settings, if the request doesn't say:
   "vertical slice"/"single project" is asked for. `apiStyle`: `minimal-api` unless "controllers".
 - Money: `long` cents with `GreaterThan(0)`, or `decimal` if they say decimal. Emails: a field
   named `Email` gets `EmailAddress()` automatically. Optional fields: `Type?`.
+
+Things the request implies but the spec can't say directly (see the guide's *What you get*):
+- A state change ("cancel with a reason"): add the nullable fields it sets to the entity
+  (`CancelledAt: DateTimeOffset?`, `CancellationReason: string?`) plus an `update` command.
+- "X's Ys" ("a practitioner's appointments"): a query in the Ys feature with an `<X>Id` param and
+  a REST-style `route`, e.g. `/api/appointments/by-practitioner/{practitionerId}`.
+- Links between entities are `Guid` `<Entity>Id` fields (no foreign keys); no enums (use string).
 
 Ask the person only when a wrong guess would change what gets built in a way that's costly to
 undo (for example, which database, or whether two things are one entity or two). Otherwise pick
@@ -94,7 +101,7 @@ dotnet test <root>
 ```
 
 `root` and the exact build/test commands are in the apply result (`root`, `next`). Generation
-takes a few minutes on a first run (it restores NuGet packages). If `files.staleRegions` is not
+can take a few minutes on a first run (it restores NuGet packages). If `files.staleRegions` is not
 empty, tell the person which hand-edited regions need a manual merge.
 
 If the build or tests fail, read the errors. Fix the spec and re-apply when the cause is in the
@@ -104,9 +111,15 @@ spec (a type that doesn't exist, a bad rule). Don't patch generated files outsid
 ## 6. Report
 
 Tell the person, briefly: the solution and where it is, the settings you chose (and which were
-defaults), the endpoints (method and route, from `plan`/`validate`), that it builds and its tests
-pass, and where to put business logic (handler bodies inside protected regions). Mention the
-spec file: changing it and running `apply` again is how the solution evolves.
+defaults), the endpoints (method and route, from `plan`/`validate`), and that it builds and its
+tests pass. Be exact about what that means:
+- CRUD for every entity works now.
+- Every operation in `handlersToWrite` (the bespoke commands and queries) is a stub that answers
+  500 until its handler body is written inside its `// <architect:region name="handler-body">`.
+  Name them, and offer to write them (inside the regions only).
+- The generated tests are smoke tests (startup, health); they don't cover business logic.
+
+Mention the spec file: changing it and running `apply` again is how the solution evolves.
 
 ## Rules
 

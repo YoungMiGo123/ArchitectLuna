@@ -1,6 +1,6 @@
 # Plan 008: AI-native CLI (one surface for humans and agents)
 
-- **Status:** In progress
+- **Status:** Done (track A)
 - **Complexity:** L (new CLI verbs: `validate`, `plan`, `schema`, `guide`, `spec init`; changes to
   scaffolded output: `AGENTS.md`/`CLAUDE.md` in every new solution)
 - **Author:** Claude (Claude Code), Sprint 2 track A
@@ -124,4 +124,14 @@ skill that turns a plain-language description into a validated, applied, built s
 
 ## Outcome (fill in at delivery)
 
-_Pending._
+- Shipped on branch `claude/project-thread-rykz5w`: `9835616` (Core: definition, diagnostics,
+  schema, endpoints), `d7feb25` (validate, plan, schema, spec init, `--json`, exit codes, help),
+  `3b47be0` (guide, AGENTS.md, scaffolded AGENTS.md/CLAUDE.md, E2E), `165af9b` (Claude skill),
+  then the Story 2.7 record commit with `handlersToWrite` and doc fixes.
+- Verified: Core.Tests 125, Template.Tests 215, E2E `AgentSurfaceTests` + `SpecApplyTests` 5/5;
+  human and agent flows from fresh clones build and test green (`sprint-2.md`).
+- Deviations: none in design. Added after the agent run: `handlersToWrite` in validate/plan/apply
+  output, because bespoke handlers are generated as `NotImplementedException` stubs and nothing
+  said so.
+- Follow-ups (in `docs/ROADMAP.md`): query result shapes, relationships, enums, read-only fields;
+  an MCP server wrapping the CLI.

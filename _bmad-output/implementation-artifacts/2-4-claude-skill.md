@@ -1,6 +1,6 @@
 # Story 2.4: Claude skill that turns a description into a solution (track A)
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -14,8 +14,8 @@ As Martin, I want to describe an API in plain words and get a building solution,
 
 ## Tasks / Subtasks
 
-- [ ] `.claude/skills/architect-luna/SKILL.md` + spec cheat sheet reference
-- [ ] Try it end to end (Story 2.7)
+- [x] `.claude/skills/architect-luna/SKILL.md` + spec cheat sheet reference
+- [x] Try it end to end (Story 2.7)
 
 ## Dev Notes
 
@@ -27,12 +27,19 @@ As Martin, I want to describe an API in plain words and get a building solution,
 
 ### Agent Model Used
 
+Claude (Claude Code)
+
 ### Completion Notes
 
+`.claude/skills/architect-luna/SKILL.md` drives find CLI → understand → write spec → `validate --json` loop → `plan --json` → `apply --json` → build/test → report, with exit-code handling and a hard rule against `--allow-removals` without the person's yes. `references/spec-patterns.md` has worked examples (all validated by `AgentGuideTests`). Tightened after the 2.7 agent run: report bespoke stubs and what the tests cover, patterns for state-changing commands and "X's Ys" queries, a copyable `$AL` line.
+
 ### File List
+
+- `.claude/skills/architect-luna/SKILL.md`, `references/spec-patterns.md`
 
 ## Change Log
 
 | Date | Change |
 |---|---|
 | 2026-12-22 | Story created for Sprint 2 |
+| 2026-12-22 | Implemented, tests green, status done |

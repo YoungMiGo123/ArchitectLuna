@@ -39,6 +39,33 @@ public static class SpecReports
         ["entity"] = e.Entity,
     }).ToArray());
 
+    /// <summary>
+    /// Bespoke (non-CRUD) operations: their handler bodies are generated as stubs that throw
+    /// NotImplementedException until someone writes them inside the protected region.
+    /// </summary>
+    public static IReadOnlyList<EndpointInfo> HandlersToWrite(IEnumerable<EndpointInfo> endpoints) =>
+        endpoints.Where(e => e.Entity is null).ToList();
+
+    public static JsonArray HandlersToWriteJson(IEnumerable<EndpointInfo> endpoints) =>
+        new(HandlersToWrite(endpoints).Select(e => (JsonNode)new JsonObject
+        {
+            ["feature"] = e.Feature,
+            ["operation"] = e.Operation,
+            ["method"] = e.Method,
+            ["route"] = e.Route,
+        }).ToArray());
+
+    public static void PrintHandlersToWrite(IEnumerable<EndpointInfo> endpoints)
+    {
+        var stubs = HandlersToWrite(endpoints);
+        if (stubs.Count == 0)
+        {
+            return;
+        }
+
+        AnsiConsole.MarkupLineInterpolated($"[yellow]To write by hand:[/] {stubs.Count} bespoke handler(s) start as stubs that throw NotImplementedException (answer 500) until you fill their 'handler-body' region: {string.Join(", ", stubs.Select(e => $"{e.Feature}.{e.Operation}"))}.");
+    }
+
     public static void PrintEndpoints(IReadOnlyList<EndpointInfo> endpoints)
     {
         AnsiConsole.MarkupLineInterpolated($"[bold]Endpoints ({endpoints.Count}):[/]");
@@ -92,6 +119,7 @@ public static class SpecReports
             ["endpoints"] = r.Endpoints.Count,
         };
         json["endpoints"] = Endpoints(r.Endpoints);
+        json["handlersToWrite"] = HandlersToWriteJson(r.Endpoints);
         json["errors"] = CliOutput.Diagnostics(r.Errors);
         json["warnings"] = CliOutput.Diagnostics(r.Warnings);
         return json;
@@ -120,6 +148,8 @@ public static class SpecReports
             PrintEndpoints(r.Endpoints);
         }
 
+        PrintHandlersToWrite(r.Endpoints);
+
         AnsiConsole.MarkupLineInterpolated($"Next: architect-luna plan {file}   (shows what apply would do, writes nothing)");
     }
 
@@ -133,6 +163,7 @@ public static class SpecReports
         Base(json, a);
         json["changes"] = Changes(a.Diff);
         json["endpoints"] = Endpoints(endpoints);
+        json["handlersToWrite"] = HandlersToWriteJson(endpoints);
         json["files"] = files is null ? null : new JsonObject
         {
             ["scaffold"] = files.Scaffold,
@@ -182,6 +213,7 @@ public static class SpecReports
         if (endpoints.Count > 0)
         {
             PrintEndpoints(endpoints);
+            PrintHandlersToWrite(endpoints);
         }
 
         if (files is not null)
@@ -245,6 +277,7 @@ public static class SpecReports
         var json = CliOutput.Envelope("apply", r.ExitCode);
         Base(json, a);
         json["changes"] = Changes(a.Diff);
+        json["handlersToWrite"] = a.Desired is null ? new JsonArray() : HandlersToWriteJson(EndpointList.From(a.Desired));
         json["files"] = new JsonObject
         {
             ["generated"] = r.FileCount,
@@ -291,6 +324,7 @@ public static class SpecReports
             }
         }
 
+        PrintHandlersToWrite(EndpointList.From(model));
         AnsiConsole.MarkupLineInterpolated($"Next: dotnet build \"{a.Root}\" && dotnet test \"{a.Root}\"");
     }
 }

@@ -1,6 +1,6 @@
 # Story 2.3: One surface for humans and agents (track A)
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -15,10 +15,10 @@ As an agent driving the CLI, I want structured output and predictable exit codes
 
 ## Tasks / Subtasks
 
-- [ ] `CliResult` JSON envelope + exit codes; stdout/stderr split in JSON mode
-- [ ] `plan` command and `apply --dry-run` (model diff, refusals, endpoints, files)
-- [ ] `--json` on validate/plan/apply; exception handler maps bad command lines to 64
-- [ ] Descriptions + examples on every command; `spec init`
+- [x] `CliResult` JSON envelope + exit codes; stdout/stderr split in JSON mode
+- [x] `plan` command and `apply --dry-run` (model diff, refusals, endpoints, files)
+- [x] `--json` on validate/plan/apply; exception handler maps bad command lines to 64
+- [x] Descriptions + examples on every command; `spec init`
 
 ## Dev Notes
 
@@ -30,12 +30,22 @@ As an agent driving the CLI, I want structured output and predictable exit codes
 
 ### Agent Model Used
 
+Claude (Claude Code)
+
 ### Completion Notes
 
+`SpecApplier.Assess` decides everything before writing and returns a result; `apply`, `plan` and `--json` share it. `plan`/`apply --dry-run` show action, changes, endpoints, files to create/delete (hand-edited flagged), kept and stale regions, and `handlersToWrite`; they exit with apply's code. `GenerationRunner.Produce` renders in memory. `--json` swaps Spectre's console to stderr so stdout is one JSON document. Exit codes 0/1/2/3/64 (exception handler maps Spectre's -1). Descriptions and examples on every command. Existing prompts already skip when input/output is redirected. Verified by E2E `AgentSurfaceTests` (exit codes, JSON shape, plan writes nothing, removal and fixed-setting refusals) and the unchanged `SpecApplyTests`.
+
 ### File List
+
+- `src/ArchitectLuna.Cli/Output/CliOutput.cs`, `SpecReports.cs`
+- `src/ArchitectLuna.Cli/Commands/ApplyCommand.cs`, `PlanCommand.cs`, `Program.cs`
+- `src/ArchitectLuna.Cli/Scaffolding/SpecApplier.cs`, `SpecPlanner.cs`, `GenerationRunner.cs`
+- `tests/ArchitectLuna.EndToEnd.Tests/AgentSurfaceTests.cs`
 
 ## Change Log
 
 | Date | Change |
 |---|---|
 | 2026-12-22 | Story created for Sprint 2 |
+| 2026-12-22 | Implemented, tests green, status done |

@@ -213,6 +213,9 @@
 - **CI cell for .NET 11.** `--framework net11.0` pins are in place but unverified by a build;
   add a .NET 11 SDK smoke cell.
 
+- **Spec gaps found by the Sprint 2 agent run.** A spec key for a bespoke query's result shape
+  (today its result record starts as its parameters), relationships/foreign keys between entities,
+  enums, and read-only/server-set fields (a field set only by a command such as `CancelledAt`).
 - **MCP server for the CLI.** With `--json` and stable exit codes (plan 008) an MCP wrapper is
   thin: tools for validate/plan/apply/schema so any MCP client can drive ArchitectLuna directly.
 - **`invero doctor` / `--verify`.** Run `dotnet build` after `generate` and map errors back to the

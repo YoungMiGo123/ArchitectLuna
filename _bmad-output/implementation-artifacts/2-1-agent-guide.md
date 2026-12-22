@@ -1,6 +1,6 @@
 # Story 2.1: Agent guide (track A)
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -14,9 +14,9 @@ As an AI agent (or a person new to the tool), I want one guide that explains how
 
 ## Tasks / Subtasks
 
-- [ ] Write the usage guide as an embedded resource in the CLI (`Guide/architect-luna-guide.md`) and add `guide`
-- [ ] Restructure root `AGENTS.md` (Using / Changing), update `CLAUDE.md`
-- [ ] Scaffold `AGENTS.md` + `CLAUDE.md` into new solutions; tests
+- [x] Write the usage guide as an embedded resource in the CLI (`Guide/architect-luna-guide.md`) and add `guide`
+- [x] Restructure root `AGENTS.md` (Using / Changing), update `CLAUDE.md`
+- [x] Scaffold `AGENTS.md` + `CLAUDE.md` into new solutions; tests
 
 ## Dev Notes
 
@@ -28,12 +28,22 @@ As an AI agent (or a person new to the tool), I want one guide that explains how
 
 ### Agent Model Used
 
+Claude (Claude Code)
+
 ### Completion Notes
 
+Root `AGENTS.md` split into Part 1 (using the tool) and Part 2 (changing it); `CLAUDE.md` points to both. The usage guide is an embedded resource printed by `architect-luna guide` (workflow, JSON fields, exit and error codes, spec reference, what is generated versus hand-written, guardrails). New solutions get `AGENTS.md`/`CLAUDE.md` (written once). Tests: `AgentGuideTests` (every complete spec example in AGENTS.md, the guide and the skill validates against loader and schema; the guide names every option value, error code and exit code), E2E `AgentSurfaceTests` checks the scaffolded files. After the agent proof run (2.7), the guide and scaffolded AGENTS.md say plainly that bespoke handlers are stubs and generated tests are smoke tests.
+
 ### File List
+
+- `AGENTS.md`, `CLAUDE.md`
+- `src/ArchitectLuna.Cli/Guide/architect-luna-guide.md`, `Commands/GuideCommand.cs`, `ArchitectLuna.Cli.csproj`
+- `src/ArchitectLuna.Cli/Scaffolding/AgentFiles.cs`, `SolutionScaffolder.cs`
+- `tests/ArchitectLuna.Template.Tests/AiNative/AgentGuideTests.cs`, `tests/ArchitectLuna.EndToEnd.Tests/AgentSurfaceTests.cs`
 
 ## Change Log
 
 | Date | Change |
 |---|---|
 | 2026-12-22 | Story created for Sprint 2 |
+| 2026-12-22 | Implemented, tests green, status done |
