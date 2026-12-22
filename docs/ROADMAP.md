@@ -202,6 +202,11 @@
   (`schema/`, `architect-luna schema`) generated from the loader's own definition, `spec init`,
   `guide` (usage guide shipped in the tool), `--help` examples everywhere, `AGENTS.md`/`CLAUDE.md`
   in every new solution, and the `architect-luna` Claude skill (description → spec → solution).
+- **MCP server** (plan: `docs/plans/009-mcp-server.md`; docs: `docs/mcp.md`). `architect-luna-mcp`
+  serves the spec workflow over the Model Context Protocol (stdio and streamable HTTP) with the
+  official C# SDK, in-process on the CLI's own services: `init_spec`, `write_spec`,
+  `validate_spec`, `plan`, `apply`, `export_spec`, `build_solution`, the guide, schema and samples.
+  Writes are guarded to the server's workspace folders.
 
 - **.NET Aspire AppHost + solution README** (plan 010). Every generated solution gets
   `src/<Solution>.AppHost` (starts the database its persistence option needs, the API and the Aspire

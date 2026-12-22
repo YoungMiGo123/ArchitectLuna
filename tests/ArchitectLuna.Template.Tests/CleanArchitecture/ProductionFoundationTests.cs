@@ -38,7 +38,7 @@ public sealed class ProductionFoundationTests
             $"{Infrastructure}/Services/SystemDateTimeProvider.cs",
             $"{Infrastructure}/InfrastructureDependencyInjection.cs",
             $"{Api}/Common/IEndpointDefinition.cs",
-            $"{Api}/Common/ExceptionHandlingMiddleware.cs",
+            $"{Api}/Common/ProblemDetailsExceptionHandler.cs",
             $"{Api}/Common/CorrelationIdMiddleware.cs",
             $"{Api}/Responses/ApiResponse.cs",
             $"{Api}/Responses/ApiError.cs",
@@ -118,13 +118,15 @@ public sealed class ProductionFoundationTests
     }
 
     [Fact]
-    public void ExceptionHandlingMiddleware_WrapsUnhandledFailuresInTheEnvelope()
+    public void ExceptionHandler_ReturnsProblemDetailsForUnhandledFailures()
     {
         var files = FoundationFiles.BuildAll(GenerationTestHarness.CleanArchitectureContext(), "mediator");
-        var content = GenerationTestHarness.ContentOf(files, $"{Api}/Common/ExceptionHandlingMiddleware.cs");
+        var content = GenerationTestHarness.ContentOf(files, $"{Api}/Common/ProblemDetailsExceptionHandler.cs");
 
-        Assert.Contains("ApiResponse.Failure<object?>(error)", content);
-        Assert.DoesNotContain("problem+json", content);
+        Assert.Contains("public sealed class ProblemDetailsExceptionHandler : IExceptionHandler", content);
+        Assert.Contains("_problemDetailsService.TryWriteAsync(", content);
+        Assert.Contains("ValidationException validation => new HttpValidationProblemDetails(", content);
+        Assert.DoesNotContain("ApiResponse.Failure", content);
     }
 
     [Fact]

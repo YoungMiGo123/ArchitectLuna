@@ -107,9 +107,13 @@ public sealed class GeneratedSolutionBuildTests
             Assert.True(generate.ExitCode == 0, $"'generate' failed:\n{generate}");
 
             var apiProjectDir = Path.Combine(solutionRoot, "src", $"{SolutionName}.Api");
-            var controllerPath = Path.Combine(apiProjectDir, "Features", FeatureName, "CreateWidget", "CreateWidgetController.cs");
-            Assert.True(File.Exists(controllerPath), $"Expected generated controller at {controllerPath}");
-            Assert.Contains("[ApiController]", File.ReadAllText(controllerPath));
+            var controllerPath = Path.Combine(apiProjectDir, "Features", FeatureName, $"{FeatureName}Controller.cs");
+            Assert.True(File.Exists(controllerPath), $"Expected the feature's one generated controller at {controllerPath}");
+            var controller = File.ReadAllText(controllerPath);
+            Assert.Contains("[ApiController]", controller);
+            Assert.Contains("[Route(\"api/[controller]\")]", controller);
+            Assert.Contains("public async Task<IActionResult> CreateWidget(", controller);
+            Assert.Contains("public async Task<IActionResult> GetAllWidgets(", controller);
 
             var build = ProcessRunner.RunDotnetBuild(solutionRoot, TimeSpan.FromMinutes(5));
             Assert.True(build.ExitCode == 0, $"'dotnet build' of the generated solution (adapter={adapter}, api-style=controllers) failed:\n{build}");

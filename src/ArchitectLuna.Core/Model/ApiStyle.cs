@@ -3,8 +3,8 @@ namespace ArchitectLuna.Core.Model;
 /// <summary>
 /// How generated HTTP endpoints are hosted. Orthogonal to <see cref="ArchitectModel.Adapter"/>
 /// and <see cref="ArchitectModel.Persistence"/>: either style can pair with any adapter/provider,
-/// and both produce the identical HTTP surface (same routes, verbs, and
-/// <c>ApiResponse&lt;T&gt;</c> envelope) — only the hosting mechanism differs.
+/// and both produce the identical HTTP surface (same routes, verbs, <c>ApiResponse&lt;T&gt;</c>
+/// success envelope and Problem Details failures) — only the hosting mechanism differs.
 /// </summary>
 public enum ApiStyle
 {
@@ -15,8 +15,9 @@ public enum ApiStyle
     MinimalApi,
 
     /// <summary>
-    /// Traditional MVC-style controllers: each operation is a single-action
-    /// <c>[ApiController]</c> class discovered by ASP.NET's controller routing.
+    /// Traditional MVC-style controllers: one <c>[ApiController]</c> per feature (resource) with
+    /// <c>[Route("api/[controller]")]</c>, holding an action for every command and query of that
+    /// feature, discovered by ASP.NET's controller routing.
     /// </summary>
     Controllers,
 }

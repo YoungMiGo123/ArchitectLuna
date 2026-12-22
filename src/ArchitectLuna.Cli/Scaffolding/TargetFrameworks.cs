@@ -29,6 +29,7 @@ public static class TargetFrameworks
         ["Mediator.SourceGenerator"] = "3.0.2",
         ["WolverineFx"] = "7.3.0",
         ["WolverineFx.RuntimeCompilation"] = "7.3.0",
+        ["WolverineFx.FluentValidation"] = "7.3.0",
         ["FluentValidation"] = "12.2.0",
         ["FluentValidation.DependencyInjectionExtensions"] = "12.2.0",
 
@@ -101,6 +102,21 @@ public static class TargetFrameworks
             ["net10.0"] = Net10,
             ["net11.0"] = Net11,
         };
+
+    /// <summary>
+    /// Packages whose nuspec sets developmentDependency=true. `dotnet add package` gives these
+    /// IncludeAssets/PrivateAssets metadata; <see cref="ProjectFiles.WithPackageReferences"/> writes
+    /// the same, so a scaffold's .csproj files match what `dotnet add package` produced. Check a new
+    /// package's nuspec when adding it to the catalog.
+    /// </summary>
+    private static readonly HashSet<string> DevelopmentDependencies = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Mediator.SourceGenerator",
+        "Microsoft.EntityFrameworkCore.Design",
+        "xunit.runner.visualstudio",
+    };
+
+    public static bool IsDevelopmentDependency(string package) => DevelopmentDependencies.Contains(package);
 
     public static IReadOnlyList<string> Supported { get; } = Catalog.Keys.OrderBy(k => MajorVersion(k)).ToList();
 

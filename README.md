@@ -44,6 +44,22 @@ and xUnit test projects already wired up. Startup stays clean — `Program.cs` i
 every registration detail lives behind those generated extension methods, and adding a feature
 never edits `Program.cs`. There's nothing to bolt on by hand before the first `generate` run.
 
+## At a glance
+
+| Project | What it is | Run it |
+| --- | --- | --- |
+| `src/ArchitectLuna.Cli` | The `architect-luna` CLI: spec file in, whole .NET API solution out | `dotnet run --project src/ArchitectLuna.Cli -- apply samples/billing.yaml --output ./out` |
+| `src/ArchitectLuna.Mcp` | The `architect-luna-mcp` MCP server: the same tool for AI agents (Claude Code, Claude Desktop, any MCP client) | `claude mcp add architect-luna -- architect-luna-mcp` (see [docs/mcp.md](docs/mcp.md)) |
+| `src/ArchitectLuna.Ui` | Razor Pages viewer/editor for a solution's model | `dotnet run --project src/ArchitectLuna.Ui` |
+| `src/ArchitectLuna.Core`, `.Templates`, `.Adapters.*`, `.Persistence.*` | The generator's libraries (model, templates, Mediator/Wolverine, in-memory/EF Core/Marten) | used by the three above |
+| `tests/*` | Fast suites (Core, Template, Mcp) and the slow end-to-end suite | `dotnet test tests/ArchitectLuna.Core.Tests` (see [Repo layout](#repo-layout)) |
+
+Needs the .NET 10 SDK. Build everything with `dotnet build ArchitectLuna.slnx`. Then: write a spec
+(`architect-luna spec init`), `architect-luna validate`, `architect-luna plan`, `architect-luna
+apply`, and `dotnet build` / `dotnet run` the generated solution. [One spec, whole
+solution](#one-spec-whole-solution-apply) walks through it; [Using it from an AI
+agent](#using-it-from-an-ai-agent-mcp) connects the MCP server.
+
 ## The core idea: entity outwards
 
 An **entity** is the source of truth for a feature's domain data. Everything downstream —
@@ -328,6 +344,14 @@ from the current model (CRUD operations left out, since they come from the entit
 specs live in [`samples/`](samples/): `billing.yaml` (Mediator, in-memory, Clean Architecture) and
 `catalog.yaml` (Wolverine, EF Core + Postgres, vertical slice, controllers, `.sln`).
 
+**How long it takes.** A first `apply` of `samples/billing.yaml` takes about 17 seconds once NuGet
+packages are in your local cache (about 30 seconds on a cold cache, while packages download), and
+under 2 seconds with `--no-format`. Scaffolding writes the pinned package references straight into
+each project, restores the solution once, and writes generated files in parallel; nearly all the
+remaining time is `dotnet format`. With `--no-format` the solution is restored by your first
+`dotnet build` instead. To see where time goes, set
+`ARCHITECT_LUNA_TIMINGS=1` and every `dotnet` step prints its duration.
+
 **Check and preview before you apply.** `architect-luna validate <spec>` reports every problem
 with its line, column and a did-you-mean hint; `architect-luna plan <spec>` (or `apply --dry-run`)
 shows what `apply` would create, change or delete and the HTTP endpoints, and writes nothing.
@@ -367,26 +391,38 @@ slice per command/query. Where those files land depends on `--architecture`:
 Handlers return `Result<T>` — not-found, conflict, and validation outcomes are values, not
 exceptions — but that internal `Result<T>` is never returned to a client directly. Every endpoint
 maps it through centralized `ResultExtensions` (`src/{Solution}.Api/Results/ResultExtensions.cs`:
-`ToOkResponse`/`ToCreatedResponse`/`ToNoContentResponse`/`ToErrorResponse`/
-`ToValidationErrorResponse`) into the standard external envelope
-(`src/{Solution}.Api/Responses/ApiResponse.cs`/`ApiError.cs`, see
-`docs/requirements/004-standards-return-types.md`):
+`ToOkResponse`/`ToCreatedResponse`/`ToNoContentResponse`/`ToErrorResponse`). Success is wrapped in
+the standard envelope (`src/{Solution}.Api/Responses/ApiResponse.cs`):
 
 ```json
 { "success": true, "payload": { "...": "..." }, "error": null }
 ```
 
-or on failure:
+Every failure is **RFC 7807 Problem Details** (`application/problem+json`, via `AddProblemDetails`),
+with the request's `traceId` and `correlationId`:
 
 ```json
-{ "success": false, "payload": null, "error": { "code": "not_found", "message": "...", "type": "not_found", "validationErrors": null } }
+{ "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1", "title": "One or more validation errors occurred.", "status": 400,
+  "instance": "POST /api/invoices", "errors": { "AmountCents": ["'Amount Cents' must be greater than '0'."] }, "traceId": "...", "correlationId": "..." }
 ```
 
-Failure status codes: Validation→400, NotFound→404, Conflict→409, Unauthorized→401, Forbidden→403,
+**Validation runs in the dispatcher pipeline, never by hand in an endpoint or controller:** Mediator
+solutions register a `ValidationBehavior<,>` once (`AddMediator(options.PipelineBehaviors)`),
+Wolverine solutions turn on its FluentValidation middleware (`opts.UseFluentValidation()` in
+`Program.cs`). A failure throws `ValidationException` before the handler runs, and
+`ProblemDetailsExceptionHandler` (an `IExceptionHandler`) returns it as a 400 with per-field
+`errors`. Unhandled exceptions, unreadable requests and unknown routes come back as Problem Details
+too (`UseExceptionHandler()` + `UseStatusCodePages()`).
+
+**Controllers style** (`apiStyle: controllers`) generates one `[ApiController]` per feature, e.g.
+`InvoicesController` with `[Route("api/[controller]")]` (kebab-cased, so `/api/invoices`), holding
+every command and query of the feature as actions. URLs are identical to the Minimal API style.
+
+Failure status codes (all Problem Details): Validation→400, NotFound→404, Conflict→409, Unauthorized→401, Forbidden→403,
 anything else→500 — the same mapping regardless of adapter, persistence provider, or `--api-style`.
 Endpoints never hand-construct a response envelope; they call one `ResultExtensions` method and
-return its result. OpenAPI metadata documents the envelope (`.Produces<ApiResponse<T>>(...)`), not
-the raw response DTO. Mappings are explicit generated extension methods (`request.ToCommand()`,
+return its result. OpenAPI metadata documents the envelope on success (`.Produces<ApiResponse<T>>(...)`)
+and Problem Details on failure (`.ProducesValidationProblem()`, `.ProducesProblem(...)`). Mappings are explicit generated extension methods (`request.ToCommand()`,
 `result.ToResponse()`) — no mapping library. `GetAll` is paged out of the box: it binds
 `?page=&pageSize=` from the query string (defaults 1/20, capped) and returns a typed
 `PagedResponse<T>` (`src/{Solution}.Contracts/Common/PagedResponse.cs`) carrying `items`, `page`,
@@ -442,6 +478,31 @@ doesn't set it), your edit is still kept and `generate` prints a warning naming 
 region, so you know to merge the change by hand. Region tracking ignores whitespace, so running
 `dotnet format` over the code doesn't count as an edit.
 
+## Using it from an AI agent (MCP)
+
+`architect-luna-mcp` is an MCP server, so any agent that speaks the Model Context Protocol can
+write a spec, validate it, preview the plan, generate the solution and build it, without a
+terminal. It runs the CLI's own code in-process and only writes inside the folders it is started
+for (`--root`, default the current folder).
+
+```bash
+dotnet pack src/ArchitectLuna.Mcp -o ./nupkg
+dotnet tool install -g architect-luna-mcp --add-source ./nupkg
+
+claude mcp add architect-luna -- architect-luna-mcp          # Claude Code, this project
+```
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{ "mcpServers": { "architect-luna": { "command": "/Users/you/.dotnet/tools/architect-luna-mcp", "args": ["--root", "/Users/you/code"] } } }
+```
+
+Tools: `get_guide`, `get_schema`, `list_samples`, `get_sample`, `init_spec`, `write_spec`,
+`validate_spec`, `plan`, `apply`, `export_spec`, `build_solution`; resources for the guide, schema
+and samples. Streamable HTTP: `architect-luna-mcp --http` serves `http://127.0.0.1:5199/mcp`.
+Everything else (every tool's arguments, other clients, timeouts): [docs/mcp.md](docs/mcp.md).
+
 ## The UI
 
 `ArchitectLuna.Ui` is a small Razor Pages app for browsing and editing a model without the CLI:
@@ -467,6 +528,8 @@ src/
   ArchitectLuna.Persistence.EfCore   IPersistenceGenerator for EF Core (Postgres + SQL Server)
   ArchitectLuna.Persistence.Marten   IPersistenceGenerator for Marten (Postgres document DB)
   ArchitectLuna.Ui                   Razor Pages model viewer/editor, built directly on Core
+  ArchitectLuna.Mcp                  architect-luna-mcp: MCP server (stdio + HTTP) over the CLI's
+                                      own services, for AI agents (docs/mcp.md)
 tests/
   ArchitectLuna.Core.Tests           Fast xUnit unit tests, one folder per category: Naming,
                                       Routing, ModelValidation, CrudSynthesis, ProtectedRegions,
@@ -475,6 +538,8 @@ tests/
                                       records (no file/process I/O): production foundation,
                                       Program.cs shape, slice file sets, layer placement and
                                       leak checks, status-code policy — both architecture profiles
+  ArchitectLuna.Mcp.Tests            Fast tests for the MCP server: workspace guard, tools, and
+                                      the real server over stdio with the official MCP client
   ArchitectLuna.EndToEnd.Tests       Slow xUnit tests that shell out to the real built CLI and run
                                       `dotnet build` on generated output — adapter x persistence
                                       combinations in both layouts, generation-ordering CLI error
@@ -492,7 +557,8 @@ docs/requirements/                   The requirement documents this implementati
 ```
 
 Targets **.NET 10**. Build with `dotnet build ArchitectLuna.slnx`, test the fast suites with
-`dotnet test tests/ArchitectLuna.Core.Tests` and `dotnet test tests/ArchitectLuna.Template.Tests`,
+`dotnet test tests/ArchitectLuna.Core.Tests`, `dotnet test tests/ArchitectLuna.Template.Tests` and
+`dotnet test tests/ArchitectLuna.Mcp.Tests`,
 or everything (including the slow end-to-end suite) with `dotnet test ArchitectLuna.slnx`.
 
 ## Contributing / working with AI agents

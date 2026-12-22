@@ -79,7 +79,12 @@ public sealed class CrudGenerationSnapshotTests
         foreach (var operation in new[] { "CreateInvoice", "UpdateInvoice", "DeleteInvoice", "GetInvoiceById", "GetAllInvoices" })
         {
             var endpoint = GenerationTestHarness.ContentOf(files, $"{Features}/{operation}/{operation}Endpoint.cs");
-            Assert.Contains("ApiResponse<", endpoint);
+            if (operation != "DeleteInvoice")
+            {
+                Assert.Contains("ApiResponse<", endpoint);
+            }
+
+            Assert.Contains(".ProducesProblem(StatusCodes.Status404NotFound)", endpoint);
             Assert.DoesNotContain("new ApiResponse<", endpoint);
             Assert.DoesNotContain("result.ToProblem()", endpoint);
             Assert.DoesNotContain("Results.Problem(", endpoint);

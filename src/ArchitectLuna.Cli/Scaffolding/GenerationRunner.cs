@@ -25,6 +25,9 @@ public static class GenerationRunner
     /// </param>
     public sealed record Options(bool Format, bool PruneStaleFiles = false);
 
+    /// <summary>How many generated files are merged and written at once.</summary>
+    internal static readonly int WriteParallelism = Math.Clamp(Environment.ProcessorCount, 2, 8);
+
     /// <summary>What a run did. <see cref="Success"/> is false when the model was invalid (nothing written).</summary>
     public sealed record Outcome(bool Success, int FileCount, IReadOnlyList<PrunedFile> Pruned)
     {
@@ -64,9 +67,15 @@ public static class GenerationRunner
         var produced = new HashSet<string>(StringComparer.Ordinal);
         var staleRegions = new List<string>();
 
-        foreach (var file in Produce(model))
+        // Render everything first (in memory), then merge and write it all in one parallel pass.
+        var renderTimer = System.Diagnostics.Stopwatch.StartNew();
+        var files = Produce(model);
+        Timings.Report($"render {files.Count} file(s)", renderTimer.Elapsed);
+
+        var writeTimer = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var (file, stale) in FileWriter.WriteAll(root, files, manifest, WriteParallelism))
         {
-            foreach (var region in FileWriter.Write(root, file, manifest))
+            foreach (var region in stale)
             {
                 staleRegions.Add($"{file.RelativePath} (region '{region}')");
             }
@@ -74,6 +83,8 @@ public static class GenerationRunner
             fileCount++;
             produced.Add(file.RelativePath);
         }
+
+        Timings.Report($"write {files.Count} file(s), up to {WriteParallelism} at a time", writeTimer.Elapsed);
 
         IReadOnlyList<PrunedFile> pruned = options.PruneStaleFiles
             ? ManifestPruner.Prune(root, manifest, produced)
@@ -142,6 +153,11 @@ public static class GenerationRunner
             foreach (var query in feature.Queries)
             {
                 files.AddRange(adapter.GenerateQuery(generationContext, feature, query, model.ApiStyle));
+            }
+
+            if (model.ApiStyle == ApiStyle.Controllers)
+            {
+                files.AddRange(adapter.GenerateController(generationContext, feature));
             }
         }
 

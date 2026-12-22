@@ -175,7 +175,9 @@ Write only the operations CRUD doesn't cover.
 ## What you get, and what is yours to write
 
 - **Works out of the box:** every entity's CRUD (create, get by id, paged list, update, delete)
-  with validation, persistence, endpoints and the standard response envelope.
+  with validation (run in the dispatcher pipeline), persistence, endpoints, the standard success
+  envelope and RFC 7807 Problem Details for every error. `apiStyle: controllers` gives one
+  `[ApiController]` per feature under `/api/<feature>`.
 - **Stubs to fill in:** every bespoke command and query. Its handler body is a protected region
   that throws `NotImplementedException` (the endpoint answers 500) until you write it. `validate`,
   `plan` and `apply` list them as `handlersToWrite`.
