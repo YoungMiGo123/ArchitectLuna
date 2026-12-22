@@ -85,6 +85,12 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         return files;
     }
 
+    public HandlerBinding BindBespokeHandler(GenerationContext context, FeatureModel feature) =>
+        Bind(context, feature, HandlerBinding.Stub);
+
+    private static HandlerBinding Bind(GenerationContext context, FeatureModel feature, string body) =>
+        new(body, FactoryTypeName(context), "storeFactory", HandlerUsings(context, feature), factory => $"var store = {factory}.CreateStore();");
+
     public HandlerBinding BindCommandHandler(GenerationContext context, FeatureModel feature, EntityModel entity, CommandModel command)
     {
         var resultName = $"{command.Name}Result";
@@ -97,8 +103,7 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
             _ => "throw new NotImplementedException();",
         };
 
-        return new HandlerBinding(body, FactoryTypeName(context), "storeFactory", HandlerUsings(context, feature),
-            factory => $"var store = {factory}.CreateStore();");
+        return Bind(context, feature, body);
     }
 
     public HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query)
@@ -111,8 +116,7 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
                 ? RenderGetAllBody(entity, resultName)
                 : RenderGetByIdBody(entity, resultName);
 
-        return new HandlerBinding(body, FactoryTypeName(context), "storeFactory", HandlerUsings(context, feature),
-            factory => $"var store = {factory}.CreateStore();");
+        return Bind(context, feature, body);
     }
 
     private string RenderAddPersistence(GenerationContext context)
@@ -156,12 +160,22 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
     private static string FactoryTypeName(GenerationContext context) =>
         context.HasSeparateInfrastructure ? $"{StoreInterfaceName}Factory" : $"{StoreClassName}Factory";
 
-    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature) => new()
+    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature)
     {
-        context.HasSeparateInfrastructure ? $"{context.Application.RootNamespace}.Persistence" : context.Infrastructure.RootNamespace,
-        $"{context.Application.RootNamespace}.Common.Results",
-        EntityNamespace(context, feature),
-    };
+        var usings = new List<string>
+        {
+            context.HasSeparateInfrastructure ? $"{context.Application.RootNamespace}.Persistence" : context.Infrastructure.RootNamespace,
+            $"{context.Application.RootNamespace}.Common.Results",
+        };
+
+        // Nothing declares the entity namespace until the solution has an entity.
+        if (feature.Entities.Count > 0 || context.Entities.Count > 0)
+        {
+            usings.Add(EntityNamespace(context, feature));
+        }
+
+        return usings;
+    }
 
     /// <summary>Where a feature's entity classes live: Entities under the feature's module, if any.</summary>
     private static string EntityNamespace(GenerationContext context, FeatureModel feature) =>

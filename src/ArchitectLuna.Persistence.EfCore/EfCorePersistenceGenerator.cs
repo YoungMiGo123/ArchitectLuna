@@ -109,6 +109,12 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         return files;
     }
 
+    public HandlerBinding BindBespokeHandler(GenerationContext context, FeatureModel feature) =>
+        Bind(context, feature, HandlerBinding.Stub);
+
+    private static HandlerBinding Bind(GenerationContext context, FeatureModel feature, string body) =>
+        new(body, FactoryTypeName(context), "dbContextFactory", HandlerUsings(context, feature), factory => $"await using var dbContext = await {factory}.CreateDbContextAsync(cancellationToken);");
+
     public HandlerBinding BindCommandHandler(GenerationContext context, FeatureModel feature, EntityModel entity, CommandModel command)
     {
         var resultName = $"{command.Name}Result";
@@ -122,8 +128,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
             _ => "throw new NotImplementedException();",
         };
 
-        return new HandlerBinding(body, FactoryTypeName(context), "dbContextFactory", HandlerUsings(context, feature),
-            factory => $"await using var dbContext = await {factory}.CreateDbContextAsync(cancellationToken);");
+        return Bind(context, feature, body);
     }
 
     public HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query)
@@ -137,8 +142,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
                 ? RenderGetAllBody(entity, resultName, dbSetName)
                 : RenderGetByIdBody(entity, resultName, dbSetName);
 
-        return new HandlerBinding(body, FactoryTypeName(context), "dbContextFactory", HandlerUsings(context, feature),
-            factory => $"await using var dbContext = await {factory}.CreateDbContextAsync(cancellationToken);");
+        return Bind(context, feature, body);
     }
 
     private string RenderAddPersistence(GenerationContext context, DatabaseApplyMode applyMode)
@@ -311,13 +315,23 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     private static string FactoryTypeName(GenerationContext context) =>
         context.HasSeparateInfrastructure ? $"{DbContextInterfaceName(context)}Factory" : $"IDbContextFactory<{DbContextName(context)}>";
 
-    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature) => new()
+    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature)
     {
-        context.HasSeparateInfrastructure ? $"{context.Application.RootNamespace}.Persistence" : context.Infrastructure.RootNamespace,
-        $"{context.Application.RootNamespace}.Common.Results",
-        EntityNamespace(context, feature),
-        "Microsoft.EntityFrameworkCore",
-    };
+        var usings = new List<string>
+        {
+            context.HasSeparateInfrastructure ? $"{context.Application.RootNamespace}.Persistence" : context.Infrastructure.RootNamespace,
+            $"{context.Application.RootNamespace}.Common.Results",
+            "Microsoft.EntityFrameworkCore",
+        };
+
+        // Nothing declares the entity namespace until the solution has an entity.
+        if (feature.Entities.Count > 0 || context.Entities.Count > 0)
+        {
+            usings.Add(EntityNamespace(context, feature));
+        }
+
+        return usings;
+    }
 
     /// <summary>Where a feature's entity classes live: Entities under the feature's module, if any.</summary>
     private static string EntityNamespace(GenerationContext context, FeatureModel feature) =>

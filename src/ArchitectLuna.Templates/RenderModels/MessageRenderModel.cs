@@ -54,7 +54,7 @@ public sealed class MessageRenderModel
 
     public string? HandlerDependencyParam { get; init; }
 
-    /// <summary>Statement that opens the short-lived context, rendered above the protected region.</summary>
+    /// <summary>CRUD only: the statement that opens the short-lived context, rendered above the protected region.</summary>
     public string? HandlerOpen { get; init; }
 
     /// <summary>
@@ -62,4 +62,10 @@ public sealed class MessageRenderModel
     /// middleware to leave it alone (it refuses to start on a DbContext factory otherwise).
     /// </summary>
     public bool ManagesOwnTransaction { get; init; }
+
+    /// <summary>
+    /// A handler someone writes by hand: it also gets a protected region for its own services, and
+    /// keeps usings the stub doesn't need yet.
+    /// </summary>
+    public bool IsBespoke { get; init; }
 }

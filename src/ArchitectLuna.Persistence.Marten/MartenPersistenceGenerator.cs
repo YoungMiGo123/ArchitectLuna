@@ -53,6 +53,12 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
             new GeneratedFile($"{context.Infrastructure.ProjectRoot}/PersistenceRegistration.cs", RenderAddPersistence(context, entities, applyMode)),
         };
 
+    public HandlerBinding BindBespokeHandler(GenerationContext context, FeatureModel feature) =>
+        Bind(context, feature, HandlerBinding.Stub);
+
+    private static HandlerBinding Bind(GenerationContext context, FeatureModel feature, string body) =>
+        new(body, "DocumentSessionFactory", "sessionFactory", HandlerUsings(context, feature), factory => $"await using var session = {factory}.CreateSession();");
+
     public HandlerBinding BindCommandHandler(GenerationContext context, FeatureModel feature, EntityModel entity, CommandModel command)
     {
         var resultName = $"{command.Name}Result";
@@ -65,8 +71,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
             _ => "throw new NotImplementedException();",
         };
 
-        return new HandlerBinding(body, "DocumentSessionFactory", "sessionFactory", HandlerUsings(context, feature),
-            factory => $"await using var session = {factory}.CreateSession();");
+        return Bind(context, feature, body);
     }
 
     public HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query)
@@ -79,8 +84,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
                 ? RenderGetAllBody(entity, resultName)
                 : RenderGetByIdBody(entity, resultName);
 
-        return new HandlerBinding(body, "DocumentSessionFactory", "sessionFactory", HandlerUsings(context, feature),
-            factory => $"await using var session = {factory}.CreateSession();");
+        return Bind(context, feature, body);
     }
 
     private static string RenderAddPersistence(GenerationContext context, IReadOnlyList<EntityReference> entities, DatabaseApplyMode applyMode)
@@ -192,13 +196,23 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         }
         """;
 
-    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature) => new()
+    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature)
     {
-        $"{context.Application.RootNamespace}.Persistence",
-        $"{context.Application.RootNamespace}.Common.Results",
-        DocumentNamespace(context, feature),
-        "Marten",
-    };
+        var usings = new List<string>
+        {
+            $"{context.Application.RootNamespace}.Persistence",
+            $"{context.Application.RootNamespace}.Common.Results",
+            "Marten",
+        };
+
+        // Nothing declares the entity namespace until the solution has an entity.
+        if (feature.Entities.Count > 0 || context.Entities.Count > 0)
+        {
+            usings.Add(DocumentNamespace(context, feature));
+        }
+
+        return usings;
+    }
 
     /// <summary>Where a feature's document classes live: Documents under the feature's module, if any.</summary>
     private static string DocumentNamespace(GenerationContext context, FeatureModel feature) =>

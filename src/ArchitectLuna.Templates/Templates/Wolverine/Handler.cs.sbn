@@ -1,8 +1,15 @@
+{{~ if is_bespoke ~}}
+// These usings are here for your code below. Need more? Put `global using ...;` in a file of your own.
+#pragma warning disable IDE0005
+{{~ end ~}}
 {{~ for u in handler_usings ~}}
 using {{ u }};
 {{~ end ~}}
 {{~ if manages_own_transaction ~}}
 using Wolverine.Attributes;
+{{~ end ~}}
+{{~ if is_bespoke ~}}
+#pragma warning restore IDE0005
 {{~ end ~}}
 
 namespace {{ namespace }};
@@ -12,7 +19,19 @@ namespace {{ namespace }};
 {{~ end ~}}
 public static class {{ handler_name }}
 {
+    {{~ if is_bespoke ~}}
+    public static async Task<{{ result_type }}> Handle(
+        {{ message_name }} message,
+        {{~ if has_handler_dependency ~}}
+        {{ handler_dependency_type }} {{ handler_dependency_param }},
+        {{~ end ~}}
+        // Add your own services here, each ending with a comma:
+        // <architect:region name="services">
+        // </architect:region>
+        CancellationToken cancellationToken)
+    {{~ else ~}}
     public static async Task<{{ result_type }}> Handle({{ message_name }} message{{ if has_handler_dependency }}, {{ handler_dependency_type }} {{ handler_dependency_param }}{{ end }}, CancellationToken cancellationToken)
+    {{~ end ~}}
     {
         {{~ if handler_open ~}}
         {{ handler_open }}

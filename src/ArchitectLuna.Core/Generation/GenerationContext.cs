@@ -66,4 +66,10 @@ public sealed record GenerationContext(
     /// has to opt in (Marten's IntegrateWithWolverine) reads it. Core stays name-free.
     /// </summary>
     public bool MessagingIntegration { get; init; }
+
+    /// <summary>
+    /// Every entity in the solution. A feature on its own doesn't show whether the entity namespace
+    /// exists, or how an entity in another feature behaves. The CLI sets it.
+    /// </summary>
+    public IReadOnlyList<EntityReference> Entities { get; init; } = Array.Empty<EntityReference>();
 }

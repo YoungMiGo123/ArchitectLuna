@@ -95,6 +95,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             HasHandlerDependency = binding.DependencyType is not null,
             HandlerDependencyType = binding.DependencyType,
             HandlerDependencyParam = binding.DependencyParam,
+            IsBespoke = command.EntityName is null,
             HandlerOpen = binding.Open?.Invoke($"_{binding.DependencyParam}"),
         };
 
@@ -253,6 +254,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             HasHandlerDependency = binding.DependencyType is not null,
             HandlerDependencyType = binding.DependencyType,
             HandlerDependencyParam = binding.DependencyParam,
+            IsBespoke = query.EntityName is null,
             HandlerOpen = binding.Open?.Invoke($"_{binding.DependencyParam}"),
         };
 
@@ -579,13 +581,19 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     private HandlerBinding BindCommand(GenerationContext context, FeatureModel feature, CommandModel command)
     {
         var entity = command.EntityName is null ? null : feature.Entities.FirstOrDefault(e => e.Name == command.EntityName);
-        return entity is null ? HandlerBinding.NotImplemented() : _persistence.BindCommandHandler(context, feature, entity, command);
+        return entity is null ? BindBespoke(context, feature) : _persistence.BindCommandHandler(context, feature, entity, command);
     }
 
     private HandlerBinding BindQuery(GenerationContext context, FeatureModel feature, QueryModel query)
     {
         var entity = query.EntityName is null ? null : feature.Entities.FirstOrDefault(e => e.Name == query.EntityName);
-        return entity is null ? HandlerBinding.NotImplemented() : _persistence.BindQueryHandler(context, feature, entity, query);
+        return entity is null ? BindBespoke(context, feature) : _persistence.BindQueryHandler(context, feature, entity, query);
+    }
+
+    private HandlerBinding BindBespoke(GenerationContext context, FeatureModel feature)
+    {
+        var binding = _persistence.BindBespokeHandler(context, feature);
+        return binding.OpenedInBody($"_{binding.DependencyParam}");
     }
 
     private string RenderAdapter(string templateFileName, object model) => Render(AdapterKey, templateFileName, model);

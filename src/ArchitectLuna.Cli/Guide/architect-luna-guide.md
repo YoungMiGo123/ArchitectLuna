@@ -214,7 +214,12 @@ Write only the operations CRUD doesn't cover.
   `[ApiController]` per route group: `/api/<feature>`, and one for each later entity.
 - **Stubs to fill in:** every bespoke command and query. Its handler body is a protected region
   that throws `NotImplementedException` (the endpoint answers 500) until you write it. `validate`,
-  `plan` and `apply` list them as `handlersToWrite`.
+  `plan` and `apply` list them as `handlersToWrite`. The stub already opens storage: keep that first
+  line and use `session` (Marten), `dbContext` (EF Core) or `store` (in-memory). Marten sessions don't
+  track changes, so call `session.Store(entity)` before `SaveChangesAsync`.
+- **Services in a bespoke handler:** add them in its `services` region, which survives `apply` too: a
+  parameter such as `IEmailSender email,` (Wolverine), or a field and constructor parameter
+  (Mediator). For an extra namespace, add a `global using` to a file of your own in that project.
 - **Query results:** a bespoke query's result record starts with its parameters; there is no
   spec key for the result shape yet. Shape it in the handler region, or use the entity's paged
   `GetAll` when a filter isn't needed.

@@ -174,7 +174,11 @@ public static class GenerationRunner
                 $"src/{model.SolutionName}.Domain",
                 $"src/{model.SolutionName}.Infrastructure")
             : GenerationContext.ForVerticalSlice(model.Namespace, $"src/{model.SolutionName}.Api"))
-        with { MessagingIntegration = MessagingIntegration.Applies(model.Adapter, model.Persistence) };
+        with
+        {
+            MessagingIntegration = MessagingIntegration.Applies(model.Adapter, model.Persistence),
+            Entities = model.Features.SelectMany(f => f.Entities.Select(e => new EntityReference(f, e))).ToList(),
+        };
 
     /// <summary>
     /// docs/requirements/003-improvements.md §9.1: `on-generate` applies database changes as part

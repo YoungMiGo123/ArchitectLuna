@@ -48,10 +48,10 @@ ecommerce sample).
 Only CRUD handlers get working code. A bespoke handler throws `NotImplementedException` until you
 write its region. That's by design: the tool can't know what "approve" or "transfer" means.
 
-Bespoke handlers also get **no dependencies**: CRUD handlers receive the storage object (the
-factory for the in-memory store, the `DbContext` or Marten's session), bespoke ones receive nothing, and their
-constructor (Mediator) or parameter list (Wolverine) is outside the protected region. So code in
-a bespoke region can't read or write data or call your services.
+They do get the same storage as CRUD handlers: the stub opens the store, `DbContext` or Marten
+session for you. For another service, use the handler's `services` region (extra parameters with
+Wolverine, the constructor with Mediator). For another namespace, put a `global using` in a file of
+your own. CRUD handlers have no `services` region: move logic that needs one to a bespoke command.
 
 The result types can't be shaped from the spec either:
 
@@ -65,8 +65,6 @@ generated files, so editing them is undone by the next `apply`.
 
 **Workarounds:**
 
-- For anything that reads or writes data, write that operation yourself in your own files (next
-  bullet but one) rather than in the spec.
 - For filtering lists, the entity's own `GetAll` endpoint is already paged; filter in its handler
   region if the filter is fixed.
 - For a real search or report, write that query yourself in your own files instead of the spec:

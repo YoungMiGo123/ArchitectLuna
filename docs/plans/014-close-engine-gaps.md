@@ -34,10 +34,11 @@ generated tests stop saying things that aren't so. All nine were still present a
    `var session` to a region that already opens its own (a compile error), so existing regions keep
    exactly what they have and only untouched stubs get the new line. Rejected: detecting name
    clashes in the merger.
-2. **Two more regions in bespoke handlers: `usings` and `services`.** `HandlerBinding` still injects
-   at most one dependency. `services` holds the constructor and fields (Mediator) or the extra
+2. **One more region in bespoke handlers: `services`.** `HandlerBinding` still injects at most one
+   dependency. The region holds the constructor and fields (Mediator) or the extra
    parameters (Wolverine): each framework's normal way to take a service. CRUD handlers don't get
-   them, to keep their files small.
+   them, to keep their files small. There is no region for usings: `dotnet format` sorts usings
+   across the markers and breaks it (tried). A `global using` in a file of your own does the job.
 3. **Usings of a stub are wrapped in `#pragma warning disable IDE0005`,** because `dotnet format`
    runs after every apply and would remove the ones the stub doesn't use yet.
 4. **`GenerationContext.Entities`** carries every entity in the solution. Bespoke stubs need to know
