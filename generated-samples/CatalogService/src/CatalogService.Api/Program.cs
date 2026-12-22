@@ -17,7 +17,7 @@ builder.Host.UseWolverine(opts =>
 {
     opts.UseRuntimeCompilation();
     opts.ServiceLocationPolicy = JasperFx.CodeGeneration.Model.ServiceLocationPolicy.AlwaysAllowed;
-    opts.PersistMessagesWithPostgresql(builder.Configuration.GetConnectionString("Default") ?? throw new InvalidOperationException("No database connection string: set the ConnectionStrings__Default environment variable, or start the AppHost."), "wolverine");
+    opts.PersistMessagesWithPostgresql(builder.Configuration.GetConnectionString("Default") ?? throw new InvalidOperationException("No database connection string: set the ConnectionStrings__Default environment variable. In Development, appsettings.Development.json has one."), "wolverine");
     opts.UseEntityFrameworkCoreTransactions();
     opts.UseFluentValidation(RegistrationBehavior.ExplicitRegistration);
 });
