@@ -40,6 +40,22 @@ and xUnit test projects already wired up. Startup stays clean — `Program.cs` i
 every registration detail lives behind those generated extension methods, and adding a feature
 never edits `Program.cs`. There's nothing to bolt on by hand before the first `generate` run.
 
+## At a glance
+
+| Project | What it is | Run it |
+| --- | --- | --- |
+| `src/ArchitectLuna.Cli` | The `architect-luna` CLI: spec file in, whole .NET API solution out | `dotnet run --project src/ArchitectLuna.Cli -- apply samples/billing.yaml --output ./out` |
+| `src/ArchitectLuna.Mcp` | The `architect-luna-mcp` MCP server: the same tool for AI agents (Claude Code, Claude Desktop, any MCP client) | `claude mcp add architect-luna -- architect-luna-mcp` (see [docs/mcp.md](docs/mcp.md)) |
+| `src/ArchitectLuna.Ui` | Razor Pages viewer/editor for a solution's model | `dotnet run --project src/ArchitectLuna.Ui` |
+| `src/ArchitectLuna.Core`, `.Templates`, `.Adapters.*`, `.Persistence.*` | The generator's libraries (model, templates, Mediator/Wolverine, in-memory/EF Core/Marten) | used by the three above |
+| `tests/*` | Fast suites (Core, Template, Mcp) and the slow end-to-end suite | `dotnet test tests/ArchitectLuna.Core.Tests` (see [Repo layout](#repo-layout)) |
+
+Needs the .NET 10 SDK. Build everything with `dotnet build ArchitectLuna.slnx`. Then: write a spec
+(`architect-luna spec init`), `architect-luna validate`, `architect-luna plan`, `architect-luna
+apply`, and `dotnet build` / `dotnet run` the generated solution. [One spec, whole
+solution](#one-spec-whole-solution-apply) walks through it; [Using it from an AI
+agent](#using-it-from-an-ai-agent-mcp) connects the MCP server.
+
 ## The core idea: entity outwards
 
 An **entity** is the source of truth for a feature's domain data. Everything downstream —
@@ -434,6 +450,31 @@ doesn't set it), your edit is still kept and `generate` prints a warning naming 
 region, so you know to merge the change by hand. Region tracking ignores whitespace, so running
 `dotnet format` over the code doesn't count as an edit.
 
+## Using it from an AI agent (MCP)
+
+`architect-luna-mcp` is an MCP server, so any agent that speaks the Model Context Protocol can
+write a spec, validate it, preview the plan, generate the solution and build it, without a
+terminal. It runs the CLI's own code in-process and only writes inside the folders it is started
+for (`--root`, default the current folder).
+
+```bash
+dotnet pack src/ArchitectLuna.Mcp -o ./nupkg
+dotnet tool install -g architect-luna-mcp --add-source ./nupkg
+
+claude mcp add architect-luna -- architect-luna-mcp          # Claude Code, this project
+```
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{ "mcpServers": { "architect-luna": { "command": "/Users/you/.dotnet/tools/architect-luna-mcp", "args": ["--root", "/Users/you/code"] } } }
+```
+
+Tools: `get_guide`, `get_schema`, `list_samples`, `get_sample`, `init_spec`, `write_spec`,
+`validate_spec`, `plan`, `apply`, `export_spec`, `build_solution`; resources for the guide, schema
+and samples. Streamable HTTP: `architect-luna-mcp --http` serves `http://127.0.0.1:5199/mcp`.
+Everything else (every tool's arguments, other clients, timeouts): [docs/mcp.md](docs/mcp.md).
+
 ## The UI
 
 `ArchitectLuna.Ui` is a small Razor Pages app for browsing and editing a model without the CLI:
@@ -459,6 +500,8 @@ src/
   ArchitectLuna.Persistence.EfCore   IPersistenceGenerator for EF Core (Postgres + SQL Server)
   ArchitectLuna.Persistence.Marten   IPersistenceGenerator for Marten (Postgres document DB)
   ArchitectLuna.Ui                   Razor Pages model viewer/editor, built directly on Core
+  ArchitectLuna.Mcp                  architect-luna-mcp: MCP server (stdio + HTTP) over the CLI's
+                                      own services, for AI agents (docs/mcp.md)
 tests/
   ArchitectLuna.Core.Tests           Fast xUnit unit tests, one folder per category: Naming,
                                       Routing, ModelValidation, CrudSynthesis, ProtectedRegions,
@@ -467,6 +510,8 @@ tests/
                                       records (no file/process I/O): production foundation,
                                       Program.cs shape, slice file sets, layer placement and
                                       leak checks, status-code policy — both architecture profiles
+  ArchitectLuna.Mcp.Tests            Fast tests for the MCP server: workspace guard, tools, and
+                                      the real server over stdio with the official MCP client
   ArchitectLuna.EndToEnd.Tests       Slow xUnit tests that shell out to the real built CLI and run
                                       `dotnet build` on generated output — adapter x persistence
                                       combinations in both layouts, generation-ordering CLI error
@@ -484,7 +529,8 @@ docs/requirements/                   The requirement documents this implementati
 ```
 
 Targets **.NET 10**. Build with `dotnet build ArchitectLuna.slnx`, test the fast suites with
-`dotnet test tests/ArchitectLuna.Core.Tests` and `dotnet test tests/ArchitectLuna.Template.Tests`,
+`dotnet test tests/ArchitectLuna.Core.Tests`, `dotnet test tests/ArchitectLuna.Template.Tests` and
+`dotnet test tests/ArchitectLuna.Mcp.Tests`,
 or everything (including the slow end-to-end suite) with `dotnet test ArchitectLuna.slnx`.
 
 ## Contributing / working with AI agents

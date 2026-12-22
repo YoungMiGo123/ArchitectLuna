@@ -136,7 +136,8 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
         return sb.ToString();
     }
 
-    private static string SolutionNameFrom(string folder)
+    /// <summary>A C# solution name from a folder name (<c>billing-service</c> → <c>BillingService</c>).</summary>
+    public static string SolutionNameFrom(string folder)
     {
         var parts = NonWord().Split(System.IO.Path.GetFileName(folder.TrimEnd(System.IO.Path.DirectorySeparatorChar)))
             .Where(p => p.Length > 0)

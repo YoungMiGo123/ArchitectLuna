@@ -45,6 +45,19 @@ public sealed class SpecExportCommand : Command<SpecExportCommandSettings>
             return 1;
         }
 
+        Export(root, target, writeSchema: !settings.NoSchema);
+        AnsiConsole.MarkupLineInterpolated($"[green]Wrote {target}. Run 'architect-luna apply' on it after editing to update the solution.[/]");
+        return 0;
+    }
+
+    /// <summary>
+    /// Writes a spec describing the solution at <paramref name="root"/> to <paramref name="target"/>
+    /// (and, with <paramref name="writeSchema"/>, the JSON Schema beside it). Shared by this command
+    /// and the MCP server's export_spec tool. Returns the spec text.
+    /// </summary>
+    public static string Export(string root, string target, bool writeSchema)
+    {
+        var modelPath = System.IO.Path.Combine(root, ".architect", "model.yaml");
         var model = ModelSerializer.Load(modelPath);
         var solutionFile = SolutionFiles.Find(root, model.SolutionName);
         var spec = SpecExporter.Export(
@@ -54,15 +67,14 @@ public sealed class SpecExportCommand : Command<SpecExportCommandSettings>
             solutionFile is null ? "slnx" : System.IO.Path.GetExtension(solutionFile).TrimStart('.'));
 
         var yaml = SpecWriter.Write(spec, $"Spec for {model.SolutionName}, exported by architect-luna.\nEdit it, check it with 'architect-luna validate {System.IO.Path.GetFileName(target)}', then run 'architect-luna apply {System.IO.Path.GetFileName(target)}' to update the solution.");
-        if (!settings.NoSchema)
+        if (writeSchema)
         {
             yaml = SpecSchema.EditorHint() + "\n" + yaml;
             WriteSchemaNextTo(target);
         }
 
         File.WriteAllText(target, yaml);
-        AnsiConsole.MarkupLineInterpolated($"[green]Wrote {target}. Run 'architect-luna apply' on it after editing to update the solution.[/]");
-        return 0;
+        return yaml;
     }
 
     /// <summary>Writes the JSON Schema beside a spec, where the spec's editor hint points.</summary>
