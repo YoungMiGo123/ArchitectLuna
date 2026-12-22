@@ -460,7 +460,8 @@ remaining time is `dotnet format`. With `--no-format` the solution is restored b
 **Check and preview before you apply.** `architect-luna validate <spec>` reports every problem
 with its line, column and a did-you-mean hint; `architect-luna plan <spec>` (or `apply --dry-run`)
 shows what `apply` would create, change or delete and the HTTP endpoints, and writes nothing.
-`architect-luna spec init` writes a commented starter spec. The JSON Schema for specs is
+`architect-luna spec init` writes a commented starter spec and an example feature in `features/`: keep one file
+per feature. The JSON Schema for specs is
 [`schema/architect-luna.spec.schema.json`](schema/architect-luna.spec.schema.json) (also
 `architect-luna schema`): with the YAML extension in VS Code, a spec starting with
 `# yaml-language-server: $schema=./architect-luna.spec.schema.json` gets autocomplete and hover

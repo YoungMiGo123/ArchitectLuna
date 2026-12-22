@@ -61,11 +61,12 @@ public sealed class McpServerEndToEndTests
 
             await Call(client, "init_spec", new() { ["path"] = "shop.yaml", ["solution"] = "McpShop" });
 
-            // The agent rewrites the starter's features, as it would from a person's description.
-            var spec = File.ReadAllText(Path.Combine(workDir, "shop.yaml"));
-            spec = spec[..spec.IndexOf("features:", StringComparison.Ordinal)] + """
-                features:
-                  - name: Products
+            // The agent writes one file per feature, as the guide says.
+            await Call(client, "write_spec", new()
+            {
+                ["path"] = "features/products.yaml",
+                ["text"] = """
+                    name: Products
                     entities:
                       - name: Product
                         fields:
@@ -74,7 +75,13 @@ public sealed class McpServerEndToEndTests
                             rules: [NotEmpty(), MaximumLength(200)]
                           - PriceCents: long
                           - Description: string?
-                  - name: Orders
+                    """,
+            });
+            await Call(client, "write_spec", new()
+            {
+                ["path"] = "features/orders.yaml",
+                ["text"] = """
+                    name: Orders
                     entities:
                       - name: Order
                         fields:
@@ -85,8 +92,8 @@ public sealed class McpServerEndToEndTests
                         kind: update
                         fields:
                           - Reason: string
-                """;
-            await Call(client, "write_spec", new() { ["path"] = "shop.yaml", ["text"] = spec });
+                    """,
+            });
 
             var validate = await Call(client, "validate_spec", new() { ["specPath"] = "shop.yaml" });
             Assert.Contains(validate["endpoints"]!.AsArray(), e => e!["route"]!.GetValue<string>() == "/api/products");

@@ -51,6 +51,8 @@ public sealed class StdioProtocolTests
 
         var init = await client.CallAsync("init_spec", new() { ["path"] = "shop.yaml", ["solution"] = "Shop" });
         AssertOk(init);
+        var example = init["exampleFeature"]!;
+        AssertOk(await client.CallAsync("write_spec", new() { ["path"] = example["path"]!.GetValue<string>(), ["text"] = example["text"]!.GetValue<string>() }));
 
         var validate = await client.CallAsync("validate_spec", new() { ["specPath"] = "shop.yaml" });
         AssertOk(validate);

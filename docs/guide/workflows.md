@@ -35,7 +35,7 @@ has a matching sample you can read in [`samples/`](../../samples/README.md).
    ```
 
    Starting from nothing instead of a sample, `architect-luna spec init todo.yaml --solution TodoApi`
-   writes a commented starter spec plus the JSON Schema for editor autocomplete.
+   writes a commented starter spec, an example feature in `features/` and the JSON Schema for editor autocomplete.
 
    `-o <folder>` puts the solution in `<folder>/<solution>` instead of next to the spec.
 

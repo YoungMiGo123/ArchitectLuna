@@ -107,9 +107,9 @@ can't run commands, so it uses `write_spec` to save specs and `build_solution` t
 | --- | --- | --- |
 | `get_guide` | The usage guide (Markdown): spec format, workflow, guardrails, exit codes. | no |
 | `get_schema` | The JSON Schema for spec files. | no |
-| `list_samples` / `get_sample` | The sample specs that ship with the tool, with their settings. Each is returned as one self-contained spec, ready to save and apply. | no |
-| `init_spec` | A commented starter spec (+ schema beside it). `path`, `solution`, `adapter`, `persistence`, `architecture`, `apiStyle`, `overwrite`. | spec |
-| `write_spec` | Saves spec YAML (`path`, `text`) and validates it. For clients that can't write files. | spec |
+| `list_samples` / `get_sample` | The sample specs that ship with the tool, with their settings. `get_sample` returns the real files: `solution.yaml` and one per feature. | no |
+| `init_spec` | A commented starter spec that includes `features/` (+ schema beside it), and an example feature file in the result. `path`, `solution`, `adapter`, `persistence`, `architecture`, `apiStyle`, `overwrite`. | spec |
+| `write_spec` | Saves a solution spec or one feature file (`path`, `text`) and validates it. For clients that can't write files. | spec |
 | `validate_spec` | Checks a spec (`specPath` or `specText`): every error with line, column, path, code and a suggestion; the endpoints; the bespoke handlers to write. | no |
 | `plan` | Dry run of `apply`: create/update, model changes, endpoints, every file it would create or delete, kept and stale hand-edited regions, and whether it would stop. | no |
 | `apply` | Generates the solution, or updates it when the spec changed. `outputDirectory`, `allowRemovals` (only when the person asked for removals), `format` (run `dotnet format`, default true). | solution |
@@ -136,11 +136,12 @@ engine grows template packs and other target languages.
 
 ```text
 get_guide                                   → learn the spec format (once)
-init_spec { path: "shop.yaml", solution: "Shop", persistence: "efcore-postgres" }
-write_spec { path: "shop.yaml", text: "<the full spec>" }     (or edit the file directly)
-validate_spec { specPath: "shop.yaml" }     → fix errors[] until ok
-plan { specPath: "shop.yaml" }              → show the person what will be created
-apply { specPath: "shop.yaml" }             → root: <workspace>/Shop
+init_spec { path: "solution.yaml", solution: "Shop", persistence: "efcore-postgres" }
+write_spec { path: "features/products.yaml", text: "<one feature>" }   (or write the files directly)
+write_spec { path: "features/orders.yaml", text: "<one feature>" }
+validate_spec { specPath: "solution.yaml" }     → fix errors[] until ok
+plan { specPath: "solution.yaml" }              → show the person what will be created
+apply { specPath: "solution.yaml" }             → root: <workspace>/Shop
 build_solution { solutionDirectory: "Shop", runTests: true }
 ```
 

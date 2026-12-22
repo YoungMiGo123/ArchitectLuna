@@ -145,7 +145,7 @@ Only matters for `efcore-postgres`, `efcore-sqlserver` and `marten`.
 
 ## include
 
-Splits a large spec into files. Each entry is a file or a folder (every `*.yaml` and `*.yml` under it) next
+Keeps one file per feature, the recommended layout for any real spec. Each entry is a file or a folder (every `*.yaml` and `*.yml` under it) next
 to or below the spec, and each included file is one feature, with the same keys as an entry under
 `features:`. Sample: [commerce](../../samples/commerce/).
 

@@ -102,14 +102,19 @@ public static class SpecReports
         IReadOnlyList<EndpointInfo> Endpoints,
         int Entities,
         int Commands,
-        int Queries);
+        int Queries)
+    {
+        /// <summary>The file was one feature (an <c>include:</c>d file), so it has no solution or settings of its own.</summary>
+        public bool IsFeatureFile { get; init; }
+    }
 
     public static JsonObject ValidateJson(ValidateResult r)
     {
         var json = CliOutput.Envelope("validate", r.ExitCode);
         json["spec"] = r.SpecPath;
-        json["solution"] = r.Spec?.Solution;
-        json["settings"] = r.Spec is null ? null : Settings(r.Spec);
+        json["featureFile"] = r.IsFeatureFile;
+        json["solution"] = r.IsFeatureFile ? null : r.Spec?.Solution;
+        json["settings"] = r.Spec is null || r.IsFeatureFile ? null : Settings(r.Spec);
         json["summary"] = r.Spec is null ? null : new JsonObject
         {
             ["features"] = r.Spec.Features.Count,
@@ -136,6 +141,18 @@ public static class SpecReports
         }
 
         var spec = r.Spec!;
+        if (r.IsFeatureFile)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[green]{file} is a valid feature file:[/] {spec.Features[0].Name}, {r.Endpoints.Count} endpoint(s). Validate the spec that includes it to check the whole solution.");
+            if (verbose)
+            {
+                PrintEndpoints(r.Endpoints);
+            }
+
+            PrintHandlersToWrite(r.Endpoints);
+            return;
+        }
+
         AnsiConsole.MarkupLineInterpolated($"[green]{file} is valid:[/] {spec.Solution}, {spec.Features.Count} feature(s), {r.Entities} entity(s), {r.Commands} bespoke command(s), {r.Queries} bespoke query(s), {r.Endpoints.Count} endpoint(s).");
         AnsiConsole.MarkupLineInterpolated($"  {SettingsLine(spec)}");
         foreach (var w in r.Warnings)

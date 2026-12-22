@@ -50,8 +50,8 @@ public sealed class ArchitectLunaService(WorkspaceRoots roots)
         Samples.Value.GetValueOrDefault(name.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) ? name : name + ".yaml");
 
     /// <summary>
-    /// The repo's samples are folders (solution.yaml including one file per feature). They are served
-    /// with the features inlined, so a client can save the text as one file and apply it as is.
+    /// The repo's samples are folders (solution.yaml including one file per feature). get_sample
+    /// returns those files; the resource, which is a single text, has the features inlined.
     /// </summary>
     private static IReadOnlyDictionary<string, string> LoadSamples()
     {
@@ -73,7 +73,7 @@ public sealed class ArchitectLunaService(WorkspaceRoots roots)
                 folder => SpecWriter.Write(
                     SpecLoader.LoadFile(Path.Combine(folder.FullName, "solution.yaml"), SpecApplier.Vocabulary).Spec
                         ?? throw new InvalidOperationException($"The bundled sample '{folder.Name}' is not a valid spec."),
-                    $"ArchitectLuna sample '{folder.Name}'. A large spec can also be split: one file per feature, listed under include:."),
+                    $"ArchitectLuna sample '{folder.Name}'. Shown as one text; get_sample returns its real files, one per feature. Write yours that way too."),
                 StringComparer.OrdinalIgnoreCase);
         }
         finally
@@ -111,8 +111,27 @@ public sealed class ArchitectLunaService(WorkspaceRoots roots)
 
         var json = CliOutput.Envelope("get_sample", ExitCodes.Ok);
         json["name"] = name.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) ? name : name + ".yaml";
-        json["text"] = text;
+        json["files"] = new JsonArray(SampleFiles(name).Select(f => (JsonNode)new JsonObject { ["path"] = f.Path, ["text"] = f.Text }).ToArray());
+        json["next"] = CliOutput.Strings(new[] { "Lay your own spec out the same way: one file per feature. Save the feature files first and solution.yaml last, so its include finds them." });
         return json;
+    }
+
+    /// <summary>A sample's spec files as they are in the repo, solution.yaml first.</summary>
+    private static IEnumerable<(string Path, string Text)> SampleFiles(string name)
+    {
+        var assembly = typeof(ArchitectLunaService).Assembly;
+        var folder = (name.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) ? name[..^5] : name) + "/";
+        return assembly.GetManifestResourceNames()
+            .Where(n => n.StartsWith(SamplePrefix, StringComparison.Ordinal))
+            .Select(n => (Resource: n, Path: n[SamplePrefix.Length..].Replace('\\', '/')))
+            .Where(f => f.Path.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
+            .Select(f => (f.Resource, Path: f.Path[folder.Length..]))
+            .OrderBy(f => f.Path != "solution.yaml").ThenBy(f => f.Path, StringComparer.Ordinal)
+            .Select(f =>
+            {
+                using var reader = new StreamReader(assembly.GetManifestResourceStream(f.Resource)!);
+                return (f.Path, reader.ReadToEnd());
+            });
     }
 
     // ---------- specs ----------
@@ -128,7 +147,7 @@ public sealed class ArchitectLunaService(WorkspaceRoots roots)
 
             var name = solution ?? SpecInitCommand.SolutionNameFrom(Path.GetDirectoryName(target)!);
             var text = SpecInitCommand.Starter(name, adapter, persistence, architecture, apiStyle, writeSchemaHint: writeSchema);
-            var loaded = SpecLoader.Load(text, SpecApplier.Vocabulary);
+            var loaded = SpecInitCommand.CheckStarter(text);
             if (!loaded.Success)
             {
                 var invalid = CliOutput.Envelope("init_spec", ExitCodes.Usage);
@@ -138,6 +157,8 @@ public sealed class ArchitectLunaService(WorkspaceRoots roots)
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.WriteAllText(target, text);
+            // The example is returned, not written: this server can't delete files, so a leftover would end up in the solution.
+            Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(target)!, SpecInitCommand.FeaturesFolder));
             if (writeSchema)
             {
                 SpecExportCommand.WriteSchemaNextTo(target);
@@ -148,7 +169,12 @@ public sealed class ArchitectLunaService(WorkspaceRoots roots)
             json["solution"] = name;
             json["text"] = text;
             json["errors"] = new JsonArray();
-            json["next"] = CliOutput.Strings(new[] { "Edit the features (write_spec), then validate_spec, plan, apply." });
+            json["exampleFeature"] = new JsonObject
+            {
+                ["path"] = $"{SpecInitCommand.FeaturesFolder}/{SpecInitCommand.ExampleFeatureFile}",
+                ["text"] = SpecInitCommand.ExampleFeature,
+            };
+            json["next"] = CliOutput.Strings(new[] { "Write one file per feature (write_spec) in features/, or features/<module>/ when it has a module; exampleFeature shows the format and was not saved. Then validate_spec on the spec above, plan, apply." });
             return json;
         }, cancellationToken);
 
@@ -168,6 +194,12 @@ public sealed class ArchitectLunaService(WorkspaceRoots roots)
             var json = SpecReports.ValidateJson(ValidateCommand.Validate(target));
             json["command"] = "write_spec";
             json["wrote"] = target;
+            if (json["summary"]?["features"]?.GetValue<int>() > 1 && SpecLoader.Load(text, SpecApplier.Vocabulary).Success)
+            {
+                // It loads without its folder, so every feature is inline.
+                json["next"] = CliOutput.Strings(new[] { "This puts several features in one file. Unless the person asked for that, write one file per feature in features/ and list 'include: [features]' here instead." });
+            }
+
             return json;
         }, cancellationToken);
 

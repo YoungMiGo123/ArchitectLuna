@@ -1,6 +1,7 @@
 # ArchitectLuna usage guide
 
-`architect-luna` generates complete .NET API solutions from one YAML **spec file**: projects,
+`architect-luna` generates complete .NET API solutions from a YAML **spec** (settings in one file,
+**one file per feature** beside it): projects,
 entities with full CRUD, validation, endpoints, persistence, tests, Docker and docs. Change the
 spec and run it again to update the solution; hand-written code in protected regions is kept.
 
@@ -10,10 +11,10 @@ This guide is written for people and for AI agents. Print it any time with
 ## The workflow
 
 ```bash
-architect-luna spec init billing.yaml --solution BillingService   # 1. starter spec (optional)
-architect-luna validate billing.yaml                                # 2. check it, writes nothing
-architect-luna plan billing.yaml                                    # 3. preview, writes nothing
-architect-luna apply billing.yaml                                   # 4. build or update the solution
+architect-luna spec init solution.yaml --solution BillingService   # 1. starter spec + features/ (optional)
+architect-luna validate solution.yaml                                # 2. check it, writes nothing
+architect-luna plan solution.yaml                                    # 3. preview, writes nothing
+architect-luna apply solution.yaml                                   # 4. build or update the solution
 dotnet build BillingService && dotnet test BillingService           # 5. verify
 ```
 
@@ -153,7 +154,12 @@ A feature can belong to a **module** (bounded context) with `module: Billing`. I
 grouped under `Features/Billing/` and its routes under `/api/billing/...`. All tables are in the database's
 default schema (`public`). Entity and feature names stay unique across the whole solution.
 
-A larger spec can be split. `include:` lists files or folders inside the spec's own folder (a folder
+**Write one file per feature**, whatever the size of the spec: settings in `solution.yaml`, each feature in
+`features/<feature>.yaml`, or `features/<module>/<feature>.yaml` when it has a module. Small files are easy to
+review and don't cause merge conflicts. (`features:` inline in one file also works; the short examples in this
+guide use it. Keep that for throwaway specs, or when the person asks for a single file.)
+
+`include:` lists files or folders inside the spec's own folder (a folder
 means every `*.yaml`/`*.yml` beneath it); each included file is one feature, with the same keys as an
 entry under `features:`:
 
@@ -163,7 +169,13 @@ solution.yaml                    solution: BillingService
 features/billing/invoices.yaml   module: Billing
                                  name: Invoices
                                  entities: ...
+features/billing/customers.yaml  module: Billing
+                                 name: Customers
+                                 entities: ...
 ```
+
+`validate` also takes one feature file on its own. Write the feature files first and `solution.yaml` last, because
+an `include:` that points at nothing is an error; then validate `solution.yaml`, which checks them together.
 
 ### Features, entities, fields
 
@@ -259,7 +271,7 @@ Every solution's own `README.md` lists its projects, what each is for, and how t
 
 | Command | What it does |
 |---|---|
-| `spec init [path]` | Commented starter spec plus the JSON Schema beside it (`--solution`, `--adapter`, `--persistence`, `--architecture`, `--api-style`). |
+| `spec init [path]` | Commented starter spec with an example feature in `features/`, plus the JSON Schema beside it (`--solution`, `--adapter`, `--persistence`, `--architecture`, `--api-style`). |
 | `spec export [path]` | Spec from the current solution's model. |
 | `schema [--output file]` | Print or write the JSON Schema. |
 | `new api <Name>` | Scaffold an empty solution (step-by-step workflow). |
