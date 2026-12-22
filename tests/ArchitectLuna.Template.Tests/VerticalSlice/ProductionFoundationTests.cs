@@ -179,6 +179,28 @@ public sealed class ProductionFoundationTests
     }
 
     [Fact]
+    public void ProgramCs_Wolverine_CompilesHandlersAtStartupOutsideDevelopment()
+    {
+        var program = ProgramCsBuilder.BuildProgramCs(GenerationTestHarness.VerticalSliceContext(), "wolverine");
+
+        // Wolverine 7's Production default (Static, pre-generated code only) can't start a
+        // generated solution; only the Production profile is changed, Development stays as is.
+        Assert.Contains("builder.Services.CritterStackDefaults(critter => critter.Production.GeneratedCodeMode = TypeLoadMode.Dynamic);", program);
+        Assert.Contains("using JasperFx.CodeGeneration;", program);
+        Assert.DoesNotContain("Development.GeneratedCodeMode", program);
+        Assert.DoesNotContain("RestoreV6Defaults", program);
+    }
+
+    [Fact]
+    public void ProgramCs_Mediator_HasNoWolverineCodeGenerationSettings()
+    {
+        var program = ProgramCsBuilder.BuildProgramCs(GenerationTestHarness.VerticalSliceContext(), "mediator");
+
+        Assert.DoesNotContain("CritterStackDefaults", program);
+        Assert.DoesNotContain("JasperFx", program);
+    }
+
+    [Fact]
     public void Middleware_IsRegisteredThroughExtensionMethods()
     {
         var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
