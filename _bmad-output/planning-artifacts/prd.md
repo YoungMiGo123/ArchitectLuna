@@ -70,3 +70,58 @@ solution up to date without losing hand-written code.
   separate roadmap item).
 - UI support for editing a spec.
 - Renames that keep identity (a rename is a removal plus an addition).
+
+---
+
+# PRD addendum: AI native, and easy to learn (Epic 2, Sprint 2)
+
+- **Initiative:** Epic 2, Sprint 2
+- **Date:** 2026-12-22
+- **Status:** Approved for Sprint 2
+- **Technical design:** `docs/plans/008-ai-native-cli.md` (tracks 2.1–2.4, 2.7)
+
+## Problem
+
+Sprint 1 made one spec file build a whole solution, but only someone who has read the README
+and the two samples can write a spec with confidence. An AI agent asked to "build me an API
+for invoices" has to guess the spec's rules, has no machine-readable contract to check its
+spec against, and gets output written for a person to read. Martin's ask (2026-12-22): set it up
+so it is AI native, with lots of samples, detailed enough to work around the tool, and so that
+**a human or an agent can run it**.
+
+## Goal
+
+The same tool, the same spec and the same commands serve both. A person learns it from
+`--help`, the samples and the guide; an agent learns it from `AGENTS.md`, `architect-luna guide`
+and the JSON Schema, writes a spec from a plain-language description, checks it, previews it and
+applies it, reading structured results and exit codes instead of scraping text.
+
+## Functional requirements
+
+- **FR10** An agent guide: `AGENTS.md` at the repo root explains how to *use* the tool (spec
+  format, apply workflow, guardrails, how to verify output) as well as how to change it; the same
+  guide ships inside the CLI (`architect-luna guide`); every generated solution gets its own
+  `AGENTS.md`/`CLAUDE.md` saying how to work in a generated solution safely.
+- **FR11** A JSON Schema for the spec, shipped in the repo and printable by the CLI, generated
+  from the same definition the loader uses (so they cannot drift), giving editors autocomplete.
+- **FR12** `architect-luna validate <spec>` checks a spec without writing anything; errors carry
+  the line, column, path, a stable code and a suggestion where one exists.
+- **FR13** `architect-luna plan <spec>` (also `apply --dry-run`) shows what `apply` would do:
+  new solution or update, what is added/changed/removed, whether it would be refused and why,
+  the HTTP endpoints, and the files it would create or delete. Nothing is written.
+- **FR14** `--json` on `validate`, `plan` and `apply` prints one JSON result on stdout (all
+  progress goes to stderr); exit codes are documented and stable (0 ok, 1 invalid spec,
+  2 refused for safety, 3 failed while running, 64 bad command line). No command ever waits on
+  a prompt when input is not a terminal.
+- **FR15** `--help` on every command says what it does, with examples.
+- **FR16** A Claude skill in the repo (`.claude/skills/architect-luna/`) turns a plain-language
+  description into a spec, validates, previews and applies it, then builds and tests the result.
+- **FR17** A sample gallery in `samples/` covering every spec option (track B).
+- **FR18** A detailed user guide and cookbook in `docs/` for people (track B).
+
+## Non-functional requirements
+
+- **NFR4** One source of truth: the schema, the loader's allowed keys and option values, the
+  guide's option tables and `--help` all come from (or are tested against) the same definitions.
+- **NFR5** Proven from a fresh clone, once following `--help` as a person would, once as an
+  agent would (plain-language request → spec through the skill → validate → apply → build).
