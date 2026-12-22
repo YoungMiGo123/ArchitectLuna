@@ -1,0 +1,150 @@
+using ArchitectLuna.Cli.Adapters;
+using ArchitectLuna.Cli.Scaffolding;
+using ArchitectLuna.Core.Model;
+using ArchitectLuna.Template.Tests.Infrastructure;
+using Xunit;
+
+namespace ArchitectLuna.Template.Tests.Scaffolding;
+
+/// <summary>
+/// docs/plans/011-aspire-apphost-and-solution-readme.md: every scaffolded solution gets a
+/// {Solution}.AppHost that runs the Api with the database its persistence option needs (connection
+/// string handed over by Aspire), a {Solution}.ServiceDefaults the Api calls, and a README.
+/// </summary>
+public sealed class AspireAppHostTests
+{
+    public static IEnumerable<object[]> EveryOptionCombination()
+    {
+        foreach (var adapter in AdapterRegistry.KnownAdapters)
+        foreach (var persistence in PersistenceRegistry.KnownProviders)
+        foreach (var layout in new[] { SolutionLayout.CleanArchitecture, SolutionLayout.VerticalSlice })
+        foreach (var apiStyle in new[] { ApiStyle.MinimalApi, ApiStyle.Controllers })
+        foreach (var framework in TargetFrameworks.Supported)
+        {
+            yield return new object[] { adapter, persistence, layout, apiStyle, framework };
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryOptionCombination))]
+    public void EveryOptionCombination_GetsAnAppHost_ServiceDefaults_AndAReadme(string adapter, string persistence, SolutionLayout layout, ApiStyle apiStyle, string framework)
+    {
+        var provider = PersistenceRegistry.ParseProvider(persistence);
+        var files = AspireFiles.BuildAll("Billing", provider, framework).ToDictionary(f => f.RelativePath, f => f.Content);
+
+        Assert.Contains("src/Billing.AppHost/Billing.AppHost.csproj", files.Keys);
+        Assert.Contains("src/Billing.AppHost/AppHost.cs", files.Keys);
+        Assert.Contains("src/Billing.AppHost/Properties/launchSettings.json", files.Keys);
+        Assert.Contains("src/Billing.ServiceDefaults/Billing.ServiceDefaults.csproj", files.Keys);
+        Assert.Contains("src/Billing.ServiceDefaults/Extensions.cs", files.Keys);
+        Assert.Contains("builder.AddDotnetProject(\"api\", \"../Billing.Api/Billing.Api.csproj\")", files["src/Billing.AppHost/AppHost.cs"]);
+
+        var context = layout == SolutionLayout.CleanArchitecture
+            ? GenerationTestHarness.CleanArchitectureContext()
+            : GenerationTestHarness.VerticalSliceContext();
+        var program = ProgramCsBuilder.BuildProgramCs(context, adapter);
+        Assert.Contains("builder.AddServiceDefaults();", program);
+        Assert.Contains("app.MapDefaultEndpoints();", program);
+
+        var readme = SolutionReadme.Build(new SolutionReadme.Settings("Billing", adapter, persistence, layout, apiStyle, DatabaseApplyMode.Manual, framework, "Billing.slnx"));
+        Assert.Contains("dotnet run --project src/Billing.AppHost", readme);
+        Assert.Contains("| `src/Billing.AppHost` |", readme);
+    }
+
+    [Theory]
+    [InlineData("efcore-postgres", "Aspire.Hosting.PostgreSQL", "AddPostgres(\"postgres\"", "AddDatabase(\"billing\")", "5432")]
+    [InlineData("marten", "Aspire.Hosting.PostgreSQL", "AddPostgres(\"postgres\"", "AddDatabase(\"billing\")", "5432")]
+    [InlineData("efcore-sqlserver", "Aspire.Hosting.SqlServer", "AddSqlServer(\"sqlserver\"", "AddDatabase(\"Billing\")", "1433")]
+    public void DatabaseProviders_StartTheirDatabase_AndHandTheApiItsConnectionString(string persistence, string package, string addServer, string addDatabase, string port)
+    {
+        var provider = PersistenceRegistry.ParseProvider(persistence);
+        var appHost = AspireFiles.AppHostProgram("Billing", provider);
+        var csproj = AspireFiles.AppHostProject("Billing", provider);
+
+        Assert.Contains($"<PackageReference Include=\"{package}\" Version=\"17.0.2\" />", csproj);
+        Assert.Contains(addServer, appHost);
+        Assert.Contains($"port: {port}", appHost);
+        Assert.Contains(".WithDataVolume()", appHost);
+        Assert.Contains(addDatabase, appHost);
+        // ConnectionStrings:Default is what every persistence provider's AddPersistence reads.
+        Assert.Contains(".WithReference(database, \"Default\")", appHost);
+        Assert.Contains(".WaitFor(database)", appHost);
+        Assert.Contains("\"Parameters\"", AspireFiles.AppHostAppSettings(provider));
+    }
+
+    [Theory]
+    [InlineData(PersistenceProvider.InMemory)]
+    [InlineData(PersistenceProvider.None)]
+    public void ProvidersWithoutADatabase_RunJustTheApi(PersistenceProvider provider)
+    {
+        var appHost = AspireFiles.AppHostProgram("Billing", provider);
+        var csproj = AspireFiles.AppHostProject("Billing", provider);
+
+        Assert.DoesNotContain("WithReference", appHost);
+        Assert.DoesNotContain("AddDatabase", appHost);
+        Assert.DoesNotContain("Aspire.Hosting.PostgreSQL", csproj);
+        Assert.DoesNotContain("Aspire.Hosting.SqlServer", csproj);
+        Assert.DoesNotContain("Parameters", AspireFiles.AppHostAppSettings(provider));
+        Assert.Contains(".WithHttpHealthCheck(\"/health/ready\")", appHost);
+    }
+
+    [Fact]
+    public void AppHostDatabase_MatchesDockerComposeAndDevelopmentSettings()
+    {
+        foreach (var provider in new[] { PersistenceProvider.EfCorePostgres, PersistenceProvider.Marten, PersistenceProvider.EfCoreSqlServer })
+        {
+            var compose = InfrastructureFiles.DockerCompose("Billing", provider);
+            var development = InfrastructureFiles.AppSettingsDevelopment("Billing", provider);
+            var port = AspireFiles.DatabasePort(provider)!.Value;
+            var password = AspireFiles.DatabasePassword(provider)!;
+
+            Assert.Contains($"\"{port}:{port}\"", compose);
+            Assert.Contains(password, compose);
+            Assert.Contains(password, development);
+            Assert.Contains(AspireFiles.DatabaseName("Billing", provider), development);
+        }
+    }
+
+    [Theory]
+    [InlineData("net10.0")]
+    [InlineData("net11.0")]
+    public void EveryAspirePackage_IsPinned(string framework)
+    {
+        var pinned = TargetFrameworks.PinnedPackages(framework);
+        var packages = AspireFiles.ServiceDefaultsPackages
+            .Concat(AspireFiles.AppHostPackages(PersistenceProvider.EfCorePostgres))
+            .Concat(AspireFiles.AppHostPackages(PersistenceProvider.EfCoreSqlServer));
+
+        foreach (var package in packages)
+        {
+            Assert.Contains(package, pinned);
+        }
+    }
+
+    [Fact]
+    public void ServiceDefaults_DoesNotRemapTheApisOwnHealthEndpoint()
+    {
+        // The Api maps /health and /health/ready itself; a second /health would be an ambiguous route.
+        Assert.DoesNotContain("app.MapHealthChecks(HealthEndpointPath)", AspireFiles.ServiceDefaultsExtensions);
+        Assert.Contains("app.MapHealthChecks(AlivenessEndpointPath", AspireFiles.ServiceDefaultsExtensions);
+        Assert.Contains("<IsAspireSharedProject>true</IsAspireSharedProject>", AspireFiles.ServiceDefaultsProject());
+    }
+
+    [Fact]
+    public void LaunchSettings_HttpProfileComesFirst_AndAllowsPlainHttp()
+    {
+        var settings = AspireFiles.AppHostLaunchSettings("Billing");
+
+        Assert.True(settings.IndexOf("\"http\":", StringComparison.Ordinal) < settings.IndexOf("\"https\":", StringComparison.Ordinal));
+        Assert.Contains("\"ASPIRE_ALLOW_UNSECURED_TRANSPORT\": \"true\"", settings);
+        Assert.Equal(AspireFiles.AppHostLaunchSettings("Billing"), settings);
+    }
+
+    [Fact]
+    public void Output_IsDeterministicPerSolution()
+    {
+        Assert.Equal(AspireFiles.UserSecretsId("Billing"), AspireFiles.UserSecretsId("Billing"));
+        Assert.NotEqual(AspireFiles.UserSecretsId("Billing"), AspireFiles.UserSecretsId("Orders"));
+        Assert.True(Guid.TryParse(AspireFiles.UserSecretsId("Billing"), out _));
+    }
+}

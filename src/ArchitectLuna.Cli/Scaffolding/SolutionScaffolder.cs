@@ -63,11 +63,17 @@ public static class SolutionScaffolder
         // are added).
         WriteGeneratedFiles(root, persistence.GenerateSolutionPersistence(context, Array.Empty<EntityReference>(), applyMode));
 
+        // .NET Aspire: an AppHost that starts the Api with its database and the dashboard, plus
+        // the ServiceDefaults project the Api calls from Program.cs (docs/plans/011).
+        WriteGeneratedFiles(root, AspireFiles.BuildAll(solutionName, persistenceProvider, targetFramework));
+        solutionProjects.Add(AspireFiles.ServiceDefaultsCsproj(solutionName));
+        solutionProjects.Add(AspireFiles.AppHostCsproj(solutionName));
+
         File.WriteAllText(Path.Combine(root, "Dockerfile"), InfrastructureFiles.Dockerfile(solutionName, solutionFile, targetFramework));
         File.WriteAllText(Path.Combine(root, "docker-compose.yml"), InfrastructureFiles.DockerCompose(solutionName, persistenceProvider));
         File.WriteAllText(Path.Combine(root, ".gitignore"), InfrastructureFiles.GitIgnoreContent);
         File.WriteAllText(Path.Combine(root, ".editorconfig"), InfrastructureFiles.EditorConfig());
-        File.WriteAllText(Path.Combine(root, "README.md"), InfrastructureFiles.ReadMe(solutionName, adapterName, persistenceName, layout, applyMode));
+        File.WriteAllText(Path.Combine(root, "README.md"), SolutionReadme.Build(new SolutionReadme.Settings(solutionName, adapterName, persistenceName, layout, apiStyle, applyMode, targetFramework, Path.GetFileName(solutionFile))));
         File.WriteAllText(Path.Combine(root, "AGENTS.md"), AgentFiles.AgentsMd(solutionName, adapterName, persistenceName, layout, Path.GetFileName(solutionFile)));
         File.WriteAllText(Path.Combine(root, "CLAUDE.md"), AgentFiles.ClaudeMd);
 
@@ -205,7 +211,7 @@ public static class SolutionScaffolder
         var context = GenerationContext.ForVerticalSlice(solutionName, $"src/{solutionName}.Api");
 
         var csprojPath = Path.Combine(apiProjectDir, $"{solutionName}.Api.csproj");
-        File.WriteAllText(csprojPath, ProjectFiles.WebProject());
+        File.WriteAllText(csprojPath, ProjectFiles.WebProject(new[] { AspireFiles.ServiceDefaultsReferenceFromApi(solutionName) }));
         WriteApiProjectFiles(apiProjectDir, context, adapterName, PersistenceRegistry.ParseProvider(persistence.Name));
 
         var apiCsprojRelative = Path.Combine(apiProjectRelative, $"{solutionName}.Api.csproj");
@@ -253,6 +259,7 @@ public static class SolutionScaffolder
         {
             $"../{solutionName}.Application/{solutionName}.Application.csproj",
             $"../{solutionName}.Infrastructure/{solutionName}.Infrastructure.csproj",
+            AspireFiles.ServiceDefaultsReferenceFromApi(solutionName),
         }));
         WriteApiProjectFiles(apiDir, context, adapterName, PersistenceRegistry.ParseProvider(persistence.Name));
 

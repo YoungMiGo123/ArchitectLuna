@@ -11,7 +11,8 @@ this repo. There are two jobs you might be here for:
 # Part 1: Using ArchitectLuna
 
 `architect-luna` turns one YAML **spec file** into a complete .NET API solution (projects,
-entities with full CRUD, validation, endpoints, persistence, tests, Docker, docs) and keeps it up
+entities with full CRUD, validation, endpoints, persistence, tests, a .NET Aspire AppHost, Docker,
+a README and docs) and keeps it up
 to date when the spec changes. The full usage guide ships inside the tool:
 **`architect-luna guide`** (source: `src/ArchitectLuna.Cli/Guide/architect-luna-guide.md`). In
 Claude Code, the **`architect-luna` skill** (`.claude/skills/architect-luna/`) turns a
@@ -102,9 +103,11 @@ generated from the same definition the loader uses. Samples: `samples/`.
 ## Verifying output
 
 `apply` succeeding is not the finish line: run `dotnet build` and `dotnet test` on the solution
-(`apply --json` lists both under `next`). Optionally `dotnet run --project src/<Name>.Api` and
-open `/swagger` (Development) or `/health`. Every generated solution carries its own `AGENTS.md`
-and `CLAUDE.md` with these rules.
+(`apply --json` lists both under `next`). Optionally `dotnet run --project src/<Name>.AppHost`
+(starts the database in Docker, the API and the Aspire dashboard) or `dotnet run --project
+src/<Name>.Api`, and open `http://localhost:5080/swagger` (Development) or `/health`. Every
+generated solution carries its own `README.md` (projects and how to run them), `AGENTS.md` and
+`CLAUDE.md` with these rules.
 
 ---
 
