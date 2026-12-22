@@ -295,6 +295,10 @@
 
 ## Longer-term
 
+- **Reusable modules and more languages.** Import a team's own modules from a core repo by version, and
+  generate them in any language a pack exists for. How it will work, the order of work and the open
+  decisions: [plan 016](plans/016-reusable-modules-and-languages.md). The language half is the
+  "Language-neutral Core" item above (Epic 3).
 - **FastEndpoints adapter**, then a non-.NET adapter (NestJS or Spring) as the real test of
   whether `IFrameworkAdapter`'s language-agnostic parts of the design (route inference, CRUD
   synthesis) hold up outside .NET.

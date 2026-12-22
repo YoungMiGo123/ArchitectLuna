@@ -228,6 +228,9 @@ transactions on Postgres/SQL Server/Marten; health probes; samples
 
 ## Epic 3: Language-neutral core (multi-language readiness)
 
+> How this joins up with modules imported from a core repo, and the order of work across both:
+> `docs/plans/016-reusable-modules-and-languages.md`.
+
 Make Core language-independent so Java, Python, TypeScript, ... can be added as language packs
 without changing Core. Covers PRD FR19–FR24. Backlog — stories only, implementation scheduled
 separately. Each L-sized story gets its plan in `docs/plans/` before work starts.
