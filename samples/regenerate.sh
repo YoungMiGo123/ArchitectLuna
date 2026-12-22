@@ -25,9 +25,8 @@
 # script builds src/ArchitectLuna.Cli in Release and uses that, so samples always reflect the
 # code in this checkout rather than whatever version is installed globally.
 #
-# Classic .sln files get random project ids on every run. They are the only part of the output
-# that isn't repeatable, so a regenerated .sln that differs only in those ids keeps the committed
-# copy, and --check ignores them.
+# Two things differ on every run: the random project ids in a classic .sln, and the time in an EF Core
+# migration's name. Output that differs only in those keeps the committed copy's, and --check ignores them.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -49,7 +48,7 @@ while [[ $# -gt 0 ]]; do
     --jobs=*) jobs="${1#--jobs=}" ;;
     --list) for d in "$SCRIPT_DIR"/*/; do basename "$d"; done; exit 0 ;;
     --one) one="$2"; shift ;;   # internal: run a single sample (used for parallel runs)
-    -h|--help) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "Unknown option: $1" >&2; exit 2 ;;
     *) names+=("$1") ;;
   esac
@@ -117,6 +116,20 @@ run_one() {
           cp "$committed/$rel" "$sln"
         fi
       done < <(find "$out" -name '*.sln' -print0)
+    fi
+
+    # Give a new migration the committed one's time, in its file name and its [Migration] attribute.
+    if [[ -d "$committed" ]]; then
+      while IFS= read -r -d '' migration; do
+        local folder="$out/${migration#"$committed"/}"; folder="${folder%/*}"
+        local old="${migration##*/}"
+        for fresh in "$folder"/[0-9]*_"${old#*_}"; do
+          [[ -f "$fresh" ]] || continue
+          sed -E "s/\"[0-9]{14}_/\"${old%%_*}_/" "$fresh" > "$work/migration.cs"
+          rm "$fresh"
+          mv "$work/migration.cs" "$folder/$old"
+        done
+      done < <(find "$committed" -path '*/Migrations/*' -name '[0-9]*_*.cs' -not -path '*/obj/*' -not -path '*/bin/*' -print0)
     fi
 
     if [[ "$build" == true ]]; then
