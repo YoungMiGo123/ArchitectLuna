@@ -36,4 +36,6 @@ development_status:
   2-5-sample-gallery: ready-for-dev
   2-6-user-guide-and-cookbook: ready-for-dev
   2-7-prove-both-flows: done
+  # Added 2026-12-22 (Martin: "the aspire app host project should be included in every item"); plan docs/plans/011.
+  2-8-aspire-apphost-and-solution-readme: done
   epic-2-retrospective: optional
