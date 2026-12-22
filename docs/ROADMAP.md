@@ -195,6 +195,13 @@
   `mediator` (martinothamar/Mediator, MIT, source-generated, `ValueTask` handlers, registered
   Scoped). The old `mediatr` value stops with migration guidance in `new api`, `apply` and
   `generate` instead of half-converting a project.
+- **AI-native CLI** (plan: `docs/plans/008-ai-native-cli.md`; BMAD Epic 2 / Sprint 2 track A).
+  One surface for people and agents: `validate` (line/column/path, stable error codes,
+  did-you-mean), `plan` / `apply --dry-run` (changes, endpoints, files; writes nothing), `--json`
+  on validate/plan/apply with stable exit codes (0/1/2/3/64), a JSON Schema for spec files
+  (`schema/`, `architect-luna schema`) generated from the loader's own definition, `spec init`,
+  `guide` (usage guide shipped in the tool), `--help` examples everywhere, `AGENTS.md`/`CLAUDE.md`
+  in every new solution, and the `architect-luna` Claude skill (description → spec → solution).
 
 ## Near-term — get to a demoable prototype
 
@@ -205,6 +212,11 @@
 - **CI cell for .NET 11.** `--framework net11.0` pins are in place but unverified by a build;
   add a .NET 11 SDK smoke cell.
 
+- **Spec gaps found by the Sprint 2 agent run.** A spec key for a bespoke query's result shape
+  (today its result record starts as its parameters), relationships/foreign keys between entities,
+  enums, and read-only/server-set fields (a field set only by a command such as `CancelledAt`).
+- **MCP server for the CLI.** With `--json` and stable exit codes (plan 008) an MCP wrapper is
+  thin: tools for validate/plan/apply/schema so any MCP client can drive ArchitectLuna directly.
 - **`invero doctor` / `--verify`.** Run `dotnet build` after `generate` and map errors back to the
   offending `model.yaml` entry, so a bad field type or a naming collision surfaces immediately
   instead of at the next manual build.
@@ -227,8 +239,8 @@
 - **UI: `add field`, `config set`, and compound-command support.** New in plan 005; the UI's
   add-entity form doesn't yet cover any of it.
 
-- **Spec follow-ups (from plan 007).** A JSON schema for spec files (editor autocompletion);
-  spec support in `ArchitectLuna.Ui`; identity-preserving renames (today a rename is a removal plus
+- **Spec follow-ups (from plan 007).** Spec support in `ArchitectLuna.Ui` (it could use the JSON
+  Schema from plan 008); identity-preserving renames (today a rename is a removal plus
   an addition).
 - **Automatic MediatR → Mediator migration for existing projects.** Today `generate` stops with
   step-by-step guidance; an automated move fits the `adapter switch` item.

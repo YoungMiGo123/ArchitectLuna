@@ -26,6 +26,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The usage guide printed by `architect-luna guide` (docs/plans/008-ai-native-cli.md). -->
+    <EmbeddedResource Include="Guide/architect-luna-guide.md" LogicalName="ArchitectLuna.Cli.Guide.architect-luna-guide.md" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 

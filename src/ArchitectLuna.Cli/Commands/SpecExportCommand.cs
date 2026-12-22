@@ -17,6 +17,11 @@ public sealed class SpecExportCommandSettings : CommandSettings
     [Description("Overwrite the file if it already exists.")]
     [DefaultValue(false)]
     public bool Force { get; init; }
+
+    [CommandOption("--no-schema")]
+    [Description("Don't write architect-luna.spec.schema.json next to the spec (and leave out the editor hint).")]
+    [DefaultValue(false)]
+    public bool NoSchema { get; init; }
 }
 
 /// <summary>
@@ -48,8 +53,21 @@ public sealed class SpecExportCommand : Command<SpecExportCommandSettings>
             SpecApplier.CurrentFramework(root) ?? TargetFrameworks.Default,
             solutionFile is null ? "slnx" : System.IO.Path.GetExtension(solutionFile).TrimStart('.'));
 
-        File.WriteAllText(target, SpecWriter.Write(spec, $"Spec for {model.SolutionName}, exported by architect-luna.\nEdit it and run 'architect-luna apply {System.IO.Path.GetFileName(target)}' to update the solution."));
+        var yaml = SpecWriter.Write(spec, $"Spec for {model.SolutionName}, exported by architect-luna.\nEdit it, check it with 'architect-luna validate {System.IO.Path.GetFileName(target)}', then run 'architect-luna apply {System.IO.Path.GetFileName(target)}' to update the solution.");
+        if (!settings.NoSchema)
+        {
+            yaml = SpecSchema.EditorHint() + "\n" + yaml;
+            WriteSchemaNextTo(target);
+        }
+
+        File.WriteAllText(target, yaml);
         AnsiConsole.MarkupLineInterpolated($"[green]Wrote {target}. Run 'architect-luna apply' on it after editing to update the solution.[/]");
         return 0;
     }
+
+    /// <summary>Writes the JSON Schema beside a spec, where the spec's editor hint points.</summary>
+    public static void WriteSchemaNextTo(string specPath) =>
+        File.WriteAllText(
+            System.IO.Path.Combine(System.IO.Path.GetDirectoryName(specPath)!, SpecSchema.FileName),
+            SpecSchema.Build(SpecApplier.Vocabulary));
 }
