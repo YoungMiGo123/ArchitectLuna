@@ -11,7 +11,7 @@ across adapters.
 
 - [ ] **New project** `src/ArchitectLuna.Adapters.<Name>/ArchitectLuna.Adapters.<Name>.csproj`,
       referencing only `ArchitectLuna.Core` and `ArchitectLuna.Templates` (never another adapter).
-      Add it to `ArchitectLuna.sln`.
+      Add it to `ArchitectLuna.slnx`.
 - [ ] **Templates**: add `Templates/<Name>/Message.cs.sbn` and `Templates/<Name>/Handler.cs.sbn`
       in `ArchitectLuna.Templates`. Gotchas (see `docs/ARCHITECTURE.md`):
       - Embedded resource items need `WithCulture="false"` (already set project-wide — confirm the
@@ -39,6 +39,6 @@ across adapters.
 
 ## Definition of done
 
-`dotnet test ArchitectLuna.sln` green, including new matrix rows: a scaffolded solution with the
+`dotnet test ArchitectLuna.slnx` green, including new matrix rows: a scaffolded solution with the
 new adapter **builds** for every persistence provider, and its generated routes are byte-identical
 to the other adapters' for the same model.

@@ -33,11 +33,11 @@ the driver that applies it. The feature request is: `$ARGUMENTS`.
      you can default sensibly), ask the user before implementing — with the plan as context.
 
 4. **Implement** the plan in step order, one task per plan step, marking tasks in progress /
-   completed as you go. After each step run `dotnet build ArchitectLuna.sln`. If the plan turns
+   completed as you go. After each step run `dotnet build ArchitectLuna.slnx`. If the plan turns
    out wrong, **edit the plan document first**, then continue — the doc must match reality.
 
 5. **Verify** per the matrix in the workflow doc (Stage 5): fast suite for Core changes, full
-   `dotnet test ArchitectLuna.sln` whenever templates/adapters/persistence/CLI or generated
+   `dotnet test ArchitectLuna.slnx` whenever templates/adapters/persistence/CLI or generated
    output changed. Fix failures; never report done with red tests.
 
 6. **Deliver.**

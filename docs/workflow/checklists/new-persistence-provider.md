@@ -37,7 +37,7 @@ HTTP surface, and it must work identically under every adapter.
 
 ## Definition of done
 
-`dotnet test ArchitectLuna.sln` green including new rows: a scaffolded solution using the new
+`dotnet test ArchitectLuna.slnx` green including new rows: a scaffolded solution using the new
 provider **builds** under both adapters, handlers contain real storage calls (not the
 `NotImplementedException` placeholder), and protected-region regeneration still preserves
 hand-written handler bodies.

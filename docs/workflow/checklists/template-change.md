@@ -24,7 +24,7 @@ affected adapter(s). Templates live in `src/ArchitectLuna.Templates/Templates/{M
       `ProtectedRegionMergerTests` and `ProtectedRegionRegenerationTests` are the gate.
 - [ ] **Inspect real output**: scaffold a scratch solution, run `generate`, and read the emitted
       C# — don't trust the template diff alone.
-- [ ] **Tests**: `dotnet test ArchitectLuna.sln` — the E2E suite builds generated output for every
+- [ ] **Tests**: `dotnet test ArchitectLuna.slnx` — the E2E suite builds generated output for every
       adapter × persistence combination, which is what actually proves a template change compiles.
 - [ ] **Docs**: update README's "What `generate` produces" table if file names/shapes changed.
 
