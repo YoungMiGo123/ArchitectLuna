@@ -1,0 +1,37 @@
+module: Catalog
+name: Products
+entities:
+  - name: Product
+    fields:
+      - CategoryId: Guid
+      - Sku: string
+      - Name: string
+      - Description: string
+      - name: PriceCents
+        type: long
+        rules: [GreaterThan(0)]
+      - Currency: string
+      - IsActive: bool
+  - name: ProductImage
+    fields:
+      - ProductId: Guid
+      - Url: string
+      - SortOrder: int
+commands:
+  - name: DiscontinueProduct
+    kind: update
+    fields:
+      - Reason: string
+  - name: ChangePrice
+    kind: update
+    fields:
+      - name: PriceCents
+        type: long
+        rules: [GreaterThan(0)]
+queries:
+  - name: FindBySku
+    params:
+      - Sku: string
+  - name: ProductsInCategory
+    params:
+      - CategoryId: Guid

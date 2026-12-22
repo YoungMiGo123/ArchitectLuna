@@ -73,6 +73,7 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 | `retired-value` | A value that used to be allowed (for example `adapter: mediatr`); the message says what replaced it. |
 | `wrong-shape` | A list where a mapping was expected, or the other way round. |
 | `invalid-field` | A field that isn't `Name: Type`, `"Name:Type"` or a name/type mapping. |
+| `invalid-include` | An `include:` entry that doesn't exist or is outside the spec's folder, or a spec passed as text that uses `include:`. |
 | `model-invalid` | The spec is well formed but describes an invalid model: duplicates, a delete command with fields, two operations on one route. |
 | `spec-not-found` | The spec file doesn't exist. |
 | `target-exists` | The target folder exists but isn't an ArchitectLuna solution. |
@@ -146,10 +147,31 @@ keys are errors, so typos never pass silently.
   `dotnet ef database update` after generating (EF Core, best effort); `on-startup` makes the app
   apply schema changes when it starts.
 
+### Modules and multi-file specs
+
+A feature can belong to a **module** (bounded context) with `module: Billing`. Its features are
+grouped under `Features/Billing/`, its routes under `/api/billing/...` and, with EF Core or Marten, its tables in
+the `billing` schema. Entity and feature names stay unique across the whole solution.
+
+A larger spec can be split. `include:` lists files or folders inside the spec's own folder (a folder
+means every `*.yaml`/`*.yml` beneath it); each included file is one feature, with the same keys as an
+entry under `features:`:
+
+```text
+solution.yaml                    solution: BillingService
+                                 include: [features]
+features/billing/invoices.yaml   module: Billing
+                                 name: Invoices
+                                 entities: ...
+```
+
 ### Features, entities, fields
 
 - A **feature** groups entities, commands and queries. Its first entity's routes are
   `/api/<feature-in-kebab-case>`; later entities nest: `/api/invoices/line-items`.
+- An entity's `behaviours` pick the interfaces it implements: `audit` (created/updated at and by),
+  `correlation` (the request that last wrote the row) and `softDelete` (DELETE marks the row, reads leave
+  it out). Default: `[audit, correlation]`. Their fields are added and filled in for you; don't list them.
 - An **entity** gets an `Id` (Guid) automatically and full CRUD: `POST /api/invoices`,
   `GET /api/invoices/{id}`, `GET /api/invoices?page=1&pageSize=20`, `PUT /api/invoices/{id}`,
   `DELETE /api/invoices/{id}`.
@@ -177,7 +199,7 @@ Write only the operations CRUD doesn't cover.
 - **Works out of the box:** every entity's CRUD (create, get by id, paged list, update, delete)
   with validation (run in the dispatcher pipeline), persistence, endpoints, the standard success
   envelope and RFC 7807 Problem Details for every error. `apiStyle: controllers` gives one
-  `[ApiController]` per feature under `/api/<feature>`.
+  `[ApiController]` per route group: `/api/<feature>`, and one for each later entity.
 - **Stubs to fill in:** every bespoke command and query. Its handler body is a protected region
   that throws `NotImplementedException` (the endpoint answers 500) until you write it. `validate`,
   `plan` and `apply` list them as `handlersToWrite`.

@@ -20,7 +20,7 @@ public static class HttpSurface
 
     /// <summary>
     /// Every action of every generated controller as an absolute route: the controller's
-    /// <c>[Route("api/[controller]")]</c> resolved the way the generated KebabCaseRouteTransformer
+    /// <c>[Route(".../[controller]")]</c> resolved the way the generated KebabCaseRouteTransformer
     /// does it, joined with the action's relative template (an absolute template wins).
     /// </summary>
     public static IReadOnlyList<string> Controllers(IReadOnlyList<GeneratedFile> files) =>
@@ -28,14 +28,15 @@ public static class HttpSurface
             .Where(f => f.RelativePath.EndsWith("Controller.cs", StringComparison.Ordinal))
             .SelectMany(f =>
             {
-                Assert(f.Content.Contains("[Route(\"api/[controller]\")]"), $"{f.RelativePath} has no [Route(\"api/[controller]\")]");
+                var template = Regex.Match(f.Content, @"\[Route\(""(?<t>[^""]*\[controller\])""\)\]").Groups["t"].Value;
+                Assert(template.Length > 0, $"{f.RelativePath} has no [Route(\".../[controller]\")]");
                 var name = Regex.Match(f.Content, @"class (?<name>\w+)Controller\b").Groups["name"].Value;
-                var prefix = "/api/" + Regex.Replace(name, "(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "-").ToLowerInvariant();
+                var prefix = "/" + template.Replace("[controller]", Regex.Replace(name, "(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "-").ToLowerInvariant());
                 return Regex.Matches(f.Content, @"\[Http(?<verb>Get|Post|Put|Delete)(\(""(?<template>[^""]*)""\))?\]").Cast<Match>()
                     .Select(m =>
                     {
-                        var template = m.Groups["template"].Value;
-                        var route = template.StartsWith('/') ? template : template.Length == 0 ? prefix : $"{prefix}/{template}";
+                        var action = m.Groups["template"].Value;
+                        var route = action.StartsWith('/') ? action : action.Length == 0 ? prefix : $"{prefix}/{action}";
                         return $"{m.Groups["verb"].Value.ToUpperInvariant()} {route}";
                     });
             })

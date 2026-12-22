@@ -131,6 +131,18 @@ exist`.** The solution uses a database with `applyMode: manual` (or `on-generate
 migrations), so no tables were created. For local work set `database: { applyMode: on-startup }`
 in the spec and apply again, or add migrations: [workflows](workflows.md#databases-and-migrations).
 
+**The API stops at startup with `No database connection string`.** The API isn't running in
+Development, where `appsettings.Development.json` has one. Set `ConnectionStrings__Default`.
+
+**After changing an entity's behaviours, or upgrading an older solution, saving fails with `column "CorrelationId"
+does not exist`.** The table is older than the entity. Add a migration, or drop and recreate a development database.
+
+**A database client gets `password authentication failed for user "postgres"`.** The AppHost and
+`docker compose` both publish their own database on `localhost:5432`, and the AppHost's wins while both run.
+Both use the password in `appsettings.Development.json`, but a database keeps the password it was first created
+with. For one created by an older version, stop the AppHost, remove its volume (`docker volume ls`, then
+`docker volume rm <solution>.apphost-...-postgres-data`; this deletes its data) and start it again.
+
 **A request returns 500 with `Failed to connect to 127.0.0.1:5432`** (or SQL Server's
 equivalent). The database isn't running. `docker compose up -d` in the solution folder starts
 the one the solution expects, or point `ConnectionStrings__Default` at yours. `/health/ready`
@@ -151,18 +163,6 @@ region with `.ToUniversalTime()`.
 creates its tables but not the database itself. `docker compose up` creates it for you (the
 `POSTGRES_DB` setting); with your own PostgreSQL run `createdb ledger` (or `CREATE DATABASE`) first.
 EF Core with `applyMode: on-startup` creates the database itself.
-
-**A Clean Architecture EF Core + PostgreSQL solution stops at startup with `Could not load file or
-assembly 'Microsoft.EntityFrameworkCore.Relational, Version=10.0.16.0'`.** A known bug in the
-package versions the tool pins today: the Infrastructure project is built against EF Core
-Relational 10.0.16, while the Api project picks up 10.0.15 through Npgsql. Until it's fixed in the
-tool, pin it in the Api project (a scaffolded file, so the change stays):
-
-```bash
-dotnet add src/ClinicBooking.Api package Microsoft.EntityFrameworkCore.Relational --version 10.0.16
-```
-
-The vertical-slice EF Core samples (one project) and the Marten samples aren't affected.
 
 **`docker compose up` fails with `Cannot connect to the Docker daemon`.** Docker Desktop (or the
 Docker service) isn't running. Start it and try again.

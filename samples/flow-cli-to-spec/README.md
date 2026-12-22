@@ -8,9 +8,9 @@ It also shows the command-line spelling of the options: `new api` with `--adapte
 --persistence in-memory --architecture vertical-slice --api-style controllers`.
 
 [`recipe.sh`](recipe.sh) has the commands; [`samples/regenerate.sh`](../regenerate.sh) runs it in an
-empty folder. [`WarrantyService/`](WarrantyService/) is the result. Look at:
+empty folder. [`WarrantyService/`](../../generated-samples/WarrantyService/) is the result. Look at:
 
-- [`WarrantyService/architect.yaml`](WarrantyService/architect.yaml): the exported spec. CRUD
+- [`WarrantyService/architect.yaml`](../../generated-samples/WarrantyService/architect.yaml): the exported spec. CRUD
   operations aren't listed (the entity produces them), fields without rules use the short form, and
   every option is written out. Its first line points editors at
   `architect-luna.spec.schema.json`, which `spec export` writes next to it for autocomplete.

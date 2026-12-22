@@ -7,7 +7,7 @@ minimal-API endpoints — with real persistence wired in if you ask for it.
 
 **New here?** Start with the [user guide](docs/guide/README.md) and the
 [sample gallery](samples/README.md): a ten-minute getting-started, the full spec reference, a
-cookbook, and fourteen sample specs committed together with the solutions generated from them.
+cookbook, and twenty sample specs.
 
 It supports two interchangeable backend adapters — **Mediator** and **Wolverine** — that produce
 different implementations from the *same* model, four interchangeable persistence providers —
@@ -34,12 +34,13 @@ storage backend wired in.
 Every scaffolded solution — either layout — compiles and runs immediately with the full
 **production foundation**: a Result pattern (`Result`/`Result<T>`/`Error`/`ValidationError`/
 `PagedResult<T>`) that handlers return and endpoints translate to consistent HTTP status codes, a
-`BaseEntity` every generated entity inherits, `IUserContext` + `IDateTimeProvider` abstractions
+interfaces for common entity behaviour (`IEntity`, `IAudit`, `ICorrelation`, `ISoftDelete`), `IUserContext` + `IDateTimeProvider` abstractions
 (HTTP-backed implementations provided), correlation-ID + exception-handling middleware, Serilog
 request logging, Swagger, health checks (`/health`), a mapping layer (Request/Response DTOs with
 explicit extension-method mappings), a **.NET Aspire AppHost** (`src/<Solution>.AppHost`: one
 `dotnet run` starts the API, the database its persistence option needs and the Aspire dashboard,
-with the connection string handed over by Aspire) plus the `ServiceDefaults` project the API calls,
+with the connection string handed over by Aspire), OpenTelemetry logs, traces and metrics
+(`builder.AddApiTelemetry()`, an extension method in the API itself),
 a root `README.md` that gives a one-screen overview of the projects and how to run them,
 a Dockerfile + docker-compose.yml,
 `launchSettings.json`/`appsettings.json` split by environment, generated docs and `.editorconfig`,
@@ -52,7 +53,7 @@ never edits `Program.cs`. There's nothing to bolt on by hand before the first `g
 
 | Project | What it is | Run it |
 | --- | --- | --- |
-| `src/ArchitectLuna.Cli` | The `architect-luna` CLI: spec file in, whole .NET API solution out | `dotnet run --project src/ArchitectLuna.Cli -- apply samples/billing.yaml --output ./out` |
+| `src/ArchitectLuna.Cli` | The `architect-luna` CLI: spec file in, whole .NET API solution out | `dotnet run --project src/ArchitectLuna.Cli -- apply samples/billing/solution.yaml --output ./out` |
 | `src/ArchitectLuna.Mcp` | The `architect-luna-mcp` MCP server: the same tool for AI agents (Claude Code, Claude Desktop, any MCP client) | `claude mcp add architect-luna -- architect-luna-mcp` (see [docs/mcp.md](docs/mcp.md)) |
 | `src/ArchitectLuna.Ui` | Razor Pages viewer/editor for a solution's model | `dotnet run --project src/ArchitectLuna.Ui` |
 | `src/ArchitectLuna.Core`, `.Templates`, `.Adapters.*`, `.Persistence.*` | The generator's libraries (model, templates, Mediator/Wolverine, in-memory/EF Core/Marten) | used by the three above |
@@ -346,13 +347,109 @@ longer produced; any of them with hand-edited code is copied to `.architect/remo
 from the current model (CRUD operations left out, since they come from the entities); from then on,
 `architect-luna apply architect.yaml` inside the solution keeps it up to date.
 
-**Samples and guide.** [`samples/`](samples/README.md) holds fourteen sample specs, from the
-smallest possible one to a clinic booking API and a ledger, each committed together with the
-solution the tool generated from it, so you can see what every line of a spec turns into. The
-[user guide](docs/guide/README.md) covers installation on macOS, Windows and Linux, the full spec
-reference, workflows, a cookbook, troubleshooting and known limits.
+**Samples and guide.** [`samples/`](samples/README.md) holds twenty sample specs, from the smallest
+possible one to a five-module commerce system. `samples/regenerate.sh` writes the solutions the tool makes from them to
+[`generated-samples/`](generated-samples/README.md) (one is committed), so you can see what every line of a spec turns
+into. The [user guide](docs/guide/README.md) covers installation on macOS, Windows and Linux, the
+full spec reference, workflows, a cookbook, troubleshooting and known limits.
 
-**How long it takes.** A first `apply` of `samples/billing.yaml` takes about 17 seconds once NuGet
+### Modules and multi-file specs
+
+A real service doesn't fit in one file or one domain (plan
+[012](docs/plans/012-modules-split-specs-wolverine-db.md)). The root spec can `include:` files and
+folders — a folder means every `*.yaml`/`*.yml` under it — and each included file is **one
+feature**, optionally in a **module** (bounded context):
+
+```yaml
+# solution.yaml
+solution: Commerce
+adapter: wolverine
+persistence: efcore-postgres
+apiStyle: controllers
+include:
+  - features
+```
+
+```yaml
+# features/billing/invoices.yaml
+module: Billing
+name: Invoices
+entities:
+  - name: Invoice
+    fields: [CustomerId: Guid, AmountCents: long]
+commands:
+  - name: VoidInvoice
+    kind: update
+    fields: [Reason: string]
+```
+
+A module's features are grouped under `Features/{Module}/{Feature}/` (`Commerce.Application.Features.Billing.Invoices...`;
+a feature named like its module isn't nested twice), its routes under `/api/{module}/`
+(`/api/billing/invoices`), and with EF Core or Marten its tables in a `{module}` database schema
+(one DbContext/store for the solution, so entity names are unique across modules). Features
+without `module:` generate exactly as before. Errors in an included file name that file
+(`features/billing/invoices.yaml (line 4): ...`). The internal model is split the same way:
+`.architect/model.yaml` holds settings, every feature is `.architect/features/[{module}/]{Feature}.yaml`
+(older single-file models are still read, and split on the next save).
+
+With `apiStyle: controllers` there is **one controller per route group**, routed the standard
+ASP.NET way:
+
+```csharp
+[ApiController]
+[Route("api/billing/[controller]")]                      // InvoicesController → /api/billing/invoices
+public sealed class InvoicesController : ControllerBase { ... }
+
+[HttpPut("{id}/void-invoice")]                           // the action carries only its own part
+public async Task<IActionResult> VoidInvoice(Guid id, VoidInvoiceRequest request, ...)
+```
+
+A later entity in the feature gets its own controller nested under it
+(`[Route("api/billing/invoices/[controller]")]` on `LineItemsController` →
+`/api/billing/invoices/line-items`). `[controller]` is kebab-cased by a generated route-token
+transformer, so URLs are identical to the Minimal API style. The dispatcher is constructor-injected
+once per controller, which is one file: `Features/{Feature}/{Group}Controller.cs`.
+An explicit `route:` that leaves the controller's prefix stays absolute on its action. Minimal API
+endpoints get the group as their OpenAPI tag, so Swagger groups the same in both styles.
+
+**Wolverine at the database level.** `adapter: wolverine` with `efcore-postgres`,
+`efcore-sqlserver` or `marten` now uses Wolverine's persistence integration: the durable
+inbox/outbox lives in the app's own database (`PersistMessagesWithPostgresql`/`...SqlServer`, or
+Marten's `IntegrateWithWolverine()`). Handlers open and save their own short-lived context, so they are
+marked `[NonTransactional]`; one that also publishes messages enlists its context with
+`IDbContextOutbox` (EF Core) or `IMartenOutbox`. The database
+must be reachable at startup (Wolverine creates its message tables then). Applies to newly
+scaffolded solutions; Program.cs isn't regenerated for existing ones.
+
+**Data access.** Handlers never receive a live `DbContext`. They get a factory (`IDbContextFactory<T>`, or
+an Application-owned `I{Solution}DbContextFactory` in Clean Architecture; `DocumentSessionFactory` for
+Marten) and open one short-lived context per message, above the protected region. Every context takes the
+request context, so saving fills in the audit fields and the `X-Correlation-ID` of the request
+(plan [013](docs/plans/013-db-factory-entity-interfaces-formatting.md)). Each entity picks its common behaviour:
+
+```yaml
+- name: Customer
+  behaviours: [audit, correlation, softDelete]   # default: [audit, correlation]; [] for none
+```
+
+The development connection string is in the API's `appsettings.Development.json` (it works for the Docker Compose
+and the AppHost database alike). Everywhere else it comes from `ConnectionStrings__Default`, which overrides it.
+
+**Formatting.** `apply` and `generate` finish with `dotnet format`, using the solution's `.editorconfig`:
+`_camelCase` fields, no `this.`, sorted usings, no unused ones. `--no-format` skips it.
+
+**Health probes, every scaffold.** `/health/live` (liveness — only a "self" check, never
+the database, so an outage doesn't restart every instance), `/health/ready` and `/health/startup`
+(checks tagged `ready`, e.g. the database), `/health` as a liveness alias; each answers 200/503
+with a JSON list of checks. Point the liveness, readiness
+and startup probes of Azure Container Apps, Kubernetes or any other host at them (port 8080). The
+image runs as the non-root `app` user. No deployment files are generated: how you deploy is yours.
+
+Samples: eight solutions in this layout (commerce, clinic, logistics, hr, events, helpdesk, billing,
+catalog) covering every adapter, persistence provider, architecture and API style — see
+[`samples/README.md`](samples/README.md).
+
+**How long it takes.** A first `apply` of `samples/billing/solution.yaml` takes about 17 seconds once NuGet
 packages are in your local cache (about 30 seconds on a cold cache, while packages download), and
 under 2 seconds with `--no-format`. Scaffolding writes the pinned package references straight into
 each project, restores the solution once, and writes generated files in parallel; nearly all the
@@ -422,9 +519,9 @@ Wolverine solutions turn on its FluentValidation middleware (`opts.UseFluentVali
 `errors`. Unhandled exceptions, unreadable requests and unknown routes come back as Problem Details
 too (`UseExceptionHandler()` + `UseStatusCodePages()`).
 
-**Controllers style** (`apiStyle: controllers`) generates one `[ApiController]` per feature, e.g.
+**Controllers style** (`apiStyle: controllers`) generates one `[ApiController]` per route group, e.g.
 `InvoicesController` with `[Route("api/[controller]")]` (kebab-cased, so `/api/invoices`), holding
-every command and query of the feature as actions. URLs are identical to the Minimal API style.
+that group's commands and queries as actions; a feature's later entities get their own controller. URLs are identical to the Minimal API style.
 
 Failure status codes (all Problem Details): Validation→400, NotFound→404, Conflict→409, Unauthorized→401, Forbidden→403,
 anything else→500 — the same mapping regardless of adapter, persistence provider, or `--api-style`.
@@ -589,7 +686,7 @@ projects (automated in `ArchitectLuna.EndToEnd.Tests`, not just eyeballed by han
 CRUD synthesis, a zero-setup in-memory persistence provider (the `new api` default), real EF
 Core/Marten persistence, Clean Architecture (now the default layout),
 one-spec builds (`apply`: a whole solution from one YAML spec, safe to re-apply — Sprint 1,
-`_bmad-output/`), Mediator as the MIT-licensed default dispatcher, the full production foundation (Result pattern, BaseEntity, user-context/date-time abstractions,
+`_bmad-output/`), Mediator as the MIT-licensed default dispatcher, the full production foundation (Result pattern, entity behaviour interfaces, user-context/date-time abstractions,
 correlation-ID + exception middleware, mapping layer, extension-method startup — see
 `docs/requirements/001-implementation-architecture.md`), the three-tier test strategy
 (Core unit / Template snapshot / EndToEnd — see `docs/requirements/002-testing-layer.md`), a CI

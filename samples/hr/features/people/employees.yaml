@@ -1,0 +1,25 @@
+module: People
+name: Employees
+entities:
+  - name: Employee
+    fields:
+      - EmployeeNumber: string
+      - FirstName: string
+      - LastName: string
+      - WorkEmail: string
+      - DepartmentId: Guid
+      - StartedOn: DateOnly
+      - IsActive: bool
+commands:
+  - name: Terminate
+    kind: update
+    fields:
+      - LastDay: DateOnly
+      - Reason: string
+queries:
+  - name: FindByEmployeeNumber
+    params:
+      - EmployeeNumber: string
+  - name: EmployeesInDepartment
+    params:
+      - DepartmentId: Guid

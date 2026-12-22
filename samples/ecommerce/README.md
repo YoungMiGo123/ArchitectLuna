@@ -1,35 +1,33 @@
-# E-commerce (domain sample): Mediator, EF Core + SQL Server, vertical slice, .sln
+# E-commerce (domain sample): Mediator, EF Core + PostgreSQL, vertical slice, .sln
 
-An online shop: catalog (products and categories), customers, and orders with order lines. Mediator, SQL Server, vertical slice, controllers, classic `.sln`. `Product` keeps `/api/catalog` (the feature name) and `Category` nests under it, which is why feature names should read the way you want the URL to read.
+An online shop: catalog (products and categories), customers, and orders with order lines. Mediator, PostgreSQL, vertical slice, controllers, classic `.sln`. `Product` keeps `/api/catalog` (the feature name) and `Category` nests under it, which is why feature names should read the way you want the URL to read.
 
 | Option | Value |
 |---|---|
 | `adapter` | `mediator` |
-| `persistence` | `efcore-sqlserver` |
+| `persistence` | `efcore-postgres` |
 | `architecture` | `vertical-slice` |
 | `apiStyle` | `controllers` |
 | `framework` | `net10.0` (default) |
 | `solutionFormat` | `sln` |
 | `database.applyMode` | `on-startup` |
 
-Spec: [`ecommerce.yaml`](ecommerce.yaml). Generated solution: [`ShopApi/`](ShopApi/), produced by
-[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply ecommerce.yaml`. Nothing in it
+Spec: [`solution.yaml`](solution.yaml). Generated solution: [`ShopApi/`](../../generated-samples/ShopApi/), produced by
+[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply solution.yaml`. Nothing in it
 was written by hand.
 
 ## Run it
 
 ```bash
-cd samples/ecommerce/ShopApi
+cd generated-samples/ShopApi
 dotnet build
-docker compose up --build        # SQL Server plus the API on http://localhost:8080/swagger
+docker compose up --build        # PostgreSQL plus the API on http://localhost:8080/swagger
 ```
 
-Without Docker, start SQL Server yourself, set `ConnectionStrings__Default` to point at it, and run
+Without Docker, start PostgreSQL yourself, set `ConnectionStrings__Default` to point at it, and run
 `dotnet run --project src/ShopApi.Api`. The API creates its tables when it starts.
 
 With the database running, `dotnet test` runs the generated tests.
-
-Not run against SQL Server here (no SQL Server was available); it builds and its spec is covered by the sample check.
 
 ## What to look at
 
@@ -77,7 +75,7 @@ PUT    /api/orders/{id}/mark-order-shipped
 Copy the spec, change `solution:` and the features, and apply it wherever you keep code:
 
 ```bash
-cp samples/ecommerce/ecommerce.yaml ~/src/my-api.yaml
+cp samples/ecommerce/solution.yaml ~/src/my-api.yaml
 architect-luna apply ~/src/my-api.yaml
 ```
 

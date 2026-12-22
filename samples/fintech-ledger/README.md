@@ -12,14 +12,14 @@ A small double-entry ledger: accounts, journal entries and postings. Wolverine h
 | `solutionFormat` | `slnx` (default) |
 | `database.applyMode` | `on-startup` |
 
-Spec: [`fintech-ledger.yaml`](fintech-ledger.yaml). Generated solution: [`LedgerService/`](LedgerService/), produced by
-[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply fintech-ledger.yaml`. Nothing in it
+Spec: [`solution.yaml`](solution.yaml). Generated solution: [`LedgerService/`](../../generated-samples/LedgerService/), produced by
+[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply solution.yaml`. Nothing in it
 was written by hand.
 
 ## Run it
 
 ```bash
-cd samples/fintech-ledger/LedgerService
+cd generated-samples/LedgerService
 dotnet build
 docker compose up --build        # PostgreSQL plus the API on http://localhost:8080/swagger
 ```
@@ -67,7 +67,7 @@ PUT    /api/journal/{id}/reverse-entry
 Copy the spec, change `solution:` and the features, and apply it wherever you keep code:
 
 ```bash
-cp samples/fintech-ledger/fintech-ledger.yaml ~/src/my-api.yaml
+cp samples/fintech-ledger/solution.yaml ~/src/my-api.yaml
 architect-luna apply ~/src/my-api.yaml
 ```
 

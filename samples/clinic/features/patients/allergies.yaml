@@ -1,0 +1,13 @@
+module: Patients
+name: Allergies
+entities:
+  - name: Allergy
+    fields:
+      - PatientId: Guid
+      - Substance: string
+      - Severity: string
+      - RecordedAt: DateTime
+queries:
+  - name: AllergiesForPatient
+    params:
+      - PatientId: Guid

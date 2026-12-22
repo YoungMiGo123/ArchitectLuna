@@ -18,7 +18,7 @@ namespace ArchitectLuna.Cli.Scaffolding;
 /// <see cref="SolutionLayout.CleanArchitecture"/> (Api/Application/Domain/Infrastructure as four
 /// real projects, dependency rule pointing inward — Request/Response DTOs live in a `Contracts/`
 /// subfolder of each Application feature slice, not a separate project) — both get the full production
-/// foundation (<see cref="FoundationFiles"/>): Result pattern, BaseEntity, user-context and
+/// foundation (<see cref="FoundationFiles"/>): Result pattern, user-context and
 /// date/time abstractions, correlation-ID + exception middleware, Serilog request logging,
 /// Swagger, health checks, DI/endpoint/middleware extension methods, Docker, docs, and test
 /// projects, so there's nothing left to bolt on by hand before the first `generate` run.
@@ -51,8 +51,9 @@ public static class SolutionScaffolder
         var (apiCsprojRelative, context) = layout == SolutionLayout.CleanArchitecture
             ? ScaffoldCleanArchitecture(root, solutionName, adapterName, adapter, persistence, applyMode, targetFramework, solutionProjects)
             : ScaffoldVerticalSlice(root, solutionName, adapterName, adapter, persistence, applyMode, targetFramework, solutionProjects);
+        context = context with { MessagingIntegration = MessagingIntegration.Applies(adapterName, persistenceProvider) };
 
-        // The production foundation: Result pattern, BaseEntity, abstractions, middleware, and
+        // The production foundation: Result pattern, abstractions, middleware, and
         // the extension methods Program.cs is built from. Scaffold-time only — `generate` never
         // rewrites these.
         WriteGeneratedFiles(root, FoundationFiles.BuildAll(context, adapterName, apiStyle));
@@ -63,10 +64,8 @@ public static class SolutionScaffolder
         // are added).
         WriteGeneratedFiles(root, persistence.GenerateSolutionPersistence(context, Array.Empty<EntityReference>(), applyMode));
 
-        // .NET Aspire: an AppHost that starts the Api with its database and the dashboard, plus
-        // the ServiceDefaults project the Api calls from Program.cs (docs/plans/011).
+        // .NET Aspire: an AppHost that starts the Api with its database and the dashboard (docs/plans/011).
         WriteGeneratedFiles(root, AspireFiles.BuildAll(solutionName, persistenceProvider, targetFramework));
-        solutionProjects.Add(AspireFiles.ServiceDefaultsCsproj(solutionName));
         solutionProjects.Add(AspireFiles.AppHostCsproj(solutionName));
 
         File.WriteAllText(Path.Combine(root, "Dockerfile"), InfrastructureFiles.Dockerfile(solutionName, solutionFile, targetFramework));
@@ -211,12 +210,12 @@ public static class SolutionScaffolder
         var context = GenerationContext.ForVerticalSlice(solutionName, $"src/{solutionName}.Api");
 
         var csprojPath = Path.Combine(apiProjectDir, $"{solutionName}.Api.csproj");
-        File.WriteAllText(csprojPath, ProjectFiles.WebProject(new[] { AspireFiles.ServiceDefaultsReferenceFromApi(solutionName) }));
+        File.WriteAllText(csprojPath, ProjectFiles.WebProject());
         WriteApiProjectFiles(apiProjectDir, context, adapterName, PersistenceRegistry.ParseProvider(persistence.Name));
 
         var apiCsprojRelative = Path.Combine(apiProjectRelative, $"{solutionName}.Api.csproj");
         solutionProjects.Add(apiCsprojRelative);
-        AddPackages(csprojPath, adapter.RequiredPackages.Concat(persistence.RequiredPackages).Concat(SharedApiPackages), targetFramework);
+        AddPackages(csprojPath, adapter.RequiredPackages.Concat(persistence.RequiredPackages).Concat(MessagingIntegration.Packages(adapterName, PersistenceRegistry.ParseProvider(persistence.Name))).Concat(SharedApiPackages), targetFramework);
 
         return (apiCsprojRelative, context);
     }
@@ -259,7 +258,6 @@ public static class SolutionScaffolder
         {
             $"../{solutionName}.Application/{solutionName}.Application.csproj",
             $"../{solutionName}.Infrastructure/{solutionName}.Infrastructure.csproj",
-            AspireFiles.ServiceDefaultsReferenceFromApi(solutionName),
         }));
         WriteApiProjectFiles(apiDir, context, adapterName, PersistenceRegistry.ParseProvider(persistence.Name));
 
@@ -280,15 +278,26 @@ public static class SolutionScaffolder
         // AddInfrastructure extension (IServiceCollection/IConfiguration) needs the abstractions
         // explicitly — persistence packages happen to bring them for EF Core/Marten, but the
         // `none`/`in-memory` providers reference no packages at all.
-        AddPackages(infrastructureCsprojPath, persistence.RequiredPackages.Concat(ClassLibraryExtensionPackages), targetFramework);
+        AddPackages(infrastructureCsprojPath, persistence.RequiredPackages.Concat(MessagingIntegration.Packages(adapterName, PersistenceRegistry.ParseProvider(persistence.Name))).Concat(ClassLibraryExtensionPackages), targetFramework);
 
         AddPackages(apiCsprojPath, SharedApiPackages, targetFramework);
 
         return (Path.Combine(apiRelative, $"{solutionName}.Api.csproj"), context);
     }
 
-    /// <summary>Packages every Api project needs regardless of adapter/persistence/layout: Swagger + structured logging.</summary>
-    public static readonly IReadOnlyList<string> SharedApiPackages = new[] { "Swashbuckle.AspNetCore", "Serilog.AspNetCore", "Serilog.Sinks.Console" };
+    /// <summary>Packages every Api project needs regardless of adapter/persistence/layout: Swagger, structured logging, OpenTelemetry, HTTP resilience.</summary>
+    public static readonly IReadOnlyList<string> SharedApiPackages = new[]
+    {
+        "Swashbuckle.AspNetCore",
+        "Serilog.AspNetCore",
+        "Serilog.Sinks.Console",
+        "OpenTelemetry.Exporter.OpenTelemetryProtocol",
+        "OpenTelemetry.Extensions.Hosting",
+        "OpenTelemetry.Instrumentation.AspNetCore",
+        "OpenTelemetry.Instrumentation.Http",
+        "OpenTelemetry.Instrumentation.Runtime",
+        "Microsoft.Extensions.Http.Resilience",
+    };
 
     /// <summary>What a plain class library needs to declare IServiceCollection/IConfiguration extension methods.</summary>
     public static readonly IReadOnlyList<string> ClassLibraryExtensionPackages = new[]
@@ -299,13 +308,13 @@ public static class SolutionScaffolder
 
     private static void WriteApiProjectFiles(string apiProjectDir, GenerationContext context, string adapterName, PersistenceProvider persistenceProvider)
     {
-        File.WriteAllText(Path.Combine(apiProjectDir, "Program.cs"), ProgramCsBuilder.BuildProgramCs(context, adapterName));
+        File.WriteAllText(Path.Combine(apiProjectDir, "Program.cs"), ProgramCsBuilder.BuildProgramCs(context, adapterName, persistenceProvider));
 
         var propertiesDir = Path.Combine(apiProjectDir, "Properties");
         Directory.CreateDirectory(propertiesDir);
         File.WriteAllText(Path.Combine(propertiesDir, "launchSettings.json"), InfrastructureFiles.LaunchSettings());
 
-        File.WriteAllText(Path.Combine(apiProjectDir, "appsettings.json"), InfrastructureFiles.AppSettings(persistenceProvider));
+        File.WriteAllText(Path.Combine(apiProjectDir, "appsettings.json"), InfrastructureFiles.AppSettings);
         File.WriteAllText(Path.Combine(apiProjectDir, "appsettings.Development.json"), InfrastructureFiles.AppSettingsDevelopment(context.RootNamespace, persistenceProvider));
     }
 

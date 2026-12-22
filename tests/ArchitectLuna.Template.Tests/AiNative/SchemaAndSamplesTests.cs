@@ -50,15 +50,26 @@ public sealed partial class SchemaAndSamplesTests
 
     public static IEnumerable<object[]> Samples() =>
         Directory.GetFiles(Path.Combine(RepoRoot, "samples"), "*.yaml", SearchOption.AllDirectories)
-            // Generated sample solutions carry the tool's own .architect/model.yaml, which isn't a spec.
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}.architect{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            // Files under features/ are single features, checked together with the solution.yaml that includes them.
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}features{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)
             .Select(path => new object[] { Path.GetRelativePath(RepoRoot, path) });
 
     [Theory]
     [MemberData(nameof(Samples))]
-    public void EverySample_LoadsBuildsAndMatchesTheSchema(string relativePath) =>
-        AssertValidSpec(Read(relativePath), relativePath);
+    public void EverySample_LoadsBuildsAndMatchesTheSchema(string relativePath)
+    {
+        var path = Path.Combine(RepoRoot, relativePath);
+        AssertBuilds(SpecLoader.LoadFile(path, SpecApplier.Vocabulary), relativePath);
+        AssertMatchesSchema(ToJson(File.ReadAllText(path)), relativePath);
+
+        // An included file is one entry of the schema's features list.
+        var features = Path.Combine(Path.GetDirectoryName(path)!, "features");
+        foreach (var file in Directory.Exists(features) ? Directory.GetFiles(features, "*.yaml", SearchOption.AllDirectories) : Array.Empty<string>())
+        {
+            AssertMatchesSchema(JsonDocument.Parse($$"""{"solution":"Shop","features":[{{ToJson(File.ReadAllText(file)).GetRawText()}}]}""").RootElement, file);
+        }
+    }
 
     [Theory]
     [InlineData("solution: Shop\nadaptor: mediator\n")]
@@ -111,12 +122,20 @@ public sealed partial class SchemaAndSamplesTests
 
     internal static void AssertValidSpec(string yaml, string name)
     {
-        var loaded = SpecLoader.Load(yaml, SpecApplier.Vocabulary);
+        AssertBuilds(SpecLoader.Load(yaml, SpecApplier.Vocabulary), name);
+        AssertMatchesSchema(ToJson(yaml), name);
+    }
+
+    private static void AssertBuilds(SpecLoadResult loaded, string name)
+    {
         Assert.True(loaded.Success, $"{name} doesn't load:\n{string.Join("\n", loaded.Errors)}");
         var built = SpecModelBuilder.Build(loaded.Spec!, ArchitectLuna.Cli.Adapters.PersistenceRegistry.ParseProvider(loaded.Spec!.Persistence));
         Assert.True(built.Success, $"{name} describes an invalid model:\n{string.Join("\n", built.Errors)}");
+    }
 
-        var result = CommittedSchema().Evaluate(ToJson(yaml), new EvaluationOptions { OutputFormat = OutputFormat.List });
+    private static void AssertMatchesSchema(JsonElement json, string name)
+    {
+        var result = CommittedSchema().Evaluate(json, new EvaluationOptions { OutputFormat = OutputFormat.List });
         Assert.True(result.IsValid, $"{name} doesn't match the JSON Schema:\n{JsonSerializer.Serialize(result)}");
     }
 

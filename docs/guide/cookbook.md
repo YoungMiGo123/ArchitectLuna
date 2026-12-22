@@ -199,7 +199,7 @@ Sample: [custom-operations](../../samples/custom-operations/).
 ## Use controllers instead of minimal APIs
 
 `apiStyle: controllers` when you create the solution. Same routes and responses; one
-`[ApiController]` per feature at `/api/<feature>` with an action per operation. Samples: [catalog](../../samples/catalog/), [ecommerce](../../samples/ecommerce/),
+`[ApiController]` per route group (`/api/<feature>`, `/api/<feature>/<entity>`) with an action per operation. Samples: [catalog](../../samples/catalog/), [ecommerce](../../samples/ecommerce/),
 [inventory-sqlserver](../../samples/inventory-sqlserver/), [fintech-ledger](../../samples/fintech-ledger/).
 
 ## Pick a database
@@ -208,9 +208,9 @@ Sample: [custom-operations](../../samples/custom-operations/).
 
 | You want | Use | Sample |
 |---|---|---|
-| no database, data lost on restart (prototypes, demos, tests) | `in-memory` | [billing](../../samples/billing/) |
+| no database, data lost on restart (prototypes, demos, tests) | `in-memory` | [minimal](../../samples/minimal/) |
 | PostgreSQL with EF Core | `efcore-postgres` | [clinic-booking](../../samples/clinic-booking/) |
-| SQL Server with EF Core | `efcore-sqlserver` | [ecommerce](../../samples/ecommerce/) |
+| SQL Server with EF Core | `efcore-sqlserver` | [inventory-sqlserver](../../samples/inventory-sqlserver/) |
 | PostgreSQL as a document store | `marten` | [support-desk](../../samples/support-desk/) |
 
 ## Run with a database on my machine
@@ -239,7 +239,7 @@ stored procedures. Sample: [no-persistence](../../samples/no-persistence/).
 
 ## Open the solution in an older tool that can't read `.slnx`
 
-`solutionFormat: sln` when you create the solution. Samples: [catalog](../../samples/catalog/),
+`solutionFormat: sln` when you create the solution. Sample:
 [ecommerce](../../samples/ecommerce/).
 
 ## Write the logic of a bespoke operation

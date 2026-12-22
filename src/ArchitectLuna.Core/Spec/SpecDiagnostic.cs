@@ -39,6 +39,7 @@ public static class SpecErrorCodes
     public const string RetiredValue = "retired-value";
     public const string WrongShape = "wrong-shape";
     public const string InvalidField = "invalid-field";
+    public const string InvalidInclude = "invalid-include";
     public const string ModelInvalid = "model-invalid";
 }
 

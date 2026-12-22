@@ -10,4 +10,7 @@ public sealed class EntityModel
     public required string Name { get; init; }
 
     public List<FieldModel> Fields { get; init; } = new();
+
+    /// <summary>Names from <see cref="EntityBehaviours"/>; null means <see cref="EntityBehaviours.Default"/>.</summary>
+    public List<string>? Behaviours { get; init; }
 }

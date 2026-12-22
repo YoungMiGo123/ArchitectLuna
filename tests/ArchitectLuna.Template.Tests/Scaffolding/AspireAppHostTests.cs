@@ -9,7 +9,7 @@ namespace ArchitectLuna.Template.Tests.Scaffolding;
 /// <summary>
 /// docs/plans/011-aspire-apphost-and-solution-readme.md: every scaffolded solution gets a
 /// {Solution}.AppHost that runs the Api with the database its persistence option needs (connection
-/// string handed over by Aspire), a {Solution}.ServiceDefaults the Api calls, and a README.
+/// string handed over by Aspire) and a README. Telemetry lives in the Api, not in a ServiceDefaults project.
 /// </summary>
 public sealed class AspireAppHostTests
 {
@@ -27,7 +27,7 @@ public sealed class AspireAppHostTests
 
     [Theory]
     [MemberData(nameof(EveryOptionCombination))]
-    public void EveryOptionCombination_GetsAnAppHost_ServiceDefaults_AndAReadme(string adapter, string persistence, SolutionLayout layout, ApiStyle apiStyle, string framework)
+    public void EveryOptionCombination_GetsAnAppHost_Telemetry_AndAReadme(string adapter, string persistence, SolutionLayout layout, ApiStyle apiStyle, string framework)
     {
         var provider = PersistenceRegistry.ParseProvider(persistence);
         var files = AspireFiles.BuildAll("Billing", provider, framework).ToDictionary(f => f.RelativePath, f => f.Content);
@@ -35,16 +35,15 @@ public sealed class AspireAppHostTests
         Assert.Contains("src/Billing.AppHost/Billing.AppHost.csproj", files.Keys);
         Assert.Contains("src/Billing.AppHost/AppHost.cs", files.Keys);
         Assert.Contains("src/Billing.AppHost/Properties/launchSettings.json", files.Keys);
-        Assert.Contains("src/Billing.ServiceDefaults/Billing.ServiceDefaults.csproj", files.Keys);
-        Assert.Contains("src/Billing.ServiceDefaults/Extensions.cs", files.Keys);
+        Assert.DoesNotContain(files.Keys, path => path.Contains("ServiceDefaults", StringComparison.Ordinal));
         Assert.Contains("builder.AddDotnetProject(\"api\", \"../Billing.Api/Billing.Api.csproj\")", files["src/Billing.AppHost/AppHost.cs"]);
 
         var context = layout == SolutionLayout.CleanArchitecture
             ? GenerationTestHarness.CleanArchitectureContext()
             : GenerationTestHarness.VerticalSliceContext();
         var program = ProgramCsBuilder.BuildProgramCs(context, adapter);
-        Assert.Contains("builder.AddServiceDefaults();", program);
-        Assert.Contains("app.MapDefaultEndpoints();", program);
+        // Telemetry first: it registers the log provider Serilog forwards to.
+        Assert.Contains("builder.AddApiTelemetry();\nbuilder.Host.UseApiLogging(", program.ReplaceLineEndings("\n"));
 
         var readme = SolutionReadme.Build(new SolutionReadme.Settings("Billing", adapter, persistence, layout, apiStyle, DatabaseApplyMode.Manual, framework, "Billing.slnx"));
         Assert.Contains("dotnet run --project src/Billing.AppHost", readme);
@@ -69,7 +68,8 @@ public sealed class AspireAppHostTests
         // ConnectionStrings:Default is what every persistence provider's AddPersistence reads.
         Assert.Contains(".WithReference(database, \"Default\")", appHost);
         Assert.Contains(".WaitFor(database)", appHost);
-        Assert.Contains("\"Parameters\"", AspireFiles.AppHostAppSettings(provider));
+        Assert.Contains("password: databasePassword", appHost);
+        Assert.Contains("\"db-password\"", AspireFiles.AppHostAppSettings(provider));
     }
 
     [Theory]
@@ -84,24 +84,31 @@ public sealed class AspireAppHostTests
         Assert.DoesNotContain("AddDatabase", appHost);
         Assert.DoesNotContain("Aspire.Hosting.PostgreSQL", csproj);
         Assert.DoesNotContain("Aspire.Hosting.SqlServer", csproj);
-        Assert.DoesNotContain("Parameters", AspireFiles.AppHostAppSettings(provider));
         Assert.Contains(".WithHttpHealthCheck(\"/health/ready\")", appHost);
     }
 
     [Fact]
-    public void AppHostDatabase_MatchesDockerComposeAndDevelopmentSettings()
+    public void AppHostDatabase_MatchesDockerCompose_AndOnlyDevelopmentSettingsHoldAConnectionString()
     {
         foreach (var provider in new[] { PersistenceProvider.EfCorePostgres, PersistenceProvider.Marten, PersistenceProvider.EfCoreSqlServer })
         {
             var compose = InfrastructureFiles.DockerCompose("Billing", provider);
-            var development = InfrastructureFiles.AppSettingsDevelopment("Billing", provider);
             var port = AspireFiles.DatabasePort(provider)!.Value;
-            var password = AspireFiles.DatabasePassword(provider)!;
 
             Assert.Contains($"\"{port}:{port}\"", compose);
-            Assert.Contains(password, compose);
-            Assert.Contains(password, development);
-            Assert.Contains(AspireFiles.DatabaseName("Billing", provider), development);
+            Assert.Contains(AspireFiles.DatabaseName("Billing", provider), compose);
+
+            var written = AspireFiles.BuildAll("Billing", provider).Select(f => f.Content)
+                .Append(InfrastructureFiles.AppSettings);
+            Assert.All(written, content => Assert.DoesNotContain("Password=", content));
+
+            // One development connection string works for docker-compose.yml's database and the AppHost's.
+            var connection = System.Text.Json.JsonDocument.Parse(InfrastructureFiles.AppSettingsDevelopment("Billing", provider))
+                .RootElement.GetProperty("ConnectionStrings").GetProperty("Default").GetString()!;
+            Assert.Contains(AspireFiles.DatabaseName("Billing", provider), connection);
+            Assert.Contains(System.Text.RegularExpressions.Regex.Match(connection, "Password=([^;]+)").Groups[1].Value, compose);
+            Assert.EndsWith($"Password={AspireFiles.DatabasePassword(provider)}", connection.Replace(";TrustServerCertificate=True", ""));
+            Assert.Contains($"-password\": \"{AspireFiles.DatabasePassword(provider)}\"", AspireFiles.AppHostAppSettings(provider));
         }
     }
 
@@ -111,7 +118,7 @@ public sealed class AspireAppHostTests
     public void EveryAspirePackage_IsPinned(string framework)
     {
         var pinned = TargetFrameworks.PinnedPackages(framework);
-        var packages = AspireFiles.ServiceDefaultsPackages
+        var packages = SolutionScaffolder.SharedApiPackages
             .Concat(AspireFiles.AppHostPackages(PersistenceProvider.EfCorePostgres))
             .Concat(AspireFiles.AppHostPackages(PersistenceProvider.EfCoreSqlServer));
 
@@ -122,12 +129,15 @@ public sealed class AspireAppHostTests
     }
 
     [Fact]
-    public void ServiceDefaults_DoesNotRemapTheApisOwnHealthEndpoint()
+    public void Telemetry_ExportsOnlyWhenConfigured_AndReceivesSerilogsEvents()
     {
-        // The Api maps /health and /health/ready itself; a second /health would be an ambiguous route.
-        Assert.DoesNotContain("app.MapHealthChecks(HealthEndpointPath)", AspireFiles.ServiceDefaultsExtensions);
-        Assert.Contains("app.MapHealthChecks(AlivenessEndpointPath", AspireFiles.ServiceDefaultsExtensions);
-        Assert.Contains("<IsAspireSharedProject>true</IsAspireSharedProject>", AspireFiles.ServiceDefaultsProject());
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
+        var telemetry = GenerationTestHarness.ContentOf(files, "src/BillingService.Api/Common/TelemetryExtensions.cs");
+
+        Assert.Contains("builder.Configuration[\"OTEL_EXPORTER_OTLP_ENDPOINT\"]", telemetry);
+        Assert.Contains("StartsWithSegments(\"/health\")", telemetry);
+        // Without this Serilog replaces the log pipeline and OpenTelemetry gets no logs at all.
+        Assert.Contains("writeToProviders: true", GenerationTestHarness.ContentOf(files, "src/BillingService.Api/Common/LoggingExtensions.cs"));
     }
 
     [Fact]

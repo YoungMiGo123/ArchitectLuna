@@ -1,0 +1,23 @@
+module: Billing
+name: Payments
+entities:
+  - name: Payment
+    fields:
+      - InvoiceId: Guid
+      - name: AmountCents
+        type: long
+        rules: [GreaterThan(0)]
+      - Method: string
+      - ProviderReference: string
+      - ReceivedAt: DateTime
+  - name: Refund
+    fields:
+      - PaymentId: Guid
+      - name: AmountCents
+        type: long
+        rules: [GreaterThan(0)]
+      - Reason: string
+queries:
+  - name: PaymentsForInvoice
+    params:
+      - InvoiceId: Guid

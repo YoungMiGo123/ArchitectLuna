@@ -1,0 +1,22 @@
+module: Shipping
+name: Shipments
+entities:
+  - name: Shipment
+    fields:
+      - OrderId: Guid
+      - CarrierId: Guid
+      - TrackingNumber: string
+      - Status: string
+      - ShippedAt: DateTime?
+      - DeliveredAt: DateTime?
+commands:
+  - name: MarkDelivered
+    kind: update
+  - name: Dispatch
+    kind: update
+    fields:
+      - TrackingNumber: string
+queries:
+  - name: TrackShipment
+    params:
+      - TrackingNumber: string

@@ -5,24 +5,24 @@ All three ways to write a field (`Name: Type`, `"Name:Type"`, and the long form 
 | Option | Value |
 |---|---|
 | `adapter` | `mediator` |
-| `persistence` | `in-memory` |
+| `persistence` | `efcore-postgres` |
 | `architecture` | `vertical-slice` |
 | `apiStyle` | `minimal-api` (default) |
 | `framework` | `net10.0` (default) |
 | `solutionFormat` | `slnx` (default) |
-| `database.applyMode` | `manual` (default) |
+| `database.applyMode` | `on-startup` |
 
-Spec: [`fields-and-rules.yaml`](fields-and-rules.yaml). Generated solution: [`MembershipService/`](MembershipService/), produced by
-[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply fields-and-rules.yaml`. Nothing in it
+Spec: [`solution.yaml`](solution.yaml). Generated solution: [`MembershipService/`](../../generated-samples/MembershipService/), produced by
+[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply solution.yaml`. Nothing in it
 was written by hand.
 
 ## Run it
 
 ```bash
-cd samples/fields-and-rules/MembershipService
+cd generated-samples/MembershipService
 dotnet build
 dotnet test
-dotnet run --project src/MembershipService.Api    # http://localhost:5080/swagger
+dotnet run --project src/MembershipService.AppHost    # PostgreSQL (needs Docker) and the API on http://localhost:5080/swagger
 ```
 
 ## What to look at
@@ -45,7 +45,7 @@ PUT    /api/members/{id}
 Copy the spec, change `solution:` and the features, and apply it wherever you keep code:
 
 ```bash
-cp samples/fields-and-rules/fields-and-rules.yaml ~/src/my-api.yaml
+cp samples/fields-and-rules/solution.yaml ~/src/my-api.yaml
 architect-luna apply ~/src/my-api.yaml
 ```
 

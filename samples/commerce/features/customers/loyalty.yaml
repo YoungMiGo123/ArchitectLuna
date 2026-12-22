@@ -1,0 +1,22 @@
+module: Customers
+name: Loyalty
+entities:
+  - name: LoyaltyAccount
+    fields:
+      - CustomerId: Guid
+      - Points: int
+      - Tier: string
+commands:
+  - name: AwardPoints
+    kind: update
+    fields:
+      - name: Points
+        type: int
+        rules: [GreaterThan(0)]
+      - Reason: string
+  - name: RedeemPoints
+    kind: update
+    fields:
+      - name: Points
+        type: int
+        rules: [GreaterThan(0)]

@@ -66,10 +66,12 @@ solution: BillingService            # required, a C# name; everything else has a
 adapter: mediator                   # mediator | wolverine
 persistence: in-memory              # in-memory | none | efcore-postgres | efcore-sqlserver | marten
 architecture: clean-architecture    # clean-architecture | vertical-slice
-apiStyle: minimal-api               # minimal-api | controllers (one [ApiController] per feature, /api/<feature>)
+apiStyle: minimal-api               # minimal-api | controllers (one [ApiController] per route group)
 framework: net10.0                  # net10.0 | net11.0
 solutionFormat: slnx                # slnx | sln
 database: { applyMode: manual }     # manual | on-generate | on-startup
+# include: [features]               # optional: more features, one per file, in files/folders beside the spec
+
 features:
   - name: Invoices                  # plural; routes /api/invoices
     entities:                       # each gets Create/Update/Delete/GetById/paged GetAll + an Id

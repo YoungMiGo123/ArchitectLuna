@@ -12,14 +12,14 @@ Wolverine handlers (static `Handle` methods that receive the store as a paramete
 | `solutionFormat` | `slnx` (default) |
 | `database.applyMode` | `manual` (default) |
 
-Spec: [`wolverine-in-memory.yaml`](wolverine-in-memory.yaml). Generated solution: [`NotesService/`](NotesService/), produced by
-[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply wolverine-in-memory.yaml`. Nothing in it
+Spec: [`solution.yaml`](solution.yaml). Generated solution: [`NotesService/`](../../generated-samples/NotesService/), produced by
+[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply solution.yaml`. Nothing in it
 was written by hand.
 
 ## Run it
 
 ```bash
-cd samples/wolverine-in-memory/NotesService
+cd generated-samples/NotesService
 dotnet build
 dotnet test
 dotnet run --project src/NotesService.Api    # http://localhost:5080/swagger
@@ -50,7 +50,7 @@ PUT    /api/notebooks/{id}
 Copy the spec, change `solution:` and the features, and apply it wherever you keep code:
 
 ```bash
-cp samples/wolverine-in-memory/wolverine-in-memory.yaml ~/src/my-api.yaml
+cp samples/wolverine-in-memory/solution.yaml ~/src/my-api.yaml
 architect-luna apply ~/src/my-api.yaml
 ```
 

@@ -2,11 +2,10 @@ namespace ArchitectLuna.Templates.RenderModels;
 
 /// <summary>
 /// Rendered by the shared FeatureController.cs.sbn template for every adapter in the
-/// <c>--api-style controllers</c> style: one <c>[ApiController]</c> per feature (resource) with
-/// <c>[Route("api/[controller]")]</c>, holding an action for every command and query of that
-/// feature. The dispatcher (<c>ISender</c>/<c>IMessageBus</c>) is a primary-constructor
+/// <c>--api-style controllers</c> style: one <c>[ApiController]</c> per route group, holding an
+/// action for every command and query of that group. The dispatcher (<c>ISender</c>/<c>IMessageBus</c>) is a primary-constructor
 /// parameter, so the adapters' dispatch-call strings (<c>sender.Send(...)</c>,
-/// <c>bus.InvokeAsync(...)</c>) work unchanged inside every action.
+/// <c>bus.InvokeAsync(...)</c>) work inside every action with a leading underscore (the field).
 /// </summary>
 public sealed class FeatureControllerRenderModel
 {
@@ -23,6 +22,9 @@ public sealed class FeatureControllerRenderModel
 
     /// <summary>The feature's URL prefix, e.g. "/api/invoices" (documentation only; the route comes from the [controller] token).</summary>
     public required string RoutePrefix { get; init; }
+
+    /// <summary>The class-level route, e.g. "api/billing/[controller]".</summary>
+    public required string RouteTemplate { get; init; }
 
     public required string DispatcherUsing { get; init; }
 

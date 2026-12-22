@@ -1,0 +1,24 @@
+module: Billing
+name: Claims
+entities:
+  - name: Claim
+    fields:
+      - AppointmentId: Guid
+      - PatientId: Guid
+      - Insurer: string
+      - name: AmountCents
+        type: long
+        rules: [GreaterThan(0)]
+      - Status: string
+  - name: ClaimLine
+    fields:
+      - ClaimId: Guid
+      - ProcedureCode: string
+      - AmountCents: long
+commands:
+  - name: SubmitClaim
+    kind: update
+  - name: RejectClaim
+    kind: update
+    fields:
+      - Reason: string

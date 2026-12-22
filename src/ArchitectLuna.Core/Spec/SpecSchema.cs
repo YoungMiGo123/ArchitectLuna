@@ -41,6 +41,7 @@ public static class SpecSchema
             {
                 "solution" => Described(Ref("identifier"), key),
                 "database" => Described(MappingOf(SpecDefinition.Database, k => Option(SpecVocabulary.DatabaseApplyMode, k), nullable: true), key),
+                "include" => Described(new JsonObject { ["anyOf"] = new JsonArray(NonEmptyString(), ListOf(NonEmptyString())) }, key),
                 "features" => Described(ListOf(Ref("feature")), key),
                 _ => Option(options[key.Name], key),
             };
@@ -80,7 +81,7 @@ public static class SpecSchema
                 },
                 ["feature"] = MappingOf(SpecDefinition.Feature, k => k.Name switch
                 {
-                    "name" => Described(Ref("identifier"), k),
+                    "module" or "name" => Described(Ref("identifier"), k),
                     "entities" => Described(ListOf(Ref("entity")), k),
                     "commands" => Described(ListOf(Ref("command")), k),
                     _ => Described(ListOf(Ref("query")), k),
@@ -88,6 +89,7 @@ public static class SpecSchema
                 ["entity"] = MappingOf(SpecDefinition.Entity, k => k.Name switch
                 {
                     "name" => Described(Ref("identifier"), k),
+                    "behaviours" => Described(ListOf(new JsonObject { ["enum"] = Strings(Model.EntityBehaviours.Names) }), k),
                     _ => Described(ListOf(Ref("field")), k),
                 }),
                 ["field"] = Field(SpecDefinition.Field, "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules."),
@@ -189,6 +191,8 @@ public static class SpecSchema
         ["type"] = nullable ? new JsonArray("array", "null") : "array",
         ["items"] = items,
     };
+
+    private static JsonObject NonEmptyString() => new() { ["type"] = "string", ["minLength"] = 1 };
 
     private static JsonObject Ref(string name) => new() { ["$ref"] = $"#/$defs/{name}" };
 

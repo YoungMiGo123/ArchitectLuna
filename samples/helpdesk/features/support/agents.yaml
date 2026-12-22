@@ -1,0 +1,8 @@
+module: Support
+name: Agents
+entities:
+  - name: Agent
+    fields:
+      - Name: string
+      - Email: string
+      - Team: string

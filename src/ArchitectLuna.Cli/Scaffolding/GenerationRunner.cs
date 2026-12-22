@@ -157,7 +157,7 @@ public static class GenerationRunner
 
             if (model.ApiStyle == ApiStyle.Controllers)
             {
-                files.AddRange(adapter.GenerateController(generationContext, feature));
+                files.AddRange(adapter.GenerateControllers(generationContext, feature));
             }
         }
 
@@ -166,14 +166,15 @@ public static class GenerationRunner
     }
 
     private static GenerationContext ContextFor(ArchitectModel model) =>
-        model.Layout == SolutionLayout.CleanArchitecture
+        (model.Layout == SolutionLayout.CleanArchitecture
             ? GenerationContext.ForCleanArchitecture(
                 model.Namespace,
                 $"src/{model.SolutionName}.Api",
                 $"src/{model.SolutionName}.Application",
                 $"src/{model.SolutionName}.Domain",
                 $"src/{model.SolutionName}.Infrastructure")
-            : GenerationContext.ForVerticalSlice(model.Namespace, $"src/{model.SolutionName}.Api");
+            : GenerationContext.ForVerticalSlice(model.Namespace, $"src/{model.SolutionName}.Api"))
+        with { MessagingIntegration = MessagingIntegration.Applies(model.Adapter, model.Persistence) };
 
     /// <summary>
     /// docs/requirements/003-improvements.md §9.1: `on-generate` applies database changes as part

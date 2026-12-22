@@ -13,8 +13,8 @@ changing the tool itself, read [`AGENTS.md`](../../AGENTS.md) and [`ARCHITECTURE
 
 1. [Getting started](getting-started.md): install on macOS, Windows or Linux, first spec, first
    running API. Ten minutes.
-2. [The sample gallery](../../samples/README.md): fourteen specs with the solutions the tool made
-   from them. Find the one closest to what you want and copy it.
+2. [The sample gallery](../../samples/README.md): twenty specs and a script that generates their
+   solutions. Find the one closest to what you want and copy it.
 3. [Spec reference](spec-reference.md): every key, value, default, field type and rule, and how
    routes are chosen.
 4. [Workflows](workflows.md): changing a spec, keeping your own code, removals and backups,
@@ -80,8 +80,8 @@ dotnet pack src/ArchitectLuna.Cli/ArchitectLuna.Cli.csproj -c Release -o ./nupkg
 dotnet tool install --global --add-source ./nupkg architect-luna
 
 # check a sample spec, then make a solution from it, build it, run it
-architect-luna validate samples/minimal/minimal.yaml --endpoints
-architect-luna apply samples/minimal/minimal.yaml -o /tmp/demo
+architect-luna validate samples/minimal/solution.yaml --endpoints
+architect-luna apply samples/minimal/solution.yaml -o /tmp/demo
 cd /tmp/demo/TodoApi && dotnet build && dotnet run --project src/TodoApi.Api
 # open http://localhost:5080/swagger
 ```

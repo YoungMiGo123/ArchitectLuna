@@ -57,4 +57,13 @@ public sealed record GenerationContext(
     /// anyway and the extra indirection would be pure ceremony.
     /// </summary>
     public bool HasSeparateInfrastructure => Domain.ProjectRoot != Infrastructure.ProjectRoot;
+
+    /// <summary>
+    /// True when the messaging framework integrates with the persistence provider at the database
+    /// level — durable inbox/outbox in the same database
+    /// (docs/plans/012-modules-split-specs-wolverine-db.md). The CLI sets it
+    /// (it alone knows both names: Wolverine with a real database); a provider whose registration
+    /// has to opt in (Marten's IntegrateWithWolverine) reads it. Core stays name-free.
+    /// </summary>
+    public bool MessagingIntegration { get; init; }
 }

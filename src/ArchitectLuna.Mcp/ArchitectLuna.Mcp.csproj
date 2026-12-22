@@ -28,12 +28,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!--
-      The sample specs, served by list_samples/get_sample and architect-luna://samples/{name}, by file
-      name: samples/<name>.yaml or samples/<folder>/<name>.yaml (a sample's generated solution, one
-      level further down, is not a spec and is left out).
-    -->
-    <EmbeddedResource Include="../../samples/*.yaml;../../samples/*/*.yaml" LogicalName="ArchitectLuna.Mcp.Samples.%(Filename)%(Extension)" WithCulture="false" />
+    <!-- The sample specs (samples/<name>/solution.yaml and the files it includes), served by list_samples/get_sample. -->
+    <EmbeddedResource Include="../../samples/**/*.yaml" Exclude="../../samples/*/steps/**" LogicalName="ArchitectLuna.Mcp.Samples/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
   <ItemGroup>

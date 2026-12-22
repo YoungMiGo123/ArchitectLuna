@@ -65,7 +65,7 @@ dotnet tool install --global --add-source ./nupkg architect-luna
 goes to the tool:
 
 ```bash
-dotnet run --project src/ArchitectLuna.Cli -- apply samples/minimal/minimal.yaml -o /tmp/try
+dotnet run --project src/ArchitectLuna.Cli -- apply samples/minimal/solution.yaml -o /tmp/try
 ```
 
 The team feed (see the main [README](../../README.md#installing)) is the other option if you
@@ -167,8 +167,7 @@ happens to your own code, how removals work, and how to bring an existing projec
 
 ## Where next
 
-- Browse [`samples/`](../../samples/README.md): fourteen specs with the solutions the tool made
-  from them, from the smallest spec to a clinic booking system and a ledger.
+- Browse [`samples/`](../../samples/README.md): twenty specs you can generate and run, from the smallest spec to a clinic booking system and a ledger.
 - [Spec reference](spec-reference.md): every key, type, default and rule.
 - [Cookbook](cookbook.md): short answers to "how do I…".
 - [Troubleshooting](troubleshooting.md): real error messages and what to do about them.

@@ -49,7 +49,7 @@ Only CRUD handlers get working code. A bespoke handler throws `NotImplementedExc
 write its region. That's by design: the tool can't know what "approve" or "transfer" means.
 
 Bespoke handlers also get **no dependencies**: CRUD handlers receive the storage object (the
-in-memory store, the `DbContext` or Marten's session), bespoke ones receive nothing, and their
+factory for the in-memory store, the `DbContext` or Marten's session), bespoke ones receive nothing, and their
 constructor (Mediator) or parameter list (Wolverine) is outside the protected region. So code in
 a bespoke region can't read or write data or call your services.
 
@@ -114,14 +114,6 @@ them. `.slnx` (the default) has no ids. `samples/regenerate.sh` ignores the ids 
 `database.applyMode: on-generate` runs `dotnet ef database update`, which needs the `dotnet-ef`
 tool, at least one migration, and a reachable database. Missing any of these is a warning, not an
 error, and leaves the database as it was. For local work, `on-startup` is simpler.
-
-## Clean Architecture with EF Core + PostgreSQL needs one package pin to start
-
-A package-version mismatch makes these solutions fail at startup with `Could not load file or
-assembly 'Microsoft.EntityFrameworkCore.Relational, Version=10.0.16.0'`. They build and their
-generated tests pass, so only running against a database shows it. The fix is one command in the
-solution; see [troubleshooting](troubleshooting.md#building-and-running-the-generated-solution) for it. The
-[clinic-booking sample](../../samples/clinic-booking/) shows the problem until the tool is fixed.
 
 ## Things you can only check by building
 

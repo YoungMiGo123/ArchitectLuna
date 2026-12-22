@@ -18,7 +18,7 @@ file. Between steps 1 and 2 it adds one comment line inside the `CreateSpeaker` 
 region, standing in for code you would write there. That line is the only text in this sample the
 tool didn't write, and it's there to show what happens to your code.
 
-[`EventsApi/`](EventsApi/) is the solution after step 3. Look at:
+[`EventsApi/`](../../generated-samples/EventsApi/) is the solution after step 3. Look at:
 
 - `EventsApi/.architect/removed/src/EventsApi.Application/Features/Speakers/CreateSpeaker/CreateSpeakerHandler.cs`:
   the backup of the edited handler, made before the Speakers feature was deleted.

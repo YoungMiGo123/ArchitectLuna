@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CatalogService.Api/CatalogService.Api.csproj" />
+    <Project Path="src/CatalogService.AppHost/CatalogService.AppHost.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CatalogService.Api.Tests/CatalogService.Api.Tests.csproj" />
+  </Folder>
+</Solution>

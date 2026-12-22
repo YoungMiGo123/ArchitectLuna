@@ -11,6 +11,12 @@ if (AnsiConsole.Profile.Width <= 0)
     AnsiConsole.Profile.Width = 120;
 }
 
+// Piped output (agents, scripts, logs) must not be wrapped: wrapping splits file paths in half.
+if (Console.IsOutputRedirected)
+{
+    AnsiConsole.Profile.Width = 1000;
+}
+
 var app = new CommandApp();
 app.Configure(config =>
 {

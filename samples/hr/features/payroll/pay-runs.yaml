@@ -1,0 +1,20 @@
+module: Payroll
+name: PayRuns
+entities:
+  - name: PayRun
+    fields:
+      - PeriodStart: DateOnly
+      - PeriodEnd: DateOnly
+      - Status: string
+  - name: Payslip
+    fields:
+      - PayRunId: Guid
+      - EmployeeId: Guid
+      - name: GrossCents
+        type: long
+        rules: [GreaterThan(0)]
+      - TaxCents: long
+      - NetCents: long
+commands:
+  - name: FinalisePayRun
+    kind: update

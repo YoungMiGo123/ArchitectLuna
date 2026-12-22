@@ -1,0 +1,66 @@
+# Sample: bespoke commands and queries next to entity CRUD, explicit routes, and a feature that
+# has commands and queries but no entity at all.
+# Build it with:   architect-luna apply samples/custom-operations/custom-operations.yaml
+solution: ApprovalsService
+adapter: mediator
+persistence: efcore-postgres
+architecture: clean-architecture
+database:
+  applyMode: on-startup
+
+features:
+  - name: Requests
+    entities:
+      - name: ApprovalRequest
+        fields:
+          - Title: string
+          - RequestedBy: Guid
+          - name: AmountCents
+            type: long
+            rules: [GreaterThan(0)]
+          - Status: string
+    commands:
+      # kind: create -> POST, update -> PUT .../{id}, delete -> DELETE .../{id}
+      - name: SubmitRequest
+        kind: create
+        fields:
+          - Title: string
+          - RequestedBy: Guid
+          - AmountCents: long
+      - name: ApproveRequest
+        kind: update
+        fields:
+          - ApprovedBy: Guid
+          - Comment: string?
+      - name: RejectRequest
+        kind: update
+        route: /api/requests/{id}/reject      # explicit route instead of the inferred one
+        fields:
+          - RejectedBy: Guid
+          - name: Reason
+            type: string
+            rules: [NotEmpty(), MaximumLength(500)]
+      - name: WithdrawRequest
+        kind: delete
+    queries:
+      - name: ListPendingRequests
+        params:
+          - RequestedBy: Guid?
+      - name: GetRequestHistory
+        route: /api/requests/{id}/history
+        params:
+          - Id: Guid
+
+  # A feature without an entity: only bespoke operations, all placeholders to fill in.
+  - name: Reports
+    commands:
+      - name: ScheduleMonthlyReport
+        fields:
+          - Month: int
+          - Year: int
+          - Recipients: string
+    queries:
+      - name: GetApprovalStatistics
+        params:
+          - From: DateOnly
+          - To: DateOnly

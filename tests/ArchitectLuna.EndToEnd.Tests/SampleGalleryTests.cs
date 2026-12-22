@@ -4,12 +4,10 @@ using Xunit;
 namespace ArchitectLuna.EndToEnd.Tests;
 
 /// <summary>
-/// The sample gallery (samples/README.md) commits the solutions the tool generated from each
-/// sample spec. These tests keep it honest: for every sample, samples/regenerate.sh --check --build
-/// regenerates it with the CLI under test in an empty temp folder, compares the result with the
-/// committed folder (ignoring only the random project ids of classic .sln files), and builds it.
-/// A tool change that alters generated code fails here until the samples are regenerated
-/// (samples/regenerate.sh) and the new output is committed, so the diff shows the change's effect.
+/// For every sample in samples/, samples/regenerate.sh --check --build generates its solution with the
+/// CLI under test in an empty temp folder and builds it. Where the solution is committed in
+/// generated-samples/, it must also match (ignoring the random project ids of classic .sln files), so a
+/// change to generated code fails here until that sample is regenerated and its diff reviewed.
 /// </summary>
 public sealed class SampleGalleryTests
 {
@@ -26,16 +24,15 @@ public sealed class SampleGalleryTests
     }
 
     [Fact]
-    public void EverySampleHasAReadmeAndAnInput()
+    public void EverySampleHasAnInputAndIsListed()
     {
         var samples = Path.Combine(CliLocator.LocateRepoRoot(AppContext.BaseDirectory), "samples");
         foreach (var dir in Directory.GetDirectories(samples))
         {
             var name = Path.GetFileName(dir);
-            Assert.True(File.Exists(Path.Combine(dir, "README.md")), $"samples/{name} has no README.md");
             Assert.True(
-                File.Exists(Path.Combine(dir, $"{name}.yaml")) || File.Exists(Path.Combine(dir, "recipe.sh")),
-                $"samples/{name} needs {name}.yaml or recipe.sh");
+                File.Exists(Path.Combine(dir, "solution.yaml")) || File.Exists(Path.Combine(dir, "recipe.sh")),
+                $"samples/{name} needs solution.yaml or recipe.sh");
             Assert.Contains($"]({name}/)", File.ReadAllText(Path.Combine(samples, "README.md")));
         }
     }
@@ -63,6 +60,6 @@ public sealed class SampleGalleryTests
 
         Assert.True(
             result.ExitCode == 0,
-            $"samples/{sample} is out of date or doesn't build. Run 'samples/regenerate.sh {sample}' and review the diff.\n{result}");
+            $"Sample {sample} is out of date or doesn't build. Run 'samples/regenerate.sh {sample}' and review the diff.\n{result}");
     }
 }

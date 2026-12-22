@@ -1,0 +1,27 @@
+module: Ticketing
+name: Bookings
+entities:
+  - name: Booking
+    fields:
+      - ShowId: Guid
+      - CustomerEmail: string
+      - name: TotalCents
+        type: long
+        rules: [GreaterThan(0)]
+      - Status: string
+  - name: Ticket
+    fields:
+      - BookingId: Guid
+      - SeatId: Guid
+      - Barcode: string
+commands:
+  - name: ConfirmBooking
+    kind: update
+  - name: RefundBooking
+    kind: update
+    fields:
+      - Reason: string
+queries:
+  - name: FindByBarcode
+    params:
+      - Barcode: string

@@ -1,0 +1,21 @@
+module: Fleet
+name: Vehicles
+entities:
+  - name: Vehicle
+    fields:
+      - Registration: string
+      - Make: string
+      - Model: string
+      - name: CapacityKg
+        type: int
+        rules: [GreaterThan(0)]
+      - IsInService: bool
+commands:
+  - name: RetireVehicle
+    kind: update
+    fields:
+      - Reason: string
+queries:
+  - name: FindByRegistration
+    params:
+      - Registration: string

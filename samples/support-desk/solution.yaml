@@ -1,0 +1,50 @@
+# Sample domain: a support desk.
+# Mediator, Marten (PostgreSQL as a document store), vertical slice, minimal APIs.
+# Build it with:   architect-luna apply samples/support-desk/support-desk.yaml
+solution: SupportDesk
+adapter: mediator
+persistence: marten
+architecture: vertical-slice
+apiStyle: minimal-api
+database:
+  applyMode: on-startup
+
+features:
+  - name: Tickets
+    entities:
+      - name: Ticket
+        behaviours: [audit, correlation, softDelete]
+        fields:
+          - Subject: string
+          - RequesterEmail: string
+          - Priority: string
+          - Status: string
+          - AssignedAgentId: Guid?
+          - OpenedAt: DateTimeOffset
+      - name: TicketComment
+        fields:
+          - TicketId: Guid
+          - AuthorId: Guid
+          - Body: string
+          - IsInternal: bool
+    commands:
+      - name: AssignTicket
+        kind: update
+        fields:
+          - AgentId: Guid
+      - name: ResolveTicket
+        kind: update
+        fields:
+          - Resolution: string
+    queries:
+      - name: ListOpenTickets
+        params:
+          - AssignedAgentId: Guid?
+
+  - name: Agents
+    entities:
+      - name: Agent
+        fields:
+          - DisplayName: string
+          - Email: string
+          - IsOnline: bool

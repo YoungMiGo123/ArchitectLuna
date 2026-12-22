@@ -1,0 +1,9 @@
+module: Scheduling
+name: Practitioners
+entities:
+  - name: Practitioner
+    fields:
+      - Name: string
+      - Speciality: string
+      - LicenseNumber: string
+      - IsAcceptingPatients: bool

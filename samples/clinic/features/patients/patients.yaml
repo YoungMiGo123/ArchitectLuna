@@ -1,0 +1,21 @@
+module: Patients
+name: Patients
+entities:
+  - name: Patient
+    fields:
+      - FirstName: string
+      - LastName: string
+      - DateOfBirth: DateOnly
+      - Email: string
+      - Phone: string
+      - MedicalRecordNumber: string
+  - name: EmergencyContact
+    fields:
+      - PatientId: Guid
+      - Name: string
+      - Relationship: string
+      - Phone: string
+queries:
+  - name: FindByMedicalRecordNumber
+    params:
+      - MedicalRecordNumber: string

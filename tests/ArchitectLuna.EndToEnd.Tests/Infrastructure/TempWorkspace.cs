@@ -10,7 +10,28 @@ public static class TempWorkspace
     {
         var path = Path.Combine(Path.GetTempPath(), "architect-luna-e2e-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(path);
+
+        // NuGet reads config from parent folders, so this covers every solution scaffolded below. Without
+        // it a private feed in the developer's own NuGet config is queried too, and can hang the restore.
+        File.WriteAllText(Path.Combine(path, "nuget.config"), """
+            <configuration>
+              <packageSources>
+                <clear />
+                <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+              </packageSources>
+            </configuration>
+            """);
         return path;
+    }
+
+    /// <summary>The solution's whole stored model: .architect/model.yaml plus every feature file.</summary>
+    public static string ReadModel(string solutionRoot)
+    {
+        var architect = Path.Combine(solutionRoot, ".architect");
+        var features = Path.Combine(architect, "features");
+        var files = new[] { Path.Combine(architect, "model.yaml") }
+            .Concat(Directory.Exists(features) ? Directory.GetFiles(features, "*.yaml", SearchOption.AllDirectories).Order(StringComparer.Ordinal) : Array.Empty<string>());
+        return string.Join("\n", files.Select(File.ReadAllText));
     }
 
     /// <summary>

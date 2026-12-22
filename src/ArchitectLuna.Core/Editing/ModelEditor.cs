@@ -13,14 +13,14 @@ namespace ArchitectLuna.Core.Editing;
 /// </summary>
 public static class ModelEditor
 {
-    public static EditResult AddFeature(ArchitectModel model, string name)
+    public static EditResult AddFeature(ArchitectModel model, string name, string? module = null)
     {
         if (model.Features.Any(f => f.Name == name))
         {
             return EditResult.Fail($"Feature '{name}' already exists.");
         }
 
-        model.Features.Add(new FeatureModel { Name = name });
+        model.Features.Add(new FeatureModel { Name = name, Module = module });
         return EditResult.Ok();
     }
 

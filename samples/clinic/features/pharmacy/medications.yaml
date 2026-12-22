@@ -1,0 +1,9 @@
+module: Pharmacy
+name: Medications
+entities:
+  - name: Medication
+    fields:
+      - Name: string
+      - Strength: string
+      - IsControlled: bool
+      - StockLevel: int

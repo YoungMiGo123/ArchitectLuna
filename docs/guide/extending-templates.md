@@ -24,7 +24,7 @@ src/ArchitectLuna.Templates/Templates/
   Wolverine/  Handler.cs.sbn, Message.cs.sbn             (Wolverine handlers and messages)
   Shared/     Validator.cs.sbn, Record.cs.sbn, Mappings.cs.sbn,
               CommandEndpoint.cs.sbn, QueryEndpoint.cs.sbn,      (minimal API endpoints)
-              FeatureController.cs.sbn                           (controllers: one per feature)
+              FeatureController.cs.sbn                           (controllers: one per route group)
 ```
 
 Other generated files are built in C#, not templates:
@@ -77,12 +77,12 @@ the view model in the adapter (and to its twin in the other adapter).
    dotnet test tests/ArchitectLuna.Template.Tests
    ```
 
-3. See the change in real output: regenerate a sample and look at the diff. This is also what
-   the sample tests check, so they fail until the samples are regenerated and committed.
+3. See the change in real output: regenerate the committed sample and look at the diff. The
+   sample tests check it too, so they fail until it is regenerated and committed.
 
    ```bash
-   samples/regenerate.sh minimal
-   git diff samples/minimal
+   samples/regenerate.sh catalog
+   git diff generated-samples
    ```
 
 4. Before sharing the change, run the full suite (it builds real solutions for every adapter ×

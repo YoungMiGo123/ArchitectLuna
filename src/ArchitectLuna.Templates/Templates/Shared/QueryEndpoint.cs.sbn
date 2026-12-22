@@ -4,9 +4,9 @@ using {{ api_root_namespace }}.Responses;
 using {{ api_root_namespace }}.Results;
 using {{ message_namespace }};
 using {{ results_namespace }};
-{{ if has_contracts_using }}
+{{~ if has_contracts_using ~}}
 using {{ contracts_namespace }};
-{{ end }}
+{{~ end ~}}
 
 namespace {{ namespace }};
 
@@ -14,28 +14,29 @@ public sealed class {{ endpoint_name }} : IEndpointDefinition
 {
     public void Map(IEndpointRouteBuilder app)
     {
-        {{ if is_single_route_param }}
+        {{~ if is_single_route_param ~}}
         app.MapGet("{{ route }}", async ({{ route_param_type }} {{ route_param_name }}, {{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken) =>
         {
             var result = await {{ dispatch_call }};
             return {{ success_expression }};
         })
-        {{ else if is_zero_param }}
+        {{~ else if is_zero_param ~}}
         app.MapGet("{{ route }}", async ({{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken) =>
         {
             var result = await {{ dispatch_call }};
             return {{ success_expression }};
         })
-        {{ else }}
+        {{~ else ~}}
         app.MapGet("{{ route }}", async ([AsParameters] {{ message_name }} query, {{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken) =>
         {
             var result = await {{ dispatch_call }};
             return {{ success_expression }};
         })
-        {{ end }}
+        {{~ end ~}}
             .Produces<ApiResponse<{{ success_response_type }}>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            .ProducesProblem(StatusCodes.Status500InternalServerError)
+            .WithTags("{{ tag }}");
     }
 }

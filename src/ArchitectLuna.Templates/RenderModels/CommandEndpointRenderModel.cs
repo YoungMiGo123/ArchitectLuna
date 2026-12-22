@@ -74,4 +74,7 @@ public sealed class CommandEndpointRenderModel
 
     /// <summary>The success HTTP status code constant, e.g. "StatusCodes.Status201Created".</summary>
     public required string SuccessStatusCode { get; init; }
+
+    /// <summary>OpenAPI tag: the route group, the same name the controllers style gives its controller ("Invoices").</summary>
+    public required string Tag { get; init; }
 }

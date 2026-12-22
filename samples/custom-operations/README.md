@@ -5,24 +5,24 @@ Bespoke commands of each `kind` (`create` → POST, `update` → PUT with `{id}`
 | Option | Value |
 |---|---|
 | `adapter` | `mediator` |
-| `persistence` | `in-memory` |
+| `persistence` | `efcore-postgres` |
 | `architecture` | `clean-architecture` |
 | `apiStyle` | `minimal-api` (default) |
 | `framework` | `net10.0` (default) |
 | `solutionFormat` | `slnx` (default) |
-| `database.applyMode` | `manual` (default) |
+| `database.applyMode` | `on-startup` |
 
-Spec: [`custom-operations.yaml`](custom-operations.yaml). Generated solution: [`ApprovalsService/`](ApprovalsService/), produced by
-[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply custom-operations.yaml`. Nothing in it
+Spec: [`solution.yaml`](solution.yaml). Generated solution: [`ApprovalsService/`](../../generated-samples/ApprovalsService/), produced by
+[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply solution.yaml`. Nothing in it
 was written by hand.
 
 ## Run it
 
 ```bash
-cd samples/custom-operations/ApprovalsService
+cd generated-samples/ApprovalsService
 dotnet build
 dotnet test
-dotnet run --project src/ApprovalsService.Api    # http://localhost:5080/swagger
+dotnet run --project src/ApprovalsService.AppHost    # PostgreSQL (needs Docker) and the API on http://localhost:5080/swagger
 ```
 
 ## What to look at
@@ -54,7 +54,7 @@ DELETE /api/requests/{id}/withdraw-request
 Copy the spec, change `solution:` and the features, and apply it wherever you keep code:
 
 ```bash
-cp samples/custom-operations/custom-operations.yaml ~/src/my-api.yaml
+cp samples/custom-operations/solution.yaml ~/src/my-api.yaml
 architect-luna apply ~/src/my-api.yaml
 ```
 

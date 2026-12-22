@@ -1,0 +1,16 @@
+module: Venues
+name: Venues
+entities:
+  - name: Venue
+    fields:
+      - Name: string
+      - City: string
+      - name: Capacity
+        type: int
+        rules: [GreaterThan(0)]
+  - name: Seat
+    fields:
+      - VenueId: Guid
+      - Section: string
+      - Row: string
+      - Number: int

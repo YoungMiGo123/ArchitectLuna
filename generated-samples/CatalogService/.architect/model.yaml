@@ -1,0 +1,10 @@
+schemaVersion: 1
+solutionName: CatalogService
+namespace: CatalogService
+adapter: wolverine
+persistence: EfCorePostgres
+apiStyle: Controllers
+layout: VerticalSlice
+database:
+  applyMode: OnStartup
+features: []

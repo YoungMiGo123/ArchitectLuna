@@ -1,0 +1,19 @@
+module: Leave
+name: LeaveRequests
+entities:
+  - name: LeaveRequest
+    fields:
+      - EmployeeId: Guid
+      - LeaveType: string
+      - StartsOn: DateOnly
+      - EndsOn: DateOnly
+      - Status: string
+commands:
+  - name: ApproveLeave
+    kind: update
+    fields:
+      - ApprovedBy: Guid
+  - name: RejectLeave
+    kind: update
+    fields:
+      - Reason: string

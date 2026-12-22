@@ -19,7 +19,7 @@ has a matching sample you can read in [`samples/`](../../samples/README.md).
 1. Copy the sample closest to what you want, or start from the smallest one:
 
    ```bash
-   cp samples/minimal/minimal.yaml ~/src/todo.yaml
+   cp samples/minimal/solution.yaml ~/src/todo.yaml
    ```
 
 2. Edit `solution:` and `features:`. Pick the options (`adapter`, `persistence`, …) now: they
@@ -87,7 +87,7 @@ The tool writes two kinds of files and never touches a third.
 
 | Files | Who owns them | What `apply`/`generate` does |
 |---|---|---|
-| **Generated files**: everything under `Features/` (commands, queries, handlers, validators, mappings, contracts, endpoints or controllers), entity/document classes, and the storage files (`InMemoryStore.cs`, the `DbContext`, `PersistenceRegistration.cs`). Listed in `.architect/manifest.json`. | the tool | rewritten from the model every time, **except** the inside of `// <architect:region ...>` blocks |
+| **Generated files**: everything under `Features/` (commands, queries, handlers, validators, mappings, contracts, endpoints or controllers), entity/document classes, and the storage files (`InMemoryStore.cs`, the `DbContext` and its factory, `PersistenceRegistration.cs`). Listed in `.architect/manifest.json`. | the tool | rewritten from the model every time, **except** the inside of `// <architect:region ...>` blocks |
 | **Scaffolded files**: `Program.cs`, the `*DependencyInjection.cs` files, middleware, `Result`/`Error` types, `appsettings*.json`, `Dockerfile`, `docker-compose.yml`, `.csproj` files, test projects, docs. Written once when the solution is created. | you | never rewritten |
 | **Your own files**: anything you add, anywhere. | you | never touched |
 
@@ -215,9 +215,9 @@ run `spec export --force` to rewrite the spec from the solution.
 ## Databases and migrations
 
 The `efcore-postgres`, `efcore-sqlserver` and `marten` solutions include the database in
-`docker-compose.yml`, which also hands the API its connection string. For running outside Docker,
-`src/<Solution>.Api/appsettings.Development.json` has a connection string named `Default` pointing
-at a database on `localhost`; the `ConnectionStrings__Default` environment variable overrides it.
+`docker-compose.yml`, which also hands the API its connection string. For running the API
+outside Docker, `src/<Solution>.Api/appsettings.Development.json` has one pointing at that database on
+`localhost`; the `ConnectionStrings__Default` environment variable overrides it (the AppHost sets it for you).
 
 **The quickest way to a working API with a database** is `database.applyMode: on-startup` and
 Docker:
@@ -248,14 +248,12 @@ the solution folder):
 ```bash
 dotnet tool install --global dotnet-ef
 dotnet add src/ClinicBooking.Api package Microsoft.EntityFrameworkCore.Design --version 10.0.16
-dotnet add src/ClinicBooking.Api package Microsoft.EntityFrameworkCore.Relational --version 10.0.16   # see below
 dotnet ef migrations add Initial --project src/ClinicBooking.Infrastructure --startup-project src/ClinicBooking.Api
 dotnet ef database update --project src/ClinicBooking.Infrastructure --startup-project src/ClinicBooking.Api
 ```
 
 Use the version that the Infrastructure project already references for `Design` (look in its
-`.csproj`). The `Relational` line works around a known package-version bug in Clean Architecture
-EF Core + PostgreSQL solutions ([troubleshooting](troubleshooting.md#building-and-running-the-generated-solution)).
+`.csproj`).
 `dotnet ef` reads the connection string from `src/<Solution>.Api/appsettings.Development.json`,
 which points at a local database.
 

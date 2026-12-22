@@ -1,0 +1,23 @@
+module: Billing
+name: Invoices
+entities:
+  - name: Invoice
+    fields:
+      - OrderId: Guid
+      - CustomerId: Guid
+      - InvoiceNumber: string
+      - name: AmountCents
+        type: long
+        rules: [GreaterThan(0)]
+      - Currency: string
+      - DueDate: DateTime
+      - Status: string
+commands:
+  - name: VoidInvoice
+    kind: update
+    fields:
+      - Reason: string
+queries:
+  - name: OverdueInvoices
+    params:
+      - AsOf: DateTime

@@ -70,7 +70,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     public IReadOnlyList<GeneratedFile> GenerateCommand(GenerationContext context, FeatureModel feature, CommandModel command, ApiStyle apiStyle = ApiStyle.MinimalApi)
     {
         var names = new SliceNames(command.Name, "Command");
-        var slice = new SlicePaths(context, feature.Name, command.Name);
+        var slice = new SlicePaths(context, feature, command.Name);
         var route = RouteInference.CommandRoute(feature, command);
         var resultsNamespace = $"{context.Application.RootNamespace}.Common.Results";
         var wrappedResultType = $"Result<{names.Result}>";
@@ -95,6 +95,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             HasHandlerDependency = binding.DependencyType is not null,
             HandlerDependencyType = binding.DependencyType,
             HandlerDependencyParam = binding.DependencyParam,
+            HandlerOpen = binding.Open?.Invoke($"_{binding.DependencyParam}"),
         };
 
         var (hasRouteId, hasBody, hasResponse) = CommandShape(command.Kind);
@@ -118,6 +119,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             MessageNamespace = slice.ApplicationNamespace,
             MessageName = names.Message,
             EndpointName = names.Endpoint,
+            Tag = RouteInference.GroupName(feature, command.EntityName),
             ResultType = wrappedResultType,
             Route = route,
             HttpMapMethod = httpMapMethod,
@@ -205,8 +207,8 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             })));
         }
 
-        // Controllers style: the HTTP action lives in the feature's one controller
-        // (GenerateController), not in a per-operation file.
+        // Controllers style: the HTTP action lives in its route group's controller
+        // (GenerateControllers), not in a per-operation file.
         if (apiStyle != ApiStyle.Controllers)
         {
             files.Add(new GeneratedFile($"{slice.EndpointPath}/{names.Endpoint}.cs", RenderShared("CommandEndpoint.cs.sbn", endpointModel)));
@@ -218,7 +220,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     public IReadOnlyList<GeneratedFile> GenerateQuery(GenerationContext context, FeatureModel feature, QueryModel query, ApiStyle apiStyle = ApiStyle.MinimalApi)
     {
         var names = new SliceNames(query.Name, "Query");
-        var slice = new SlicePaths(context, feature.Name, query.Name);
+        var slice = new SlicePaths(context, feature, query.Name);
         var route = RouteInference.QueryRoute(feature, query);
         var resultsNamespace = $"{context.Application.RootNamespace}.Common.Results";
 
@@ -251,6 +253,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             HasHandlerDependency = binding.DependencyType is not null,
             HandlerDependencyType = binding.DependencyType,
             HandlerDependencyParam = binding.DependencyParam,
+            HandlerOpen = binding.Open?.Invoke($"_{binding.DependencyParam}"),
         };
 
         var (isSingleRouteParam, isZeroParam, routeParamName) = QueryShape(query);
@@ -267,6 +270,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             MessageNamespace = slice.ApplicationNamespace,
             MessageName = names.Message,
             EndpointName = names.Endpoint,
+            Tag = RouteInference.GroupName(feature, query.EntityName),
             ResultType = wrappedResultType,
             Route = route,
             Params = parameters,
@@ -324,50 +328,53 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     }
 
     /// <summary>
-    /// The feature's one controller for the controllers API style: <c>[Route("api/[controller]")]</c>
-    /// plus one action per command and query, each with the same URL, verb, success mapping and
-    /// Problem Details failures as the Minimal API endpoint of that operation.
+    /// The feature's controllers for the controllers API style: one per route group
+    /// (<see cref="RouteInference.ControllerName"/>), so a later entity gets its own controller
+    /// nested under the feature's route. Each holds one action per command and query of its group,
+    /// with the same URL, verb, success mapping and Problem Details failures as the Minimal API
+    /// endpoint of that operation.
     /// </summary>
-    public IReadOnlyList<GeneratedFile> GenerateController(GenerationContext context, FeatureModel feature)
+    public IReadOnlyList<GeneratedFile> GenerateControllers(GenerationContext context, FeatureModel feature)
     {
-        if (feature.Commands.Count == 0 && feature.Queries.Count == 0)
-        {
-            return Array.Empty<GeneratedFile>();
-        }
+        var api = context.Api.ForFeature(feature);
+        var controllerNamespace = api.RootNamespace;
 
-        var usings = new SortedSet<string>(StringComparer.Ordinal);
-        var actions = new List<ControllerActionRenderModel>();
-        actions.AddRange(feature.Commands.Select(command => CommandAction(context, feature, command, usings)));
-        actions.AddRange(feature.Queries.Select(query => QueryAction(context, feature, query, usings)));
+        return feature.Commands.Select(c => c.EntityName).Concat(feature.Queries.Select(q => q.EntityName))
+            .GroupBy(entityName => RouteInference.ControllerName(feature, entityName), StringComparer.Ordinal)
+            .Select(group =>
+            {
+                var usings = new SortedSet<string>(StringComparer.Ordinal);
+                var actions = new List<ControllerActionRenderModel>();
+                actions.AddRange(feature.Commands
+                    .Where(c => RouteInference.ControllerName(feature, c.EntityName) == group.Key)
+                    .Select(c => CommandAction(context, feature, c, usings)));
+                actions.AddRange(feature.Queries
+                    .Where(q => RouteInference.ControllerName(feature, q.EntityName) == group.Key)
+                    .Select(q => QueryAction(context, feature, q, usings)));
+                usings.Remove(controllerNamespace);
 
-        var controllerName = $"{RouteInference.ControllerName(feature)}Controller";
-        var controllerNamespace = $"{context.Api.RootNamespace}.Features.{feature.Name}";
-        usings.Remove(controllerNamespace);
-
-        var model = new FeatureControllerRenderModel
-        {
-            Namespace = controllerNamespace,
-            ApiRootNamespace = context.Api.RootNamespace,
-            ResultsNamespace = $"{context.Application.RootNamespace}.Common.Results",
-            ControllerName = controllerName,
-            RoutePrefix = RouteInference.ControllerPrefix(feature),
-            DispatcherUsing = DispatcherUsing,
-            DispatcherType = DispatcherType,
-            DispatcherParam = DispatcherParam,
-            Usings = usings.ToList(),
-            Actions = actions,
-        };
-
-        return new[]
-        {
-            new GeneratedFile($"{context.Api.ProjectRoot}/Features/{feature.Name}/{controllerName}.cs", RenderShared("FeatureController.cs.sbn", model)),
-        };
+                return new GeneratedFile($"{api.ProjectRoot}/{group.Key}.cs", RenderShared("FeatureController.cs.sbn", new FeatureControllerRenderModel
+                {
+                    Namespace = controllerNamespace,
+                    ApiRootNamespace = context.Api.RootNamespace,
+                    ResultsNamespace = $"{context.Application.RootNamespace}.Common.Results",
+                    ControllerName = group.Key,
+                    RoutePrefix = RouteInference.ControllerBaseRoute(feature, group.First()),
+                    RouteTemplate = RouteInference.ControllerRouteTemplate(feature, group.First()),
+                    DispatcherUsing = DispatcherUsing,
+                    DispatcherType = DispatcherType,
+                    DispatcherParam = DispatcherParam,
+                    Usings = usings.ToList(),
+                    Actions = actions,
+                }));
+            })
+            .ToList();
     }
 
     private ControllerActionRenderModel CommandAction(GenerationContext context, FeatureModel feature, CommandModel command, ISet<string> usings)
     {
         var names = new SliceNames(command.Name, "Command");
-        var slice = new SlicePaths(context, feature.Name, command.Name);
+        var slice = new SlicePaths(context, feature, command.Name);
         var route = RouteInference.CommandRoute(feature, command);
         var (hasRouteId, hasBody, hasResponse) = CommandShape(command.Kind);
 
@@ -404,7 +411,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
         return new ControllerActionRenderModel
         {
             MethodName = command.Name,
-            HttpAttribute = HttpAttribute(verb, RouteInference.ControllerActionTemplate(feature, route)),
+            HttpAttribute = HttpAttribute(verb, RouteInference.ActionRoute(feature, command.EntityName, route)),
             Produces = produces,
             Parameters = parameters,
             Statements = hasBody
@@ -418,7 +425,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     private ControllerActionRenderModel QueryAction(GenerationContext context, FeatureModel feature, QueryModel query, ISet<string> usings)
     {
         var names = new SliceNames(query.Name, "Query");
-        var slice = new SlicePaths(context, feature.Name, query.Name);
+        var slice = new SlicePaths(context, feature, query.Name);
         var route = RouteInference.QueryRoute(feature, query);
         var (isSingleRouteParam, isZeroParam, routeParamName) = QueryShape(query);
 
@@ -434,7 +441,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
         return new ControllerActionRenderModel
         {
             MethodName = query.Name,
-            HttpAttribute = HttpAttribute("HttpGet", RouteInference.ControllerActionTemplate(feature, route)),
+            HttpAttribute = HttpAttribute("HttpGet", RouteInference.ActionRoute(feature, query.EntityName, route)),
             Produces = new[]
             {
                 $"typeof(ApiResponse<{QuerySuccessResponseType(context, names, query)}>), StatusCodes.Status200OK",
@@ -523,7 +530,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
                 : names.Response;
 
     private static string PagedResponseType(GenerationContext context, SliceNames names) =>
-        $"{context.Api.RootNamespace}.Responses.PagedResponse<{names.Response}>";
+        $"global::{context.Api.RootNamespace}.Responses.PagedResponse<{names.Response}>";
 
     /// <summary>The one adapter-specific line of every endpoint/action: sending a message through the dispatcher.</summary>
     private static string Dispatch(string wrappedResultType, string messageExpression) =>
@@ -549,12 +556,14 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     /// </summary>
     private readonly record struct SlicePaths
     {
-        public SlicePaths(GenerationContext context, string featureName, string operationName)
+        public SlicePaths(GenerationContext context, FeatureModel feature, string operationName)
         {
-            ApplicationNamespace = $"{context.Application.RootNamespace}.Features.{featureName}.{operationName}";
-            ApplicationPath = $"{context.Application.ProjectRoot}/Features/{featureName}/{operationName}";
-            EndpointNamespace = $"{context.Api.RootNamespace}.Features.{featureName}.{operationName}";
-            EndpointPath = $"{context.Api.ProjectRoot}/Features/{featureName}/{operationName}";
+            var application = context.Application.ForFeature(feature);
+            var api = context.Api.ForFeature(feature);
+            ApplicationNamespace = $"{application.RootNamespace}.{operationName}";
+            ApplicationPath = $"{application.ProjectRoot}/{operationName}";
+            EndpointNamespace = $"{api.RootNamespace}.{operationName}";
+            EndpointPath = $"{api.ProjectRoot}/{operationName}";
             ContractsNamespace = $"{ApplicationNamespace}.Contracts";
             ContractsPath = $"{ApplicationPath}/Contracts";
         }

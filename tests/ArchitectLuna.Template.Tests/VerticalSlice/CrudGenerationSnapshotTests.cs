@@ -137,20 +137,20 @@ public sealed class CrudGenerationSnapshotTests
         var endpoint = GenerationTestHarness.ContentOf(files, $"{Features}/GetAllInvoices/GetAllInvoicesEndpoint.cs");
         // Collection route preserved; page/pageSize bound via [AsParameters]; paging maps into a typed PagedResponse<T>.
         Assert.Contains("MapGet(\"/api/invoices\"", endpoint);
-        Assert.Contains("new BillingService.Responses.PagedResponse<GetAllInvoicesResponse>", endpoint);
+        Assert.Contains("new global::BillingService.Responses.PagedResponse<GetAllInvoicesResponse>", endpoint);
         Assert.Contains("value.Page, value.PageSize, value.TotalCount", endpoint);
     }
 
     [Theory]
     [InlineData("mediator")]
     [InlineData("wolverine")]
-    public void GeneratedEntity_InheritsBaseEntity(string adapter)
+    public void GeneratedEntity_ImplementsTheDefaultBehaviours(string adapter)
     {
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.VerticalSliceContext(), adapter, "in-memory", GenerationTestHarness.InvoiceFeature());
         var entity = GenerationTestHarness.ContentOf(files, "src/BillingService.Api/Persistence/Entities/Invoice.cs");
 
-        Assert.Contains("public sealed class Invoice : BaseEntity", entity);
-        Assert.DoesNotContain("public Guid Id", entity);
+        Assert.Contains("public sealed class Invoice : IEntity, IAudit, ICorrelation", entity);
+        Assert.Contains("public Guid Id { get; set; }", entity);
     }
 }

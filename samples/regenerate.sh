@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Regenerates every sample in samples/ with ArchitectLuna itself, or checks that the committed
-# output still matches what the tool produces today.
+# Regenerates generated-samples/ from the specs in samples/ with ArchitectLuna itself, or checks
+# that any committed output still matches what the tool produces today.
 #
-#   samples/regenerate.sh                     regenerate every sample (rewrites samples/<name>/<Solution>/)
+#   samples/regenerate.sh                     regenerate every sample (rewrites generated-samples/<Solution>/)
 #   samples/regenerate.sh minimal billing     regenerate only these samples
 #   samples/regenerate.sh --check             regenerate into a temp folder and compare; exit 1 on any difference
 #   samples/regenerate.sh --check --build     ...and also build each regenerated solution
@@ -15,11 +15,11 @@
 #
 # How a sample is produced:
 #   - If samples/<name>/recipe.sh exists, it runs in an empty folder holding a copy of the
-#     sample's input files (specs, steps/), with `architect-luna` on PATH.
-#   - Otherwise the sample's single spec file samples/<name>/<name>.yaml is applied:
-#       architect-luna apply <name>.yaml
-#   Every folder the run creates (except steps/) is the sample's output and is copied back to
-#   samples/<name>/, minus bin/ and obj/.
+#     sample's input files (specs, features/, steps/), with `architect-luna` on PATH.
+#   - Otherwise the sample's spec samples/<name>/solution.yaml is applied:
+#       architect-luna apply solution.yaml
+#   Every folder the run creates (except features/ and steps/) is the sample's output and is copied
+#   to generated-samples/<Solution>/, minus bin/ and obj/.
 #
 # Which CLI runs: ARCHITECTLUNA_CLI_PATH (path to architect-luna.dll) if set, otherwise this
 # script builds src/ArchitectLuna.Cli in Release and uses that, so samples always reflect the
@@ -32,6 +32,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+OUT_DIR="$REPO_ROOT/generated-samples"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 
 mode=write
@@ -83,9 +84,11 @@ run_one() {
   printf '#!/usr/bin/env bash\nexec dotnet "%s" "$@"\n' "$ARCHITECTLUNA_CLI_PATH" > "$bin/architect-luna"
   chmod +x "$bin/architect-luna"
 
-  # Inputs: every top-level file of the sample plus steps/ (generated folders are left behind).
-  find "$sample" -mindepth 1 -maxdepth 1 -type f ! -name README.md -exec cp {} "$work/run/" \;
-  [[ -d "$sample/steps" ]] && cp -r "$sample/steps" "$work/run/steps"
+  cp -r "$sample/." "$work/run/"
+  rm -f "$work/run/README.md"
+  # Solutions made in a temp folder don't see this repo's nuget.config; without it a private feed in
+  # the user's own NuGet config is queried too, and can hang the restore.
+  cp "$REPO_ROOT/nuget.config" "$work/nuget.config"
 
   (
     cd "$work/run"
@@ -93,7 +96,7 @@ run_one() {
     if [[ -f recipe.sh ]]; then
       bash ./recipe.sh
     else
-      architect-luna apply "$name.yaml"
+      architect-luna apply solution.yaml
     fi
   ) || { echo "FAILED: $name (the tool exited with an error, see above)"; rm -rf "$work"; return 1; }
 
@@ -102,10 +105,10 @@ run_one() {
   for out in "$work"/run/*/; do
     out="${out%/}"
     local dir; dir="$(basename "$out")"
-    [[ "$dir" == steps ]] && continue
+    [[ "$dir" == steps || "$dir" == features ]] && continue
     find "$out" -type d \( -name bin -o -name obj \) -prune -exec rm -rf {} +
 
-    local committed="$sample/$dir"
+    local committed="$OUT_DIR/$dir"
     # Keep committed .sln files whose only difference is the random project ids.
     if [[ -d "$committed" ]]; then
       while IFS= read -r -d '' sln; do
@@ -123,31 +126,22 @@ run_one() {
       find "$out" -type d \( -name bin -o -name obj \) -prune -exec rm -rf {} +
     fi
 
-    if [[ "$mode" == check ]]; then
+    if [[ "$mode" == check && -z "$(git -C "$REPO_ROOT" ls-files "generated-samples/$dir")" ]]; then
+      echo "ok: generated-samples/$dir is not committed, nothing to compare"
+    elif [[ "$mode" == check ]]; then
       if ! diff -r -x bin -x obj "$committed" "$out" >"$work/diff.txt" 2>&1; then
-        echo "OUT OF DATE: samples/$name/$dir differs from what the tool generates now:"
+        echo "OUT OF DATE: generated-samples/$dir differs from what the tool generates now:"
         head -n 60 "$work/diff.txt"
         echo "Run samples/regenerate.sh $name to update it (and review the diff)."
         status=1
       else
-        echo "ok: samples/$name/$dir matches"
+        echo "ok: generated-samples/$dir matches"
       fi
     else
       rm -rf "$committed"
+      mkdir -p "$OUT_DIR"
       cp -r "$out" "$committed"
-      echo "regenerated: samples/$name/$dir"
-    fi
-  done
-
-  # A sample whose output folder disappeared (renamed solution) leaves a stale folder behind.
-  local existing
-  for existing in "$sample"/*/; do
-    existing="$(basename "$existing")"
-    [[ "$existing" == steps || -d "$work/run/$existing" ]] && continue
-    if [[ "$mode" == check ]]; then
-      echo "OUT OF DATE: samples/$name/$existing is no longer produced"; status=1
-    else
-      rm -rf "${sample:?}/$existing"; echo "removed stale: samples/$name/$existing"
+      echo "regenerated: generated-samples/$dir"
     fi
   done
 
@@ -178,7 +172,7 @@ failed=()
 for name in "${names[@]}"; do
   rc="$(cat "$logs/$name.rc" 2>/dev/null || echo 1)"
   echo "----- $name (exit $rc)"
-  grep -E '^(ok|regenerated|removed stale|OUT OF DATE|FAILED|BUILD FAILED)' "$logs/$name.log" || true
+  grep -E '^(ok|regenerated|OUT OF DATE|FAILED|BUILD FAILED)' "$logs/$name.log" || true
   if [[ "$rc" != 0 ]]; then
     failed+=("$name")
     echo "  full log:"; sed 's/^/  | /' "$logs/$name.log" | tail -n 80

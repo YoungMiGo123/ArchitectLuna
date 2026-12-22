@@ -1,5 +1,8 @@
 # 011: .NET Aspire AppHost and a runnable README in every generated solution
 
+> **Changed since (plan 013):** there is no ServiceDefaults project any more. Its telemetry, resilience and
+> health checks are extension methods in the API (`Common/TelemetryExtensions.cs`).
+
 **Size:** L (spans the whole adapter × persistence × layout matrix). **Status:** Done.
 **Asked for by:** Martin, 2026-12-22: "the aspire app host project should be included in every item
 as a .AppHost that spins up the project nicely ... It should bring up the db and everything needed

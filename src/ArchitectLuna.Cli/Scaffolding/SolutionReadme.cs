@@ -70,12 +70,11 @@ public static class SolutionReadme
         sb.AppendLine("| Project | What it's for |");
         sb.AppendLine("| --- | --- |");
         sb.AppendLine($"| `src/{name}.AppHost` | Start here. .NET Aspire app host: runs the API{(database is null ? string.Empty : $", {database.Engine}")} and the dashboard together. |");
-        sb.AppendLine($"| `src/{name}.ServiceDefaults` | Shared Aspire setup the API calls at startup: OpenTelemetry, service discovery, HTTP resilience, the `/alive` probe. |");
         if (isClean)
         {
-            sb.AppendLine($"| `src/{name}.Api` | HTTP only: {(settings.ApiStyle == ApiStyle.Controllers ? "one controller per feature" : "one endpoint per operation")} under `Features/`, middleware, Swagger and the composition root (`Program.cs`). |");
-            sb.AppendLine($"| `src/{name}.Application` | Use cases: one folder per operation under `Features/` with its command or query, handler, validator, mappings and contracts. |");
-            sb.AppendLine($"| `src/{name}.Domain` | Entities and `BaseEntity`. References nothing. |");
+            sb.AppendLine($"| `src/{name}.Api` | HTTP only: {(settings.ApiStyle == ApiStyle.Controllers ? "one controller per route group" : "one endpoint per operation")} under `Features/` (`Features/<Module>/` for a feature in a module), middleware, Swagger and the composition root (`Program.cs`). |");
+            sb.AppendLine($"| `src/{name}.Application` | Use cases: one folder per operation under `Features/` (`Features/<Module>/` for a feature in a module) with its command or query, handler, validator, mappings and contracts. |");
+            sb.AppendLine($"| `src/{name}.Domain` | Entities and the interfaces they share (`IEntity`, `IAudit`, `ICorrelation`, `ISoftDelete`). References nothing. |");
             sb.AppendLine($"| `src/{name}.Infrastructure` | Persistence ({PersistenceSummary(provider)}) and other technical implementations. |");
             sb.AppendLine($"| `tests/{name}.Api.Tests` | Starts the API in memory and checks it answers. |");
             sb.AppendLine($"| `tests/{name}.Application.Tests` | Unit tests for handlers and validators. |");
@@ -83,7 +82,7 @@ public static class SolutionReadme
         }
         else
         {
-            sb.AppendLine($"| `src/{name}.Api` | The whole API: a folder per feature under `Features/`, with a folder per operation (request, handler, validator, mappings{(settings.ApiStyle == ApiStyle.Controllers ? "" : ", endpoint")}){(settings.ApiStyle == ApiStyle.Controllers ? " and the feature's controller" : string.Empty)}; shared code under `Common/`, persistence ({PersistenceSummary(provider)}) and `Program.cs`. |");
+            sb.AppendLine($"| `src/{name}.Api` | The whole API: a folder per feature under `Features/` (`Features/<Module>/` for a feature in a module), with a folder per operation (request, handler, validator, mappings{(settings.ApiStyle == ApiStyle.Controllers ? "" : ", endpoint")}){(settings.ApiStyle == ApiStyle.Controllers ? " and a controller per route group" : string.Empty)}; shared code under `Common/`, persistence ({PersistenceSummary(provider)}) and `Program.cs`. |");
             sb.AppendLine($"| `tests/{name}.Api.Tests` | Starts the API in memory and checks it answers. |");
         }
 
@@ -105,7 +104,7 @@ public static class SolutionReadme
         sb.AppendLine("```bash");
         if (database is not null)
         {
-            sb.AppendLine("docker compose up db                        # just the database, on the same port the AppHost uses");
+            sb.AppendLine("docker compose up -d db                     # just the database");
         }
 
         sb.AppendLine($"dotnet run --project src/{name}.Api          # the API alone, {ApiUrl}");
@@ -115,9 +114,12 @@ public static class SolutionReadme
         sb.AppendLine();
         if (database is not null)
         {
-            sb.AppendLine($"The AppHost, `docker compose` and `appsettings.Development.json` all use {database.Engine} on `localhost:{AspireFiles.DatabasePort(provider)}`");
-            sb.AppendLine($"with the development password from `src/{name}.AppHost/appsettings.json` (`Parameters`), so stop one before starting");
-            sb.AppendLine("another. Change the port in `AppHost.cs` if something else already uses it.");
+            sb.AppendLine($"The development connection string is in `src/{name}.Api/appsettings.Development.json` and works for");
+            sb.AppendLine("both the AppHost's and the `docker compose` database. The `ConnectionStrings__Default` environment variable overrides it: the AppHost sets");
+            sb.AppendLine("it for you, and in Azure Container Apps or any other host you set it from a secret.");
+            sb.AppendLine();
+            sb.AppendLine($"The AppHost and `docker compose` both publish {database.Engine} on `localhost:{AspireFiles.DatabasePort(provider)}`, so stop one before");
+            sb.AppendLine("starting the other, or change the port in `AppHost.cs`.");
             sb.AppendLine();
         }
 
@@ -151,7 +153,7 @@ public static class SolutionReadme
         sb.AppendLine("  `// <architect:region name=\"handler-body\">` block. Anything between `// <architect:region ...>` and");
         sb.AppendLine("  `// </architect:region>` survives every `apply`. CRUD handlers work as generated; bespoke commands and");
         sb.AppendLine("  queries start as `NotImplementedException` stubs (`architect-luna plan` lists them as `handlersToWrite`).");
-        sb.AppendLine($"- **Written once, yours to edit:** `Program.cs`, `appsettings*.json`, `src/{name}.AppHost`, `src/{name}.ServiceDefaults`,");
+        sb.AppendLine($"- **Written once, yours to edit:** `Program.cs`, `appsettings*.json`, `src/{name}.AppHost`,");
         sb.AppendLine("  this README, `docs/`, `Dockerfile` and `docker-compose.yml`. `apply` doesn't touch them.");
         sb.AppendLine("- **Everything else is generated** (listed in `.architect/manifest.json`) and rewritten on the next `apply`:");
         sb.AppendLine("  change the spec instead of editing it. Don't edit `.architect/` by hand.");
@@ -166,7 +168,7 @@ public static class SolutionReadme
         {
             case PersistenceProvider.EfCorePostgres or PersistenceProvider.EfCoreSqlServer:
                 sb.AppendLine();
-                sb.AppendLine("EF Core migrations (with the AppHost or `docker compose up db` running):");
+                sb.AppendLine("EF Core migrations (`database update` needs the database running, and reads its connection string from `ConnectionStrings__Default` or `--connection`):");
                 sb.AppendLine();
                 sb.AppendLine("```bash");
                 sb.AppendLine($"dotnet ef migrations add Initial --project src/{(isClean ? name + ".Infrastructure" : name + ".Api")} --startup-project src/{name}.Api");

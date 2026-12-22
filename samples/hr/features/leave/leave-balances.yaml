@@ -1,0 +1,10 @@
+module: Leave
+name: LeaveBalances
+entities:
+  - name: LeaveBalance
+    fields:
+      - EmployeeId: Guid
+      - LeaveType: string
+      - name: DaysRemaining
+        type: decimal
+        rules: [GreaterThanOrEqualTo(0)]

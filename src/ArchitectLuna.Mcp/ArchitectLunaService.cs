@@ -28,7 +28,7 @@ public sealed class ArchitectLunaService(WorkspaceRoots roots)
     public const string NotASolutionCode = "not-a-solution";
     public const string BuildFailedCode = "build-failed";
 
-    private const string SamplePrefix = "ArchitectLuna.Mcp.Samples.";
+    private const string SamplePrefix = "ArchitectLuna.Mcp.Samples/";
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static readonly TimeSpan BuildTimeout = TimeSpan.FromMinutes(15);
 
@@ -40,25 +40,46 @@ public sealed class ArchitectLunaService(WorkspaceRoots roots)
 
     public static string Schema() => SpecSchema.Build(SpecApplier.Vocabulary);
 
-    public static IReadOnlyList<string> SampleNames() =>
-        typeof(ArchitectLunaService).Assembly.GetManifestResourceNames()
-            .Where(n => n.StartsWith(SamplePrefix, StringComparison.Ordinal))
-            .Select(n => n[SamplePrefix.Length..])
-            .Order(StringComparer.Ordinal)
-            .ToList();
+    /// <summary>Every sample as one self-contained spec: name (<c>billing.yaml</c>) to YAML text.</summary>
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> Samples = new(LoadSamples);
+
+    public static IReadOnlyList<string> SampleNames() => Samples.Value.Keys.Order(StringComparer.Ordinal).ToList();
 
     /// <summary>The sample's text, or null if there is no sample by that name (".yaml" optional).</summary>
-    public static string? Sample(string name)
-    {
-        var file = name.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) ? name : name + ".yaml";
-        using var stream = typeof(ArchitectLunaService).Assembly.GetManifestResourceStream(SamplePrefix + file);
-        if (stream is null)
-        {
-            return null;
-        }
+    public static string? Sample(string name) =>
+        Samples.Value.GetValueOrDefault(name.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) ? name : name + ".yaml");
 
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
+    /// <summary>
+    /// The repo's samples are folders (solution.yaml including one file per feature). They are served
+    /// with the features inlined, so a client can save the text as one file and apply it as is.
+    /// </summary>
+    private static IReadOnlyDictionary<string, string> LoadSamples()
+    {
+        var assembly = typeof(ArchitectLunaService).Assembly;
+        var scratch = Directory.CreateTempSubdirectory("architect-luna-samples-");
+        try
+        {
+            foreach (var resource in assembly.GetManifestResourceNames().Where(n => n.StartsWith(SamplePrefix, StringComparison.Ordinal)))
+            {
+                var file = Path.Combine(scratch.FullName, resource[SamplePrefix.Length..].Replace('\\', '/'));
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                using var source = assembly.GetManifestResourceStream(resource)!;
+                using var target = File.Create(file);
+                source.CopyTo(target);
+            }
+
+            return scratch.GetDirectories().ToDictionary(
+                folder => folder.Name + ".yaml",
+                folder => SpecWriter.Write(
+                    SpecLoader.LoadFile(Path.Combine(folder.FullName, "solution.yaml"), SpecApplier.Vocabulary).Spec
+                        ?? throw new InvalidOperationException($"The bundled sample '{folder.Name}' is not a valid spec."),
+                    $"ArchitectLuna sample '{folder.Name}'. A large spec can also be split: one file per feature, listed under include:."),
+                StringComparer.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            scratch.Delete(recursive: true);
+        }
     }
 
     public JsonObject ListSamples()

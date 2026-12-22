@@ -1,3 +1,0 @@
-namespace CatalogService.Features.Categories.UpdateCategory;
-
-public sealed record UpdateCategoryResult(Guid Id);

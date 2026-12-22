@@ -21,6 +21,7 @@ public static class SpecDefinition
         new("framework", "Target framework of the generated projects. The matching .NET SDK must be installed. Fixed once the solution is created."),
         new("solutionFormat", "Solution file format: 'slnx' (new XML format) or 'sln' (classic). Fixed once the solution is created."),
         new("database", "Database settings. Can change on an existing solution."),
+        new("include", "Files or folders inside the spec's folder that hold more features, one feature per file. A folder means every *.yaml/*.yml file beneath it."),
         new("features", "The solution's features. Each feature is a group of entities, commands and queries that share a route prefix and a folder."),
     };
 
@@ -31,6 +32,7 @@ public static class SpecDefinition
 
     public static readonly IReadOnlyList<SpecKey> Feature = new SpecKey[]
     {
+        new("module", "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/, its routes under /api/<module-in-kebab-case>/ and, with EF Core or Marten, its tables in that database schema. Leave it out for no module."),
         new("name", "Feature name, a plural C# name such as Invoices. The first entity's routes are /api/<feature-in-kebab-case>.", Required: true),
         new("entities", "Entities in this feature. Each one gets full CRUD: Create, Update, Delete, GetById and a paged GetAll, with validators, endpoints and persistence."),
         new("commands", "Bespoke commands beyond CRUD (CRUD comes from the entities). Each gets a handler, validator and endpoint."),
@@ -41,6 +43,7 @@ public static class SpecDefinition
     {
         new("name", "Entity name, a singular C# name such as Invoice. An Id (Guid) is added automatically.", Required: true),
         new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type and rules."),
+        new("behaviours", "Common behaviour the entity implements: 'audit' (IAudit: created/updated at and by), 'correlation' (ICorrelation: the request that last wrote the row), 'softDelete' (ISoftDelete: DELETE marks the row and reads leave it out). Default: [audit, correlation]. Use [] for none."),
     };
 
     public static readonly IReadOnlyList<SpecKey> Field = new SpecKey[]

@@ -1,0 +1,27 @@
+module: Catalog
+name: Inventory
+entities:
+  - name: StockItem
+    fields:
+      - ProductId: Guid
+      - Warehouse: string
+      - QuantityOnHand: int
+      - ReorderLevel: int
+commands:
+  - name: AdjustStock
+    kind: update
+    fields:
+      - Delta: int
+      - Reason: string
+  - name: ReserveStock
+    kind: create
+    fields:
+      - ProductId: Guid
+      - OrderId: Guid
+      - name: Quantity
+        type: int
+        rules: [GreaterThan(0)]
+queries:
+  - name: LowStock
+    params:
+      - Warehouse: string

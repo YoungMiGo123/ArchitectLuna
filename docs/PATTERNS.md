@@ -138,6 +138,8 @@ of the placeholder, e.g. for `efcore-postgres`:
 ```csharp
 public async Task<CreateInvoiceResult> Handle(CreateInvoiceCommand message, CancellationToken cancellationToken)
 {
+    await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
     // <architect:region name="handler-body">
     var entity = new Invoice
     {
@@ -163,7 +165,7 @@ Mediator and Wolverine render the *same* endpoint/validator templates (`Template
 | Message | `record ... : IRequest<TResult>` | plain `record`, no marker interface |
 | Handler | `class : IRequestHandler<TMessage, TResult>` returning `ValueTask<TResult>` (source-generated dispatch, registered Scoped via `AddMediator`) | `static class` with a `static Handle` method (Wolverine's naming-convention dispatch) |
 | Dispatcher | `ISender.Send(message, ct)` | `IMessageBus.InvokeAsync<TResult>(message, ct)` |
-| Persistence dependency injection | constructor-injected, stored in a field | extra `static Handle` method parameter (Wolverine's own convention) |
+| Persistence dependency injection | constructor-injected, stored in a `_camelCase` field | extra `static Handle` method parameter (Wolverine's own convention) |
 | Endpoint HTTP mapping | minimal API via `IEndpointDefinition` | identical — **not** Wolverine.Http's `[WolverinePost]`/`[WolverineGet]` attributes |
 
 Switching `--adapter` at `new api` time changes implementation, never the HTTP contract a client
@@ -181,7 +183,8 @@ for a missing Update/GetById target) — but their storage shape differs:
 |---|---|---|---|
 | Per-entity file | plain POCO class only | domain class + `IEntityTypeConfiguration<T>` | plain document class only (Marten auto-detects `Guid Id` as the document identity, no separate config needed) |
 | Solution-level file | one `InMemoryStore` shared by every entity | one `DbContext` with a `DbSet<T>` per entity | none — nothing aggregates across entities |
-| Injected dependency | the generated `InMemoryStore` (registered as a singleton) | the generated `DbContext` | `IDocumentSession` (covers both reads and writes, since it also implements `IQuerySession`) |
+| Injected dependency | the generated `InMemoryStoreFactory` | `IDbContextFactory<T>` (Clean Architecture: the Application-owned `I{Solution}DbContextFactory`) | the generated `DocumentSessionFactory` |
+| Opened per message, above the region | `store` | `dbContext` | `session` |
 | Write | `Save`/`Remove` (dictionary keyed by entity type + id) | `Add`/`Remove` + `SaveChangesAsync` | `Store`/`Delete` + `SaveChangesAsync` |
 | Read | `Find`/`GetAll` | `FirstOrDefaultAsync`/`ToListAsync` (`AsNoTracking()`) | `LoadAsync`/`Query<T>().ToListAsync()` |
 | External dependency | none — no NuGet package, no connection string, no database process | Postgres or SQL Server must be reachable at runtime | Postgres (Marten is Postgres-native) must be reachable at runtime |

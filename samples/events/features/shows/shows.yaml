@@ -1,0 +1,20 @@
+module: Shows
+name: Shows
+entities:
+  - name: Show
+    fields:
+      - VenueId: Guid
+      - Title: string
+      - StartsAt: DateTime
+      - IsPublished: bool
+commands:
+  - name: PublishShow
+    kind: update
+  - name: CancelShow
+    kind: update
+    fields:
+      - Reason: string
+queries:
+  - name: ShowsAtVenue
+    params:
+      - VenueId: Guid

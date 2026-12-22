@@ -5,7 +5,7 @@ using Xunit;
 namespace ArchitectLuna.Template.Tests.VerticalSlice;
 
 /// <summary>
-/// Controllers style: one <c>[ApiController]</c> per feature (resource) holding every command and
+/// Controllers style: one <c>[ApiController]</c> per route group holding every command and
 /// query, routed with <c>[Route("api/[controller]")]</c>, with the same URLs, success envelope and
 /// Problem Details failures as the Minimal API style (URL parity is a hard requirement — clients
 /// should never see a different URL shape depending on the api style). Validation is never called
@@ -21,7 +21,7 @@ public sealed class ControllerGenerationSnapshotTests
     [Theory]
     [InlineData("mediator")]
     [InlineData("wolverine")]
-    public void OneControllerPerFeature_HoldsEveryCommandAndQuery(string adapter)
+    public void SingleEntityFeature_HasOneController_HoldingEveryCommandAndQuery(string adapter)
     {
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.VerticalSliceContext(), adapter, "in-memory", GenerationTestHarness.InvoiceFeature(), ApiStyle.Controllers);
@@ -53,7 +53,7 @@ public sealed class ControllerGenerationSnapshotTests
 
         Assert.Contains("[ApiController]", controller);
         Assert.Contains("[Route(\"api/[controller]\")]", controller);
-        Assert.Contains("public sealed class InvoicesController(", controller);
+        Assert.Contains("public sealed class InvoicesController : ControllerBase", controller);
         Assert.Contains("[HttpPost]", controller);
         Assert.Contains("[HttpPut(\"{id}\")]", controller);
         Assert.Contains("[HttpDelete(\"{id}\")]", controller);

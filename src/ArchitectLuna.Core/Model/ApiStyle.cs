@@ -15,9 +15,9 @@ public enum ApiStyle
     MinimalApi,
 
     /// <summary>
-    /// Traditional MVC-style controllers: one <c>[ApiController]</c> per feature (resource) with
-    /// <c>[Route("api/[controller]")]</c>, holding an action for every command and query of that
-    /// feature, discovered by ASP.NET's controller routing.
+    /// Traditional MVC-style controllers: one <c>[ApiController]</c> per route group with
+    /// <c>[Route(".../[controller]")]</c>, holding an action for every command and query of that
+    /// group, discovered by ASP.NET's controller routing.
     /// </summary>
     Controllers,
 }

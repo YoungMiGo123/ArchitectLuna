@@ -30,17 +30,26 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
             changed.Add($"database.applyMode {DatabaseApplyModeParser.ToKebabCase(current.Database.ApplyMode)} -> {DatabaseApplyModeParser.ToKebabCase(desired.Database.ApplyMode)}");
         }
 
-        Match(current.Features, desired.Features, f => f.Name, "feature", added, removed, (oldFeature, newFeature) =>
+        // Keyed on module + name: moving a feature to another module moves all of its files, so it is
+        // reported (and guarded) as a removal plus an addition.
+        Match(current.Features, desired.Features, f => f.Module is null ? f.Name : $"{f.Module}/{f.Name}", "feature", added, removed, (oldFeature, newFeature) =>
         {
             var prefix = newFeature.Name;
             Match(oldFeature.Entities, newFeature.Entities, e => e.Name, $"entity {prefix}.", added, removed, (oldEntity, newEntity) =>
+            {
+                if (Describe(oldEntity) != Describe(newEntity))
+                {
+                    changed.Add($"entity {prefix}.{newEntity.Name} behaviours: {Describe(oldEntity)} -> {Describe(newEntity)}");
+                }
+
                 Match(oldEntity.Fields, newEntity.Fields, f => f.Name, $"field {prefix}.{newEntity.Name}.", added, removed, (oldField, newField) =>
                 {
                     if (Describe(oldField) != Describe(newField))
                     {
                         changed.Add($"field {prefix}.{newEntity.Name}.{newField.Name}: {Describe(oldField)} -> {Describe(newField)}");
                     }
-                }));
+                });
+            });
 
             Match(Bespoke(oldFeature.Commands), Bespoke(newFeature.Commands), c => c.Name, $"command {prefix}.", added, removed, (oldCommand, newCommand) =>
             {
@@ -94,6 +103,9 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
     private static IEnumerable<CommandModel> Bespoke(IEnumerable<CommandModel> commands) => commands.Where(c => c.EntityName is null);
 
     private static IEnumerable<QueryModel> Bespoke(IEnumerable<QueryModel> queries) => queries.Where(q => q.EntityName is null);
+
+    private static string Describe(EntityModel entity) =>
+        $"[{string.Join(", ", EntityBehaviours.Of(entity).Select(b => b.Name))}]";
 
     private static string Describe(FieldModel field) =>
         field.Rules.Count == 0 ? field.Type : $"{field.Type} [{string.Join(", ", field.Rules)}]";

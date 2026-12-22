@@ -4,9 +4,9 @@ using {{ api_root_namespace }}.Responses;
 using {{ api_root_namespace }}.Results;
 using {{ message_namespace }};
 using {{ results_namespace }};
-{{ if has_contracts_using }}
+{{~ if has_contracts_using ~}}
 using {{ contracts_namespace }};
-{{ end }}
+{{~ end ~}}
 
 namespace {{ namespace }};
 
@@ -14,39 +14,40 @@ public sealed class {{ endpoint_name }} : IEndpointDefinition
 {
     public void Map(IEndpointRouteBuilder app)
     {
-        {{ if has_route_id && has_body }}
+        {{~ if has_route_id && has_body ~}}
         app.{{ http_map_method }}("{{ route }}", async (Guid id, {{ request_name }} request, {{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken) =>
         {
             var command = request.ToCommand(id);
             var result = await {{ dispatch_call }};
             return {{ success_expression }};
         })
-        {{ else if has_route_id }}
+        {{~ else if has_route_id ~}}
         app.{{ http_map_method }}("{{ route }}", async (Guid id, {{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken) =>
         {
             var result = await {{ dispatch_call }};
             return {{ success_expression }};
         })
-        {{ else }}
+        {{~ else ~}}
         app.{{ http_map_method }}("{{ route }}", async ({{ request_name }} request, {{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken) =>
         {
             var command = request.ToCommand();
             var result = await {{ dispatch_call }};
             return {{ success_expression }};
         })
-        {{ end }}
-        {{ if success_response_type }}
+        {{~ end ~}}
+        {{~ if success_response_type ~}}
             .Produces<ApiResponse<{{ success_response_type }}>>({{ success_status_code }})
-        {{ else }}
+        {{~ else ~}}
             .Produces({{ success_status_code }})
-        {{ end }}
-        {{ if has_body }}
+        {{~ end ~}}
+        {{~ if has_body ~}}
             .ProducesValidationProblem()
-        {{ else }}
+        {{~ else ~}}
             .ProducesProblem(StatusCodes.Status400BadRequest)
-        {{ end }}
+        {{~ end ~}}
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            .ProducesProblem(StatusCodes.Status500InternalServerError)
+            .WithTags("{{ tag }}");
     }
 }

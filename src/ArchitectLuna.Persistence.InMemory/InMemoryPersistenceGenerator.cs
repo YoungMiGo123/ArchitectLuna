@@ -27,8 +27,9 @@ namespace ArchitectLuna.Persistence.InMemory;
 /// concrete <c>InMemoryStore</c> in Infrastructure implements it; handlers depend on the interface
 /// instead of the concrete type.
 ///
-/// Handler bodies get the store (or its interface) injected (Mediator via constructor, Wolverine
-/// via an extra static-method parameter), do straightforward Save/Find/Remove/GetAll calls — no
+/// Handlers get the store's factory (or its interface) injected (Mediator via constructor, Wolverine
+/// via an extra static-method parameter) and open a store that carries the request context
+/// (docs/plans/013). Bodies do straightforward Save/Find/Remove/GetAll calls — no
 /// repository layer, matching the tool's "simplistic" generated-code philosophy — and return
 /// <c>Result&lt;T&gt;</c> outcomes (NotFound as an explicit failure, never an exception for a
 /// normal business outcome).
@@ -47,7 +48,7 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
     public IReadOnlyList<GeneratedFile> GenerateEntityPersistence(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
         var entityPath = $"{context.Domain.ProjectRoot}/Entities/{entity.Name}.cs";
-        return new[] { new GeneratedFile(entityPath, RenderEntityClass(context, entity)) };
+        return new[] { new GeneratedFile(entityPath, EntityFiles.RenderClass(context, EntityNamespace(context, feature), entity)) };
     }
 
     public IReadOnlyList<GeneratedFile> GenerateSolutionPersistence(GenerationContext context, IReadOnlyList<EntityReference> entities, DatabaseApplyMode applyMode)
@@ -56,8 +57,9 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         // content) rather than only once an entity exists: the generated AddPersistence references
         // this type unconditionally as soon as in-memory persistence is configured, so the freshly
         // scaffolded solution (before the first `generate`) needs it to already exist and compile.
-        var files = new List<GeneratedFile>
+        var files = new List<GeneratedFile>(EntityFiles.Common(context))
         {
+            new($"{context.Infrastructure.ProjectRoot}/{StoreClassName}Factory.cs", RenderStoreFactory(context)),
             new($"{context.Infrastructure.ProjectRoot}/{StoreClassName}.cs", RenderStoreClass(context)),
             new($"{context.Infrastructure.ProjectRoot}/PersistenceRegistration.cs", RenderAddPersistence(context)),
         };
@@ -67,6 +69,17 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
             files.Add(new GeneratedFile(
                 $"{context.Application.ProjectRoot}/Persistence/{StoreInterfaceName}.cs",
                 RenderStoreInterface(context)));
+            files.Add(new GeneratedFile(
+                $"{context.Application.ProjectRoot}/Persistence/{StoreInterfaceName}Factory.cs",
+                $$"""
+                namespace {{context.Application.RootNamespace}}.Persistence;
+
+                /// <summary>Opens a view of the store that carries the current request's user and correlation id.</summary>
+                public interface {{StoreInterfaceName}}Factory
+                {
+                    {{StoreInterfaceName}} CreateStore();
+                }
+                """));
         }
 
         return files;
@@ -84,7 +97,8 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
             _ => "throw new NotImplementedException();",
         };
 
-        return new HandlerBinding(body, DependencyTypeName(context), "store", HandlerUsings(context));
+        return new HandlerBinding(body, FactoryTypeName(context), "storeFactory", HandlerUsings(context, feature),
+            factory => $"var store = {factory}.CreateStore();");
     }
 
     public HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query)
@@ -97,20 +111,19 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
                 ? RenderGetAllBody(entity, resultName)
                 : RenderGetByIdBody(entity, resultName);
 
-        return new HandlerBinding(body, DependencyTypeName(context), "store", HandlerUsings(context));
+        return new HandlerBinding(body, FactoryTypeName(context), "storeFactory", HandlerUsings(context, feature),
+            factory => $"var store = {factory}.CreateStore();");
     }
 
     private string RenderAddPersistence(GenerationContext context)
     {
         var lines = new List<string>
         {
-            $"        services.AddSingleton<{StoreClassName}>();",
+            "        services.AddSingleton<InMemoryData>();",
+            context.HasSeparateInfrastructure
+                ? $"        services.AddScoped<{StoreInterfaceName}Factory, {StoreClassName}Factory>();"
+                : $"        services.AddScoped<{StoreClassName}Factory>();",
         };
-        if (context.HasSeparateInfrastructure)
-        {
-            lines.Add($"        services.AddSingleton<{StoreInterfaceName}>(sp => sp.GetRequiredService<{StoreClassName}>());");
-        }
-
         var usings = new List<string> { "Microsoft.Extensions.Configuration", "Microsoft.Extensions.DependencyInjection" };
         if (context.HasSeparateInfrastructure)
         {
@@ -126,7 +139,7 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         namespace {{context.Infrastructure.RootNamespace}};
 
         /// <summary>
-        /// Registers the in-memory store (a process-lifetime singleton) — no external database, so
+        /// Registers the in-memory data (a process-lifetime singleton) and the per-request store factory — no external database, so
         /// no schema initializer or DB health check is needed. Regenerated on every `generate`.
         /// </summary>
         public static class PersistenceRegistration
@@ -140,42 +153,19 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         """;
     }
 
-    private static string DependencyTypeName(GenerationContext context) =>
-        context.HasSeparateInfrastructure ? StoreInterfaceName : StoreClassName;
+    private static string FactoryTypeName(GenerationContext context) =>
+        context.HasSeparateInfrastructure ? $"{StoreInterfaceName}Factory" : $"{StoreClassName}Factory";
 
-    private static List<string> HandlerUsings(GenerationContext context) => new()
+    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature) => new()
     {
         context.HasSeparateInfrastructure ? $"{context.Application.RootNamespace}.Persistence" : context.Infrastructure.RootNamespace,
         $"{context.Application.RootNamespace}.Common.Results",
-        $"{context.Domain.RootNamespace}.Entities",
+        EntityNamespace(context, feature),
     };
 
-    private static string RenderEntityClass(GenerationContext context, EntityModel entity)
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine($"using {context.Domain.RootNamespace}.Common;");
-        sb.AppendLine();
-        sb.AppendLine($"namespace {context.Domain.RootNamespace}.Entities;");
-        sb.AppendLine();
-        sb.AppendLine($"public sealed class {entity.Name} : BaseEntity");
-        sb.AppendLine("{");
-        var first = true;
-        foreach (var field in entity.Fields)
-        {
-            if (!first)
-            {
-                sb.AppendLine();
-            }
-
-            first = false;
-            sb.AppendLine($"    public {field.Type} {field.Name} {{ get; set; }}{DefaultInitializer(field.Type)}");
-        }
-
-        sb.Append('}');
-        return sb.ToString();
-    }
-
-    private static string DefaultInitializer(string type) => type == "string" ? " = string.Empty;" : string.Empty;
+    /// <summary>Where a feature's entity classes live: Entities under the feature's module, if any.</summary>
+    private static string EntityNamespace(GenerationContext context, FeatureModel feature) =>
+        $"{context.Domain.RootNamespace}.Entities";
 
     private static string RenderStoreInterface(GenerationContext context) =>
         $$"""
@@ -195,37 +185,94 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
 
     private static string RenderStoreClass(GenerationContext context)
     {
-        var usings = context.HasSeparateInfrastructure
-            ? $"using System.Collections.Concurrent;\nusing {context.Application.RootNamespace}.Persistence;"
-            : "using System.Collections.Concurrent;";
+        var usings = context.HasSeparateInfrastructure ? $"\nusing {context.Application.RootNamespace}.Persistence;" : string.Empty;
         var baseList = context.HasSeparateInfrastructure ? $" : {StoreInterfaceName}" : string.Empty;
 
         return $$"""
-        {{usings}}
+        using System.Collections.Concurrent;
+        using {{context.Application.RootNamespace}}.Common.Abstractions;
+        using {{context.Domain.RootNamespace}}.Common;{{usings}}
 
         namespace {{context.Infrastructure.RootNamespace}};
 
         /// <summary>
-        /// Process-lifetime store backing the "in-memory" persistence provider. One dictionary
-        /// keyed by (entity type, id) covers every entity — no per-entity registration needed in
-        /// startup code. Registered as a singleton, so data survives across requests but not
-        /// across an app restart.
+        /// The data behind the "in-memory" provider: one dictionary keyed by (entity type, id) for every
+        /// entity. A singleton, so data survives across requests but not across an app restart.
+        /// </summary>
+        public sealed class InMemoryData : ConcurrentDictionary<(Type EntityType, Guid Id), object>
+        {
+        }
+
+        /// <summary>
+        /// One request's view of the in-memory data. Saving fills in audit fields and the correlation id;
+        /// entities that are <see cref="ISoftDelete"/> are marked instead of removed.
         /// </summary>
         public sealed class {{StoreClassName}}{{baseList}}
         {
-            private readonly ConcurrentDictionary<(Type EntityType, Guid Id), object> items = new();
+            private readonly InMemoryData _data;
+            private readonly IUserContext _userContext;
+            private readonly IDateTimeProvider _clock;
 
-            public void Save<T>(Guid id, T entity) where T : notnull =>
-                items[(typeof(T), id)] = entity;
+            public {{StoreClassName}}(InMemoryData data, IUserContext userContext, IDateTimeProvider clock)
+            {
+                _data = data;
+                _userContext = userContext;
+                _clock = clock;
+            }
+
+            public void Save<T>(Guid id, T entity) where T : notnull
+            {
+                EntityStamp.Apply(entity, created: !_data.ContainsKey((typeof(T), id)), _clock.UtcNow, _userContext.UserId, _userContext.CorrelationId);
+                _data[(typeof(T), id)] = entity;
+            }
 
             public T? Find<T>(Guid id) where T : class =>
-                items.TryGetValue((typeof(T), id), out var value) ? (T)value : null;
+                _data.TryGetValue((typeof(T), id), out var value) && value is not ISoftDelete { IsDeleted: true } ? (T)value : null;
 
-            public void Remove<T>(Guid id) =>
-                items.TryRemove((typeof(T), id), out _);
+            public void Remove<T>(Guid id)
+            {
+                if (_data.TryGetValue((typeof(T), id), out var value) && value is ISoftDelete deleted)
+                {
+                    deleted.IsDeleted = true;
+                    EntityStamp.Apply(value, created: false, _clock.UtcNow, _userContext.UserId, _userContext.CorrelationId);
+                    return;
+                }
+
+                _data.TryRemove((typeof(T), id), out _);
+            }
 
             public IReadOnlyList<T> GetAll<T>() =>
-                items.Where(kv => kv.Key.EntityType == typeof(T)).Select(kv => (T)kv.Value).ToList();
+                _data.Where(kv => kv.Key.EntityType == typeof(T) && kv.Value is not ISoftDelete { IsDeleted: true }).Select(kv => (T)kv.Value).ToList();
+        }
+        """;
+    }
+
+    private static string RenderStoreFactory(GenerationContext context)
+    {
+        var (usings, baseList, returns) = context.HasSeparateInfrastructure
+            ? ($"\nusing {context.Application.RootNamespace}.Persistence;", $" : {StoreInterfaceName}Factory", StoreInterfaceName)
+            : (string.Empty, string.Empty, StoreClassName);
+
+        return $$"""
+        using {{context.Application.RootNamespace}}.Common.Abstractions;{{usings}}
+
+        namespace {{context.Infrastructure.RootNamespace}};
+
+        /// <summary>Opens a view of the store that carries the current request's user and correlation id.</summary>
+        public sealed class {{StoreClassName}}Factory{{baseList}}
+        {
+            private readonly InMemoryData _data;
+            private readonly IUserContext _userContext;
+            private readonly IDateTimeProvider _clock;
+
+            public {{StoreClassName}}Factory(InMemoryData data, IUserContext userContext, IDateTimeProvider clock)
+            {
+                _data = data;
+                _userContext = userContext;
+                _clock = clock;
+            }
+
+            public {{returns}} CreateStore() => new {{StoreClassName}}(_data, _userContext, _clock);
         }
         """;
     }

@@ -1,13 +1,23 @@
-{{ for u in handler_usings }}
+{{~ for u in handler_usings ~}}
 using {{ u }};
-{{ end }}
+{{~ end ~}}
+{{~ if manages_own_transaction ~}}
+using Wolverine.Attributes;
+{{~ end ~}}
 
 namespace {{ namespace }};
 
+{{~ if manages_own_transaction ~}}
+[NonTransactional] // opens and saves its own short-lived context
+{{~ end ~}}
 public static class {{ handler_name }}
 {
     public static async Task<{{ result_type }}> Handle({{ message_name }} message{{ if has_handler_dependency }}, {{ handler_dependency_type }} {{ handler_dependency_param }}{{ end }}, CancellationToken cancellationToken)
     {
+        {{~ if handler_open ~}}
+        {{ handler_open }}
+
+        {{~ end ~}}
         // <architect:region name="handler-body">
         {{ handler_body }}
         // </architect:region>

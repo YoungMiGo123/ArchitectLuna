@@ -12,14 +12,14 @@ Tickets with comments, and agents. Mediator with Marten in one project, minimal 
 | `solutionFormat` | `slnx` (default) |
 | `database.applyMode` | `on-startup` |
 
-Spec: [`support-desk.yaml`](support-desk.yaml). Generated solution: [`SupportDesk/`](SupportDesk/), produced by
-[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply support-desk.yaml`. Nothing in it
+Spec: [`solution.yaml`](solution.yaml). Generated solution: [`SupportDesk/`](../../generated-samples/SupportDesk/), produced by
+[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply solution.yaml`. Nothing in it
 was written by hand.
 
 ## Run it
 
 ```bash
-cd samples/support-desk/SupportDesk
+cd generated-samples/SupportDesk
 dotnet build
 docker compose up --build        # PostgreSQL plus the API on http://localhost:8080/swagger
 ```
@@ -33,7 +33,7 @@ Run against PostgreSQL 16: create and paged list work.
 
 ## What to look at
 
-- `SupportDesk/src/SupportDesk.Api/Features/Tickets/CreateTicket/CreateTicketHandler.cs`: a Mediator handler using Marten's `IDocumentSession`
+- `SupportDesk/src/SupportDesk.Api/Features/Tickets/CreateTicket/CreateTicketHandler.cs`: a Mediator handler that opens a short-lived Marten session from a factory; `Ticket` is soft-deleted
 - `SupportDesk/src/SupportDesk.Api/Persistence/`: documents and Marten registration
 
 ## Routes
@@ -64,7 +64,7 @@ PUT    /api/tickets/{id}/resolve-ticket
 Copy the spec, change `solution:` and the features, and apply it wherever you keep code:
 
 ```bash
-cp samples/support-desk/support-desk.yaml ~/src/my-api.yaml
+cp samples/support-desk/solution.yaml ~/src/my-api.yaml
 architect-luna apply ~/src/my-api.yaml
 ```
 

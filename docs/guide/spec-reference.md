@@ -100,8 +100,7 @@ on `localhost`.
 ### `architecture`
 
 Which projects the code lands in. Default: `clean-architecture`. Either way the solution also gets
-a .NET Aspire `AppHost` project (runs the API, and its database if any, with a dashboard) and a
-`ServiceDefaults` project (OpenTelemetry, health probes, resilience).
+a .NET Aspire `AppHost` project (runs the API, and its database if any, with a dashboard).
 
 | Value | Projects |
 |---|---|
@@ -115,7 +114,7 @@ How endpoints are hosted. Default: `minimal-api`.
 | Value | What you get |
 |---|---|
 | `minimal-api` | One endpoint class per operation, each implementing `IEndpointDefinition`, found and mapped at startup. |
-| `controllers` | One `[ApiController]` per feature (`InvoicesController` in `Features/Invoices/`) with one action per operation, routed at `/api/<feature>` (`[Route("api/[controller]")]`, with the controller name turned into kebab-case: `PurchaseOrdersController` → `/api/purchase-orders`). |
+| `controllers` | One `[ApiController]` per route group (`InvoicesController`, and `LineItemsController` for a second entity, both in `Features/Invoices/`) with one action per operation, routed at `/api/<feature>[/<entity>]` (`[Route("api/[controller]")]`, with the controller name turned into kebab-case: `PurchaseOrdersController` → `/api/purchase-orders`). |
 
 Same routes and responses either way.
 
@@ -144,6 +143,17 @@ Only matters for `efcore-postgres`, `efcore-sqlserver` and `marten`.
 
 `database` must be a mapping with only `applyMode` in it.
 
+## include
+
+Splits a large spec into files. Each entry is a file or a folder (every `*.yaml` and `*.yml` under it) next
+to or below the spec, and each included file is one feature, with the same keys as an entry under
+`features:`. Sample: [commerce](../../samples/commerce/).
+
+```yaml
+include:
+  - features
+```
+
 ## features
 
 A list. Each feature is a group of related operations that share a URL prefix and a folder.
@@ -151,6 +161,7 @@ A list. Each feature is a group of related operations that share a URL prefix an
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `name` | C# name | yes | Folder name and URL segment (`OrderLines` → `/api/order-lines`). The URL segment is the name in kebab-case, not pluralized, so name features the way you want the URL to read (`Orders`, not `Order`). |
+| `module` | C# name | no | Groups features into a bounded context: code under `Features/<Module>/<Feature>/`, routes under `/api/<module>/`, and with EF Core or Marten a database schema per module. |
 | `entities` | list | no | Data the feature owns. Each entity gets Create, Update, Delete, GetById and GetAll. |
 | `commands` | list | no | Operations that change data beyond CRUD. |
 | `queries` | list | no | Reads beyond GetById/GetAll. |
@@ -163,7 +174,16 @@ them placeholders for you to fill in (see the [custom-operations sample](../../s
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `name` | C# name | yes | Class name, singular (`Invoice`). Used in operation names: `CreateInvoice`, `GetAllInvoices`. |
-| `fields` | list of [fields](#fields) | no | The entity's properties. `Id` (a `Guid`) and the audit fields come from the generated `BaseEntity`; don't list them. |
+| `fields` | list of [fields](#fields) | no | The entity's properties. `Id` (a `Guid`) is added for you, and so are the fields of its behaviours; don't list them. |
+| `behaviours` | list | no | Common behaviour, each an interface the entity implements. Default `[audit, correlation]`; `[]` for none. See below. |
+
+| Behaviour | Interface | What it does |
+|---|---|---|
+| `audit` | `IAudit` | `CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy`, filled in on every save |
+| `correlation` | `ICorrelation` | `CorrelationId`: the `X-Correlation-ID` of the request that last wrote the row |
+| `softDelete` | `ISoftDelete` | `IsDeleted`: `DELETE` marks the row instead of removing it, and reads leave marked rows out |
+
+Changing an entity's behaviours changes its table, so add a migration (or recreate a development database).
 
 For each entity you get:
 

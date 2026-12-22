@@ -1,0 +1,7 @@
+module: Catalog
+name: Categories
+entities:
+  - name: Category
+    fields:
+      - Name: string
+      - Slug: string

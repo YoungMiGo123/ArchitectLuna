@@ -1,3 +1,4 @@
+using Xunit;
 using ArchitectLuna.Adapters.Mediator;
 using ArchitectLuna.Adapters.Wolverine;
 using ArchitectLuna.Core.Generation;
@@ -92,11 +93,12 @@ public static class GenerationTestHarness
 
         if (apiStyle == ApiStyle.Controllers)
         {
-            files.AddRange(adapter.GenerateController(context, feature));
+            files.AddRange(adapter.GenerateControllers(context, feature));
         }
 
         var references = feature.Entities.Select(e => new EntityReference(feature, e)).ToList();
         files.AddRange(persistence.GenerateSolutionPersistence(context, references, applyMode));
+
         return files;
     }
 

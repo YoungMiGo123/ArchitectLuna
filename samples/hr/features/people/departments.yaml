@@ -1,0 +1,8 @@
+module: People
+name: Departments
+entities:
+  - name: Department
+    fields:
+      - Name: string
+      - CostCentre: string
+      - ManagerId: Guid?

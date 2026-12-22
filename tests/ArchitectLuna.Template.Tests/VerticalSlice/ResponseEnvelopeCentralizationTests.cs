@@ -147,5 +147,6 @@ public sealed class ResponseEnvelopeCentralizationTests
         || trimmedLine.Contains("ISender")
         || trimmedLine.Contains("IMessageBus")
         || trimmedLine.Contains("sender.")
-        || trimmedLine.Contains("bus.");
+        || trimmedLine.Contains("bus.")
+        || trimmedLine is "_sender = sender;" or "_bus = bus;";
 }

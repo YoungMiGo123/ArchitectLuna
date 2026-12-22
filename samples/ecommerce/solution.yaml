@@ -1,0 +1,81 @@
+# Sample domain: an online shop.
+# Mediator, EF Core + PostgreSQL, vertical slice, MVC controllers, classic .sln solution file.
+# Build it with:   architect-luna apply samples/ecommerce/ecommerce.yaml
+solution: ShopApi
+adapter: mediator
+persistence: efcore-postgres
+architecture: vertical-slice
+apiStyle: controllers
+solutionFormat: sln
+database:
+  applyMode: on-startup
+
+features:
+  - name: Catalog
+    entities:
+      - name: Product
+        fields:
+          - Sku: string
+          - Name: string
+          - Description: string?
+          - name: PriceCents
+            type: long
+            rules: [GreaterThan(0)]
+          - Currency: string
+          - IsPublished: bool
+      - name: Category
+        fields:
+          - Name: string
+          - Slug: string
+          - ParentCategoryId: Guid?
+    queries:
+      - name: SearchProducts
+        params:
+          - Term: string
+          - CategoryId: Guid?
+
+  - name: Customers
+    entities:
+      - name: Customer
+        fields:
+          - FullName: string
+          - Email: string
+          - MarketingOptIn: bool
+
+  - name: Orders
+    entities:
+      - name: Order
+        fields:
+          - CustomerId: Guid
+          - Status: string
+          - PlacedAt: DateTimeOffset
+          - name: TotalCents
+            type: long
+            rules: [GreaterThanOrEqualTo(0)]
+          - Currency: string
+      - name: OrderLine
+        fields:
+          - OrderId: Guid
+          - ProductId: Guid
+          - name: Quantity
+            type: int
+            rules: [GreaterThan(0)]
+          - UnitPriceCents: long
+    commands:
+      - name: PlaceOrder
+        fields:
+          - CustomerId: Guid
+          - CartId: Guid
+      - name: CancelOrder
+        kind: update
+        fields:
+          - Reason: string?
+      - name: MarkOrderShipped
+        kind: update
+        fields:
+          - TrackingNumber: string
+          - Carrier: string
+    queries:
+      - name: ListCustomerOrders
+        params:
+          - CustomerId: Guid

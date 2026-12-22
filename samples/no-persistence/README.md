@@ -12,14 +12,14 @@
 | `solutionFormat` | `slnx` (default) |
 | `database.applyMode` | `manual` (default) |
 
-Spec: [`no-persistence.yaml`](no-persistence.yaml). Generated solution: [`PricingGateway/`](PricingGateway/), produced by
-[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply no-persistence.yaml`. Nothing in it
+Spec: [`solution.yaml`](solution.yaml). Generated solution: [`PricingGateway/`](../../generated-samples/PricingGateway/), produced by
+[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply solution.yaml`. Nothing in it
 was written by hand.
 
 ## Run it
 
 ```bash
-cd samples/no-persistence/PricingGateway
+cd generated-samples/PricingGateway
 dotnet build
 dotnet test
 dotnet run --project src/PricingGateway.Api    # http://localhost:5080/swagger
@@ -46,7 +46,7 @@ PUT    /api/quotes/{id}
 Copy the spec, change `solution:` and the features, and apply it wherever you keep code:
 
 ```bash
-cp samples/no-persistence/no-persistence.yaml ~/src/my-api.yaml
+cp samples/no-persistence/solution.yaml ~/src/my-api.yaml
 architect-luna apply ~/src/my-api.yaml
 ```
 

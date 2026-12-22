@@ -5,7 +5,7 @@ namespace ArchitectLuna.Cli.Scaffolding;
 
 /// <summary>
 /// Builds the production foundation every scaffolded solution ships with (see
-/// docs/requirements/001-implementation-architecture.md): the Result pattern, BaseEntity, user
+/// docs/requirements/001-implementation-architecture.md): the Result pattern, user
 /// context and date/time abstractions, correlation-ID + exception middleware, and the extension
 /// methods (`AddApi`/`AddApplication`/`AddInfrastructure`/`UseApiMiddleware`/`MapApiEndpoints`/
 /// `UseApiLogging`) that keep Program.cs small. Everything is a pure function from
@@ -37,7 +37,6 @@ public static class FoundationFiles
             new($"{context.Application.ProjectRoot}/ApplicationDependencyInjection.cs", BuildApplicationDependencyInjection(context, adapterName)),
 
             // Domain-owned: the base model every generated entity/document inherits.
-            new($"{context.Domain.ProjectRoot}/Common/BaseEntity.cs", BuildBaseEntity(context)),
 
             // Infrastructure-owned: technical implementations + persistence registration.
             new($"{context.Infrastructure.ProjectRoot}/Services/SystemDateTimeProvider.cs", BuildSystemDateTimeProvider(context)),
@@ -54,6 +53,7 @@ public static class FoundationFiles
             new($"{context.Api.ProjectRoot}/Common/MiddlewareExtensions.cs", BuildMiddlewareExtensions(context)),
             new($"{context.Api.ProjectRoot}/Common/EndpointExtensions.cs", BuildEndpointExtensions(context, apiStyle)),
             new($"{context.Api.ProjectRoot}/Common/LoggingExtensions.cs", BuildLoggingExtensions(context)),
+            new($"{context.Api.ProjectRoot}/Common/TelemetryExtensions.cs", BuildTelemetryExtensions(context)),
             new($"{context.Api.ProjectRoot}/Services/HttpUserContext.cs", BuildHttpUserContext(context)),
             new($"{context.Api.ProjectRoot}/ApiDependencyInjection.cs", BuildApiDependencyInjection(context, apiStyle)),
         };
@@ -277,31 +277,6 @@ public static class FoundationFiles
         }
         """;
     }
-
-    public static string BuildBaseEntity(GenerationContext context) =>
-        $$"""
-        namespace {{context.Domain.RootNamespace}}.Common;
-
-        /// <summary>
-        /// Common production fields shared by every generated entity. Audit fields are declared
-        /// here so persistence and application code have one consistent shape; populating them is
-        /// business logic and belongs in handlers/interceptors.
-        /// </summary>
-        public abstract class BaseEntity
-        {
-            public Guid Id { get; set; }
-
-            public DateTime CreatedAt { get; set; }
-
-            public string? CreatedBy { get; set; }
-
-            public DateTime? UpdatedAt { get; set; }
-
-            public string? UpdatedBy { get; set; }
-
-            public bool IsDeleted { get; set; }
-        }
-        """;
 
     public static string BuildSystemDateTimeProvider(GenerationContext context) =>
         $$"""
@@ -791,29 +766,90 @@ public static class FoundationFiles
             """;
 
         return $$"""
+        using System.Text.Json;
         using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+        using Microsoft.Extensions.Diagnostics.HealthChecks;
 
         namespace {{context.Api.RootNamespace}}.Common;
 
         public static class EndpointExtensions
         {
             /// <summary>
-            /// Maps the health probes plus every generated endpoint — adding a feature never edits
-            /// Program.cs. Liveness (<c>/health</c>) reports the process is up; readiness
-            /// (<c>/health/ready</c>) runs the DB-tagged checks so an orchestrator can tell "started"
-            /// from "can actually serve traffic".
+            /// Maps the health probes plus every generated endpoint — adding a feature
+            /// never edits Program.cs.
+            /// <list type="bullet">
+            ///   <item><c>/health/live</c> (liveness): the process is up and not deadlocked. Never
+            ///   checks dependencies — a database outage must not make the platform restart every instance.</item>
+            ///   <item><c>/health/ready</c> (readiness): dependencies tagged "ready" (the database)
+            ///   are reachable, so the instance may receive traffic.</item>
+            ///   <item><c>/health/startup</c> (startup): the same checks as readiness; holds off
+            ///   liveness until the app has finished starting (e.g. schema initialisation).</item>
+            ///   <item><c>/health</c>: alias of liveness (Docker HEALTHCHECK, older callers).</item>
+            /// </list>
+            /// Every probe answers 200/503 with a small JSON body listing each check.
             /// </summary>
             public static WebApplication MapApiEndpoints(this WebApplication app)
             {
-                app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
-                app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+                var live = new HealthCheckOptions { Predicate = check => check.Tags.Contains("live"), ResponseWriter = WriteHealthResponse };
+                var ready = new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready"), ResponseWriter = WriteHealthResponse };
+                app.MapHealthChecks("/health/live", live);
+                app.MapHealthChecks("/health/ready", ready);
+                app.MapHealthChecks("/health/startup", ready);
+                app.MapHealthChecks("/health", live);
 
         {{mapEndpoints}}
                 return app;
             }
+
+            private static Task WriteHealthResponse(HttpContext context, HealthReport report)
+            {
+                context.Response.ContentType = "application/json";
+                return context.Response.WriteAsync(JsonSerializer.Serialize(new
+                {
+                    status = report.Status.ToString(),
+                    totalDurationMs = report.TotalDuration.TotalMilliseconds,
+                    checks = report.Entries.Select(entry => new
+                    {
+                        name = entry.Key,
+                        status = entry.Value.Status.ToString(),
+                        description = entry.Value.Description,
+                        durationMs = entry.Value.Duration.TotalMilliseconds,
+                    }),
+                }));
+            }
         }
         """;
     }
+
+    /// <summary>
+    /// Turns ASP.NET's <c>[controller]</c>/<c>[action]</c> route tokens into kebab case with the
+    /// same word-splitting rule as <c>NamingConventions.ToKebabCase</c>, so a controller's
+    /// <c>[Route("api/[controller]")]</c> expands to the exact route the generator infers.
+    /// </summary>
+    public static string BuildKebabCaseRouteTransformer(GenerationContext context) =>
+        $$"""
+        using System.Text.RegularExpressions;
+
+        namespace {{context.Api.RootNamespace}}.Common;
+
+        /// <summary>[controller] for LineItemsController becomes "line-items".</summary>
+        public sealed partial class KebabCaseRouteTransformer : IOutboundParameterTransformer
+        {
+            public string? TransformOutbound(object? value)
+            {
+                if (value?.ToString() is not { Length: > 0 } text)
+                {
+                    return null;
+                }
+
+                var words = WordBoundary().Replace(text, " ").Split(new[] { ' ', '_', '-' }, StringSplitOptions.RemoveEmptyEntries);
+                return string.Join('-', words).ToLowerInvariant();
+            }
+
+            [GeneratedRegex(@"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")]
+            private static partial Regex WordBoundary();
+        }
+        """;
 
     public static string BuildLoggingExtensions(GenerationContext context) =>
         $$"""
@@ -823,22 +859,74 @@ public static class FoundationFiles
 
         public static class LoggingExtensions
         {
-            /// <summary>Structured console logging via Serilog, configured from appsettings + DI-registered enrichers.</summary>
+            /// <summary>
+            /// Structured console logging via Serilog, configured from appsettings + DI-registered enrichers.
+            /// writeToProviders also passes every event on to OpenTelemetry (see TelemetryExtensions).
+            /// </summary>
             public static IHostBuilder UseApiLogging(this IHostBuilder host, IConfiguration configuration)
             {
                 host.UseSerilog((context, services, loggerConfiguration) => loggerConfiguration
                     .ReadFrom.Configuration(context.Configuration)
                     .ReadFrom.Services(services)
                     .Enrich.FromLogContext()
-                    .WriteTo.Console());
+                    .WriteTo.Console(), writeToProviders: true);
 
                 return host;
             }
         }
         """;
 
+    public static string BuildTelemetryExtensions(GenerationContext context) =>
+        $$"""
+        using OpenTelemetry;
+        using OpenTelemetry.Metrics;
+        using OpenTelemetry.Trace;
+
+        namespace {{context.Api.RootNamespace}}.Common;
+
+        public static class TelemetryExtensions
+        {
+            /// <summary>
+            /// OpenTelemetry logs, metrics and traces for incoming requests, outgoing HTTP calls and the
+            /// .NET runtime. They are sent wherever the standard OTEL_EXPORTER_OTLP_ENDPOINT setting points
+            /// (the Aspire AppHost sets it; so can any collector); without it nothing is exported.
+            /// OTEL_SERVICE_NAME names the service.
+            /// </summary>
+            public static WebApplicationBuilder AddApiTelemetry(this WebApplicationBuilder builder)
+            {
+                // Serilog (UseApiLogging) writes the console; OpenTelemetry is the only other log provider.
+                builder.Logging.ClearProviders();
+                builder.Logging.AddOpenTelemetry(logging =>
+                {
+                    logging.IncludeFormattedMessage = true;
+                    logging.IncludeScopes = true;
+                });
+
+                var telemetry = builder.Services.AddOpenTelemetry()
+                    .WithMetrics(metrics => metrics
+                        .AddAspNetCoreInstrumentation()
+                        .AddHttpClientInstrumentation()
+                        .AddRuntimeInstrumentation())
+                    .WithTracing(tracing => tracing
+                        .AddSource(builder.Environment.ApplicationName)
+                        // Health probes run every few seconds and would drown out real requests.
+                        .AddAspNetCoreInstrumentation(options =>
+                            options.Filter = context => !context.Request.Path.StartsWithSegments("/health"))
+                        .AddHttpClientInstrumentation());
+
+                if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+                {
+                    telemetry.UseOtlpExporter();
+                }
+
+                return builder;
+            }
+        }
+        """;
+
     public static string BuildHttpUserContext(GenerationContext context) =>
         $$"""
+        using System.Diagnostics;
         using System.Security.Claims;
         using {{context.Api.RootNamespace}}.Common;
         using {{context.Application.RootNamespace}}.Common.Abstractions;
@@ -863,7 +951,8 @@ public static class FoundationFiles
                 User?.FindAll(ClaimTypes.Role).Select(claim => claim.Value).ToList() ?? new List<string>();
 
             public string? CorrelationId =>
-                _httpContextAccessor.HttpContext?.Items[CorrelationIdMiddleware.HeaderName] as string;
+                _httpContextAccessor.HttpContext?.Items[CorrelationIdMiddleware.HeaderName] as string
+            ?? Activity.Current?.TraceId.ToString();
 
             private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
         }
@@ -889,6 +978,7 @@ public static class FoundationFiles
         using System.Diagnostics;
         {{controllerUsings}}using {{context.Application.RootNamespace}}.Common.Abstractions;
         using {{context.Api.RootNamespace}}.Common;
+        using Microsoft.Extensions.Diagnostics.HealthChecks;
         using {{context.Api.RootNamespace}}.Services;
 
         namespace {{context.Api.RootNamespace}};
@@ -914,7 +1004,12 @@ public static class FoundationFiles
 
                 services.AddEndpointsApiExplorer();
                 services.AddSwaggerGen();
-                services.AddHealthChecks();
+                // The liveness probe's only check: the process answers. Dependencies are "ready" checks.
+                services.AddHealthChecks().AddCheck("self", () => HealthCheckResult.Healthy(), tags: new[] { "live" });
+
+                // Retries, timeouts and a circuit breaker on every HttpClient made by IHttpClientFactory.
+                services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
+
                 services.AddHttpContextAccessor();
                 services.AddScoped<IUserContext, HttpUserContext>();
                 return services;
@@ -922,26 +1017,4 @@ public static class FoundationFiles
         }
         """;
     }
-
-    /// <summary>
-    /// Controllers style only: turns the <c>[controller]</c> route token into kebab case with the
-    /// same word-splitting rule as the generator's own route inference, so
-    /// <c>[Route("api/[controller]")]</c> gives the Minimal API URLs.
-    /// </summary>
-    public static string BuildKebabCaseRouteTransformer(GenerationContext context) =>
-        $$"""
-        using System.Text.RegularExpressions;
-
-        namespace {{context.Api.RootNamespace}}.Common;
-
-        /// <summary>Kebab-cases route tokens: "LineItems" → "line-items", used for api/[controller].</summary>
-        public sealed partial class KebabCaseRouteTransformer : IOutboundParameterTransformer
-        {
-            public string? TransformOutbound(object? value) =>
-                value is null ? null : WordBoundary().Replace(value.ToString()!, "-").Replace('_', '-').ToLowerInvariant();
-
-            [GeneratedRegex("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")]
-            private static partial Regex WordBoundary();
-        }
-        """;
 }

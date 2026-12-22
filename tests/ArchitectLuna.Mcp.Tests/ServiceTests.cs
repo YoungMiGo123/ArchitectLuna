@@ -171,6 +171,14 @@ public sealed class ServiceTests
         Assert.Contains(list["samples"]!.AsArray(), s => s!["name"]!.GetValue<string>() == "billing.yaml");
 
         AssertOk(service.GetSample("billing"));
+        // Samples are folders in the repo; what is served must work as one saved file.
+        foreach (var name in ArchitectLunaService.SampleNames())
+        {
+            var loaded = ArchitectLuna.Core.Spec.SpecLoader.Load(ArchitectLunaService.Sample(name)!, ArchitectLuna.Cli.Scaffolding.SpecApplier.Vocabulary);
+            Assert.True(loaded.Success, $"{name}: {string.Join("\n", loaded.Errors)}");
+            Assert.NotEmpty(loaded.Spec!.Features);
+        }
+
         Assert.Equal(ArchitectLunaService.SampleNotFoundCode, FirstErrorCode(service.GetSample("nope")));
     }
 

@@ -12,14 +12,14 @@ EF Core with SQL Server in Clean Architecture, MVC controllers, and `database.ap
 | `solutionFormat` | `slnx` (default) |
 | `database.applyMode` | `on-generate` |
 
-Spec: [`inventory-sqlserver.yaml`](inventory-sqlserver.yaml). Generated solution: [`InventoryService/`](InventoryService/), produced by
-[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply inventory-sqlserver.yaml`. Nothing in it
+Spec: [`solution.yaml`](solution.yaml). Generated solution: [`InventoryService/`](../../generated-samples/InventoryService/), produced by
+[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply solution.yaml`. Nothing in it
 was written by hand.
 
 ## Run it
 
 ```bash
-cd samples/inventory-sqlserver/InventoryService
+cd generated-samples/InventoryService
 dotnet build
 docker compose up --build        # SQL Server plus the API on http://localhost:8080/swagger
 ```
@@ -60,7 +60,7 @@ PUT    /api/warehouses/{id}
 Copy the spec, change `solution:` and the features, and apply it wherever you keep code:
 
 ```bash
-cp samples/inventory-sqlserver/inventory-sqlserver.yaml ~/src/my-api.yaml
+cp samples/inventory-sqlserver/solution.yaml ~/src/my-api.yaml
 architect-luna apply ~/src/my-api.yaml
 ```
 

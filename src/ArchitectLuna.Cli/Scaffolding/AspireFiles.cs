@@ -6,36 +6,24 @@ using ArchitectLuna.Core.Model;
 namespace ArchitectLuna.Cli.Scaffolding;
 
 /// <summary>
-/// The .NET Aspire projects every scaffolded solution gets (docs/plans/011-aspire-apphost-and-solution-readme.md):
-/// <list type="bullet">
-/// <item><c>src/{Solution}.AppHost</c>: <c>dotnet run --project src/{Solution}.AppHost</c> starts the
-/// Aspire dashboard, the database the persistence provider needs (as a container) and the Api, with
-/// the Api's <c>ConnectionStrings:Default</c> handed over by Aspire, not read from appsettings.</item>
-/// <item><c>src/{Solution}.ServiceDefaults</c>: the standard Aspire shared project (OpenTelemetry,
-/// service discovery, HTTP resilience, a liveness check) that the Api calls from Program.cs.</item>
-/// </list>
+/// The .NET Aspire AppHost every scaffolded solution gets (docs/plans/011-aspire-apphost-and-solution-readme.md):
+/// <c>dotnet run --project src/{Solution}.AppHost</c> starts the Aspire dashboard, the database the
+/// persistence provider needs (as a container) and the Api, with the Api's
+/// <c>ConnectionStrings:Default</c> handed over by Aspire, not read from appsettings. There is no
+/// ServiceDefaults project: telemetry, resilience and health checks are the Api's own extension
+/// methods (<see cref="FoundationFiles"/>).
 /// Pure: returns <see cref="GeneratedFile"/>s and package versions from <see cref="TargetFrameworks"/>;
 /// <see cref="SolutionScaffolder"/> writes them once at scaffold time (they are the team's to edit
-/// afterwards, like Program.cs). Project files are written with their package references in place
-/// rather than through <c>dotnet add package</c>, so the two projects cost no extra process launches.
+/// afterwards, like Program.cs). The project file is written with its package references in place
+/// rather than through <c>dotnet add package</c>, so it costs no extra process launches.
 /// </summary>
 public static class AspireFiles
 {
     public static string AppHostProjectName(string solutionName) => $"{solutionName}.AppHost";
 
-    public static string ServiceDefaultsProjectName(string solutionName) => $"{solutionName}.ServiceDefaults";
-
     /// <summary>Solution-relative path of the AppHost .csproj, as `dotnet sln add` wants it.</summary>
     public static string AppHostCsproj(string solutionName) =>
         $"src/{AppHostProjectName(solutionName)}/{AppHostProjectName(solutionName)}.csproj";
-
-    /// <summary>Solution-relative path of the ServiceDefaults .csproj.</summary>
-    public static string ServiceDefaultsCsproj(string solutionName) =>
-        $"src/{ServiceDefaultsProjectName(solutionName)}/{ServiceDefaultsProjectName(solutionName)}.csproj";
-
-    /// <summary>The Api project's reference to ServiceDefaults (both layouts keep the Api at src/{Solution}.Api).</summary>
-    public static string ServiceDefaultsReferenceFromApi(string solutionName) =>
-        $"../{ServiceDefaultsProjectName(solutionName)}/{ServiceDefaultsProjectName(solutionName)}.csproj";
 
     /// <summary>Aspire hosting integration package for the database a provider needs, or null when it needs none.</summary>
     public static string? DatabaseHostingPackage(PersistenceProvider provider) => provider switch
@@ -65,17 +53,6 @@ public static class AspireFiles
         return packages;
     }
 
-    public static readonly IReadOnlyList<string> ServiceDefaultsPackages = new[]
-    {
-        "Microsoft.Extensions.Http.Resilience",
-        "Microsoft.Extensions.ServiceDiscovery",
-        "OpenTelemetry.Exporter.OpenTelemetryProtocol",
-        "OpenTelemetry.Extensions.Hosting",
-        "OpenTelemetry.Instrumentation.AspNetCore",
-        "OpenTelemetry.Instrumentation.Http",
-        "OpenTelemetry.Instrumentation.Runtime",
-    };
-
     /// <summary>Host port the AppHost publishes the database on: the same one appsettings.Development.json and docker-compose.yml use.</summary>
     public static int? DatabasePort(PersistenceProvider provider) => provider switch
     {
@@ -84,22 +61,13 @@ public static class AspireFiles
         _ => null,
     };
 
-    /// <summary>Name of the database Aspire creates: matches appsettings.Development.json and docker-compose.yml.</summary>
+    /// <summary>Name of the database Aspire creates: matches docker-compose.yml.</summary>
     public static string DatabaseName(string solutionName, PersistenceProvider provider) =>
         provider == PersistenceProvider.EfCoreSqlServer ? solutionName : solutionName.ToLowerInvariant();
-
-    /// <summary>Development-only database password (same as docker-compose.yml), kept in the AppHost's appsettings.json as an Aspire parameter.</summary>
-    public static string? DatabasePassword(PersistenceProvider provider) => provider switch
-    {
-        PersistenceProvider.EfCorePostgres or PersistenceProvider.Marten => "postgres",
-        PersistenceProvider.EfCoreSqlServer => "YourStrong!Passw0rd",
-        _ => null,
-    };
 
     public static IReadOnlyList<GeneratedFile> BuildAll(string solutionName, PersistenceProvider provider, string targetFramework = TargetFrameworks.Default)
     {
         var appHost = $"src/{AppHostProjectName(solutionName)}";
-        var serviceDefaults = $"src/{ServiceDefaultsProjectName(solutionName)}";
         return new[]
         {
             new GeneratedFile(AppHostCsproj(solutionName), AppHostProject(solutionName, provider, targetFramework)),
@@ -107,8 +75,6 @@ public static class AspireFiles
             new GeneratedFile($"{appHost}/appsettings.json", AppHostAppSettings(provider)),
             new GeneratedFile($"{appHost}/appsettings.Development.json", AppHostAppSettingsDevelopment),
             new GeneratedFile($"{appHost}/Properties/launchSettings.json", AppHostLaunchSettings(solutionName)),
-            new GeneratedFile(ServiceDefaultsCsproj(solutionName), ServiceDefaultsProject(targetFramework)),
-            new GeneratedFile($"{serviceDefaults}/Extensions.cs", ServiceDefaultsExtensions),
         };
     }
 
@@ -154,9 +120,9 @@ public static class AspireFiles
             var addServer = isSqlServer ? "AddSqlServer" : "AddPostgres";
             var engine = isSqlServer ? "SQL Server" : "PostgreSQL";
             sb.AppendLine($"// {engine} in a container, published on localhost:{DatabasePort(provider)} with the development password from");
-            sb.AppendLine("// appsettings.json (Parameters section), so `dotnet ef`, `docker compose up db` and the Api's");
-            sb.AppendLine("// appsettings.Development.json all point at the same database. Data is kept in a Docker volume.");
-            sb.AppendLine($"var databasePassword = builder.AddParameter(\"{serverResource}-password\", secret: true);");
+            sb.AppendLine("// appsettings.json (Parameters section). It is the same one docker-compose.yml and the Api's");
+            sb.AppendLine("// appsettings.Development.json use, so one connection string works for both. Data is kept in a Docker volume.");
+            sb.AppendLine($"var databasePassword = builder.AddParameter(\"db-password\", secret: true);");
             sb.AppendLine($"var databaseServer = builder.{addServer}(\"{serverResource}\", password: databasePassword, port: {DatabasePort(provider)})");
             sb.AppendLine("    .WithDataVolume();");
             sb.AppendLine($"var database = databaseServer.AddDatabase(\"{DatabaseName(solutionName, provider)}\");");
@@ -178,13 +144,25 @@ public static class AspireFiles
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Development-only database password, the same as docker-compose.yml's. The AppHost parameter is
+    /// "db-password", not Aspire's default "postgres-password": Aspire saves generated values under that
+    /// name in the user's secrets, and a saved value would win over appsettings.json.
+    /// </summary>
+    public static string? DatabasePassword(PersistenceProvider provider) => provider switch
+    {
+        PersistenceProvider.EfCorePostgres or PersistenceProvider.Marten => "postgres",
+        PersistenceProvider.EfCoreSqlServer => "YourStrong!Passw0rd",
+        _ => null,
+    };
+
     public static string AppHostAppSettings(PersistenceProvider provider)
     {
         var parameters = DatabasePassword(provider) is { } password
             ? $$"""
 
                 "Parameters": {
-                  "{{(provider == PersistenceProvider.EfCoreSqlServer ? "sqlserver" : "postgres")}}-password": "{{password}}"
+                  "db-password": "{{password}}"
                 },
               """
             : string.Empty;
@@ -261,149 +239,6 @@ public static class AspireFiles
         }
         """;
     }
-
-    public static string ServiceDefaultsProject(string targetFramework = TargetFrameworks.Default)
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine("<Project Sdk=\"Microsoft.NET.Sdk\">");
-        sb.AppendLine();
-        sb.AppendLine("  <PropertyGroup>");
-        sb.AppendLine("    <IsAspireSharedProject>true</IsAspireSharedProject>");
-        sb.AppendLine("  </PropertyGroup>");
-        sb.AppendLine();
-        sb.AppendLine("  <ItemGroup>");
-        sb.AppendLine("    <FrameworkReference Include=\"Microsoft.AspNetCore.App\" />");
-        foreach (var package in ServiceDefaultsPackages)
-        {
-            sb.AppendLine($"    <PackageReference Include=\"{package}\" Version=\"{TargetFrameworks.PackageVersion(targetFramework, package)}\" />");
-        }
-
-        sb.AppendLine("  </ItemGroup>");
-        sb.AppendLine();
-        sb.Append("</Project>");
-        return sb.ToString();
-    }
-
-    /// <summary>
-    /// The Aspire template's ServiceDefaults, with one change: <c>MapDefaultEndpoints</c> maps only
-    /// <c>/alive</c>, because the Api already maps <c>/health</c> (liveness) and
-    /// <c>/health/ready</c> (database) itself and two <c>/health</c> routes would clash.
-    /// </summary>
-    public const string ServiceDefaultsExtensions =
-        """
-        using Microsoft.AspNetCore.Builder;
-        using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-        using Microsoft.Extensions.DependencyInjection;
-        using Microsoft.Extensions.Diagnostics.HealthChecks;
-        using Microsoft.Extensions.Logging;
-        using OpenTelemetry;
-        using OpenTelemetry.Metrics;
-        using OpenTelemetry.Trace;
-
-        namespace Microsoft.Extensions.Hosting;
-
-        /// <summary>
-        /// Common Aspire service setup: OpenTelemetry (sent to the Aspire dashboard when run from the
-        /// AppHost), service discovery, HTTP client resilience and a liveness check. Every service
-        /// project in the solution calls <c>builder.AddServiceDefaults()</c> and
-        /// <c>app.MapDefaultEndpoints()</c>. See https://aka.ms/aspire/service-defaults.
-        /// </summary>
-        public static class Extensions
-        {
-            private const string HealthEndpointPath = "/health";
-            private const string AlivenessEndpointPath = "/alive";
-
-            public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
-            {
-                builder.ConfigureOpenTelemetry();
-
-                builder.AddDefaultHealthChecks();
-
-                builder.Services.AddServiceDiscovery();
-
-                builder.Services.ConfigureHttpClientDefaults(http =>
-                {
-                    // Turn on resilience by default
-                    http.AddStandardResilienceHandler();
-
-                    // Turn on service discovery by default
-                    http.AddServiceDiscovery();
-                });
-
-                return builder;
-            }
-
-            public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
-            {
-                builder.Logging.AddOpenTelemetry(logging =>
-                {
-                    logging.IncludeFormattedMessage = true;
-                    logging.IncludeScopes = true;
-                });
-
-                builder.Services.AddOpenTelemetry()
-                    .WithMetrics(metrics =>
-                    {
-                        metrics.AddAspNetCoreInstrumentation()
-                            .AddHttpClientInstrumentation()
-                            .AddRuntimeInstrumentation();
-                    })
-                    .WithTracing(tracing =>
-                    {
-                        tracing.AddSource(builder.Environment.ApplicationName)
-                            .AddAspNetCoreInstrumentation(tracing =>
-                                // Exclude health check requests from tracing
-                                tracing.Filter = context =>
-                                    !context.Request.Path.StartsWithSegments(HealthEndpointPath)
-                                    && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath)
-                            )
-                            .AddHttpClientInstrumentation();
-                    });
-
-                builder.AddOpenTelemetryExporters();
-
-                return builder;
-            }
-
-            private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
-            {
-                // Set by the AppHost; without it (plain `dotnet run`, tests) nothing is exported.
-                var useOtlpExporter = !string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
-
-                if (useOtlpExporter)
-                {
-                    builder.Services.AddOpenTelemetry().UseOtlpExporter();
-                }
-
-                return builder;
-            }
-
-            public static TBuilder AddDefaultHealthChecks<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
-            {
-                builder.Services.AddHealthChecks()
-                    // Add a default liveness check to ensure app is responsive
-                    .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"]);
-
-                return builder;
-            }
-
-            public static WebApplication MapDefaultEndpoints(this WebApplication app)
-            {
-                // The Api maps /health (liveness) and /health/ready (database) itself, so only the
-                // Aspire liveness probe is added here. Health endpoints in non-development environments
-                // have security implications: see https://aka.ms/aspire/healthchecks.
-                if (app.Environment.IsDevelopment())
-                {
-                    app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
-                    {
-                        Predicate = r => r.Tags.Contains("live")
-                    });
-                }
-
-                return app;
-            }
-        }
-        """;
 
     /// <summary>A GUID derived from the solution name, so output is deterministic and every solution gets its own secrets store.</summary>
     public static string UserSecretsId(string solutionName)

@@ -1,0 +1,28 @@
+module: Scheduling
+name: Appointments
+entities:
+  - name: Appointment
+    fields:
+      - PatientId: Guid
+      - PractitionerId: Guid
+      - StartsAt: DateTime
+      - name: DurationMinutes
+        type: int
+        rules: ["InclusiveBetween(5, 240)"]
+      - Reason: string
+      - Status: string
+commands:
+  - name: CancelAppointment
+    kind: update
+    fields:
+      - Reason: string
+  - name: CheckIn
+    kind: update
+  - name: Reschedule
+    kind: update
+    fields:
+      - StartsAt: DateTime
+queries:
+  - name: PractitionerDiary
+    params:
+      - PractitionerId: Guid

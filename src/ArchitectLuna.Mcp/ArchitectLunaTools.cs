@@ -79,7 +79,7 @@ public sealed class ArchitectLunaTools(ArchitectLunaService service)
         [Description("Path to the spec file in the workspace.")] string specPath,
         [Description("Folder to create the solution in (it goes in <outputDirectory>/<solution>). Default: the spec's folder. Not needed when the spec sits inside an existing solution.")] string outputDirectory = "",
         [Description("Let the spec remove features, entities, fields, commands or queries. Only when the person asked for the removal.")] bool allowRemovals = false,
-        [Description("Also run 'dotnet format' over the solution afterwards (tidier code, noticeably slower). Default: false.")] bool format = false,
+        [Description("Clean up the code with 'dotnet format' afterwards. Default: true; pass false only to save time while iterating.")] bool format = true,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default) =>
         ToResult(await service.ApplyAsync(specPath, N(outputDirectory), allowRemovals, format, cancellationToken, progress));

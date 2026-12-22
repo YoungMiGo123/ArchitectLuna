@@ -12,14 +12,14 @@ A booking API: patients, practitioners, and appointments with notes. Clean Archi
 | `solutionFormat` | `slnx` (default) |
 | `database.applyMode` | `on-startup` |
 
-Spec: [`clinic-booking.yaml`](clinic-booking.yaml). Generated solution: [`ClinicBooking/`](ClinicBooking/), produced by
-[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply clinic-booking.yaml`. Nothing in it
+Spec: [`solution.yaml`](solution.yaml). Generated solution: [`ClinicBooking/`](../../generated-samples/ClinicBooking/), produced by
+[`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply solution.yaml`. Nothing in it
 was written by hand.
 
 ## Run it
 
 ```bash
-cd samples/clinic-booking/ClinicBooking
+cd generated-samples/ClinicBooking
 dotnet build
 docker compose up --build        # PostgreSQL plus the API on http://localhost:8080/swagger
 ```
@@ -29,7 +29,7 @@ Without Docker, start PostgreSQL yourself, set `ConnectionStrings__Default` to p
 
 With the database running, `dotnet test` runs the generated tests.
 
-**Known issue:** started against a database, this solution currently stops with `Could not load file or assembly 'Microsoft.EntityFrameworkCore.Relational, Version=10.0.16.0'`, a package-version bug in the tool. Until it's fixed, run `dotnet add src/ClinicBooking.Api package Microsoft.EntityFrameworkCore.Relational --version 10.0.16` once. With that, it was run against PostgreSQL 16: tables created at startup, CRUD, paging and validation all work. Send times in UTC (`...Z`); see [troubleshooting](../../docs/guide/troubleshooting.md#building-and-running-the-generated-solution).
+Send times in UTC (`...Z`); see [troubleshooting](../../docs/guide/troubleshooting.md#building-and-running-the-generated-solution).
 
 ## What to look at
 
@@ -72,7 +72,7 @@ PUT    /api/practitioners/{id}
 Copy the spec, change `solution:` and the features, and apply it wherever you keep code:
 
 ```bash
-cp samples/clinic-booking/clinic-booking.yaml ~/src/my-api.yaml
+cp samples/clinic-booking/solution.yaml ~/src/my-api.yaml
 architect-luna apply ~/src/my-api.yaml
 ```
 
