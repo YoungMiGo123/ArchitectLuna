@@ -170,7 +170,24 @@
   session's sandbox network made `dotnet add package`-heavy E2E runs impractically slow to
   complete locally (see the plan's Outcome section).
 
+- **Scaffold reliability, .sln/.slnx support, and route uniqueness** (plan:
+  `docs/plans/006-scaffold-reliability-and-route-uniqueness.md`). Every scaffolded package is
+  pinned per target framework (`TargetFrameworks` catalog; `new api --framework net10.0|net11.0`,
+  .NET 10 the default and floor) — an unpinned "latest" Microsoft.AspNetCore.Mvc.Testing 11.x had
+  made `new api` fail on .NET 10. `--solution-format slnx|sln`; `dotnet format` and the generated
+  Dockerfile find whichever solution file exists (formatting had silently never run on `.slnx`).
+  Later entities in a feature nest their routes (`/api/invoices/line-items`), bespoke operations in
+  entity features carry their name, and remaining route clashes are `generate`-time validation
+  errors (two entities in one feature used to crash at runtime). Hand-edited protected regions
+  whose generator output changed are reported as warnings, and region hashes ignore whitespace.
+
 ## Near-term — get to a demoable prototype
+
+- **List endpoints without paging parameters return 500.** `GET /api/{feature}` with no
+  `page`/`pageSize` fails with "Required parameter int PageSize was not provided", although the
+  docs say they default to 1/20. Found in the plan 006 review; not yet fixed.
+- **CI cell for .NET 11.** `--framework net11.0` pins are in place but unverified by a build;
+  add a .NET 11 SDK smoke cell.
 
 - **`invero doctor` / `--verify`.** Run `dotnet build` after `generate` and map errors back to the
   offending `model.yaml` entry, so a bad field type or a naming collision surfaces immediately

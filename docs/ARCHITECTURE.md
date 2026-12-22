@@ -38,7 +38,11 @@
    shared by both adapters so the same model always produces the same route shape regardless of
    `--adapter`: `POST /api/{feature}` for Create, `PUT`/`DELETE /api/{feature}/{id}` for
    Update/Delete, `GET /api/{feature}/{id}` for a single-id-param query, `GET /api/{feature}` for
-   a zero-param (list) query.
+   a zero-param (list) query. That's the feature's first entity; later entities in the same
+   feature nest as `/api/{feature}/{entity-plural}[/{id}]`, and bespoke (non-entity) operations in
+   a feature with entities add their own kebab name (`PUT /api/{feature}/{id}/{name}`).
+   `RouteInference.FindCollisions` (run by `ModelValidator`) turns any remaining same
+   method + route pair into a validation error before generation.
 6. **Templates** — `.sbn` (Scriban) files embedded as resources in `ArchitectLuna.Templates`.
    `Templates/MediatR` and `Templates/Wolverine` hold the framework-specific pieces (the message
    record's base interface, the handler shape); `Templates/Shared` holds the command/query

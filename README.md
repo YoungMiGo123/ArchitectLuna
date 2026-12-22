@@ -201,7 +201,15 @@ or `marten` — pass one explicitly to opt into a durable backend, e.g.
 `architect-luna new api BillingService --persistence efcore-postgres`. `--architecture` is
 `clean-architecture` (default: Api/Application/Domain/Infrastructure, dependency rule pointing
 inward — Application never references Infrastructure directly; the concrete DbContext implements
-an interface Application owns) or `vertical-slice`.
+an interface Application owns) or `vertical-slice`. `--framework` is `net10.0` (default and
+minimum) or `net11.0` (needs the .NET 11 SDK; `new api` checks first and says so if it's missing).
+`--solution-format` is `slnx` (default, the .NET 10+ format) or `sln` (classic, for tools that
+can't read `.slnx` yet); formatting, the Dockerfile and every other step work with either.
+
+Every NuGet package a scaffold adds is **pinned to a known-good version for the chosen framework**
+(`src/ArchitectLuna.Cli/Scaffolding/TargetFrameworks.cs`), never resolved as "latest" — so a new
+package release can't break `new api`, and the same CLI version always produces the same package
+graph. Supporting a newer .NET is one new entry in that catalog.
 
 ```bash
 # Same model, one project instead of four — every slice self-contained under Features/
@@ -224,6 +232,14 @@ entity:
 architect-luna add command Invoices VoidInvoice --field Id:Guid --kind update
 architect-luna add query Invoices SearchInvoices --param CustomerId:Guid --param Status:string
 ```
+
+A feature can hold several entities. The first keeps the feature's route; each later one nests
+under it with its plural, so `add entity Invoices LineItem ...` serves
+`/api/invoices/line-items` and `/api/invoices/line-items/{id}` next to `/api/invoices`. A bespoke
+command/query in a feature that has entities gets its own name in the route
+(`PUT /api/invoices/{id}/void-invoice`) so it can't shadow CRUD. If two operations would still
+claim the same method and route (for example two explicit routes), `generate` stops with a
+"route clash" error naming both, instead of producing an API that crashes at runtime.
 
 Generation order is enforced with clear errors: nothing can be added outside a project
 (`.architect/model.yaml` must exist), an entity's feature must exist first, entity-backed CRUD
@@ -322,7 +338,11 @@ maps them by reflection, so it never needs to be regenerated as features grow.
 Handler bodies are wrapped in `// <architect:region name="handler-body"> ... // </architect:region>`
 markers. Re-running `generate` after you've filled in real logic preserves everything inside the
 markers and regenerates everything else — so evolving the model (new fields, a renamed command)
-never silently discards your hand-written business logic.
+never silently discards your hand-written business logic. When the generator's own code for a
+region you've edited changes (say `add field` adds `DueDate`, but your edited Create handler
+doesn't set it), your edit is still kept and `generate` prints a warning naming that file and
+region, so you know to merge the change by hand. Region tracking ignores whitespace, so running
+`dotnet format` over the code doesn't count as an edit.
 
 ## The UI
 
