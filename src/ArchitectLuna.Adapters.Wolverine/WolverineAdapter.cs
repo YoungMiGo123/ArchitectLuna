@@ -37,13 +37,14 @@ public sealed class WolverineAdapter : IFrameworkAdapter
 
     /// <summary>
     /// Appended to a paged query's message fields (never to <see cref="QueryModel.Params"/> —
-    /// see <see cref="QueryModel.IsPaged"/>'s doc comment). Missing from the query string, they
-    /// bind to 0; the persistence generator's paged handler body clamps that to a real default.
+    /// see <see cref="QueryModel.IsPaged"/>'s doc comment). They default to 1/20 so a request with
+    /// no `?page=&amp;pageSize=` binds instead of failing ("Required parameter int PageSize was not
+    /// provided" → 500); the persistence generator's paged handler body still clamps bad values.
     /// </summary>
     private static readonly IReadOnlyList<MessageFieldRenderModel> PagingFields = new[]
     {
-        new MessageFieldRenderModel { Name = "Page", Type = "int" },
-        new MessageFieldRenderModel { Name = "PageSize", Type = "int" },
+        new MessageFieldRenderModel { Name = "Page", Type = "int", DefaultValue = "1" },
+        new MessageFieldRenderModel { Name = "PageSize", Type = "int", DefaultValue = "20" },
     };
 
     private readonly TemplateEngine _templateEngine = new();
