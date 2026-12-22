@@ -21,7 +21,7 @@ was written by hand.
 ```bash
 cd generated-samples/ClinicBooking
 dotnet build
-docker compose up --build        # PostgreSQL plus the API on http://localhost:8080/swagger
+docker compose up --build        # PostgreSQL plus the API on http://localhost:26671/swagger
 ```
 
 Without Docker, start PostgreSQL yourself, set `ConnectionStrings__Default` to point at it, and run

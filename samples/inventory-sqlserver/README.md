@@ -21,7 +21,7 @@ was written by hand.
 ```bash
 cd generated-samples/InventoryService
 dotnet build
-docker compose up --build        # SQL Server plus the API on http://localhost:8080/swagger
+docker compose up --build        # SQL Server plus the API on http://localhost:26867/swagger
 ```
 
 Without Docker, start SQL Server yourself, set `ConnectionStrings__Default` to point at it, and run

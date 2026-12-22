@@ -53,14 +53,6 @@ public static class AspireFiles
         return packages;
     }
 
-    /// <summary>Host port the AppHost publishes the database on: the same one appsettings.Development.json and docker-compose.yml use.</summary>
-    public static int? DatabasePort(PersistenceProvider provider) => provider switch
-    {
-        PersistenceProvider.EfCorePostgres or PersistenceProvider.Marten => 5432,
-        PersistenceProvider.EfCoreSqlServer => 1433,
-        _ => null,
-    };
-
     /// <summary>Name of the database Aspire creates: matches docker-compose.yml.</summary>
     public static string DatabaseName(string solutionName, PersistenceProvider provider) =>
         provider == PersistenceProvider.EfCoreSqlServer ? solutionName : solutionName.ToLowerInvariant();
@@ -119,11 +111,11 @@ public static class AspireFiles
             var serverResource = isSqlServer ? "sqlserver" : "postgres";
             var addServer = isSqlServer ? "AddSqlServer" : "AddPostgres";
             var engine = isSqlServer ? "SQL Server" : "PostgreSQL";
-            sb.AppendLine($"// {engine} in a container, published on localhost:{DatabasePort(provider)} with the development password from");
+            sb.AppendLine($"// {engine} in a container, published on localhost:{LocalPorts.For(solutionName).Database} with the development password from");
             sb.AppendLine("// appsettings.json (Parameters section). It is the same one docker-compose.yml and the Api's");
             sb.AppendLine("// appsettings.Development.json use, so one connection string works for both. Data is kept in a Docker volume.");
             sb.AppendLine($"var databasePassword = builder.AddParameter(\"db-password\", secret: true);");
-            sb.AppendLine($"var databaseServer = builder.{addServer}(\"{serverResource}\", password: databasePassword, port: {DatabasePort(provider)})");
+            sb.AppendLine($"var databaseServer = builder.{addServer}(\"{serverResource}\", password: databasePassword, port: {LocalPorts.For(solutionName).Database})");
             sb.AppendLine("    .WithDataVolume();");
             sb.AppendLine($"var database = databaseServer.AddDatabase(\"{DatabaseName(solutionName, provider)}\");");
             sb.AppendLine();
@@ -199,7 +191,7 @@ public static class AspireFiles
     /// </summary>
     public static (int Http, int Https, int OtlpHttp, int OtlpHttps, int ResourceHttp, int ResourceHttps) DashboardPorts(string solutionName)
     {
-        var offset = (int)(BitConverter.ToUInt32(SHA256.HashData(Encoding.UTF8.GetBytes(solutionName)), 0) % 1000);
+        var offset = LocalPorts.Offset(solutionName);
         return (15000 + offset, 17000 + offset, 19000 + offset, 21000 + offset, 20000 + offset, 22000 + offset);
     }
 

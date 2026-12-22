@@ -22,7 +22,7 @@ was written by hand.
 cd generated-samples/ApprovalsService
 dotnet build
 dotnet test
-dotnet run --project src/ApprovalsService.AppHost    # PostgreSQL (needs Docker) and the API on http://localhost:5080/swagger
+dotnet run --project src/ApprovalsService.AppHost    # PostgreSQL (needs Docker) and the API on http://localhost:23273/swagger
 ```
 
 ## What to look at

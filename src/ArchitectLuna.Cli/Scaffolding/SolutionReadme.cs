@@ -23,9 +23,6 @@ public static class SolutionReadme
         string TargetFramework = TargetFrameworks.Default,
         string? SolutionFile = null);
 
-    /// <summary>Where the Api listens when run on its own or from the AppHost (its launchSettings.json http profile).</summary>
-    public const string ApiUrl = "http://localhost:5080";
-
     public static string Build(Settings settings)
     {
         var name = settings.SolutionName;
@@ -38,6 +35,8 @@ public static class SolutionReadme
         var dotnetMajor = TargetFrameworks.MajorVersion(settings.TargetFramework);
         var featuresRoot = isClean ? $"src/{name}.Application/Features" : $"src/{name}.Api/Features";
         var database = DatabaseDescription(provider);
+        var ports = LocalPorts.For(name);
+        var apiUrl = $"http://localhost:{ports.ApiHttp}"; // launchSettings.json, http profile
         var dashboardPort = AspireFiles.DashboardPorts(name).Http;
 
         var sb = new StringBuilder();
@@ -60,9 +59,9 @@ public static class SolutionReadme
         sb.AppendLine();
         sb.AppendLine($"- **Aspire dashboard:** http://localhost:{dashboardPort}. The console prints a login link with a token; open that one.");
         sb.AppendLine("  It shows every resource, its logs, traces and metrics.");
-        sb.AppendLine($"- **API:** {ApiUrl}");
-        sb.AppendLine($"- **Swagger UI:** {ApiUrl}/swagger");
-        sb.AppendLine($"- **Health:** {ApiUrl}/health (process up) and {ApiUrl}/health/ready (can serve, database included)");
+        sb.AppendLine($"- **API:** {apiUrl}");
+        sb.AppendLine($"- **Swagger UI:** {apiUrl}/swagger");
+        sb.AppendLine($"- **Health:** {apiUrl}/health (process up) and {apiUrl}/health/ready (can serve, database included)");
         sb.AppendLine();
 
         sb.AppendLine("## Projects");
@@ -107,8 +106,8 @@ public static class SolutionReadme
             sb.AppendLine("docker compose up -d db                     # just the database");
         }
 
-        sb.AppendLine($"dotnet run --project src/{name}.Api          # the API alone, {ApiUrl}");
-        sb.AppendLine("docker compose up --build                   # API" + (database is null ? string.Empty : " and database") + " as containers, http://localhost:8080");
+        sb.AppendLine($"dotnet run --project src/{name}.Api          # the API alone, {apiUrl}");
+        sb.AppendLine("docker compose up --build                   # API" + (database is null ? string.Empty : " and database") + $" as containers, http://localhost:{ports.ApiContainer}");
         sb.AppendLine($"dotnet run --project src/{name}.AppHost --launch-profile https   # dashboard over HTTPS (needs a trusted dev certificate)");
         sb.AppendLine("```");
         sb.AppendLine();
@@ -118,7 +117,7 @@ public static class SolutionReadme
             sb.AppendLine("both the AppHost's and the `docker compose` database. The `ConnectionStrings__Default` environment variable overrides it: the AppHost sets");
             sb.AppendLine("it for you, and in Azure Container Apps or any other host you set it from a secret.");
             sb.AppendLine();
-            sb.AppendLine($"The AppHost and `docker compose` both publish {database.Engine} on `localhost:{AspireFiles.DatabasePort(provider)}`, so stop one before");
+            sb.AppendLine($"The AppHost and `docker compose` both publish {database.Engine} on `localhost:{ports.Database}`, so stop one before");
             sb.AppendLine("starting the other, or change the port in `AppHost.cs`.");
             sb.AppendLine();
         }

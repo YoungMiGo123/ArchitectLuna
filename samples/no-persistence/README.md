@@ -22,7 +22,7 @@ was written by hand.
 cd generated-samples/PricingGateway
 dotnet build
 dotnet test
-dotnet run --project src/PricingGateway.Api    # http://localhost:5080/swagger
+dotnet run --project src/PricingGateway.Api    # http://localhost:23961/swagger
 ```
 
 ## What to look at

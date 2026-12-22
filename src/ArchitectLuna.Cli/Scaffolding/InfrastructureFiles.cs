@@ -49,7 +49,7 @@ public static class InfrastructureFiles
                   context: .
                   dockerfile: Dockerfile
                 ports:
-                  - "8080:8080"
+                  - "{{LocalPorts.For(solutionName).ApiContainer}}:8080"
                 environment:
                   ASPNETCORE_ENVIRONMENT: Development
                 healthcheck:
@@ -70,7 +70,7 @@ public static class InfrastructureFiles
                   ACCEPT_EULA: "Y"
                   MSSQL_SA_PASSWORD: "YourStrong!Passw0rd"
                 ports:
-                  - "1433:1433"
+                  - "{{LocalPorts.For(solutionName).Database}}:1433"
                 volumes:
                   - db-data:/var/opt/mssql
                 healthcheck:
@@ -89,7 +89,7 @@ public static class InfrastructureFiles
                   POSTGRES_USER: postgres
                   POSTGRES_PASSWORD: postgres
                 ports:
-                  - "5432:5432"
+                  - "{{LocalPorts.For(solutionName).Database}}:5432"
                 volumes:
                   - db-data:/var/lib/postgresql/data
                 healthcheck:
@@ -107,7 +107,7 @@ public static class InfrastructureFiles
               context: .
               dockerfile: Dockerfile
             ports:
-              - "8080:8080"
+              - "{{LocalPorts.For(solutionName).ApiContainer}}:8080"
             environment:
               ASPNETCORE_ENVIRONMENT: Development
               ConnectionStrings__Default: "{{DockerConnectionString(solutionName, provider)}}"
@@ -127,8 +127,8 @@ public static class InfrastructureFiles
         """;
     }
 
-    public static string LaunchSettings() =>
-        """
+    public static string LaunchSettings(string solutionName) =>
+        $$"""
         {
           "$schema": "https://json.schemastore.org/launchsettings.json",
           "profiles": {
@@ -136,7 +136,7 @@ public static class InfrastructureFiles
               "commandName": "Project",
               "dotnetRunMessages": true,
               "launchBrowser": false,
-              "applicationUrl": "http://localhost:5080",
+              "applicationUrl": "http://localhost:{{LocalPorts.For(solutionName).ApiHttp}}",
               "environmentVariables": {
                 "ASPNETCORE_ENVIRONMENT": "Development"
               }
@@ -145,7 +145,7 @@ public static class InfrastructureFiles
               "commandName": "Project",
               "dotnetRunMessages": true,
               "launchBrowser": false,
-              "applicationUrl": "https://localhost:5443;http://localhost:5080",
+              "applicationUrl": "https://localhost:{{LocalPorts.For(solutionName).ApiHttps}};http://localhost:{{LocalPorts.For(solutionName).ApiHttp}}",
               "environmentVariables": {
                 "ASPNETCORE_ENVIRONMENT": "Development"
               }
@@ -203,9 +203,9 @@ public static class InfrastructureFiles
     public static string LocalConnectionString(string solutionName, PersistenceProvider provider) => provider switch
     {
         PersistenceProvider.EfCorePostgres or PersistenceProvider.Marten =>
-            $"Host=localhost;Database={solutionName.ToLowerInvariant()};Username=postgres;Password=postgres",
+            $"Host=localhost;Port={LocalPorts.For(solutionName).Database};Database={solutionName.ToLowerInvariant()};Username=postgres;Password=postgres",
         PersistenceProvider.EfCoreSqlServer =>
-            $"Server=localhost,1433;Database={solutionName};User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True",
+            $"Server=localhost,{LocalPorts.For(solutionName).Database};Database={solutionName};User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True",
         _ => string.Empty,
     };
 

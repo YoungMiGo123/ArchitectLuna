@@ -21,7 +21,7 @@ was written by hand.
 ```bash
 cd generated-samples/SupportDesk
 dotnet build
-docker compose up --build        # PostgreSQL plus the API on http://localhost:8080/swagger
+docker compose up --build        # PostgreSQL plus the API on http://localhost:26859/swagger
 ```
 
 Without Docker, start PostgreSQL yourself, set `ConnectionStrings__Default` to point at it, and run

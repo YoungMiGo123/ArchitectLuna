@@ -44,7 +44,7 @@ has a matching sample you can read in [`samples/`](../../samples/README.md).
    ```bash
    cd TodoApi
    dotnet build
-   dotnet run --project src/TodoApi.Api     # http://localhost:5080/swagger
+   dotnet run --project src/TodoApi.Api     # http://localhost:23134/swagger
    ```
 
 **Where to keep the spec.** Either next to the solution folder (as above), or inside it. After

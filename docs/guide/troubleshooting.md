@@ -138,12 +138,16 @@ Development, where `appsettings.Development.json` has one. Set `ConnectionString
 does not exist`.** The table is older than the entity. Add a migration, or drop and recreate a development database.
 
 **A database client gets `password authentication failed for user "postgres"`.** The AppHost and
-`docker compose` both publish their own database on `localhost:5432`, and the AppHost's wins while both run.
+`docker compose` both publish their own database on the same port, and the AppHost's wins while both run.
 Both use the password in `appsettings.Development.json`, but a database keeps the password it was first created
 with. For one created by an older version, stop the AppHost, remove its volume (`docker volume ls`, then
 `docker volume rm <solution>.apphost-...-postgres-data`; this deletes its data) and start it again.
 
-**A request returns 500 with `Failed to connect to 127.0.0.1:5432`** (or SQL Server's
+**"Address already in use" when starting a solution.** A solution's ports come from its name, so two
+solutions rarely share one, but one created by an older version always uses 5432, 5080 and 5443. Change the
+port in `AppHost.cs`, `docker-compose.yml`, `launchSettings.json` and `appsettings.Development.json`.
+
+**A request returns 500 with `Failed to connect to 127.0.0.1:<port>`** (or SQL Server's
 equivalent). The database isn't running. `docker compose up -d` in the solution folder starts
 the one the solution expects, or point `ConnectionStrings__Default` at yours. `/health/ready`
 reports this too.

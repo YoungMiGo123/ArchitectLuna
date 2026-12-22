@@ -83,5 +83,5 @@ dotnet tool install --global --add-source ./nupkg architect-luna
 architect-luna validate samples/minimal/solution.yaml --endpoints
 architect-luna apply samples/minimal/solution.yaml -o /tmp/demo
 cd /tmp/demo/TodoApi && dotnet build && dotnet run --project src/TodoApi.Api
-# open http://localhost:5080/swagger
+# open http://localhost:23134/swagger
 ```

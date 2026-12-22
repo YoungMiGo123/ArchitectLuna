@@ -22,7 +22,7 @@ was written by hand.
 cd generated-samples/MembershipService
 dotnet build
 dotnet test
-dotnet run --project src/MembershipService.AppHost    # PostgreSQL (needs Docker) and the API on http://localhost:5080/swagger
+dotnet run --project src/MembershipService.AppHost    # PostgreSQL (needs Docker) and the API on http://localhost:23150/swagger
 ```
 
 ## What to look at

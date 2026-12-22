@@ -279,6 +279,7 @@ dotnet run --project <solution>/src/<Solution>.Api      # API alone: Swagger UI 
 ```
 
 Every solution's own `README.md` lists its projects, what each is for, and how to run it.
+Ports come from the solution's name, so several solutions can run at once; the `README.md` has them.
 
 ## Other commands
 

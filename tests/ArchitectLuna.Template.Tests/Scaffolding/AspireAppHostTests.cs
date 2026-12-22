@@ -51,10 +51,10 @@ public sealed class AspireAppHostTests
     }
 
     [Theory]
-    [InlineData("efcore-postgres", "Aspire.Hosting.PostgreSQL", "AddPostgres(\"postgres\"", "AddDatabase(\"billing\")", "5432")]
-    [InlineData("marten", "Aspire.Hosting.PostgreSQL", "AddPostgres(\"postgres\"", "AddDatabase(\"billing\")", "5432")]
-    [InlineData("efcore-sqlserver", "Aspire.Hosting.SqlServer", "AddSqlServer(\"sqlserver\"", "AddDatabase(\"Billing\")", "1433")]
-    public void DatabaseProviders_StartTheirDatabase_AndHandTheApiItsConnectionString(string persistence, string package, string addServer, string addDatabase, string port)
+    [InlineData("efcore-postgres", "Aspire.Hosting.PostgreSQL", "AddPostgres(\"postgres\"", "AddDatabase(\"billing\")")]
+    [InlineData("marten", "Aspire.Hosting.PostgreSQL", "AddPostgres(\"postgres\"", "AddDatabase(\"billing\")")]
+    [InlineData("efcore-sqlserver", "Aspire.Hosting.SqlServer", "AddSqlServer(\"sqlserver\"", "AddDatabase(\"Billing\")")]
+    public void DatabaseProviders_StartTheirDatabase_AndHandTheApiItsConnectionString(string persistence, string package, string addServer, string addDatabase)
     {
         var provider = PersistenceRegistry.ParseProvider(persistence);
         var appHost = AspireFiles.AppHostProgram("Billing", provider);
@@ -62,7 +62,7 @@ public sealed class AspireAppHostTests
 
         Assert.Contains($"<PackageReference Include=\"{package}\" Version=\"17.0.2\" />", csproj);
         Assert.Contains(addServer, appHost);
-        Assert.Contains($"port: {port}", appHost);
+        Assert.Contains($"port: {LocalPorts.For("Billing").Database})", appHost);
         Assert.Contains(".WithDataVolume()", appHost);
         Assert.Contains(addDatabase, appHost);
         // ConnectionStrings:Default is what every persistence provider's AddPersistence reads.
@@ -93,9 +93,9 @@ public sealed class AspireAppHostTests
         foreach (var provider in new[] { PersistenceProvider.EfCorePostgres, PersistenceProvider.Marten, PersistenceProvider.EfCoreSqlServer })
         {
             var compose = InfrastructureFiles.DockerCompose("Billing", provider);
-            var port = AspireFiles.DatabasePort(provider)!.Value;
+            var port = LocalPorts.For("Billing").Database;
 
-            Assert.Contains($"\"{port}:{port}\"", compose);
+            Assert.Contains($"\"{port}:{(provider == PersistenceProvider.EfCoreSqlServer ? 1433 : 5432)}\"", compose);
             Assert.Contains(AspireFiles.DatabaseName("Billing", provider), compose);
 
             var written = AspireFiles.BuildAll("Billing", provider).Select(f => f.Content)

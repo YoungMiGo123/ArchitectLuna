@@ -259,7 +259,7 @@ for that solution, with its projects and URLs:
 
 ```bash
 dotnet run --project src/BillingService.AppHost   # database + API + Aspire dashboard
-dotnet run --project src/BillingService.Api       # just the API: http://localhost:5080, Swagger at /swagger, health at /health
+dotnet run --project src/BillingService.Api       # just the API: http://localhost:23627, Swagger at /swagger, health at /health
 docker compose up --build                         # API (+ database) as containers
 ```
 

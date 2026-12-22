@@ -22,7 +22,7 @@ was written by hand.
 cd generated-samples/TodoApi
 dotnet build
 dotnet test
-dotnet run --project src/TodoApi.Api    # http://localhost:5080/swagger
+dotnet run --project src/TodoApi.Api    # http://localhost:23134/swagger
 ```
 
 ## What to look at
