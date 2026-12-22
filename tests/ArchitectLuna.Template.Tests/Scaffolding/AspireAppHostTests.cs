@@ -7,7 +7,7 @@ using Xunit;
 namespace ArchitectLuna.Template.Tests.Scaffolding;
 
 /// <summary>
-/// docs/plans/010-aspire-apphost-and-solution-readme.md: every scaffolded solution gets a
+/// docs/plans/011-aspire-apphost-and-solution-readme.md: every scaffolded solution gets a
 /// {Solution}.AppHost that runs the Api with the database its persistence option needs (connection
 /// string handed over by Aspire), a {Solution}.ServiceDefaults the Api calls, and a README.
 /// </summary>

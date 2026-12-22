@@ -5,7 +5,7 @@ using ArchitectLuna.Core.Model;
 namespace ArchitectLuna.Cli.Scaffolding;
 
 /// <summary>
-/// The README.md at the root of every scaffolded solution (docs/plans/010-aspire-apphost-and-solution-readme.md):
+/// The README.md at the root of every scaffolded solution (docs/plans/011-aspire-apphost-and-solution-readme.md):
 /// a one-screen overview a newcomer can run the solution from. What each project is for,
 /// prerequisites, how to run it (the Aspire AppHost first, plain <c>dotnet run</c> and Docker
 /// Compose after), where Swagger and the dashboard are, how to change the API by re-applying the
@@ -73,7 +73,7 @@ public static class SolutionReadme
         sb.AppendLine($"| `src/{name}.ServiceDefaults` | Shared Aspire setup the API calls at startup: OpenTelemetry, service discovery, HTTP resilience, the `/alive` probe. |");
         if (isClean)
         {
-            sb.AppendLine($"| `src/{name}.Api` | HTTP only: {(settings.ApiStyle == ApiStyle.Controllers ? "controllers" : "endpoints")}, middleware, Swagger and the composition root (`Program.cs`). |");
+            sb.AppendLine($"| `src/{name}.Api` | HTTP only: {(settings.ApiStyle == ApiStyle.Controllers ? "one controller per feature" : "one endpoint per operation")} under `Features/`, middleware, Swagger and the composition root (`Program.cs`). |");
             sb.AppendLine($"| `src/{name}.Application` | Use cases: one folder per operation under `Features/` with its command or query, handler, validator, mappings and contracts. |");
             sb.AppendLine($"| `src/{name}.Domain` | Entities and `BaseEntity`. References nothing. |");
             sb.AppendLine($"| `src/{name}.Infrastructure` | Persistence ({PersistenceSummary(provider)}) and other technical implementations. |");
@@ -83,7 +83,7 @@ public static class SolutionReadme
         }
         else
         {
-            sb.AppendLine($"| `src/{name}.Api` | The whole API: one folder per operation under `Features/` (request, handler, validator, mappings, {(settings.ApiStyle == ApiStyle.Controllers ? "controller" : "endpoint")}), shared code under `Common/`, persistence ({PersistenceSummary(provider)}) and `Program.cs`. |");
+            sb.AppendLine($"| `src/{name}.Api` | The whole API: a folder per feature under `Features/`, with a folder per operation (request, handler, validator, mappings{(settings.ApiStyle == ApiStyle.Controllers ? "" : ", endpoint")}){(settings.ApiStyle == ApiStyle.Controllers ? " and the feature's controller" : string.Empty)}; shared code under `Common/`, persistence ({PersistenceSummary(provider)}) and `Program.cs`. |");
             sb.AppendLine($"| `tests/{name}.Api.Tests` | Starts the API in memory and checks it answers. |");
         }
 

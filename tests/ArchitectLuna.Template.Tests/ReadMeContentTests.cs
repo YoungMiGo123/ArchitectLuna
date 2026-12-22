@@ -5,7 +5,7 @@ using Xunit;
 namespace ArchitectLuna.Template.Tests;
 
 /// <summary>
-/// The README.md at the root of every generated solution (docs/plans/010-aspire-apphost-and-solution-readme.md):
+/// The README.md at the root of every generated solution (docs/plans/011-aspire-apphost-and-solution-readme.md):
 /// a quick overview of the projects, prerequisites, how to run it (AppHost first), where Swagger and
 /// the dashboard are, how to re-apply the spec and where hand-written code goes, plus the database
 /// apply mode and provider-specific notes (docs/requirements/003-improvements.md §13).

@@ -6,7 +6,7 @@ using ArchitectLuna.Core.Model;
 namespace ArchitectLuna.Cli.Scaffolding;
 
 /// <summary>
-/// The .NET Aspire projects every scaffolded solution gets (docs/plans/010-aspire-apphost-and-solution-readme.md):
+/// The .NET Aspire projects every scaffolded solution gets (docs/plans/011-aspire-apphost-and-solution-readme.md):
 /// <list type="bullet">
 /// <item><c>src/{Solution}.AppHost</c>: <c>dotnet run --project src/{Solution}.AppHost</c> starts the
 /// Aspire dashboard, the database the persistence provider needs (as a container) and the Api, with

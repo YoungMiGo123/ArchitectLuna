@@ -176,7 +176,7 @@ public sealed class SpecApplyTests
         }
     }
 
-    /// <summary>docs/plans/010: every solution gets an AppHost and ServiceDefaults registered in its solution file, and a README.</summary>
+    /// <summary>docs/plans/011: every solution gets an AppHost and ServiceDefaults registered in its solution file, and a README.</summary>
     private static void AssertHasAspireProjectsAndReadme(string root, string solution)
     {
         Assert.True(File.Exists(Path.Combine(root, "src", $"{solution}.AppHost", $"{solution}.AppHost.csproj")));

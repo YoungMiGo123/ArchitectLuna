@@ -208,7 +208,7 @@
   `validate_spec`, `plan`, `apply`, `export_spec`, `build_solution`, the guide, schema and samples.
   Writes are guarded to the server's workspace folders.
 
-- **.NET Aspire AppHost + solution README** (plan 010). Every generated solution gets
+- **.NET Aspire AppHost + solution README** (plan 011). Every generated solution gets
   `src/<Solution>.AppHost` (starts the database its persistence option needs, the API and the Aspire
   dashboard) and `src/<Solution>.ServiceDefaults`, and a root README with the projects and how to run
   them.

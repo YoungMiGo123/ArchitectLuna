@@ -1,4 +1,4 @@
-# 010: .NET Aspire AppHost and a runnable README in every generated solution
+# 011: .NET Aspire AppHost and a runnable README in every generated solution
 
 **Size:** L (spans the whole adapter × persistence × layout matrix). **Status:** Done.
 **Asked for by:** Martin, 2026-12-22: "the aspire app host project should be included in every item

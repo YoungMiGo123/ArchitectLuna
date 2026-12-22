@@ -64,10 +64,10 @@ public static class SolutionScaffolder
         WriteGeneratedFiles(root, persistence.GenerateSolutionPersistence(context, Array.Empty<EntityReference>(), applyMode));
 
         // .NET Aspire: an AppHost that starts the Api with its database and the dashboard, plus
-        // the ServiceDefaults project the Api calls from Program.cs (docs/plans/010).
+        // the ServiceDefaults project the Api calls from Program.cs (docs/plans/011).
         WriteGeneratedFiles(root, AspireFiles.BuildAll(solutionName, persistenceProvider, targetFramework));
-        AddToSolution(root, AspireFiles.ServiceDefaultsCsproj(solutionName));
-        AddToSolution(root, AspireFiles.AppHostCsproj(solutionName));
+        solutionProjects.Add(AspireFiles.ServiceDefaultsCsproj(solutionName));
+        solutionProjects.Add(AspireFiles.AppHostCsproj(solutionName));
 
         File.WriteAllText(Path.Combine(root, "Dockerfile"), InfrastructureFiles.Dockerfile(solutionName, solutionFile, targetFramework));
         File.WriteAllText(Path.Combine(root, "docker-compose.yml"), InfrastructureFiles.DockerCompose(solutionName, persistenceProvider));
