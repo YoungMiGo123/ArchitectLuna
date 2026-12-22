@@ -25,6 +25,20 @@ plain-language description into a spec and a building solution.
   `dotnet src/ArchitectLuna.Cli/bin/Debug/net10.0/architect-luna.dll <command>`.
 - Needs the .NET 10 SDK. Every command has `--help` with examples.
 
+## Using it as an MCP server
+
+If your agent speaks MCP and has `architect-luna-mcp` connected (see `docs/mcp.md`), use its tools
+instead of the shell: `get_guide`, `init_spec`/`write_spec`, `validate_spec`, `plan`, `apply`,
+`build_solution` (also `get_schema`, `list_samples`, `get_sample`, `export_spec`). Same results as
+`--json` below (`ok`, `exitCode`, `errors[]` with line/column/path/suggestion), same guardrails:
+`allowRemovals: true` only when the person asked for the removal. The server only reads and
+writes inside its `--root` folders.
+
+Connect it: Claude Code `claude mcp add architect-luna -- architect-luna-mcp`; Claude Desktop
+`{"mcpServers": {"architect-luna": {"command": "<full path>/architect-luna-mcp", "args": ["--root", "<folder>"]}}}`;
+any client: stdio command `architect-luna-mcp --root <folder>`, or `architect-luna-mcp --http`
+and `http://127.0.0.1:5199/mcp`.
+
 ## The workflow
 
 ```bash
@@ -101,7 +115,10 @@ and `CLAUDE.md` with these rules.
 A CLI code generator for .NET APIs: a solution spec file (`architect-luna apply`, see
 `docs/plans/007-spec-file-apply.md`) or a chain of `add` commands builds a YAML Intent Model
 (`.architect/model.yaml`), which is rendered into vertical-slice APIs through two seams — `IFrameworkAdapter` (Mediator/Wolverine) and
-`IPersistenceGenerator` (EF Core Postgres/SQL Server, Marten). Read `README.md` and
+`IPersistenceGenerator` (EF Core Postgres/SQL Server, Marten). `ArchitectLuna.Mcp` serves the same
+spec workflow to AI agents over MCP by calling the CLI's services in-process (`docs/mcp.md`,
+`docs/plans/009-mcp-server.md`); a change to `validate`/`plan`/`apply` results shows up there too.
+Read `README.md` and
 `docs/ARCHITECTURE.md` before changing anything; `docs/ROADMAP.md` lists planned work.
 
 ## The workflow — follow it for every change
@@ -134,6 +151,8 @@ Record, and add the commit to the sprint record. L-sized design still goes in `d
 ```bash
 dotnet build ArchitectLuna.slnx                    # always
 dotnet test tests/ArchitectLuna.Core.Tests        # fast suite — Core/naming/model/merge changes
+dotnet test tests/ArchitectLuna.Mcp.Tests         # fast MCP server suite — changes to src/ArchitectLuna.Mcp
+                                                  # or to the CLI services it calls (SpecApplier, SpecReports)
 dotnet test tests/ArchitectLuna.Template.Tests    # fast in-memory snapshot suite — any change to
                                                   # generated-output shape (templates, adapters,
                                                   # foundation files, Program.cs)
