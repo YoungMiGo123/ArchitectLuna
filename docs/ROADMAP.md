@@ -180,6 +180,8 @@
   entity features carry their name, and remaining route clashes are `generate`-time validation
   errors (two entities in one feature used to crash at runtime). Hand-edited protected regions
   whose generator output changed are reported as warnings, and region hashes ignore whitespace.
+  Paged list queries now default `page`/`pageSize` to 1/20 in the generated query record, so
+  `GET /api/{feature}` with no paging parameters works (it returned 500 before).
 
 - **One spec file in, whole solution out** (plan: `docs/plans/007-spec-file-apply.md`; BMAD
   Epic 1 / Sprint 1 in `_bmad-output/`). `architect-luna apply <spec>` scaffolds, models and
@@ -200,9 +202,6 @@
   (`workflow_dispatch`) on 2026-12-22 as premature until whole-project generation works; restore
   the triggers noted at the top of each workflow file.
 
-- **List endpoints without paging parameters return 500.** `GET /api/{feature}` with no
-  `page`/`pageSize` fails with "Required parameter int PageSize was not provided", although the
-  docs say they default to 1/20. Found in the plan 006 review; not yet fixed.
 - **CI cell for .NET 11.** `--framework net11.0` pins are in place but unverified by a build;
   add a .NET 11 SDK smoke cell.
 
