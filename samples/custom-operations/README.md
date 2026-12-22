@@ -1,6 +1,6 @@
 # Custom operations: commands and queries beyond CRUD
 
-Bespoke commands of each `kind` (`create` → POST, `update` → PUT with `{id}`, `delete` → DELETE with `{id}`), queries with and without params, two explicit `route`s, and a feature (`Reports`) with no entity at all.
+Bespoke commands of each `kind` (`create` → POST, `update` → PUT with `{id}`, `delete` → DELETE with `{id}`, `action` → POST that stores nothing), queries with and without params, two explicit `route`s, and a feature (`Reports`) with no entity at all.
 
 | Option | Value |
 |---|---|
@@ -29,6 +29,7 @@ dotnet run --project src/ApprovalsService.AppHost    # PostgreSQL (needs Docker)
 
 - `ApprovalsService/src/ApprovalsService.Api/Features/Requests/RejectRequest/RejectRequestEndpoint.cs`: a command with an explicit route
 - `ApprovalsService/src/ApprovalsService.Application/Features/Requests/ApproveRequest/ApproveRequestResult.cs`: a command that `returns` an entity
+- `ApprovalsService/src/ApprovalsService.Api/Features/Requests/PreviewApproval/PreviewApprovalEndpoint.cs`: an `action`, which answers 200 without a `Location`
 - `ApprovalsService/src/ApprovalsService.Application/Features/Reports/`: a feature without an entity: only placeholders
 - `ApprovalsService/src/ApprovalsService.Application/Features/Requests/ListPendingRequests/ListPendingRequestsResult.cs`: a bespoke query without `returns` repeats its params (see [queries](../../docs/guide/spec-reference.md#queries))
 
@@ -40,6 +41,7 @@ GET    /api/v1/reports/get-approval-statistics
 GET    /api/v1/requests
 POST   /api/v1/requests
 GET    /api/v1/requests/list-pending-requests
+POST   /api/v1/requests/preview-approval
 POST   /api/v1/requests/submit-request
 DELETE /api/v1/requests/{id}
 GET    /api/v1/requests/{id}

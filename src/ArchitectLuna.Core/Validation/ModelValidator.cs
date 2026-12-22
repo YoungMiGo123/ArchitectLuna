@@ -175,7 +175,11 @@ public static partial class ModelValidator
                 else if (declared && command.Kind == CommandKind.Create
                     && (command.IsCollection || (command.Returns is null && command.ResultFields.All(f => f.Name != "Id"))))
                 {
-                    errors.Add($"{owner}: a create answers 201, and its Location header is made from the result's Id; return one item with an Id ('returns: [Id: Guid, ...]').");
+                    errors.Add($"{owner}: a create answers 201, and its Location header is made from the result's Id; return one item with an Id ('returns: [Id: Guid, ...]'), or use 'kind: action' when nothing is stored.");
+                }
+                else if (!declared && command.Kind == CommandKind.Action)
+                {
+                    errors.Add($"{owner}: an action must say what it returns: an entity ('returns: Invoice') or a list of fields.");
                 }
             }
 

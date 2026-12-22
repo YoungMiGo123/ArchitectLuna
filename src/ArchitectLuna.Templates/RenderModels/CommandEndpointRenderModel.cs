@@ -33,7 +33,7 @@ public sealed class CommandEndpointRenderModel
     /// <summary>True for Update/Delete: the route carries a "{id}" segment bound as a Guid.</summary>
     public required bool HasRouteId { get; init; }
 
-    /// <summary>True for a Create/Update with at least one field (besides the route's id): the request carries a JSON body.</summary>
+    /// <summary>True for a Create/Update/Action with at least one field (besides the route's id): the request carries a JSON body.</summary>
     public required bool HasBody { get; init; }
 
     /// <summary>True when the command has a validator, so a 400 can be a ValidationProblemDetails.</summary>
@@ -68,7 +68,7 @@ public sealed class CommandEndpointRenderModel
     /// <c>ResultExtensions</c> call (<c>ToCreatedResponse</c>/<c>ToOkResponse</c>/
     /// <c>ToNoContentResponse</c>) that already wraps success in <c>ApiResponse&lt;T&gt;</c> and
     /// routes failure to <c>ToErrorResponse()</c> — precomputed per operation so status-code
-    /// policy (201 Create / 200 Update / 204 Delete) lives in adapter code, not the template.
+    /// policy (201 Create / 200 Update or Action / 204 Delete) lives in adapter code, not the template.
     /// </summary>
     public required string SuccessExpression { get; init; }
 

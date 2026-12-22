@@ -47,6 +47,35 @@ public sealed class CommandResultTests
         Assert.Contains("record CloseBookingResponse(Guid Id)", Content(files, "CloseBookingResponse.cs"));
     }
 
+    /// <summary>docs/plans/015, gap 18: a command that stores nothing has no new resource to point at.</summary>
+    [Theory]
+    [MemberData(nameof(Combinations))]
+    public void AnAction_AnswersOk_WithoutALocation(string adapter, string apiStyle)
+    {
+        var files = GenerationRunner.Produce(GenerationTestHarness.ModelFrom($$"""
+            solution: Rentals
+            adapter: {{adapter}}
+            apiStyle: {{apiStyle}}
+            features:
+              - name: Quotes
+                commands:
+                  - name: QuoteBooking
+                    kind: action
+                    fields: [Days: int]
+                    returns: [Total: decimal]
+            """));
+
+        var http = Http(files);
+        Assert.Contains(apiStyle == "controllers" ? "[HttpPost]" : "MapPost(\"/api/v1/quotes\"", http);
+        Assert.Contains(apiStyle == "controllers" ? "result.ToOkActionResponse(value => value.ToResponse())" : "result.ToOkResponse(value => value.ToResponse())", http);
+        Assert.Contains(apiStyle == "controllers" ? "typeof(ApiResponse<QuoteBookingResponse>), StatusCodes.Status200OK" : "Produces<ApiResponse<QuoteBookingResponse>>(StatusCodes.Status200OK)", http);
+        Assert.DoesNotContain("201", http);
+        Assert.DoesNotContain("value.Id", http);
+        Assert.DoesNotContain("Guid id", http);
+        Assert.Contains("record QuoteBookingRequest(int Days)", Content(files, "QuoteBookingRequest.cs"));
+        Assert.Contains("ToCommand(this QuoteBookingRequest request)", Content(files, "QuoteBookingMappings.cs"));
+    }
+
     private static string Http(IReadOnlyList<GeneratedFile> files) =>
         string.Concat(files.Where(f => f.RelativePath.EndsWith("Endpoint.cs", StringComparison.Ordinal) || f.RelativePath.EndsWith("Controller.cs", StringComparison.Ordinal)).Select(f => f.Content));
 

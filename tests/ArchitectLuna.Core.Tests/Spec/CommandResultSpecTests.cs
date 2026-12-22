@@ -30,6 +30,11 @@ public sealed class CommandResultSpecTests
               - name: CloseBooking
                 kind: update
                 route: /api/desk/{id}/close
+              - name: QuoteBooking
+                kind: action
+                route: /api/desk/quote
+                fields: [Days: int]
+                returns: [Total: decimal]
               - name: DropBooking
                 kind: delete
           - name: Bookings
@@ -49,6 +54,8 @@ public sealed class CommandResultSpecTests
         Assert.Equal(new[] { "EndsOn:DateOnly", "Total:decimal" }, Shape(commands[1]));
         Assert.Equal(("Booking", true), (commands[2].Returns, commands[2].IsCollection));
         Assert.Empty(commands[3].ResultFields);
+        Assert.Equal(CommandKind.Action, commands[4].Kind);
+        Assert.Equal(new[] { "Days" }, commands[4].Fields.Select(f => f.Name));
     }
 
     [Fact]
@@ -61,6 +68,7 @@ public sealed class CommandResultSpecTests
         var exported = SpecWriter.Write(SpecExporter.Export(reloaded, "in-memory", "net10.0", "slnx"));
         Assert.Contains("returns: Booking", exported);
         Assert.Contains("collection: true", exported);
+        Assert.Contains("kind: action", exported);
         Assert.True(SpecDiff.Compare(model, Build(exported).Model!).IsEmpty);
     }
 
@@ -101,6 +109,8 @@ public sealed class CommandResultSpecTests
     [InlineData("returns: [EndsOn: DateOnly, \"Total:decimal\"]", "paged: true", "unknown key 'paged'")]
     [InlineData("fields: [CustomerId: Guid]\n        returns: Booking", "returns: [Total: decimal]", "Location header is made from the result's Id")]
     [InlineData("fields: [CustomerId: Guid]\n        returns: Booking", "returns: Booking\n        collection: true", "Location header is made from the result's Id")]
+    [InlineData("fields: [CustomerId: Guid]\n        returns: Booking", "returns: [Total: decimal]", "kind: action")]
+    [InlineData("returns: [Total: decimal]", "", "an action must say what it returns")]
     [InlineData("kind: delete", "kind: delete\n        returns: Booking", "a delete answers 204 without a body")]
     public void Mistakes_AreExplained(string from, string to, string expected)
     {

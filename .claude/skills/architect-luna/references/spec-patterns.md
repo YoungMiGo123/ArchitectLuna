@@ -64,6 +64,9 @@ Add bespoke operations to the feature:
         paged: true           # or collection: true
 ```
 
+For something that stores nothing (a price quote, a check), use `kind: action` with `returns`: a POST that
+answers 200 without a `Location`.
+
 If voiding sets a field, give the entity `{ name: VoidedAt, type: "DateTime?", readOnly: true }`: a normal
 PUT then can't clear it. Give a `route` (e.g. `route: /api/invoices/{id}/void`) when the person names one.
 

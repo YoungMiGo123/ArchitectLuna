@@ -459,11 +459,12 @@
           "$ref": "#/$defs/identifier"
         },
         "kind": {
-          "description": "'create' (POST), 'update' (PUT, gets an Id) or 'delete' (DELETE, gets an Id, takes no fields). Default: create. Default: create.",
+          "description": "'create' (POST), 'update' (PUT, gets an Id) 'delete' (DELETE, gets an Id, takes no fields) or 'action' (POST for something that stores nothing, such as a price quote: answers 200 with 'returns', and no Location). Default: create. Default: create.",
           "enum": [
             "create",
             "update",
-            "delete"
+            "delete",
+            "action"
           ],
           "default": "create"
         },

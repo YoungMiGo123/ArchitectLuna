@@ -167,6 +167,21 @@ Then write what it does inside its handler's region: see
 [write the logic of a bespoke operation](#write-the-logic-of-a-bespoke-operation). Sample:
 [custom-operations](../../samples/custom-operations/).
 
+## Calculate something without storing it
+
+A price quote, a check, a preview: a command with `kind: action`. It is a POST that answers 200 with
+what it `returns`, and no `Location` header, because there is nothing new to look up:
+
+```yaml
+commands:
+  - name: QuoteBooking
+    kind: action
+    fields: [EquipmentId: Guid, Days: int]
+    returns: [TotalCents: long, Currency: string]
+```
+
+Sample: [custom-operations](../../samples/custom-operations/).
+
 ## Choose the URL yourself
 
 ```yaml

@@ -153,7 +153,7 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
                 readOnly: true
         commands:                           # bespoke only; CRUD comes from the entity
           - name: CancelOrder
-            kind: update                    # create (POST) | update (PUT, gets an Id) | delete (DELETE)
+            kind: update                    # create (POST) | update (PUT, gets an Id) | delete (DELETE) | action (POST, stores nothing)
             fields:
               - Reason: string
             returns: Order                  # an entity, or a list of fields; the Id when left out

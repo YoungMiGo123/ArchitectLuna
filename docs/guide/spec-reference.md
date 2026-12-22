@@ -37,7 +37,7 @@ features:                           # list of features
           - { name: VoidedAt, type: "DateTime?", readOnly: true }   # only your own command sets it
     commands:                       # optional: operations beyond CRUD
       - name: VoidInvoice           # required
-        kind: update                # create | update | delete
+        kind: update                # create | update | delete | action
         fields: [Reason: string]
         returns: Invoice            # optional: an entity or a list of fields; the Id when left out
         route: /api/invoices/{id}/void   # optional
@@ -323,9 +323,9 @@ database is ready to use in it; see [the cookbook](cookbook.md#write-the-logic-o
 | Key | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `name` | C# name | yes | | Operation name, verb first (`CancelOrder`). |
-| `kind` | `create` \| `update` \| `delete` | no | `create` | `create` → POST; `update` → PUT with `{id}` in the URL; `delete` → DELETE with `{id}`. |
+| `kind` | `create` \| `update` \| `delete` \| `action` | no | `create` | `create` → POST, 201 with a `Location`; `update` → PUT with `{id}` in the URL; `delete` → DELETE with `{id}`; `action` → POST, 200 without a `Location`, for something that stores nothing (a price quote). |
 | `fields` | list of [fields](#fields) | no | | The request body. Rules allowed. For `update` and `delete`, the `{id}` from the URL is added for you; don't list `Id`. Without fields the endpoint takes no body. |
-| `returns` | entity name, or list of [fields](#fields) without rules | no | the `Id` | What comes back, as for a [query](#queries): an entity (its `Id` and fields) or fields of its own. A `create`'s result needs an `Id`, because its `Location` header is made from it. A `delete` answers 204 without a body, so it takes no `returns`. |
+| `returns` | entity name, or list of [fields](#fields) without rules | no | the `Id` | What comes back, as for a [query](#queries): an entity (its `Id` and fields) or fields of its own. A `create`'s result needs an `Id`, because its `Location` header is made from it. An `action` must have one. A `delete` answers 204 without a body, so it takes no `returns`. |
 | `collection` | `true` \| `false` | no | `false` | Returns a list of `returns`. Not for a `create`. |
 | `route` | string | no | inferred | Explicit URL, e.g. `/api/requests/{id}/reject`. Under `/api` it gets the [version](#apiversion) too. |
 
@@ -335,6 +335,10 @@ commands:
     kind: update
     fields: [Days: int]
     returns: [EndsOn: DateOnly, TotalCents: long]
+  - name: QuoteBooking              # POST, answers 200 with the price
+    kind: action
+    fields: [Days: int]
+    returns: [TotalCents: long]
 ```
 
 ## queries

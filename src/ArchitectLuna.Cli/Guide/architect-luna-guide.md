@@ -114,7 +114,7 @@ features:
           - DueDate: DateOnly?      # ? = optional
     commands:                       # bespoke only: CRUD comes from the entities
       - name: VoidInvoice
-        kind: update                # create (POST) | update (PUT, gets {id}) | delete (DELETE, no fields)
+        kind: update                # create (POST) | update (PUT, gets {id}) | delete (DELETE, no fields) | action (POST, stores nothing)
         fields: [Reason: string]
         returns: Invoice                 # optional: an entity or a list of fields; the Id when left out
         route: /api/invoices/{id}/void   # optional; inferred when left out
@@ -214,8 +214,9 @@ an `include:` that points at nothing is an error; then validate `solution.yaml`,
 
 Write only the operations CRUD doesn't cover.
 
-- **commands**: `kind` is `create` (POST), `update` (PUT, an `Id` is added) or `delete` (DELETE,
-  takes no fields). Without `route`, a bespoke command in a feature that has entities gets
+- **commands**: `kind` is `create` (POST, 201), `update` (PUT, an `Id` is added), `delete` (DELETE,
+  takes no fields) or `action`: a POST that stores nothing, such as a price quote. It answers 200 with its
+  `returns`, which it must have, and no `Location`. Without `route`, a bespoke command in a feature that has entities gets
   `/api/v1/<feature>/{id}/<command-in-kebab-case>` (update/delete) or `/api/v1/<feature>/<command>`.
   `returns` and `collection` work as for a query; without `returns` a command returns the `Id`. A create's
   result needs an `Id` (its `Location` is made from it), and a delete takes no `returns`.

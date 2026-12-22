@@ -61,6 +61,7 @@ public static class SpecExporter
         {
             CommandKind.Update => "update",
             CommandKind.Delete => "delete",
+            CommandKind.Action => "action",
             _ => "create",
         };
 

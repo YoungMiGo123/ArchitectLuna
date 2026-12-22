@@ -20,7 +20,8 @@ features:
             rules: [GreaterThan(0)]
           - Status: string
     commands:
-      # kind: create -> POST, update -> PUT .../{id}, delete -> DELETE .../{id}
+      # kind: create -> POST, update -> PUT .../{id}, delete -> DELETE .../{id},
+      # action -> POST that stores nothing: 200 with what it returns, no Location
       - name: SubmitRequest
         kind: create
         fields:
@@ -41,6 +42,13 @@ features:
           - name: Reason
             type: string
             rules: [NotEmpty(), MaximumLength(500)]
+      - name: PreviewApproval
+        kind: action
+        fields:
+          - AmountCents: long
+        returns:
+          - ApproversNeeded: int
+          - AutoApproved: bool
       - name: WithdrawRequest
         kind: delete
     queries:

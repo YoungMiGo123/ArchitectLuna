@@ -81,7 +81,7 @@ features:
           - { name: AmountCents, type: long, rules: [GreaterThan(0)] }   # long form for rules
           - DueDate: DateOnly?                                     # ? = optional
     commands:                       # bespoke only (CRUD comes from entities)
-      - { name: VoidInvoice, kind: update, fields: [Reason: string] }   # create | update | delete
+      - { name: VoidInvoice, kind: update, fields: [Reason: string] }   # create | update | delete | action
     queries:
       - { name: SearchInvoices, params: [CustomerId: Guid] }
 ```

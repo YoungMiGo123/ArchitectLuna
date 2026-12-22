@@ -134,6 +134,7 @@ public static class SpecModelBuilder
     {
         "update" => CommandKind.Update,
         "delete" => CommandKind.Delete,
+        "action" => CommandKind.Action,
         _ => CommandKind.Create,
     };
 

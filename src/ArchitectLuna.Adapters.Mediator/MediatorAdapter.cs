@@ -25,7 +25,7 @@ namespace ArchitectLuna.Adapters.Mediator;
 /// genuinely separate projects.
 ///
 /// Handlers return Result&lt;T&gt;; endpoints translate failures via ToProblem() and map success
-/// to 201 (Create), 200 (Update/queries), or 204 (Delete). Handler bodies come from the
+/// to 201 (Create), 200 (Update/Action/queries), or 204 (Delete). Handler bodies come from the
 /// configured <see cref="IPersistenceGenerator"/> — defaults to
 /// <see cref="NullPersistenceGenerator"/> (the original NotImplementedException placeholder) when
 /// none is supplied, so existing callers are unaffected.
@@ -485,8 +485,8 @@ public sealed class MediatorAdapter : IFrameworkAdapter
 
     /// <summary>A command has a request body only when it has a field to put there; an update's Id comes from the route.</summary>
     private static (bool HasRouteId, bool HasBody, bool HasResponse, bool HasValidator) CommandShape(CommandModel command) =>
-        (command.Kind is not CommandKind.Create,
-         command.Kind is CommandKind.Create ? command.Fields.Count > 0 : command.Kind is CommandKind.Update && command.Fields.Any(f => f.Name != "Id"),
+        (command.Kind is CommandKind.Update or CommandKind.Delete,
+         command.Kind is CommandKind.Update ? command.Fields.Any(f => f.Name != "Id") : command.Kind is not CommandKind.Delete && command.Fields.Count > 0,
          command.Kind is not CommandKind.Delete,
          command.Kind is not CommandKind.Delete && command.Fields.Count > 0);
 
@@ -508,7 +508,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
         return command.Kind switch
         {
             CommandKind.Create => $"result.ToCreated{suffix}(value => $\"{route}/{{value.Id}}\", value => value.ToResponse())",
-            CommandKind.Update => command.IsCollection
+            CommandKind.Update or CommandKind.Action => command.IsCollection
                 ? $"result.ToOk{suffix}(value => value.Select(item => item.ToResponse()).ToList())"
                 : $"result.ToOk{suffix}(value => value.ToResponse())",
             _ => $"result.ToNoContent{suffix}()",
@@ -518,7 +518,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     private static string CommandSuccessStatusCode(CommandKind kind) => kind switch
     {
         CommandKind.Create => "StatusCodes.Status201Created",
-        CommandKind.Update => "StatusCodes.Status200OK",
+        CommandKind.Update or CommandKind.Action => "StatusCodes.Status200OK",
         _ => "StatusCodes.Status204NoContent",
     };
 

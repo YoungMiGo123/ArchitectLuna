@@ -25,5 +25,5 @@ public sealed record SpecVocabulary(
 
     public static readonly SpecOption DatabaseApplyMode = new(Model.DatabaseApplyModeParser.KnownValues, "manual");
 
-    public static readonly IReadOnlyList<string> CommandKinds = new[] { "create", "update", "delete" };
+    public static readonly IReadOnlyList<string> CommandKinds = new[] { "create", "update", "delete", "action" };
 }

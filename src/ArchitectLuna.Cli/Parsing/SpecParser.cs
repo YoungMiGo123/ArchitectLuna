@@ -29,6 +29,7 @@ public static class SpecParser
         "create" => CommandKind.Create,
         "update" => CommandKind.Update,
         "delete" => CommandKind.Delete,
+        "action" => throw new InvalidOperationException("An action must say what it returns, which only a spec file can: run 'architect-luna spec export' and add it there."),
         _ => throw new InvalidOperationException($"Invalid --kind value '{spec}'. Expected one of: create, update, delete."),
     };
 
