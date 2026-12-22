@@ -24,12 +24,12 @@ public sealed class CommandControllerRenderModel
 
     public required string MessageName { get; init; }
 
-    /// <summary>The controller class name, e.g. "CreateInvoiceController".</summary>
+    /// <summary>The route group's controller class name, e.g. "InvoicesController" — a partial class with one part per operation.</summary>
     public required string ControllerName { get; init; }
 
     public required string ResultType { get; init; }
 
-    /// <summary>Full route, e.g. "/api/invoices" or "/api/invoices/{id}", used as an absolute attribute route.</summary>
+    /// <summary>The action\'s own route relative to the controller\'s [Route] ("", "{id}", "search"), or an absolute "/..." route that leaves the controller prefix.</summary>
     public required string Route { get; init; }
 
     /// <summary>Attribute name: "HttpPost", "HttpPut", or "HttpDelete".</summary>
@@ -77,4 +77,7 @@ public sealed class CommandControllerRenderModel
 
     /// <summary>The success HTTP status code constant, e.g. "StatusCodes.Status201Created".</summary>
     public required string SuccessStatusCode { get; init; }
+
+    /// <summary>The action method name: the operation name ("CreateInvoice"), unique within its controller.</summary>
+    public required string ActionName { get; init; }
 }

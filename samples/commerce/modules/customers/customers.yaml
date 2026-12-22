@@ -1,0 +1,24 @@
+module: Customers
+name: Customers
+entities:
+  - name: Customer
+    fields:
+      - FirstName: string
+      - LastName: string
+      - Email: string
+      - Phone: string
+      - CreatedAt: DateTime
+  - name: Address
+    fields:
+      - CustomerId: Guid
+      - Line1: string
+      - City: string
+      - PostalCode: string
+      - name: CountryCode
+        type: string
+        rules: [Length(2)]
+      - IsDefaultShipping: bool
+queries:
+  - name: FindByEmail
+    params:
+      - Email: string

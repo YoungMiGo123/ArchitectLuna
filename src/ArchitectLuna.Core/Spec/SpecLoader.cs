@@ -19,9 +19,9 @@ public sealed record SpecLoadResult(SolutionSpec? Spec, IReadOnlyList<string> Er
 /// </summary>
 public static partial class SpecLoader
 {
-    private static readonly string[] RootKeys = { "solution", "adapter", "persistence", "architecture", "apiStyle", "framework", "solutionFormat", "database", "features" };
+    private static readonly string[] RootKeys = { "solution", "adapter", "persistence", "architecture", "apiStyle", "framework", "solutionFormat", "database", "include", "features" };
     private static readonly string[] DatabaseKeys = { "applyMode" };
-    private static readonly string[] FeatureKeys = { "name", "entities", "commands", "queries" };
+    private static readonly string[] FeatureKeys = { "module", "name", "entities", "commands", "queries" };
     private static readonly string[] EntityKeys = { "name", "fields" };
     private static readonly string[] FieldKeys = { "name", "type", "rules" };
     private static readonly string[] CommandKeys = { "name", "kind", "fields", "route" };
@@ -29,27 +29,21 @@ public static partial class SpecLoader
     private static readonly string[] ParamKeys = { "name", "type" };
 
     public static SpecLoadResult LoadFile(string path, SpecVocabulary vocabulary) =>
-        Load(File.ReadAllText(path), vocabulary);
+        Load(File.ReadAllText(path), vocabulary, Path.GetDirectoryName(Path.GetFullPath(path)));
 
-    public static SpecLoadResult Load(string yaml, SpecVocabulary vocabulary)
+    /// <param name="baseDirectory">
+    /// Folder that <c>include:</c> entries are relative to (the root spec's folder). Null means the
+    /// spec came from a string and may not include other files.
+    /// </param>
+    public static SpecLoadResult Load(string yaml, SpecVocabulary vocabulary, string? baseDirectory = null)
     {
         var errors = new List<string>();
-        var stream = new YamlStream();
-        try
+        if (Parse(yaml, null, errors) is not { } parsed)
         {
-            stream.Load(new StringReader(yaml));
-        }
-        catch (YamlException ex)
-        {
-            return new SpecLoadResult(null, new[] { $"line {ex.Start.Line}: not valid YAML: {ex.InnerException?.Message ?? ex.Message}" });
-        }
-        catch (ArgumentException ex)
-        {
-            // YamlDotNet reports a repeated key in one mapping this way.
-            return new SpecLoadResult(null, new[] { $"not valid YAML: {ex.Message}" });
+            return new SpecLoadResult(null, errors);
         }
 
-        if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root)
+        if (parsed is not YamlMappingNode root)
         {
             return new SpecLoadResult(null, new[] { "the spec must be a YAML mapping with at least a 'solution' key." });
         }
@@ -87,6 +81,25 @@ public static partial class SpecLoader
             }
         }
 
+        if (reader.Child(root, "include") is { } includeNode)
+        {
+            var entries = reader.StringList(root, "include", "spec", "a file or folder path such as 'modules'");
+            if (baseDirectory is null && entries.Count > 0)
+            {
+                reader.Error(includeNode, "spec.include", "'include' needs the spec to be loaded from a file.");
+            }
+            else
+            {
+                foreach (var file in ResolveIncludes(entries, baseDirectory!, includeNode, reader))
+                {
+                    if (ReadIncludedFeature(file, baseDirectory!, errors) is { } feature)
+                    {
+                        features.Add(feature);
+                    }
+                }
+            }
+        }
+
         if (errors.Count > 0)
         {
             return new SpecLoadResult(null, errors);
@@ -97,6 +110,72 @@ public static partial class SpecLoader
             Array.Empty<string>());
     }
 
+    private static YamlNode? Parse(string yaml, string? file, List<string> errors)
+    {
+        var prefix = file is null ? string.Empty : $"{file}: ";
+        var stream = new YamlStream();
+        try
+        {
+            stream.Load(new StringReader(yaml));
+        }
+        catch (YamlException ex)
+        {
+            errors.Add($"{prefix}line {ex.Start.Line}: not valid YAML: {ex.InnerException?.Message ?? ex.Message}");
+            return null;
+        }
+        catch (ArgumentException ex)
+        {
+            // YamlDotNet reports a repeated key in one mapping this way.
+            errors.Add($"{prefix}not valid YAML: {ex.Message}");
+            return null;
+        }
+
+        if (stream.Documents.Count == 0)
+        {
+            errors.Add($"{prefix}the file is empty.");
+            return null;
+        }
+
+        return stream.Documents[0].RootNode;
+    }
+
+    /// <summary>
+    /// Every file an <c>include:</c> list names: a file as is, a folder as every *.yaml/*.yml file
+    /// beneath it. Sorted by path within a folder, entries in the order written, no duplicates.
+    /// </summary>
+    private static List<string> ResolveIncludes(IReadOnlyList<string> entries, string baseDirectory, YamlNode node, Reader reader)
+    {
+        var files = new List<string>();
+        foreach (var entry in entries)
+        {
+            var full = Path.GetFullPath(Path.Combine(baseDirectory, entry));
+            if (File.Exists(full))
+            {
+                files.Add(full);
+            }
+            else if (Directory.Exists(full))
+            {
+                files.AddRange(Directory.EnumerateFiles(full, "*.*", SearchOption.AllDirectories)
+                    .Where(f => f.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".yml", StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(f => f.Replace('\\', '/'), StringComparer.Ordinal));
+            }
+            else
+            {
+                reader.Error(node, "spec.include", $"'{entry}' is neither a file nor a folder (paths are relative to the spec's folder).");
+            }
+        }
+
+        return files.Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>An included file holds one feature: the same keys as an entry under <c>features:</c>.</summary>
+    private static FeatureSpec? ReadIncludedFeature(string file, string baseDirectory, List<string> errors)
+    {
+        var relative = Path.GetRelativePath(baseDirectory, file).Replace('\\', '/');
+        var node = Parse(File.ReadAllText(file), relative, errors);
+        return node is null ? null : ReadFeature(new Reader(errors), node, relative);
+    }
+
     private static FeatureSpec? ReadFeature(Reader reader, YamlNode node, string path)
     {
         if (reader.AsMapping(node, path) is not { } map)
@@ -105,11 +184,12 @@ public static partial class SpecLoader
         }
 
         reader.CheckKeys(map, path, FeatureKeys);
+        var module = reader.Child(map, "module") is null ? null : reader.RequiredIdentifier(map, "module", path);
         var name = reader.RequiredIdentifier(map, "name", path);
         var entities = reader.Items(map, "entities", path, (n, p) => ReadEntity(reader, n, p));
         var commands = reader.Items(map, "commands", path, (n, p) => ReadCommand(reader, n, p));
         var queries = reader.Items(map, "queries", path, (n, p) => ReadQuery(reader, n, p));
-        return name is null ? null : new FeatureSpec(name, entities, commands, queries);
+        return name is null ? null : new FeatureSpec(name, entities, commands, queries, module);
     }
 
     private static EntitySpec? ReadEntity(Reader reader, YamlNode node, string path)
@@ -343,7 +423,7 @@ public static partial class SpecLoader
             return option.Default;
         }
 
-        public IReadOnlyList<string> StringList(YamlMappingNode map, string key, string path)
+        public IReadOnlyList<string> StringList(YamlMappingNode map, string key, string path, string expected = "a rule expression such as 'GreaterThan(0)'")
         {
             var result = new List<string>();
             if (Child(map, key) is not { } node)
@@ -366,11 +446,19 @@ public static partial class SpecLoader
             {
                 if (sequence.Children[i] is YamlScalarNode { Value: { Length: > 0 } value })
                 {
+                    if (value.Count(c => c == '(') != value.Count(c => c == ')'))
+                    {
+                        // [InclusiveBetween(5, 240)] is a YAML flow list of two items; caught here
+                        // instead of as a compile error in the generated validator.
+                        Error(sequence.Children[i], $"{path}.{key}[{i}]", $"'{value.Trim()}' has unbalanced parentheses. A rule containing a comma must be quoted: [\"InclusiveBetween(5, 240)\"].");
+                        continue;
+                    }
+
                     result.Add(value.Trim());
                 }
                 else
                 {
-                    Error(sequence.Children[i], $"{path}.{key}[{i}]", "expected a rule expression such as 'GreaterThan(0)'.");
+                    Error(sequence.Children[i], $"{path}.{key}[{i}]", $"expected {expected}.");
                 }
             }
 

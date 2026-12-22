@@ -1,5 +1,7 @@
 using System.Text;
+using ArchitectLuna.Cli.Adapters;
 using ArchitectLuna.Core.Generation;
+using ArchitectLuna.Core.Model;
 
 namespace ArchitectLuna.Cli.Scaffolding;
 
@@ -21,7 +23,7 @@ namespace ArchitectLuna.Cli.Scaffolding;
 /// </summary>
 public static class ProgramCsBuilder
 {
-    public static string BuildProgramCs(GenerationContext context, string adapterName)
+    public static string BuildProgramCs(GenerationContext context, string adapterName, PersistenceProvider persistence = PersistenceProvider.None)
     {
         var usings = new List<string>
         {
@@ -51,6 +53,15 @@ public static class ProgramCsBuilder
                 // Handlers live in the Application assembly, not the Api assembly Wolverine scans
                 // by default; ApplicationDependencyInjection doubles as the assembly anchor type.
                 wolverineHostLines.Add("    opts.Discovery.IncludeAssembly(typeof(ApplicationDependencyInjection).Assembly);");
+            }
+
+            // Wolverine at the database level (plan 008): durable inbox/outbox in the app's own
+            // database and transactional middleware around handlers.
+            if (MessagingIntegration.Applies(adapterName, persistence))
+            {
+                var (integrationUsings, integrationLines) = MessagingIntegration.WolverineOptions(persistence);
+                usings.AddRange(integrationUsings);
+                wolverineHostLines.AddRange(integrationLines);
             }
 
             wolverineHostLines.Add("});");

@@ -41,7 +41,15 @@ public static partial class SpecWriter
         sb.AppendLine("features:");
         foreach (var feature in spec.Features)
         {
-            sb.AppendLine($"  - name: {Scalar(feature.Name)}");
+            if (feature.Module is not null)
+            {
+                sb.AppendLine($"  - module: {Scalar(feature.Module)}");
+                sb.AppendLine($"    name: {Scalar(feature.Name)}");
+            }
+            else
+            {
+                sb.AppendLine($"  - name: {Scalar(feature.Name)}");
+            }
             if (feature.Entities.Count > 0)
             {
                 sb.AppendLine("    entities:");

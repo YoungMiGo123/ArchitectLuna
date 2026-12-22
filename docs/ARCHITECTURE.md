@@ -180,6 +180,20 @@ Synthesized `GetAll` is **paged**: `CrudSynthesizer` gives it `Page`/`PageSize` 
 from the query string), the adapters render `Result<PagedResult<T>>` and a `PagedResult<Response>`
 endpoint, and every provider's GetAll binding does `Skip`/`Take` + a total `Count`.
 
+## Modules (bounded contexts)
+
+`FeatureModel.Module` (plan 008) places a feature in a module. Generators never branch on it
+beyond one call: `ProjectTarget.ForModule(feature.Module)` scopes a project target to
+`Modules/{Module}` / `.Modules.{Module}` (and returns the target unchanged for no module), and
+`RouteInference` prefixes `/api/{module}`. Shared foundation code (Common, Results, persistence
+abstractions, the one DbContext/store) stays on the unscoped targets. EF Core and Marten map a
+module's entities to a `{module}` database schema. `RouteInference.ControllerName` defines the
+route group (one controller per group, rendered as partial-class parts plus an identical
+`[ApiController]` shell from every operation; `GenerationRunner` writes a repeated path once).
+`GenerationContext.MessagingIntegration` is set by the CLI (`Adapters/MessagingIntegration`) when
+Wolverine runs on a real database; Program.cs gets Wolverine's storage/transaction options and
+Marten's registration chains `IntegrateWithWolverine()`.
+
 ## Component map
 
 | Project | Responsibility |

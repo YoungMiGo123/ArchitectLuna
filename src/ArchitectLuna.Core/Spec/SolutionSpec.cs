@@ -24,11 +24,13 @@ public sealed record SolutionSpec(
     string DatabaseApplyMode,
     IReadOnlyList<FeatureSpec> Features);
 
+/// <summary>A feature; <see cref="Module"/> is its bounded context, or null for none.</summary>
 public sealed record FeatureSpec(
     string Name,
     IReadOnlyList<EntitySpec> Entities,
     IReadOnlyList<CommandSpec> Commands,
-    IReadOnlyList<QuerySpec> Queries);
+    IReadOnlyList<QuerySpec> Queries,
+    string? Module = null);
 
 public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields);
 

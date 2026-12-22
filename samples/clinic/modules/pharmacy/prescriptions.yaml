@@ -1,0 +1,22 @@
+module: Pharmacy
+name: Prescriptions
+entities:
+  - name: Prescription
+    fields:
+      - PatientId: Guid
+      - PractitionerId: Guid
+      - Medication: string
+      - Dosage: string
+      - name: Repeats
+        type: int
+        rules: [GreaterThanOrEqualTo(0)]
+      - IssuedAt: DateTime
+commands:
+  - name: Dispense
+    kind: update
+    fields:
+      - Pharmacist: string
+queries:
+  - name: ActivePrescriptions
+    params:
+      - PatientId: Guid

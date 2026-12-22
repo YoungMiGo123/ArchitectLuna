@@ -316,9 +316,87 @@ longer produced; any of them with hand-edited code is copied to `.architect/remo
 
 **Existing projects.** `architect-luna spec export` writes `architect.yaml` into the solution root
 from the current model (CRUD operations left out, since they come from the entities); from then on,
-`architect-luna apply architect.yaml` inside the solution keeps it up to date. Two complete sample
-specs live in [`samples/`](samples/): `billing.yaml` (Mediator, in-memory, Clean Architecture) and
-`catalog.yaml` (Wolverine, EF Core + Postgres, vertical slice, controllers, `.sln`).
+`architect-luna apply architect.yaml` inside the solution keeps it up to date. Eight complete sample
+specs live in [`samples/`](samples/), all in the same modular, multi-file, `.slnx` layout — see
+[`samples/README.md`](samples/README.md).
+
+### Modules and multi-file specs
+
+A real service doesn't fit in one file or one domain (plan
+[008](docs/plans/008-modules-split-specs-wolverine-db.md)). The root spec can `include:` files and
+folders — a folder means every `*.yaml`/`*.yml` under it — and each included file is **one
+feature**, optionally in a **module** (bounded context):
+
+```yaml
+# solution.yaml
+solution: Commerce
+adapter: wolverine
+persistence: efcore-postgres
+apiStyle: controllers
+include:
+  - modules
+```
+
+```yaml
+# modules/billing/invoices.yaml
+module: Billing
+name: Invoices
+entities:
+  - name: Invoice
+    fields: [CustomerId: Guid, AmountCents: long]
+commands:
+  - name: VoidInvoice
+    kind: update
+    fields: [Reason: string]
+```
+
+A module's code goes under `Modules/{Module}/` in every project (`Commerce.Domain.Modules.Billing.Entities`,
+`Commerce.Application.Modules.Billing.Features.Invoices...`), its routes under `/api/{module}/`
+(`/api/billing/invoices`), and with EF Core or Marten its tables in a `{module}` database schema
+(one DbContext/store for the solution, so entity names are unique across modules). Features
+without `module:` generate exactly as before. Errors in an included file name that file
+(`modules/billing/invoices.yaml (line 4): ...`). The internal model is split the same way:
+`.architect/model.yaml` holds settings, every feature is `.architect/features/[{module}/]{Feature}.yaml`
+(older single-file models are still read, and split on the next save).
+
+With `apiStyle: controllers` there is **one controller per route group**, routed the standard
+ASP.NET way:
+
+```csharp
+[ApiController]
+[Route("api/billing/[controller]")]                      // InvoicesController → /api/billing/invoices
+public sealed partial class InvoicesController(ISender sender) : ControllerBase { ... }
+
+[HttpPut("{id}/void-invoice")]                           // the action carries only its own part
+public async Task<IActionResult> VoidInvoice(Guid id, VoidInvoiceRequest request, ...)
+```
+
+A later entity in the feature gets its own controller nested under it
+(`[Route("api/billing/invoices/[controller]")]` on `LineItemsController` →
+`/api/billing/invoices/line-items`). `[controller]` is kebab-cased by a generated route-token
+transformer, so URLs are identical to the Minimal API style. The dispatcher is constructor-injected
+once per controller; each action is a partial-class part in `Controllers/{Group}/{Operation}.cs`.
+An explicit `route:` that leaves the controller's prefix stays absolute on its action. Minimal API
+endpoints get the group as their OpenAPI tag, so Swagger groups the same in both styles.
+
+**Wolverine at the database level.** `adapter: wolverine` with `efcore-postgres`,
+`efcore-sqlserver` or `marten` now uses Wolverine's persistence integration: the durable
+inbox/outbox lives in the app's own database (`PersistMessagesWithPostgresql`/`...SqlServer`, or
+Marten's `IntegrateWithWolverine()`), and `AutoApplyTransactions()` (plus
+`UseEntityFrameworkCoreTransactions()` for EF Core) wraps handlers in a transaction. The database
+must be reachable at startup (Wolverine creates its message tables then). Applies to newly
+scaffolded solutions; Program.cs isn't regenerated for existing ones.
+
+**Kubernetes-ready health, every scaffold.** `/health/live` (liveness — only a "self" check, never
+the database, so an outage doesn't restart every pod), `/health/ready` and `/health/startup`
+(checks tagged `ready`, e.g. the database), `/health` as a liveness alias; each answers 200/503
+with a JSON list of checks. The image runs as the non-root `app` user, and
+`deploy/kubernetes/app.yaml` is a Deployment + Service with startup/liveness/readiness probes,
+resource requests, a preStop pause and the connection string from a Secret.
+
+Samples: eight solutions in this layout (commerce, clinic, logistics, hr, events, helpdesk, billing,
+catalog) covering every adapter, persistence provider, architecture and API style — see
+[`samples/README.md`](samples/README.md).
 
 ## What `generate` produces
 

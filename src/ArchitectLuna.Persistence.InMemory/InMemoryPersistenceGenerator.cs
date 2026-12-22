@@ -46,8 +46,8 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
 
     public IReadOnlyList<GeneratedFile> GenerateEntityPersistence(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
-        var entityPath = $"{context.Domain.ProjectRoot}/Entities/{entity.Name}.cs";
-        return new[] { new GeneratedFile(entityPath, RenderEntityClass(context, entity)) };
+        var entityPath = $"{context.Domain.ForModule(feature.Module).ProjectRoot}/Entities/{entity.Name}.cs";
+        return new[] { new GeneratedFile(entityPath, RenderEntityClass(context, feature, entity)) };
     }
 
     public IReadOnlyList<GeneratedFile> GenerateSolutionPersistence(GenerationContext context, IReadOnlyList<EntityReference> entities, DatabaseApplyMode applyMode)
@@ -84,7 +84,7 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
             _ => "throw new NotImplementedException();",
         };
 
-        return new HandlerBinding(body, DependencyTypeName(context), "store", HandlerUsings(context));
+        return new HandlerBinding(body, DependencyTypeName(context), "store", HandlerUsings(context, feature));
     }
 
     public HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query)
@@ -97,7 +97,7 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
                 ? RenderGetAllBody(entity, resultName)
                 : RenderGetByIdBody(entity, resultName);
 
-        return new HandlerBinding(body, DependencyTypeName(context), "store", HandlerUsings(context));
+        return new HandlerBinding(body, DependencyTypeName(context), "store", HandlerUsings(context, feature));
     }
 
     private string RenderAddPersistence(GenerationContext context)
@@ -143,19 +143,23 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
     private static string DependencyTypeName(GenerationContext context) =>
         context.HasSeparateInfrastructure ? StoreInterfaceName : StoreClassName;
 
-    private static List<string> HandlerUsings(GenerationContext context) => new()
+    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature) => new()
     {
         context.HasSeparateInfrastructure ? $"{context.Application.RootNamespace}.Persistence" : context.Infrastructure.RootNamespace,
         $"{context.Application.RootNamespace}.Common.Results",
-        $"{context.Domain.RootNamespace}.Entities",
+        EntityNamespace(context, feature),
     };
 
-    private static string RenderEntityClass(GenerationContext context, EntityModel entity)
+    /// <summary>Where a feature's entity classes live: Entities under the feature's module, if any.</summary>
+    private static string EntityNamespace(GenerationContext context, FeatureModel feature) =>
+        $"{context.Domain.ForModule(feature.Module).RootNamespace}.Entities";
+
+    private static string RenderEntityClass(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"using {context.Domain.RootNamespace}.Common;");
         sb.AppendLine();
-        sb.AppendLine($"namespace {context.Domain.RootNamespace}.Entities;");
+        sb.AppendLine($"namespace {EntityNamespace(context, feature)};");
         sb.AppendLine();
         sb.AppendLine($"public sealed class {entity.Name} : BaseEntity");
         sb.AppendLine("{");

@@ -49,6 +49,7 @@ public static class SolutionScaffolder
         var (apiCsprojRelative, context) = layout == SolutionLayout.CleanArchitecture
             ? ScaffoldCleanArchitecture(root, solutionName, adapterName, adapter, persistence, applyMode, targetFramework)
             : ScaffoldVerticalSlice(root, solutionName, adapterName, adapter, persistence, applyMode, targetFramework);
+        context = context with { MessagingIntegration = MessagingIntegration.Applies(adapterName, persistenceProvider) };
 
         // The production foundation: Result pattern, BaseEntity, abstractions, middleware, and
         // the extension methods Program.cs is built from. Scaffold-time only — `generate` never
@@ -63,6 +64,8 @@ public static class SolutionScaffolder
 
         File.WriteAllText(Path.Combine(root, "Dockerfile"), InfrastructureFiles.Dockerfile(solutionName, solutionFile, targetFramework));
         File.WriteAllText(Path.Combine(root, "docker-compose.yml"), InfrastructureFiles.DockerCompose(solutionName, persistenceProvider));
+        Directory.CreateDirectory(Path.Combine(root, "deploy", "kubernetes"));
+        File.WriteAllText(Path.Combine(root, "deploy", "kubernetes", "app.yaml"), InfrastructureFiles.KubernetesManifest(solutionName, persistenceProvider));
         File.WriteAllText(Path.Combine(root, ".gitignore"), InfrastructureFiles.GitIgnoreContent);
         File.WriteAllText(Path.Combine(root, ".editorconfig"), InfrastructureFiles.EditorConfig());
         File.WriteAllText(Path.Combine(root, "README.md"), InfrastructureFiles.ReadMe(solutionName, adapterName, persistenceName, layout, applyMode));
@@ -169,7 +172,7 @@ public static class SolutionScaffolder
         var apiCsprojRelative = Path.Combine(apiProjectRelative, $"{solutionName}.Api.csproj");
         AddToSolution(root, apiCsprojRelative);
 
-        foreach (var package in adapter.RequiredPackages.Concat(persistence.RequiredPackages).Concat(SharedApiPackages))
+        foreach (var package in adapter.RequiredPackages.Concat(persistence.RequiredPackages).Concat(MessagingIntegration.Packages(adapterName, PersistenceRegistry.ParseProvider(persistence.Name))).Concat(SharedApiPackages))
         {
             AddPackage(root, csprojPath, package, targetFramework);
         }
@@ -238,7 +241,7 @@ public static class SolutionScaffolder
         // AddInfrastructure extension (IServiceCollection/IConfiguration) needs the abstractions
         // explicitly — persistence packages happen to bring them for EF Core/Marten, but the
         // `none`/`in-memory` providers reference no packages at all.
-        foreach (var package in persistence.RequiredPackages.Concat(ClassLibraryExtensionPackages))
+        foreach (var package in persistence.RequiredPackages.Concat(MessagingIntegration.Packages(adapterName, PersistenceRegistry.ParseProvider(persistence.Name))).Concat(ClassLibraryExtensionPackages))
         {
             AddPackage(root, infrastructureCsprojPath, package, targetFramework);
         }
@@ -263,7 +266,7 @@ public static class SolutionScaffolder
 
     private static void WriteApiProjectFiles(string apiProjectDir, GenerationContext context, string adapterName, PersistenceProvider persistenceProvider)
     {
-        File.WriteAllText(Path.Combine(apiProjectDir, "Program.cs"), ProgramCsBuilder.BuildProgramCs(context, adapterName));
+        File.WriteAllText(Path.Combine(apiProjectDir, "Program.cs"), ProgramCsBuilder.BuildProgramCs(context, adapterName, persistenceProvider));
 
         var propertiesDir = Path.Combine(apiProjectDir, "Properties");
         Directory.CreateDirectory(propertiesDir);

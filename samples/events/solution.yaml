@@ -1,0 +1,17 @@
+# Events: venues, shows and ticketing — Mediator, EF Core + PostgreSQL, vertical slice, controllers.
+#
+# Build it:   architect-luna apply samples/events/solution.yaml --output <folder>
+# Re-run the same command after editing any file to update the solution.
+# Convention (every sample): settings here, one feature per file under modules/<module>/.
+solution: Ticketing
+adapter: mediator
+persistence: efcore-postgres
+architecture: vertical-slice
+apiStyle: controllers
+framework: net10.0
+solutionFormat: slnx
+database:
+  applyMode: on-startup
+
+include:
+  - modules

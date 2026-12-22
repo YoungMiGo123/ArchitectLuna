@@ -56,6 +56,7 @@ public sealed class {{ endpoint_name }} : IEndpointDefinition
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
             .Produces<ApiResponse<object>>(StatusCodes.Status409Conflict)
-            .Produces<ApiResponse<object>>(StatusCodes.Status500InternalServerError);
+            .Produces<ApiResponse<object>>(StatusCodes.Status500InternalServerError)
+            .WithTags("{{ tag }}");
     }
 }

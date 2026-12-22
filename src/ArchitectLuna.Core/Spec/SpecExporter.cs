@@ -34,7 +34,8 @@ public static class SpecExporter
             feature.Commands.Where(c => c.EntityName is null).Select(ExportCommand).ToList(),
             feature.Queries.Where(q => q.EntityName is null)
                 .Select(q => new QuerySpec(q.Name, q.Params.Select(p => new ParamSpec(p.Name, p.Type)).ToList(), q.Route))
-                .ToList());
+                .ToList(),
+            feature.Module);
 
     private static CommandSpec ExportCommand(CommandModel command)
     {

@@ -1,0 +1,13 @@
+module: Warehousing
+name: Warehouses
+entities:
+  - name: Warehouse
+    fields:
+      - Code: string
+      - Name: string
+      - City: string
+  - name: Bin
+    fields:
+      - WarehouseId: Guid
+      - Label: string
+      - CapacityUnits: int

@@ -64,6 +64,7 @@ public static class GenerationRunner
                 $"src/{model.SolutionName}.Domain",
                 $"src/{model.SolutionName}.Infrastructure")
             : GenerationContext.ForVerticalSlice(model.Namespace, $"src/{model.SolutionName}.Api");
+        generationContext = generationContext with { MessagingIntegration = MessagingIntegration.Applies(model.Adapter, model.Persistence) };
         var manifest = ManifestStore.Load(manifestPath);
 
         var fileCount = 0;
@@ -73,13 +74,19 @@ public static class GenerationRunner
 
         void Write(GeneratedFile file)
         {
+            // A controller shell is returned by every operation of its route group (identical
+            // content); write it once.
+            if (!produced.Add(file.RelativePath))
+            {
+                return;
+            }
+
             foreach (var region in FileWriter.Write(root, file, manifest))
             {
                 staleRegions.Add($"{file.RelativePath} (region '{region}')");
             }
 
             fileCount++;
-            produced.Add(file.RelativePath);
         }
 
         foreach (var feature in model.Features)

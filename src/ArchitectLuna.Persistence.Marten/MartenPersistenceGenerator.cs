@@ -1,6 +1,7 @@
 using System.Text;
 using ArchitectLuna.Core.Generation;
 using ArchitectLuna.Core.Model;
+using ArchitectLuna.Core.Naming;
 
 namespace ArchitectLuna.Persistence.Marten;
 
@@ -39,8 +40,8 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
 
     public IReadOnlyList<GeneratedFile> GenerateEntityPersistence(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
-        var documentPath = $"{context.Domain.ProjectRoot}/Documents/{entity.Name}.cs";
-        return new[] { new GeneratedFile(documentPath, RenderDocumentClass(context, entity)) };
+        var documentPath = $"{context.Domain.ForModule(feature.Module).ProjectRoot}/Documents/{entity.Name}.cs";
+        return new[] { new GeneratedFile(documentPath, RenderDocumentClass(context, feature, entity)) };
     }
 
     public IReadOnlyList<GeneratedFile> GenerateSolutionPersistence(GenerationContext context, IReadOnlyList<EntityReference> entities, DatabaseApplyMode applyMode) =>
@@ -62,7 +63,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
             _ => "throw new NotImplementedException();",
         };
 
-        return new HandlerBinding(body, "IDocumentSession", "session", HandlerUsings(context));
+        return new HandlerBinding(body, "IDocumentSession", "session", HandlerUsings(context, feature));
     }
 
     public HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query)
@@ -75,7 +76,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
                 ? RenderGetAllBody(entity, resultName)
                 : RenderGetByIdBody(entity, resultName);
 
-        return new HandlerBinding(body, "IDocumentSession", "session", HandlerUsings(context));
+        return new HandlerBinding(body, "IDocumentSession", "session", HandlerUsings(context, feature));
     }
 
     private static string RenderAddPersistence(GenerationContext context, IReadOnlyList<EntityReference> entities, DatabaseApplyMode applyMode)
@@ -86,14 +87,14 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
             "Microsoft.Extensions.Configuration",
             "Microsoft.Extensions.DependencyInjection",
         };
-        if (entities.Count > 0)
-        {
-            usings.Add($"{context.Domain.RootNamespace}.Documents");
-        }
+        usings.AddRange(entities.Select(e => DocumentNamespace(context, e.Feature)).Distinct().OrderBy(n => n, StringComparer.Ordinal));
 
+        // A module's documents get their own database schema, mirroring EF Core's schema per module.
         var registrations = entities
             .DistinctBy(e => e.Entity.Name)
-            .Select(e => $"            options.RegisterDocumentType<{e.Entity.Name}>();")
+            .Select(e => e.Feature.Module is null
+                ? $"            options.RegisterDocumentType<{e.Entity.Name}>();"
+                : $"            options.RegisterDocumentType<{e.Entity.Name}>();\n            options.Schema.For<{e.Entity.Name}>().DatabaseSchemaName(\"{NamingConventions.ToKebabCase(e.Feature.Module).Replace('-', '_')}\");")
             .ToList();
         var registrationBlock = registrations.Count > 0 ? "\n" + string.Join("\n", registrations) : string.Empty;
 
@@ -106,6 +107,14 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         // eagerly via ApplyAllDatabaseChangesOnStartup (docs/requirements/003-improvements.md §11).
         var autoCreate = applyMode == DatabaseApplyMode.OnStartup ? "JasperFx.AutoCreate.All" : "JasperFx.AutoCreate.CreateOrUpdate";
         var applyOnStartupCall = applyMode == DatabaseApplyMode.OnStartup ? ".ApplyAllDatabaseChangesOnStartup()" : string.Empty;
+
+        // Wolverine on Marten (plan 008): Wolverine's durable inbox/outbox lives in this store and
+        // its transactional middleware commits the handler's session.
+        if (context.MessagingIntegration)
+        {
+            applyOnStartupCall += ".IntegrateWithWolverine()";
+            usings.Add("Wolverine.Marten");
+        }
 
         var usingBlock = string.Join("\n", usings.Distinct().Select(u => $"using {u};"));
 
@@ -174,19 +183,23 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         }
         """;
 
-    private static List<string> HandlerUsings(GenerationContext context) => new()
+    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature) => new()
     {
         $"{context.Application.RootNamespace}.Common.Results",
-        $"{context.Domain.RootNamespace}.Documents",
+        DocumentNamespace(context, feature),
         "Marten",
     };
 
-    private static string RenderDocumentClass(GenerationContext context, EntityModel entity)
+    /// <summary>Where a feature's document classes live: Documents under the feature's module, if any.</summary>
+    private static string DocumentNamespace(GenerationContext context, FeatureModel feature) =>
+        $"{context.Domain.ForModule(feature.Module).RootNamespace}.Documents";
+
+    private static string RenderDocumentClass(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"using {context.Domain.RootNamespace}.Common;");
         sb.AppendLine();
-        sb.AppendLine($"namespace {context.Domain.RootNamespace}.Documents;");
+        sb.AppendLine($"namespace {DocumentNamespace(context, feature)};");
         sb.AppendLine();
         sb.AppendLine($"public sealed class {entity.Name} : BaseEntity");
         sb.AppendLine("{");

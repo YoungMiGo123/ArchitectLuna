@@ -25,7 +25,7 @@ public sealed class ControllerGenerationSnapshotTests
 
         foreach (var operation in new[] { "CreateInvoice", "UpdateInvoice", "DeleteInvoice", "GetInvoiceById", "GetAllInvoices" })
         {
-            Assert.Contains($"{Api}/Features/Invoices/{operation}/{operation}Controller.cs", paths);
+            Assert.Contains($"{Api}/Controllers/Invoices/{operation}.cs", paths);
             Assert.DoesNotContain($"{Api}/Features/Invoices/{operation}/{operation}Endpoint.cs", paths);
         }
     }
@@ -38,14 +38,16 @@ public sealed class ControllerGenerationSnapshotTests
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.CleanArchitectureContext(), adapter, "efcore-postgres", GenerationTestHarness.InvoiceFeature(), ApiStyle.Controllers);
 
-        var create = GenerationTestHarness.ContentOf(files, $"{Api}/Features/Invoices/CreateInvoice/CreateInvoiceController.cs");
+        var create = GenerationTestHarness.ContentOf(files, $"{Api}/Controllers/Invoices/CreateInvoice.cs");
         Assert.Contains("using BillingService.Application.Features.Invoices.CreateInvoice.Contracts;", create);
-        Assert.Contains("[ApiController]", create);
-        Assert.Contains("[HttpPost(\"/api/invoices\")]", create);
+        Assert.Contains("[ApiController]", GenerationTestHarness.ContentOf(files, $"{Api}/Controllers/Invoices/InvoicesController.cs"));
+        Assert.Contains("[HttpPost]", create);
+        Assert.DoesNotContain("ISender sender,", create);
+        Assert.DoesNotContain("IMessageBus bus,", create);
         Assert.Contains("result.ToCreatedActionResponse(", create);
         Assert.Contains("ApiResponse<CreateInvoiceResponse>", create);
 
-        var delete = GenerationTestHarness.ContentOf(files, $"{Api}/Features/Invoices/DeleteInvoice/DeleteInvoiceController.cs");
+        var delete = GenerationTestHarness.ContentOf(files, $"{Api}/Controllers/Invoices/DeleteInvoice.cs");
         Assert.Contains("result.ToNoContentActionResponse()", delete);
         Assert.DoesNotContain("result.ToProblem()", delete);
     }
@@ -61,9 +63,9 @@ public sealed class ControllerGenerationSnapshotTests
             GenerationTestHarness.CleanArchitectureContext(), adapter, "efcore-postgres", GenerationTestHarness.InvoiceFeature(), ApiStyle.Controllers);
 
         Assert.Contains("MapGet(\"/api/invoices/{id}\"", GenerationTestHarness.ContentOf(minimalApiFiles, $"{Api}/Features/Invoices/GetInvoiceById/GetInvoiceByIdEndpoint.cs"));
-        Assert.Contains("HttpGet(\"/api/invoices/{id}\")", GenerationTestHarness.ContentOf(controllerFiles, $"{Api}/Features/Invoices/GetInvoiceById/GetInvoiceByIdController.cs"));
+        Assert.Equal("GET /api/invoices/{id}", GenerationTestHarness.ControllerRoute(controllerFiles, $"{Api}/Controllers/Invoices", "GetInvoiceById"));
 
         Assert.Contains("MapGet(\"/api/invoices\"", GenerationTestHarness.ContentOf(minimalApiFiles, $"{Api}/Features/Invoices/GetAllInvoices/GetAllInvoicesEndpoint.cs"));
-        Assert.Contains("HttpGet(\"/api/invoices\")", GenerationTestHarness.ContentOf(controllerFiles, $"{Api}/Features/Invoices/GetAllInvoices/GetAllInvoicesController.cs"));
+        Assert.Equal("GET /api/invoices", GenerationTestHarness.ControllerRoute(controllerFiles, $"{Api}/Controllers/Invoices", "GetAllInvoices"));
     }
 }

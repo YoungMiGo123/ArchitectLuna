@@ -51,7 +51,7 @@ public static class SpecModelBuilder
 
         foreach (var feature in spec.Features)
         {
-            var featureAdded = ModelEditor.AddFeature(model, feature.Name);
+            var featureAdded = ModelEditor.AddFeature(model, feature.Name, feature.Module);
             Apply(featureAdded, $"feature '{feature.Name}'");
             if (!featureAdded.Success)
             {

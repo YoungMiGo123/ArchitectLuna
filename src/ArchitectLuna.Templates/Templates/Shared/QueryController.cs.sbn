@@ -10,28 +10,27 @@ using {{ contracts_namespace }};
 
 namespace {{ namespace }};
 
-[ApiController]
-public sealed class {{ controller_name }} : ControllerBase
+public sealed partial class {{ controller_name }}
 {
-    [HttpGet("{{ route }}")]
+    [HttpGet{{ if route != "" }}("{{ route }}"){{ end }}]
     [ProducesResponseType(typeof(ApiResponse<{{ success_response_type }}>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status500InternalServerError)]
     {{ if is_single_route_param }}
-    public async Task<IActionResult> Handle({{ route_param_type }} {{ route_param_name }}, {{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken)
+    public async Task<IActionResult> {{ action_name }}({{ route_param_type }} {{ route_param_name }}, CancellationToken cancellationToken)
     {
         var result = await {{ dispatch_call }};
         return {{ success_expression }};
     }
     {{ else if is_zero_param }}
-    public async Task<IActionResult> Handle({{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken)
+    public async Task<IActionResult> {{ action_name }}(CancellationToken cancellationToken)
     {
         var result = await {{ dispatch_call }};
         return {{ success_expression }};
     }
     {{ else }}
-    public async Task<IActionResult> Handle([FromQuery] {{ message_name }} query, {{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken)
+    public async Task<IActionResult> {{ action_name }}([FromQuery] {{ message_name }} query, CancellationToken cancellationToken)
     {
         var result = await {{ dispatch_call }};
         return {{ success_expression }};

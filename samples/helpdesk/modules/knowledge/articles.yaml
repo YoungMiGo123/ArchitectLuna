@@ -1,0 +1,16 @@
+module: Knowledge
+name: Articles
+entities:
+  - name: Article
+    fields:
+      - Title: string
+      - Slug: string
+      - Body: string
+      - IsPublished: bool
+commands:
+  - name: PublishArticle
+    kind: update
+queries:
+  - name: FindBySlug
+    params:
+      - Slug: string

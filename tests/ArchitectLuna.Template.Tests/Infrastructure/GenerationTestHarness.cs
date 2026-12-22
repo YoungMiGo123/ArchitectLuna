@@ -1,3 +1,4 @@
+using Xunit;
 using ArchitectLuna.Adapters.Mediator;
 using ArchitectLuna.Adapters.Wolverine;
 using ArchitectLuna.Core.Generation;
@@ -92,7 +93,18 @@ public static class GenerationTestHarness
 
         var references = feature.Entities.Select(e => new EntityReference(feature, e)).ToList();
         files.AddRange(persistence.GenerateSolutionPersistence(context, references, applyMode));
-        return files;
+
+        // Like GenerationRunner: a controller shell comes back once per operation in its route
+        // group, with identical content — keep one. A differing duplicate would be a bug.
+        foreach (var group in files.GroupBy(f => f.RelativePath).Where(g => g.Count() > 1))
+        {
+            if (group.Select(f => f.Content).Distinct().Count() > 1)
+            {
+                throw new InvalidOperationException($"'{group.Key}' was generated more than once with different content.");
+            }
+        }
+
+        return files.DistinctBy(f => f.RelativePath).ToList();
     }
 
     /// <summary>
@@ -115,5 +127,26 @@ public static class GenerationTestHarness
         }
 
         return file.Content;
+    }
+
+    /// <summary>
+    /// The URL ASP.NET serves for a controller action: the shell's <c>[Route("...")]</c> with
+    /// <c>[controller]</c> expanded through the generated kebab-case transformer, combined with the
+    /// action's own <c>[HttpX("...")]</c> segment (a leading "/" on the action overrides the prefix).
+    /// Returned as "VERB /route".
+    /// </summary>
+    public static string ControllerRoute(IReadOnlyList<GeneratedFile> files, string controllerFolder, string operation)
+    {
+        var group = controllerFolder.TrimEnd('/').Split('/')[^1];
+        var shell = ContentOf(files, $"{controllerFolder}/{group}Controller.cs");
+        var template = System.Text.RegularExpressions.Regex.Match(shell, @"\[Route\(""([^""]+)""\)\]").Groups[1].Value;
+        var baseRoute = "/" + template.Replace("[controller]", ArchitectLuna.Core.Naming.NamingConventions.ToKebabCase(group));
+
+        var action = ContentOf(files, $"{controllerFolder}/{operation}.cs");
+        var match = System.Text.RegularExpressions.Regex.Match(action, @"\[Http(Get|Post|Put|Delete)(?:\(""([^""]*)""\))?\]");
+        Assert.True(match.Success, $"no HTTP attribute in {operation}");
+        var segment = match.Groups[2].Value;
+        var route = segment.StartsWith('/') ? segment : segment.Length == 0 ? baseRoute : $"{baseRoute}/{segment}";
+        return $"{match.Groups[1].Value.ToUpperInvariant()} {route}";
     }
 }

@@ -1,0 +1,14 @@
+module: Catalog
+name: Products
+entities:
+  - name: Product
+    fields:
+      - Sku: string
+      - Name: string
+      - name: PriceCents
+        type: long
+        rules: [GreaterThan(0)]
+queries:
+  - name: FindBySku
+    params:
+      - Sku: string

@@ -1,0 +1,35 @@
+module: Ordering
+name: Orders
+entities:
+  - name: Order
+    fields:
+      - CustomerId: Guid
+      - OrderNumber: string
+      - Status: string
+      - PlacedAt: DateTime
+      - name: TotalCents
+        type: long
+        rules: [GreaterThanOrEqualTo(0)]
+      - Currency: string
+  - name: OrderLine
+    fields:
+      - OrderId: Guid
+      - ProductId: Guid
+      - name: Quantity
+        type: int
+        rules: [GreaterThan(0)]
+      - UnitPriceCents: long
+commands:
+  - name: PlaceOrder
+    kind: update
+  - name: CancelOrder
+    kind: update
+    fields:
+      - Reason: string
+queries:
+  - name: OrdersForCustomer
+    params:
+      - CustomerId: Guid
+  - name: FindByOrderNumber
+    params:
+      - OrderNumber: string

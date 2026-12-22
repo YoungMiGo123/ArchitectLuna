@@ -1,0 +1,17 @@
+# Commerce: catalog, customers, ordering, billing and shipping — Wolverine, EF Core + PostgreSQL, Clean Architecture, controllers.
+#
+# Build it:   architect-luna apply samples/commerce/solution.yaml --output <folder>
+# Re-run the same command after editing any file to update the solution.
+# Convention (every sample): settings here, one feature per file under modules/<module>/.
+solution: Commerce
+adapter: wolverine
+persistence: efcore-postgres
+architecture: clean-architecture
+apiStyle: controllers
+framework: net10.0
+solutionFormat: slnx
+database:
+  applyMode: on-startup
+
+include:
+  - modules

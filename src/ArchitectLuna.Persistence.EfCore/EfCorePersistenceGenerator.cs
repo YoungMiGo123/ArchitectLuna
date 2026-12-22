@@ -50,8 +50,8 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     // the Infrastructure *class library*, which doesn't get them from the web framework the way the
     // single-project vertical-slice layout does.
     public IReadOnlyList<string> RequiredPackages => _kind == EfCoreProviderKind.Postgres
-        ? new[] { "Microsoft.EntityFrameworkCore", "Npgsql.EntityFrameworkCore.PostgreSQL", "Microsoft.EntityFrameworkCore.Design", "Microsoft.Extensions.Hosting.Abstractions", "Microsoft.Extensions.Diagnostics.HealthChecks" }
-        : new[] { "Microsoft.EntityFrameworkCore", "Microsoft.EntityFrameworkCore.SqlServer", "Microsoft.EntityFrameworkCore.Design", "Microsoft.Extensions.Hosting.Abstractions", "Microsoft.Extensions.Diagnostics.HealthChecks" };
+        ? new[] { "Microsoft.EntityFrameworkCore", "Microsoft.EntityFrameworkCore.Relational", "Npgsql.EntityFrameworkCore.PostgreSQL", "Microsoft.EntityFrameworkCore.Design", "Microsoft.Extensions.Hosting.Abstractions", "Microsoft.Extensions.Diagnostics.HealthChecks" }
+        : new[] { "Microsoft.EntityFrameworkCore", "Microsoft.EntityFrameworkCore.Relational", "Microsoft.EntityFrameworkCore.SqlServer", "Microsoft.EntityFrameworkCore.Design", "Microsoft.Extensions.Hosting.Abstractions", "Microsoft.Extensions.Diagnostics.HealthChecks" };
 
     // Handler bodies (dbContext.Add/Find/Remove/SaveChangesAsync) and, under Clean Architecture,
     // the I{Solution}DbContext interface's DbSet<T> properties both live in Application — neither
@@ -60,13 +60,13 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
 
     public IReadOnlyList<GeneratedFile> GenerateEntityPersistence(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
-        var entityPath = $"{context.Domain.ProjectRoot}/Entities/{entity.Name}.cs";
-        var configPath = $"{context.Infrastructure.ProjectRoot}/Configurations/{entity.Name}Configuration.cs";
+        var entityPath = $"{context.Domain.ForModule(feature.Module).ProjectRoot}/Entities/{entity.Name}.cs";
+        var configPath = $"{context.Infrastructure.ForModule(feature.Module).ProjectRoot}/Configurations/{entity.Name}Configuration.cs";
 
         return new[]
         {
-            new GeneratedFile(entityPath, RenderEntityClass(context, entity)),
-            new GeneratedFile(configPath, RenderEntityConfiguration(context, entity)),
+            new GeneratedFile(entityPath, RenderEntityClass(context, feature, entity)),
+            new GeneratedFile(configPath, RenderEntityConfiguration(context, feature, entity)),
         };
     }
 
@@ -108,7 +108,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
             _ => "throw new NotImplementedException();",
         };
 
-        return new HandlerBinding(body, DependencyTypeName(context), "dbContext", HandlerUsings(context));
+        return new HandlerBinding(body, DependencyTypeName(context), "dbContext", HandlerUsings(context, feature));
     }
 
     public HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query)
@@ -122,7 +122,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
                 ? RenderGetAllBody(entity, resultName, dbSetName)
                 : RenderGetByIdBody(entity, resultName, dbSetName);
 
-        return new HandlerBinding(body, DependencyTypeName(context), "dbContext", HandlerUsings(context));
+        return new HandlerBinding(body, DependencyTypeName(context), "dbContext", HandlerUsings(context, feature));
     }
 
     private string RenderAddPersistence(GenerationContext context, DatabaseApplyMode applyMode)
@@ -193,7 +193,10 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
 
     private static string RenderDatabaseInitializer(GenerationContext context) =>
         $$"""
+        using System.Data.Common;
         using Microsoft.EntityFrameworkCore;
+        using Microsoft.EntityFrameworkCore.Infrastructure;
+        using Microsoft.EntityFrameworkCore.Storage;
         using Microsoft.Extensions.DependencyInjection;
         using Microsoft.Extensions.Hosting;
 
@@ -202,8 +205,9 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         /// <summary>
         /// Ensures the database schema exists at startup. Applies EF Core migrations when the
         /// project has any (the production path — add them with `dotnet ef migrations add`), and
-        /// otherwise falls back to EnsureCreated so a freshly generated solution is runnable
-        /// against a real database immediately without a migration step.
+        /// otherwise creates the database and this context's tables so a freshly generated
+        /// solution runs against a real database immediately. (Not EnsureCreated: it skips a
+        /// database that already has any table, e.g. Wolverine's message tables.)
         /// </summary>
         public sealed class DatabaseInitializer : IHostedService
         {
@@ -225,7 +229,20 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
                 }
                 else
                 {
-                    await dbContext.Database.EnsureCreatedAsync(cancellationToken);
+                    var creator = dbContext.GetService<IRelationalDatabaseCreator>();
+                    if (!await creator.ExistsAsync(cancellationToken))
+                    {
+                        await creator.CreateAsync(cancellationToken);
+                    }
+
+                    try
+                    {
+                        await creator.CreateTablesAsync(cancellationToken);
+                    }
+                    catch (DbException)
+                    {
+                        // The tables exist from an earlier start. To evolve the schema, add migrations.
+                    }
                 }
             }
 
@@ -266,20 +283,28 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     private static string DependencyTypeName(GenerationContext context) =>
         context.HasSeparateInfrastructure ? DbContextInterfaceName(context) : DbContextName(context);
 
-    private static List<string> HandlerUsings(GenerationContext context) => new()
+    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature) => new()
     {
         context.HasSeparateInfrastructure ? $"{context.Application.RootNamespace}.Persistence" : context.Infrastructure.RootNamespace,
         $"{context.Application.RootNamespace}.Common.Results",
-        $"{context.Domain.RootNamespace}.Entities",
+        EntityNamespace(context, feature),
         "Microsoft.EntityFrameworkCore",
     };
 
-    private static string RenderEntityClass(GenerationContext context, EntityModel entity)
+    /// <summary>Where a feature's entity classes live: Entities under the feature's module, if any.</summary>
+    private static string EntityNamespace(GenerationContext context, FeatureModel feature) =>
+        $"{context.Domain.ForModule(feature.Module).RootNamespace}.Entities";
+
+    /// <summary>One using per distinct entity namespace (modules each have their own).</summary>
+    private static IEnumerable<string> EntityNamespaces(GenerationContext context, IReadOnlyList<EntityReference> entities) =>
+        entities.Select(e => EntityNamespace(context, e.Feature)).Distinct().OrderBy(n => n, StringComparer.Ordinal);
+
+    private static string RenderEntityClass(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"using {context.Domain.RootNamespace}.Common;");
         sb.AppendLine();
-        sb.AppendLine($"namespace {context.Domain.RootNamespace}.Entities;");
+        sb.AppendLine($"namespace {EntityNamespace(context, feature)};");
         sb.AppendLine();
         sb.AppendLine($"public sealed class {entity.Name} : BaseEntity");
         sb.AppendLine("{");
@@ -301,33 +326,45 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
 
     private static string DefaultInitializer(string type) => type == "string" ? " = string.Empty;" : string.Empty;
 
-    private static string RenderEntityConfiguration(GenerationContext context, EntityModel entity) =>
-        $$"""
+    /// <summary>
+    /// A module's entities get their own database schema (<c>billing.Invoices</c>), so modules are
+    /// separated in the database too while sharing one DbContext (plan 008: one DbContext per
+    /// module would break EnsureCreated, which skips a database that already has any table).
+    /// </summary>
+    private static string RenderEntityConfiguration(GenerationContext context, FeatureModel feature, EntityModel entity)
+    {
+        var table = feature.Module is null
+            ? string.Empty
+            : $"\n        builder.ToTable(\"{NamingConventions.Pluralize(entity.Name)}\", \"{SchemaName(feature.Module)}\");";
+        return $$"""
         using Microsoft.EntityFrameworkCore;
         using Microsoft.EntityFrameworkCore.Metadata.Builders;
-        using {{context.Domain.RootNamespace}}.Entities;
+        using {{EntityNamespace(context, feature)}};
 
-        namespace {{context.Infrastructure.RootNamespace}}.Configurations;
+        namespace {{context.Infrastructure.ForModule(feature.Module).RootNamespace}}.Configurations;
 
         public sealed class {{entity.Name}}Configuration : IEntityTypeConfiguration<{{entity.Name}}>
         {
             public void Configure(EntityTypeBuilder<{{entity.Name}}> builder)
             {
-                builder.HasKey(x => x.Id);
+                builder.HasKey(x => x.Id);{{table}}
             }
         }
         """;
+    }
+
+    private static string SchemaName(string module) => NamingConventions.ToKebabCase(module).Replace('-', '_');
 
     private static string RenderDbContextInterface(GenerationContext context, IReadOnlyList<EntityReference> entities)
     {
         var sb = new StringBuilder();
         sb.AppendLine("using Microsoft.EntityFrameworkCore;");
-        if (entities.Count > 0)
+        // Only namespaces some entity declares: a `using` for a namespace nothing has declared
+        // yet (e.g. a fresh `new api` scaffold, before any entity exists) is a compile error
+        // (CS0234), not a harmless no-op.
+        foreach (var entityNamespace in EntityNamespaces(context, entities))
         {
-            // Only when there's at least one entity: a `using` for a namespace nothing has
-            // declared yet (e.g. a fresh `new api` scaffold, before any entity exists) is a
-            // compile error (CS0234), not a harmless no-op.
-            sb.AppendLine($"using {context.Domain.RootNamespace}.Entities;");
+            sb.AppendLine($"using {entityNamespace};");
         }
 
         sb.AppendLine();
@@ -353,9 +390,9 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         var dbContextName = DbContextName(context);
         var sb = new StringBuilder();
         sb.AppendLine("using Microsoft.EntityFrameworkCore;");
-        if (entities.Count > 0)
+        foreach (var entityNamespace in EntityNamespaces(context, entities))
         {
-            sb.AppendLine($"using {context.Domain.RootNamespace}.Entities;");
+            sb.AppendLine($"using {entityNamespace};");
         }
 
         if (context.HasSeparateInfrastructure)

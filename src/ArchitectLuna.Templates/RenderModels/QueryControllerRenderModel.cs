@@ -22,12 +22,12 @@ public sealed class QueryControllerRenderModel
 
     public required string MessageName { get; init; }
 
-    /// <summary>The controller class name, e.g. "GetInvoiceByIdController".</summary>
+    /// <summary>The route group's controller class name, e.g. "InvoicesController" — a partial class with one part per operation.</summary>
     public required string ControllerName { get; init; }
 
     public required string ResultType { get; init; }
 
-    /// <summary>Full route, used as an absolute attribute route.</summary>
+    /// <summary>The action\'s own route relative to the controller\'s [Route] ("", "{id}", "search"), or an absolute "/..." route that leaves the controller prefix.</summary>
     public required string Route { get; init; }
 
     public required IReadOnlyList<MessageFieldRenderModel> Params { get; init; }
@@ -70,4 +70,7 @@ public sealed class QueryControllerRenderModel
 
     /// <summary>The response DTO/collection/paged type named in the success ProducesResponseType attribute.</summary>
     public required string SuccessResponseType { get; init; }
+
+    /// <summary>The action method name: the operation name ("CreateInvoice"), unique within its controller.</summary>
+    public required string ActionName { get; init; }
 }

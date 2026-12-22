@@ -1,0 +1,9 @@
+module: Shipping
+name: Carriers
+entities:
+  - name: Carrier
+    fields:
+      - Name: string
+      - Code: string
+      - TrackingUrlTemplate: string
+      - IsActive: bool

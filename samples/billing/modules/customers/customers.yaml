@@ -1,0 +1,9 @@
+module: Customers
+name: Customers
+entities:
+  - name: Customer
+    fields:
+      - Name: string
+      - name: Email
+        type: string
+        rules: [EmailAddress()]

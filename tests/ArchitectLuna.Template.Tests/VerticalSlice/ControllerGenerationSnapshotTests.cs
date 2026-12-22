@@ -14,6 +14,9 @@ public sealed class ControllerGenerationSnapshotTests
 {
     private const string Features = "src/BillingService.Api/Features/Invoices";
 
+    /// <summary>One controller per route group: InvoicesController's partial parts, one file per action, plus the shell.</summary>
+    private const string ControllerParts = "src/BillingService.Api/Controllers/Invoices";
+
     [Theory]
     [InlineData("mediator")]
     [InlineData("wolverine")]
@@ -25,7 +28,7 @@ public sealed class ControllerGenerationSnapshotTests
 
         foreach (var operation in new[] { "CreateInvoice", "UpdateInvoice", "DeleteInvoice", "GetInvoiceById", "GetAllInvoices" })
         {
-            Assert.Contains($"{Features}/{operation}/{operation}Controller.cs", paths);
+            Assert.Contains($"{ControllerParts}/{operation}.cs", paths);
             Assert.DoesNotContain($"{Features}/{operation}/{operation}Endpoint.cs", paths);
         }
     }
@@ -38,25 +41,28 @@ public sealed class ControllerGenerationSnapshotTests
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.VerticalSliceContext(), adapter, "in-memory", GenerationTestHarness.InvoiceFeature(), ApiStyle.Controllers);
 
-        var create = GenerationTestHarness.ContentOf(files, $"{Features}/CreateInvoice/CreateInvoiceController.cs");
-        Assert.Contains("[ApiController]", create);
-        Assert.Contains("[HttpPost(\"/api/invoices\")]", create);
+        var shell = GenerationTestHarness.ContentOf(files, $"{ControllerParts}/InvoicesController.cs");
+        Assert.Contains("[ApiController]", shell);
+        Assert.Matches(@"public sealed partial class InvoicesController\((ISender sender|IMessageBus bus)\) : ControllerBase", shell);
 
-        var update = GenerationTestHarness.ContentOf(files, $"{Features}/UpdateInvoice/UpdateInvoiceController.cs");
-        Assert.Contains("[ApiController]", update);
-        Assert.Contains("[HttpPut(\"/api/invoices/{id}\")]", update);
+        var create = GenerationTestHarness.ContentOf(files, $"{ControllerParts}/CreateInvoice.cs");
+        Assert.Contains("public sealed partial class InvoicesController", create);
+        Assert.Contains("public async Task<IActionResult> CreateInvoice(", create);
+        Assert.Contains("[Route(\"api/[controller]\")]", shell);
+        Assert.Contains("[HttpPost]", create);
+        Assert.Equal("POST /api/invoices", GenerationTestHarness.ControllerRoute(files, ControllerParts, "CreateInvoice"));
 
-        var delete = GenerationTestHarness.ContentOf(files, $"{Features}/DeleteInvoice/DeleteInvoiceController.cs");
-        Assert.Contains("[ApiController]", delete);
-        Assert.Contains("[HttpDelete(\"/api/invoices/{id}\")]", delete);
+        var update = GenerationTestHarness.ContentOf(files, $"{ControllerParts}/UpdateInvoice.cs");
+        Assert.Contains("[HttpPut(\"{id}\")]", update);
 
-        var getById = GenerationTestHarness.ContentOf(files, $"{Features}/GetInvoiceById/GetInvoiceByIdController.cs");
-        Assert.Contains("[ApiController]", getById);
-        Assert.Contains("[HttpGet(\"/api/invoices/{id}\")]", getById);
+        var delete = GenerationTestHarness.ContentOf(files, $"{ControllerParts}/DeleteInvoice.cs");
+        Assert.Contains("[HttpDelete(\"{id}\")]", delete);
 
-        var getAll = GenerationTestHarness.ContentOf(files, $"{Features}/GetAllInvoices/GetAllInvoicesController.cs");
-        Assert.Contains("[ApiController]", getAll);
-        Assert.Contains("[HttpGet(\"/api/invoices\")]", getAll);
+        var getById = GenerationTestHarness.ContentOf(files, $"{ControllerParts}/GetInvoiceById.cs");
+        Assert.Contains("[HttpGet(\"{id}\")]", getById);
+
+        var getAll = GenerationTestHarness.ContentOf(files, $"{ControllerParts}/GetAllInvoices.cs");
+        Assert.Contains("[HttpGet]", getAll);
     }
 
     [Theory]
@@ -67,14 +73,14 @@ public sealed class ControllerGenerationSnapshotTests
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.VerticalSliceContext(), adapter, "in-memory", GenerationTestHarness.InvoiceFeature(), ApiStyle.Controllers);
 
-        var create = GenerationTestHarness.ContentOf(files, $"{Features}/CreateInvoice/CreateInvoiceController.cs");
+        var create = GenerationTestHarness.ContentOf(files, $"{ControllerParts}/CreateInvoice.cs");
         Assert.Contains("[ProducesResponseType(typeof(ApiResponse<CreateInvoiceResponse>), StatusCodes.Status201Created)]", create);
         Assert.Contains("[ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]", create);
         Assert.Contains("[ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]", create);
         Assert.Contains("[ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]", create);
         Assert.Contains("[ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status500InternalServerError)]", create);
 
-        var delete = GenerationTestHarness.ContentOf(files, $"{Features}/DeleteInvoice/DeleteInvoiceController.cs");
+        var delete = GenerationTestHarness.ContentOf(files, $"{ControllerParts}/DeleteInvoice.cs");
         Assert.Contains("[ProducesResponseType(StatusCodes.Status204NoContent)]", delete);
         Assert.Contains("[ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]", delete);
     }
@@ -87,15 +93,15 @@ public sealed class ControllerGenerationSnapshotTests
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.VerticalSliceContext(), adapter, "in-memory", GenerationTestHarness.InvoiceFeature(), ApiStyle.Controllers);
 
-        Assert.Contains("result.ToCreatedActionResponse(value => $\"/api/invoices/{value.Id}\", value => value.ToResponse())", GenerationTestHarness.ContentOf(files, $"{Features}/CreateInvoice/CreateInvoiceController.cs"));
-        Assert.Contains("result.ToOkActionResponse(value => value.ToResponse())", GenerationTestHarness.ContentOf(files, $"{Features}/UpdateInvoice/UpdateInvoiceController.cs"));
-        Assert.Contains("result.ToNoContentActionResponse()", GenerationTestHarness.ContentOf(files, $"{Features}/DeleteInvoice/DeleteInvoiceController.cs"));
-        Assert.Contains("result.ToOkActionResponse(value => value.ToResponse())", GenerationTestHarness.ContentOf(files, $"{Features}/GetInvoiceById/GetInvoiceByIdController.cs"));
-        Assert.Contains("result.ToOkActionResponse(value => new", GenerationTestHarness.ContentOf(files, $"{Features}/GetAllInvoices/GetAllInvoicesController.cs"));
+        Assert.Contains("result.ToCreatedActionResponse(value => $\"/api/invoices/{value.Id}\", value => value.ToResponse())", GenerationTestHarness.ContentOf(files, $"{ControllerParts}/CreateInvoice.cs"));
+        Assert.Contains("result.ToOkActionResponse(value => value.ToResponse())", GenerationTestHarness.ContentOf(files, $"{ControllerParts}/UpdateInvoice.cs"));
+        Assert.Contains("result.ToNoContentActionResponse()", GenerationTestHarness.ContentOf(files, $"{ControllerParts}/DeleteInvoice.cs"));
+        Assert.Contains("result.ToOkActionResponse(value => value.ToResponse())", GenerationTestHarness.ContentOf(files, $"{ControllerParts}/GetInvoiceById.cs"));
+        Assert.Contains("result.ToOkActionResponse(value => new", GenerationTestHarness.ContentOf(files, $"{ControllerParts}/GetAllInvoices.cs"));
 
         foreach (var operation in new[] { "CreateInvoice", "UpdateInvoice", "DeleteInvoice", "GetInvoiceById", "GetAllInvoices" })
         {
-            var controller = GenerationTestHarness.ContentOf(files, $"{Features}/{operation}/{operation}Controller.cs");
+            var controller = GenerationTestHarness.ContentOf(files, $"{ControllerParts}/{operation}.cs");
             Assert.DoesNotContain("ToOkResponse", controller);
             Assert.DoesNotContain("ToCreatedResponse", controller);
             Assert.DoesNotContain("ToNoContentResponse", controller);
@@ -110,7 +116,7 @@ public sealed class ControllerGenerationSnapshotTests
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.VerticalSliceContext(), adapter, "in-memory", GenerationTestHarness.InvoiceFeature(), ApiStyle.Controllers);
 
-        var create = GenerationTestHarness.ContentOf(files, $"{Features}/CreateInvoice/CreateInvoiceController.cs");
+        var create = GenerationTestHarness.ContentOf(files, $"{ControllerParts}/CreateInvoice.cs");
         Assert.Contains("validationResult.ToValidationActionErrorResponse()", create);
         Assert.DoesNotContain("ToValidationErrorResponse()", create);
         Assert.DoesNotContain("Results.ValidationProblem(", create);
@@ -128,26 +134,22 @@ public sealed class ControllerGenerationSnapshotTests
 
         var routes = new (string Operation, string MinimalApiPattern, string ControllerPattern)[]
         {
-            ("CreateInvoice", "MapPost(\"/api/invoices\"", "HttpPost(\"/api/invoices\")"),
-            ("UpdateInvoice", "MapPut(\"/api/invoices/{id}\"", "HttpPut(\"/api/invoices/{id}\")"),
-            ("DeleteInvoice", "MapDelete(\"/api/invoices/{id}\"", "HttpDelete(\"/api/invoices/{id}\")"),
-            ("GetInvoiceById", "MapGet(\"/api/invoices/{id}\"", "HttpGet(\"/api/invoices/{id}\")"),
-            ("GetAllInvoices", "MapGet(\"/api/invoices\"", "HttpGet(\"/api/invoices\")"),
+            ("CreateInvoice", "MapPost(\"/api/invoices\"", "POST /api/invoices"),
+            ("UpdateInvoice", "MapPut(\"/api/invoices/{id}\"", "PUT /api/invoices/{id}"),
+            ("DeleteInvoice", "MapDelete(\"/api/invoices/{id}\"", "DELETE /api/invoices/{id}"),
+            ("GetInvoiceById", "MapGet(\"/api/invoices/{id}\"", "GET /api/invoices/{id}"),
+            ("GetAllInvoices", "MapGet(\"/api/invoices\"", "GET /api/invoices"),
         };
 
         foreach (var (operation, minimalApiPattern, controllerPattern) in routes)
         {
             var minimalApiContent = GenerationTestHarness.ContentOf(minimalApiFiles, $"{Features}/{operation}/{operation}Endpoint.cs");
-            var controllerContent = GenerationTestHarness.ContentOf(controllerFiles, $"{Features}/{operation}/{operation}Controller.cs");
-
             Assert.Contains(minimalApiPattern, minimalApiContent);
-            Assert.Contains(controllerPattern, controllerContent);
 
-            // The route string itself (the literal URL, independent of the mapping method) must be
-            // identical between the two styles — extract it out of each pattern and compare.
-            var minimalApiRoute = ExtractRoute(minimalApiPattern);
-            var controllerRoute = ExtractRoute(controllerPattern);
-            Assert.Equal(minimalApiRoute, controllerRoute);
+            // The URL the controller serves ([Route] on the class + the action's own segment) must be
+            // exactly the Minimal API route.
+            Assert.Equal(controllerPattern, GenerationTestHarness.ControllerRoute(controllerFiles, ControllerParts, operation));
+            Assert.Equal(ExtractRoute(minimalApiPattern), controllerPattern.Split(' ')[1]);
         }
     }
 

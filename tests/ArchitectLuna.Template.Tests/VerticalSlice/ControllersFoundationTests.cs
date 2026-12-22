@@ -65,7 +65,7 @@ public sealed class ControllersFoundationTests
         var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator", apiStyle);
         var content = GenerationTestHarness.ContentOf(files, $"{Api}/ApiDependencyInjection.cs");
 
-        Assert.Equal(expectRegistration, content.Contains("services.AddControllers();"));
+        Assert.Equal(expectRegistration, content.Contains("services.AddControllers(options => options.Conventions.Add(new RouteTokenTransformerConvention(new KebabCaseRouteTransformer())));"));
     }
 
     [Theory]

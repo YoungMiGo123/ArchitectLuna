@@ -30,7 +30,9 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
             changed.Add($"database.applyMode {DatabaseApplyModeParser.ToKebabCase(current.Database.ApplyMode)} -> {DatabaseApplyModeParser.ToKebabCase(desired.Database.ApplyMode)}");
         }
 
-        Match(current.Features, desired.Features, f => f.Name, "feature", added, removed, (oldFeature, newFeature) =>
+        // Keyed on module + name: moving a feature to another module moves all of its files, so it is
+        // reported (and guarded) as a removal plus an addition.
+        Match(current.Features, desired.Features, f => f.Module is null ? f.Name : $"{f.Module}/{f.Name}", "feature", added, removed, (oldFeature, newFeature) =>
         {
             var prefix = newFeature.Name;
             Match(oldFeature.Entities, newFeature.Entities, e => e.Name, $"entity {prefix}.", added, removed, (oldEntity, newEntity) =>

@@ -252,7 +252,7 @@ public sealed class ProductionFoundationTests
 
         var initializer = GenerationTestHarness.ContentOf(files, "src/BillingService.Api/Persistence/DatabaseInitializer.cs");
         Assert.Contains("MigrateAsync", initializer);
-        Assert.Contains("EnsureCreatedAsync", initializer);
+        Assert.Contains("CreateTablesAsync", initializer); // not EnsureCreated: it skips a database Wolverine already put tables in
 
         var health = GenerationTestHarness.ContentOf(files, "src/BillingService.Api/Persistence/DatabaseHealthCheck.cs");
         Assert.Contains("CanConnectAsync", health);

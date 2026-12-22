@@ -69,4 +69,7 @@ public sealed class QueryEndpointRenderModel
 
     /// <summary>The response DTO/collection/paged type named in the success ApiResponse&lt;T&gt; Produces() metadata.</summary>
     public required string SuccessResponseType { get; init; }
+
+    /// <summary>OpenAPI tag: the route group, the same name the controllers style gives its controller ("Invoices").</summary>
+    public required string Tag { get; init; }
 }

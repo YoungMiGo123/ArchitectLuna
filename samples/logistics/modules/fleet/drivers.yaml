@@ -1,0 +1,9 @@
+module: Fleet
+name: Drivers
+entities:
+  - name: Driver
+    fields:
+      - FullName: string
+      - LicenseNumber: string
+      - LicenseExpiresOn: DateOnly
+      - Phone: string

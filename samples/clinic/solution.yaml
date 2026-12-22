@@ -1,0 +1,17 @@
+# Clinic: patients, scheduling, pharmacy and billing — Mediator, in-memory storage (no database), vertical slice, Minimal API.
+#
+# Build it:   architect-luna apply samples/clinic/solution.yaml --output <folder>
+# Re-run the same command after editing any file to update the solution.
+# Convention (every sample): settings here, one feature per file under modules/<module>/.
+solution: Clinic
+adapter: mediator
+persistence: in-memory
+architecture: vertical-slice
+apiStyle: minimal-api
+framework: net10.0
+solutionFormat: slnx
+database:
+  applyMode: manual
+
+include:
+  - modules

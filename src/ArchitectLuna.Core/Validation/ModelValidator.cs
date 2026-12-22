@@ -1,9 +1,10 @@
+using System.Text.RegularExpressions;
 using ArchitectLuna.Core.Model;
 using ArchitectLuna.Core.Naming;
 
 namespace ArchitectLuna.Core.Validation;
 
-public static class ModelValidator
+public static partial class ModelValidator
 {
     private static readonly string[] KnownAdapters = { "mediator", "wolverine" };
 
@@ -32,11 +33,29 @@ public static class ModelValidator
         }
 
         var featureNames = new HashSet<string>(StringComparer.Ordinal);
+        // One DbContext / document store per solution, so an entity name must be unique across
+        // every feature and module (it is a DbSet name and a table/document name).
+        var entityOwners = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var feature in model.Features)
         {
             if (!featureNames.Add(feature.Name))
             {
                 errors.Add($"duplicate feature name '{feature.Name}'.");
+            }
+
+            if (feature.Module is not null && !Identifier().IsMatch(feature.Module))
+            {
+                errors.Add($"feature '{feature.Name}': module '{feature.Module}' is not a valid C# name (letters, digits and '_', not starting with a digit).");
+            }
+
+            foreach (var entity in feature.Entities)
+            {
+                if (entityOwners.TryGetValue(entity.Name, out var owner) && owner != feature.Name)
+                {
+                    errors.Add($"entity '{entity.Name}' exists in both feature '{owner}' and feature '{feature.Name}'; entity names must be unique across the solution.");
+                }
+
+                entityOwners.TryAdd(entity.Name, feature.Name);
             }
 
             ValidateCommands(feature, errors);
@@ -89,4 +108,7 @@ public static class ModelValidator
             }
         }
     }
+
+    [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*$")]
+    private static partial Regex Identifier();
 }

@@ -20,6 +20,7 @@ namespace ArchitectLuna.Core.Naming;
 ///   can't shadow the CRUD routes. In a feature with no entities they keep the plain feature
 ///   route, as before.</item>
 /// </list>
+/// A feature in a module gets the module segment first: <c>/api/billing/invoices</c>.
 /// <see cref="FindCollisions"/> catches anything these rules can't (e.g. two explicit routes).
 /// </summary>
 public static class RouteInference
@@ -38,8 +39,8 @@ public static class RouteInference
             var featureSegment = NamingConventions.ToKebabCase(feature.Name);
             var name = NamingConventions.ToKebabCase(command.Name);
             return hasId
-                ? $"/api/{featureSegment}/{{id}}/{name}"
-                : $"/api/{featureSegment}/{name}";
+                ? $"{ApiPrefix(feature)}/{featureSegment}/{{id}}/{name}"
+                : $"{ApiPrefix(feature)}/{featureSegment}/{name}";
         }
 
         var baseRoute = BaseRoute(feature, command.EntityName);
@@ -60,8 +61,8 @@ public static class RouteInference
             var featureSegment = NamingConventions.ToKebabCase(feature.Name);
             var name = NamingConventions.ToKebabCase(query.Name);
             return singleIdParam
-                ? $"/api/{featureSegment}/{name}/{{{NamingConventions.ToCamelCase(query.Params[0].Name)}}}"
-                : $"/api/{featureSegment}/{name}";
+                ? $"{ApiPrefix(feature)}/{featureSegment}/{name}/{{{NamingConventions.ToCamelCase(query.Params[0].Name)}}}"
+                : $"{ApiPrefix(feature)}/{featureSegment}/{name}";
         }
 
         var baseRoute = BaseRoute(feature, query.EntityName);
@@ -132,11 +133,69 @@ public static class RouteInference
         var featureSegment = NamingConventions.ToKebabCase(feature.Name);
         if (entityName is null || IsPrimaryEntity(feature, entityName))
         {
-            return $"/api/{featureSegment}";
+            return $"{ApiPrefix(feature)}/{featureSegment}";
         }
 
-        return $"/api/{featureSegment}/{NamingConventions.ToKebabCase(NamingConventions.Pluralize(entityName))}";
+        return $"{ApiPrefix(feature)}/{featureSegment}/{NamingConventions.ToKebabCase(NamingConventions.Pluralize(entityName))}";
     }
+
+    /// <summary>
+    /// The controller a command/query belongs to, i.e. its route group: a later entity's CRUD gets
+    /// its own (<c>LineItemsController</c> for <c>/api/invoices/line-items</c>); everything else in
+    /// the feature — the first entity's CRUD, bespoke and explicitly-routed operations — shares
+    /// <c>{Feature}Controller</c>. Also the OpenAPI tag of the Minimal API style, so both styles
+    /// group identically in Swagger.
+    /// </summary>
+    public static string ControllerName(FeatureModel feature, string? entityName) =>
+        entityName is null || IsPrimaryEntity(feature, entityName)
+            ? $"{feature.Name}Controller"
+            : $"{NamingConventions.Pluralize(entityName)}Controller";
+
+    /// <summary>
+    /// The controller's class-level route template, ASP.NET style: <c>api/[controller]</c>,
+    /// <c>api/billing/[controller]</c>, or for a later entity nested under its feature
+    /// <c>api/billing/invoices/[controller]</c>. The generated app registers a kebab-case route
+    /// token transformer, so <c>[controller]</c> for <c>LineItemsController</c> is <c>line-items</c>
+    /// — the same segment <see cref="NamingConventions.ToKebabCase"/> gives — and the expanded
+    /// route equals <see cref="ControllerBaseRoute"/>.
+    /// </summary>
+    public static string ControllerRouteTemplate(FeatureModel feature, string? entityName) =>
+        $"{ControllerParentRoute(feature, entityName).TrimStart('/')}/[controller]";
+
+    /// <summary><see cref="ControllerRouteTemplate"/> with <c>[controller]</c> expanded: <c>/api/billing/invoices</c>.</summary>
+    public static string ControllerBaseRoute(FeatureModel feature, string? entityName) =>
+        $"{ControllerParentRoute(feature, entityName)}/{NamingConventions.ToKebabCase(GroupName(feature, entityName))}";
+
+    /// <summary>
+    /// What an action's HTTP attribute carries, given the operation's full route: empty when it is
+    /// the controller's base route (<c>[HttpPost]</c>), the remainder when it sits under it
+    /// (<c>[HttpPut("{id}")]</c>, <c>[HttpGet("search")]</c>), or the full absolute route when an
+    /// explicit <c>route:</c> leaves the controller's prefix (a leading "/" overrides it).
+    /// </summary>
+    public static string ActionRoute(FeatureModel feature, string? entityName, string fullRoute)
+    {
+        var baseRoute = ControllerBaseRoute(feature, entityName);
+        if (string.Equals(fullRoute, baseRoute, StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Empty;
+        }
+
+        return fullRoute.StartsWith(baseRoute + "/", StringComparison.OrdinalIgnoreCase)
+            ? fullRoute[(baseRoute.Length + 1)..]
+            : fullRoute;
+    }
+
+    private static string ControllerParentRoute(FeatureModel feature, string? entityName) =>
+        entityName is null || IsPrimaryEntity(feature, entityName)
+            ? ApiPrefix(feature)
+            : $"{ApiPrefix(feature)}/{NamingConventions.ToKebabCase(feature.Name)}";
+
+    /// <summary>The controller name without the "Controller" suffix ("Invoices").</summary>
+    public static string GroupName(FeatureModel feature, string? entityName) =>
+        ControllerName(feature, entityName)[..^"Controller".Length];
+
+    private static string ApiPrefix(FeatureModel feature) =>
+        feature.Module is null ? "/api" : $"/api/{NamingConventions.ToKebabCase(feature.Module)}";
 
     private static bool IsPrimaryEntity(FeatureModel feature, string entityName)
     {

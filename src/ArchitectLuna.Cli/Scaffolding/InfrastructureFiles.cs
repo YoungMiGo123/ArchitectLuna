@@ -27,8 +27,10 @@ public static class InfrastructureFiles
         COPY --from=build /app/publish .
         ENV ASPNETCORE_URLS=http://+:8080
         EXPOSE 8080
+        # Non-root (the image's built-in "app" user), as Kubernetes' runAsNonRoot requires.
+        USER $APP_UID
         HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-          CMD curl -f http://localhost:8080/health || exit 1
+          CMD curl -f http://localhost:8080/health/live || exit 1
         ENTRYPOINT ["dotnet", "{{solutionName}}.Api.dll"]
         """;
 
@@ -51,7 +53,7 @@ public static class InfrastructureFiles
                 environment:
                   ASPNETCORE_ENVIRONMENT: Development
                 healthcheck:
-                  test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+                  test: ["CMD", "curl", "-f", "http://localhost:8080/health/live"]
                   interval: 30s
                   timeout: 5s
                   retries: 3
@@ -122,6 +124,108 @@ public static class InfrastructureFiles
 
         volumes:
           db-data:
+        """;
+    }
+
+    /// <summary>
+    /// A ready-to-apply Kubernetes Deployment + Service (deploy/kubernetes/) wired to the generated
+    /// probes: startupProbe /health/startup, livenessProbe /health/live, readinessProbe
+    /// /health/ready; non-root, resource requests/limits, and a preStop pause so the pod leaves the
+    /// Service endpoints before it stops taking requests. The connection string (when persistence
+    /// needs one) comes from a Secret the operator creates.
+    /// </summary>
+    public static string KubernetesManifest(string solutionName, PersistenceProvider provider)
+    {
+        var name = Core.Naming.NamingConventions.ToKebabCase(solutionName);
+        var connectionString = NeedsConnectionString(provider)
+            ? $$"""
+
+                        - name: ConnectionStrings__Default
+                          valueFrom:
+                            secretKeyRef:
+                              name: {{name}}-db
+                              key: connection-string
+            """
+            : string.Empty;
+        var secretNote = NeedsConnectionString(provider)
+            ? $"\n# Create the database secret first:\n#   kubectl create secret generic {name}-db --from-literal=connection-string='<connection string>'"
+            : string.Empty;
+
+        return $$"""
+        # {{solutionName}} on Kubernetes. Build and push the image (see Dockerfile), set the image below,
+        # then: kubectl apply -f deploy/kubernetes/{{secretNote}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: {{name}}
+          labels:
+            app: {{name}}
+        spec:
+          replicas: 2
+          selector:
+            matchLabels:
+              app: {{name}}
+          template:
+            metadata:
+              labels:
+                app: {{name}}
+            spec:
+              terminationGracePeriodSeconds: 30
+              securityContext:
+                runAsNonRoot: true
+              containers:
+                - name: api
+                  image: {{name}}:latest
+                  ports:
+                    - name: http
+                      containerPort: 8080
+                  env:
+                    - name: ASPNETCORE_ENVIRONMENT
+                      value: Production{{connectionString}}
+                  startupProbe:
+                    httpGet:
+                      path: /health/startup
+                      port: http
+                    periodSeconds: 5
+                    failureThreshold: 30
+                  livenessProbe:
+                    httpGet:
+                      path: /health/live
+                      port: http
+                    periodSeconds: 10
+                    timeoutSeconds: 3
+                    failureThreshold: 3
+                  readinessProbe:
+                    httpGet:
+                      path: /health/ready
+                      port: http
+                    periodSeconds: 5
+                    timeoutSeconds: 3
+                    failureThreshold: 3
+                  lifecycle:
+                    preStop:
+                      exec:
+                        command: ["sleep", "5"]
+                  resources:
+                    requests:
+                      cpu: 100m
+                      memory: 256Mi
+                    limits:
+                      memory: 512Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+        ---
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: {{name}}
+        spec:
+          selector:
+            app: {{name}}
+          ports:
+            - name: http
+              port: 80
+              targetPort: http
         """;
     }
 
@@ -388,7 +492,7 @@ public static class InfrastructureFiles
         sb.AppendLine($"dotnet run --project src/{solutionName}.Api");
         sb.AppendLine("```");
         sb.AppendLine();
-        sb.AppendLine("Swagger UI is available at `/swagger` in Development; health checks at `/health`.");
+        sb.AppendLine("Swagger UI is available at `/swagger` in Development; health probes at `/health/live`, `/health/ready` and `/health/startup` (Kubernetes manifest in `deploy/kubernetes/app.yaml`).");
         sb.AppendLine();
         if (NeedsConnectionString(provider))
         {

@@ -1,0 +1,26 @@
+module: Billing
+name: Invoices
+entities:
+  - name: Invoice
+    fields:
+      - CustomerId: Guid
+      - name: AmountCents
+        type: long
+        rules: [GreaterThan(0)]
+      - name: Currency
+        type: string
+        rules: [MaximumLength(3)]
+  - name: LineItem
+    fields:
+      - InvoiceId: Guid
+      - Description: string
+      - Quantity: int
+commands:
+  - name: VoidInvoice
+    kind: update
+    fields:
+      - Reason: string
+queries:
+  - name: SearchInvoices
+    params:
+      - CustomerId: Guid

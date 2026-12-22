@@ -29,11 +29,17 @@ public static class TargetFrameworks
         ["Mediator.SourceGenerator"] = "3.0.2",
         ["WolverineFx"] = "7.3.0",
         ["WolverineFx.RuntimeCompilation"] = "7.3.0",
+        // Wolverine at the database level (plan 008), added only for wolverine + a database provider.
+        ["WolverineFx.EntityFrameworkCore"] = "7.3.0",
+        ["WolverineFx.Postgresql"] = "7.3.0",
+        ["WolverineFx.SqlServer"] = "7.3.0",
+        ["WolverineFx.Marten"] = "7.3.0",
         ["FluentValidation"] = "12.2.0",
         ["FluentValidation.DependencyInjectionExtensions"] = "12.2.0",
 
         // Persistence
         ["Microsoft.EntityFrameworkCore"] = "10.0.16",
+        ["Microsoft.EntityFrameworkCore.Relational"] = "10.0.16",
         ["Microsoft.EntityFrameworkCore.SqlServer"] = "10.0.16",
         ["Microsoft.EntityFrameworkCore.Design"] = "10.0.16",
         ["Npgsql.EntityFrameworkCore.PostgreSQL"] = "10.0.4",
@@ -62,6 +68,7 @@ public static class TargetFrameworks
     private static readonly IReadOnlyDictionary<string, string> Net11 = new Dictionary<string, string>(Net10, StringComparer.OrdinalIgnoreCase)
     {
         ["Microsoft.EntityFrameworkCore"] = "11.0.1",
+        ["Microsoft.EntityFrameworkCore.Relational"] = "11.0.1",
         ["Microsoft.EntityFrameworkCore.SqlServer"] = "11.0.1",
         ["Microsoft.EntityFrameworkCore.Design"] = "11.0.1",
         ["Npgsql.EntityFrameworkCore.PostgreSQL"] = "11.0.0",

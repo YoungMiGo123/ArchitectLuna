@@ -64,6 +64,7 @@ public static class FoundationFiles
         if (apiStyle == ApiStyle.Controllers)
         {
             files.Add(new($"{context.Api.ProjectRoot}/Results/ResultActionExtensions.cs", BuildResultActionExtensions(context)));
+            files.Add(new($"{context.Api.ProjectRoot}/Common/KebabCaseRouteTransformer.cs", BuildKebabCaseRouteTransformer(context)));
         }
 
         return files;
@@ -731,29 +732,90 @@ public static class FoundationFiles
             """;
 
         return $$"""
+        using System.Text.Json;
         using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+        using Microsoft.Extensions.Diagnostics.HealthChecks;
 
         namespace {{context.Api.RootNamespace}}.Common;
 
         public static class EndpointExtensions
         {
             /// <summary>
-            /// Maps the health probes plus every generated endpoint — adding a feature never edits
-            /// Program.cs. Liveness (<c>/health</c>) reports the process is up; readiness
-            /// (<c>/health/ready</c>) runs the DB-tagged checks so an orchestrator can tell "started"
-            /// from "can actually serve traffic".
+            /// Maps the Kubernetes health probes plus every generated endpoint — adding a feature
+            /// never edits Program.cs.
+            /// <list type="bullet">
+            ///   <item><c>/health/live</c> (livenessProbe): the process is up and not deadlocked. Never
+            ///   checks dependencies — a database outage must not make Kubernetes restart every pod.</item>
+            ///   <item><c>/health/ready</c> (readinessProbe): dependencies tagged "ready" (the database)
+            ///   are reachable, so the pod may receive traffic.</item>
+            ///   <item><c>/health/startup</c> (startupProbe): the same checks as readiness; holds off
+            ///   liveness until the app has finished starting (e.g. schema initialisation).</item>
+            ///   <item><c>/health</c>: alias of liveness (Docker HEALTHCHECK, older callers).</item>
+            /// </list>
+            /// Every probe answers 200/503 with a small JSON body listing each check.
             /// </summary>
             public static WebApplication MapApiEndpoints(this WebApplication app)
             {
-                app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
-                app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+                var live = new HealthCheckOptions { Predicate = check => check.Tags.Contains("live"), ResponseWriter = WriteHealthResponse };
+                var ready = new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready"), ResponseWriter = WriteHealthResponse };
+                app.MapHealthChecks("/health/live", live);
+                app.MapHealthChecks("/health/ready", ready);
+                app.MapHealthChecks("/health/startup", ready);
+                app.MapHealthChecks("/health", live);
 
         {{mapEndpoints}}
                 return app;
             }
+
+            private static Task WriteHealthResponse(HttpContext context, HealthReport report)
+            {
+                context.Response.ContentType = "application/json";
+                return context.Response.WriteAsync(JsonSerializer.Serialize(new
+                {
+                    status = report.Status.ToString(),
+                    totalDurationMs = report.TotalDuration.TotalMilliseconds,
+                    checks = report.Entries.Select(entry => new
+                    {
+                        name = entry.Key,
+                        status = entry.Value.Status.ToString(),
+                        description = entry.Value.Description,
+                        durationMs = entry.Value.Duration.TotalMilliseconds,
+                    }),
+                }));
+            }
         }
         """;
     }
+
+    /// <summary>
+    /// Turns ASP.NET's <c>[controller]</c>/<c>[action]</c> route tokens into kebab case with the
+    /// same word-splitting rule as <c>NamingConventions.ToKebabCase</c>, so a controller's
+    /// <c>[Route("api/[controller]")]</c> expands to the exact route the generator infers.
+    /// </summary>
+    public static string BuildKebabCaseRouteTransformer(GenerationContext context) =>
+        $$"""
+        using System.Text.RegularExpressions;
+
+        namespace {{context.Api.RootNamespace}}.Common;
+
+        /// <summary>[controller] for LineItemsController becomes "line-items".</summary>
+        public sealed partial class KebabCaseRouteTransformer : IOutboundParameterTransformer
+        {
+            public string? TransformOutbound(object? value)
+            {
+                if (value?.ToString() is not { Length: > 0 } text)
+                {
+                    return null;
+                }
+
+                var words = WordBoundary().Replace(text, " ").Split(new[] { ' ', '_', '-' }, StringSplitOptions.RemoveEmptyEntries);
+                return string.Join('-', words).ToLowerInvariant();
+            }
+
+            [GeneratedRegex(@"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")]
+            private static partial Regex WordBoundary();
+        }
+        """;
 
     public static string BuildLoggingExtensions(GenerationContext context) =>
         $$"""
@@ -814,11 +876,17 @@ public static class FoundationFiles
         // Controllers style needs MVC's controller services registered so generated
         // [ApiController] classes are discovered and their action results/model binding work;
         // Minimal API's IEndpointDefinition scan needs no framework registration at all.
+        // Kebab-case [controller] tokens: [Route("api/[controller]")] on LineItemsController is
+        // /api/line-items, the same URL the Minimal API style maps (plan 008).
         var controllerRegistration = apiStyle == ApiStyle.Controllers
-            ? "        services.AddControllers();\n"
+            ? "        services.AddControllers(options => options.Conventions.Add(new RouteTokenTransformerConvention(new KebabCaseRouteTransformer())));\n"
+            : string.Empty;
+        var controllerUsings = apiStyle == ApiStyle.Controllers
+            ? $"using Microsoft.AspNetCore.Mvc.ApplicationModels;\nusing {context.Api.RootNamespace}.Common;\n"
             : string.Empty;
 
         return $$"""
+        {{controllerUsings}}using Microsoft.Extensions.Diagnostics.HealthChecks;
         using {{context.Application.RootNamespace}}.Common.Abstractions;
         using {{context.Api.RootNamespace}}.Services;
 
@@ -831,7 +899,8 @@ public static class FoundationFiles
             {
         {{controllerRegistration}}        services.AddEndpointsApiExplorer();
                 services.AddSwaggerGen();
-                services.AddHealthChecks();
+                // The liveness probe's only check: the process answers. Dependencies are "ready" checks.
+                services.AddHealthChecks().AddCheck("self", () => HealthCheckResult.Healthy(), tags: new[] { "live" });
                 services.AddHttpContextAccessor();
                 services.AddScoped<IUserContext, HttpUserContext>();
                 return services;

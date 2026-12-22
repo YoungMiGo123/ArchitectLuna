@@ -1,0 +1,29 @@
+module: Support
+name: SupportTickets
+entities:
+  - name: SupportTicket
+    fields:
+      - Subject: string
+      - Description: string
+      - RequesterEmail: string
+      - Priority: string
+      - Status: string
+      - AssigneeId: Guid?
+  - name: TicketComment
+    fields:
+      - SupportTicketId: Guid
+      - Author: string
+      - Body: string
+commands:
+  - name: AssignTicket
+    kind: update
+    fields:
+      - AssigneeId: Guid
+  - name: ResolveTicket
+    kind: update
+    fields:
+      - Resolution: string
+queries:
+  - name: OpenTicketsFor
+    params:
+      - AssigneeId: Guid

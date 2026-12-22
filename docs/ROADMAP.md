@@ -196,7 +196,33 @@
   Scoped). The old `mediatr` value stops with migration guidance in `new api`, `apply` and
   `generate` instead of half-converting a project.
 
+- **Modules, split specs/models, grouped controllers, Wolverine at the database level** (plan:
+  `docs/plans/008-modules-split-specs-wolverine-db.md`). Features can belong to a module (bounded
+  context): code under `Modules/{Module}/` in every project, routes under `/api/{module}/`, a
+  database schema per module. Specs `include:` files/folders (one feature per file) and
+  `.architect/model.yaml` is split into one file per feature. `apiStyle: controllers` generates one
+  controller per route group (partial classes). Wolverine + EF Core/Marten uses Wolverine's
+  durable storage and transactional middleware. Controllers use `[Route("api/.../[controller]")]`
+  (kebab-case token transformer) with relative action routes and a constructor-injected dispatcher.
+  Every scaffold is Kubernetes-ready: `/health/live|ready|startup` probes, non-root image,
+  `deploy/kubernetes/app.yaml`. Samples `samples/commerce` and `samples/clinic`.
+
 ## Near-term — get to a demoable prototype
+
+- **Language-neutral Core (before the first non-C# language).** Core still carries C# in its
+  vocabulary: field types are C# names (`Guid`, `long`, `DateTime?`, CRUD's `Id: Guid`), rules are
+  FluentValidation expressions, `HandlerBinding.Body` is C# source, `ApiStyle`/`PersistenceProvider`
+  enums and `ModelValidator`'s adapter list name .NET frameworks, `GenerationContext` speaks
+  namespaces/projects, protected regions use `//` comments, and all scaffolding lives in the
+  .NET-only CLI. Needs: a neutral type and rule vocabulary (mapped per language), a language-pack
+  seam that owns adapters + persistence + scaffolding + type map + comment syntax, and moving the
+  framework enums out of Core. Broken into stories: BMAD **Epic 3** (`_bmad-output/planning-artifacts/epics.md`,
+  stories 3.1–3.10, backlog); implementation scheduled separately.
+- **Modules follow-ups (plan 008).** `--module` on `add feature` and in the UI; `spec export`
+  into one file per feature; projects-per-module and DbContext-per-module options; Wolverine EF
+  transactions for Clean Architecture handlers (they inject the Application-owned DbContext
+  interface, which Wolverine's EF middleware doesn't recognise, so they get the durable outbox but
+  not the automatic transaction).
 
 - **Re-enable automatic CI and publishing.** Both workflows were switched to manual-only
   (`workflow_dispatch`) on 2026-12-22 as premature until whole-project generation works; restore

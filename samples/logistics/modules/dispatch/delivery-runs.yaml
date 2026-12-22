@@ -1,0 +1,24 @@
+module: Dispatch
+name: DeliveryRuns
+entities:
+  - name: DeliveryRun
+    fields:
+      - VehicleId: Guid
+      - DriverId: Guid
+      - PlannedDeparture: DateTime
+      - Status: string
+  - name: Stop
+    fields:
+      - DeliveryRunId: Guid
+      - Address: string
+      - Sequence: int
+      - DeliveredAt: DateTime?
+commands:
+  - name: StartRun
+    kind: update
+  - name: CompleteRun
+    kind: update
+queries:
+  - name: RunsForDriver
+    params:
+      - DriverId: Guid

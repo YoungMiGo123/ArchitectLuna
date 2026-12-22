@@ -70,7 +70,8 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     public IReadOnlyList<GeneratedFile> GenerateCommand(GenerationContext context, FeatureModel feature, CommandModel command, ApiStyle apiStyle = ApiStyle.MinimalApi)
     {
         var names = new SliceNames(command.Name, "Command");
-        var slice = new SlicePaths(context, feature.Name, command.Name);
+        var slice = new SlicePaths(context, feature, command.Name);
+        var controllerName = RouteInference.ControllerName(feature, command.EntityName);
         var route = RouteInference.CommandRoute(feature, command);
         var resultsNamespace = $"{context.Application.RootNamespace}.Common.Results";
         var wrappedResultType = $"Result<{names.Result}>";
@@ -148,6 +149,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             MessageNamespace = slice.ApplicationNamespace,
             MessageName = names.Message,
             EndpointName = names.Endpoint,
+            Tag = controllerName[..^"Controller".Length],
             ResultType = wrappedResultType,
             Route = route,
             HttpMapMethod = httpMapMethod,
@@ -168,13 +170,14 @@ public sealed class MediatorAdapter : IFrameworkAdapter
 
         var controllerModel = new CommandControllerRenderModel
         {
-            Namespace = slice.EndpointNamespace,
+            Namespace = slice.ControllerNamespace,
             ApiRootNamespace = context.Api.RootNamespace,
             MessageNamespace = slice.ApplicationNamespace,
             MessageName = names.Message,
-            ControllerName = names.Controller,
+            ControllerName = controllerName,
+            ActionName = names.OperationName,
             ResultType = wrappedResultType,
-            Route = route,
+            Route = RouteInference.ActionRoute(feature, command.EntityName, route),
             HttpAttribute = httpAttribute,
             HasRouteId = hasRouteId,
             HasBody = hasBody,
@@ -262,7 +265,8 @@ public sealed class MediatorAdapter : IFrameworkAdapter
 
         if (apiStyle == ApiStyle.Controllers)
         {
-            files.Add(new GeneratedFile($"{slice.EndpointPath}/{names.Controller}.cs", RenderShared("CommandController.cs.sbn", controllerModel)));
+            files.Add(new GeneratedFile($"{slice.ControllerPath(controllerName)}/{names.OperationName}.cs", RenderShared("CommandController.cs.sbn", controllerModel)));
+            files.Add(ControllerShell(slice, controllerName, RouteInference.ControllerRouteTemplate(feature, command.EntityName)));
         }
         else
         {
@@ -275,7 +279,8 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     public IReadOnlyList<GeneratedFile> GenerateQuery(GenerationContext context, FeatureModel feature, QueryModel query, ApiStyle apiStyle = ApiStyle.MinimalApi)
     {
         var names = new SliceNames(query.Name, "Query");
-        var slice = new SlicePaths(context, feature.Name, query.Name);
+        var slice = new SlicePaths(context, feature, query.Name);
+        var controllerName = RouteInference.ControllerName(feature, query.EntityName);
         var route = RouteInference.QueryRoute(feature, query);
         var resultsNamespace = $"{context.Application.RootNamespace}.Common.Results";
 
@@ -324,7 +329,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
                 ? $"{DispatcherParam}.Send(new {names.Message}(), cancellationToken)"
                 : $"{DispatcherParam}.Send(query, cancellationToken)";
 
-        var pagedResponseType = $"{context.Api.RootNamespace}.Responses.PagedResponse<{names.Response}>";
+        var pagedResponseType = $"global::{context.Api.RootNamespace}.Responses.PagedResponse<{names.Response}>";
 
         var okMethod = apiStyle == ApiStyle.Controllers ? "ToOkActionResponse" : "ToOkResponse";
 
@@ -349,6 +354,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             MessageNamespace = slice.ApplicationNamespace,
             MessageName = names.Message,
             EndpointName = names.Endpoint,
+            Tag = controllerName[..^"Controller".Length],
             ResultType = wrappedResultType,
             Route = route,
             Params = parameters,
@@ -369,13 +375,14 @@ public sealed class MediatorAdapter : IFrameworkAdapter
 
         var controllerModel = new QueryControllerRenderModel
         {
-            Namespace = slice.EndpointNamespace,
+            Namespace = slice.ControllerNamespace,
             ApiRootNamespace = context.Api.RootNamespace,
             MessageNamespace = slice.ApplicationNamespace,
             MessageName = names.Message,
-            ControllerName = names.Controller,
+            ControllerName = controllerName,
+            ActionName = names.OperationName,
             ResultType = wrappedResultType,
-            Route = route,
+            Route = RouteInference.ActionRoute(feature, query.EntityName, route),
             Params = parameters,
             IsSingleRouteParam = isSingleRouteParam,
             IsZeroParam = isZeroParam,
@@ -424,7 +431,8 @@ public sealed class MediatorAdapter : IFrameworkAdapter
 
         if (apiStyle == ApiStyle.Controllers)
         {
-            files.Add(new GeneratedFile($"{slice.EndpointPath}/{names.Controller}.cs", RenderShared("QueryController.cs.sbn", controllerModel)));
+            files.Add(new GeneratedFile($"{slice.ControllerPath(controllerName)}/{names.OperationName}.cs", RenderShared("QueryController.cs.sbn", controllerModel)));
+            files.Add(ControllerShell(slice, controllerName, RouteInference.ControllerRouteTemplate(feature, query.EntityName)));
         }
         else
         {
@@ -441,7 +449,6 @@ public sealed class MediatorAdapter : IFrameworkAdapter
         public string Handler => $"{OperationName}Handler";
         public string Validator => $"{OperationName}Validator";
         public string Endpoint => $"{OperationName}Endpoint";
-        public string Controller => $"{OperationName}Controller";
         public string Result => $"{OperationName}Result";
         public string Request => $"{OperationName}Request";
         public string Response => $"{OperationName}Response";
@@ -455,23 +462,48 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     /// </summary>
     private readonly record struct SlicePaths
     {
-        public SlicePaths(GenerationContext context, string featureName, string operationName)
+        public SlicePaths(GenerationContext context, FeatureModel feature, string operationName)
         {
-            ApplicationNamespace = $"{context.Application.RootNamespace}.Features.{featureName}.{operationName}";
-            ApplicationPath = $"{context.Application.ProjectRoot}/Features/{featureName}/{operationName}";
-            EndpointNamespace = $"{context.Api.RootNamespace}.Features.{featureName}.{operationName}";
-            EndpointPath = $"{context.Api.ProjectRoot}/Features/{featureName}/{operationName}";
+            // A feature in a module lives under Modules/{Module}/ of each project (ProjectTarget.ForModule).
+            var application = context.Application.ForModule(feature.Module);
+            var api = context.Api.ForModule(feature.Module);
+            ApplicationNamespace = $"{application.RootNamespace}.Features.{feature.Name}.{operationName}";
+            ApplicationPath = $"{application.ProjectRoot}/Features/{feature.Name}/{operationName}";
+            EndpointNamespace = $"{api.RootNamespace}.Features.{feature.Name}.{operationName}";
+            EndpointPath = $"{api.ProjectRoot}/Features/{feature.Name}/{operationName}";
+            ControllerNamespace = $"{api.RootNamespace}.Controllers";
+            ControllersPath = $"{api.ProjectRoot}/Controllers";
             ContractsNamespace = $"{ApplicationNamespace}.Contracts";
             ContractsPath = $"{ApplicationPath}/Contracts";
         }
+
+        /// <summary>All parts of one controller live in one folder: Controllers/{Group}/.</summary>
+        public string ControllerPath(string controllerName) => $"{ControllersPath}/{controllerName[..^"Controller".Length]}";
 
         public string ApplicationNamespace { get; }
         public string ApplicationPath { get; }
         public string EndpointNamespace { get; }
         public string EndpointPath { get; }
+        public string ControllerNamespace { get; }
+        public string ControllersPath { get; }
         public string ContractsNamespace { get; }
         public string ContractsPath { get; }
     }
+
+    /// <summary>
+    /// The attribute-carrying part of a route group's partial controller. Every operation in the
+    /// group returns this identical file; writing it again is a no-op.
+    /// </summary>
+    private GeneratedFile ControllerShell(SlicePaths slice, string controllerName, string routeTemplate) =>
+        new($"{slice.ControllerPath(controllerName)}/{controllerName}.cs", RenderShared("ControllerShell.cs.sbn", new ControllerShellRenderModel
+        {
+            Namespace = slice.ControllerNamespace,
+            ControllerName = controllerName,
+            RouteTemplate = routeTemplate,
+            DispatcherUsing = DispatcherUsing,
+            DispatcherType = DispatcherType,
+            DispatcherParam = DispatcherParam,
+        }));
 
     private HandlerBinding BindCommand(GenerationContext context, FeatureModel feature, CommandModel command)
     {
