@@ -108,7 +108,11 @@ feed once makes updates a one-liner:
 
 ```bash
 dotnet tool update --global architect-luna
+dotnet tool update --global architect-luna-mcp   # the MCP server, if you use it
 ```
+
+**Update both together.** The CLI and the MCP server are published as one version, and `--version` on each
+prints it. If the two differ, the docs and an agent's MCP tools describe commands the other doesn't have.
 
 The steps below are the local, feed-free path — useful offline or when testing unmerged changes.
 
@@ -116,11 +120,13 @@ The steps below are the local, feed-free path — useful offline or when testing
 
 ```bash
 # From the repo root
-dotnet pack src/ArchitectLuna.Cli/ArchitectLuna.Cli.csproj -c Release -o ./nupkg
+dotnet pack src/ArchitectLuna.Cli -c Release -o ./nupkg
+dotnet pack src/ArchitectLuna.Mcp -c Release -o ./nupkg
 ```
 
-This produces `./nupkg/architect-luna.<version>.nupkg` — a self-contained .NET tool package (the
-version comes from `<Version>` in `ArchitectLuna.Cli.csproj`, currently `0.1.0`). Nothing here
+This produces `./nupkg/architect-luna.<version>.nupkg` and `architect-luna-mcp.<version>.nupkg`,
+self-contained .NET tool packages (both take their version from `<Version>` in
+`src/Directory.Build.props`). Nothing here
 needs network access beyond restoring the CLI's own build-time dependencies (Spectre.Console.Cli);
 no separate publish step is required to produce the package.
 
@@ -131,6 +137,7 @@ no separate publish step is required to produce the package.
 
 ```bash
 dotnet tool install --global --add-source ./nupkg architect-luna
+dotnet tool install --global --add-source ./nupkg architect-luna-mcp
 ```
 
 **From a published feed** — the team feed (step 0 above) is published automatically on every merge
@@ -171,15 +178,14 @@ CRUD API immediately — no database to stand up first (see "The core idea" abov
 > Run them from the repo's Actions tab with "Run workflow". To restore automatic runs, put back the
 > `push`/`pull_request` triggers noted in the comment at the top of each workflow file.
 
-`.github/workflows/publish-nuget.yml` packs the tool and pushes it to the Azure Artifacts feed
+`.github/workflows/publish-nuget.yml` packs the CLI and the MCP server and pushes both to the Azure Artifacts feed
 (`Nuget-Packages` in the `LoadshednomoConsulting` org) on every push to `master`. Nobody runs
 `dotnet nuget push` by hand:
 
-- **Versioning is automatic**: each publish is `<VERSION_PREFIX>.<run number>` (e.g. `0.1.42`) —
+- **Versioning is automatic**: each publish is `<major.minor>.<run number>` (e.g. `0.2.42`) —
   the workflow's run number is the build number, so versions increase monotonically and
   `dotnet tool update` always sees new merges as newer. Bump major/minor by editing
-  `VERSION_PREFIX` at the top of the workflow; the `<Version>` in `ArchitectLuna.Cli.csproj` only
-  applies to local `dotnet pack` runs.
+  `<Version>` in `src/Directory.Build.props`; local `dotnet pack` runs use that version as it is.
 - **Gated**: the publish job builds the solution and runs the fast test suite first (the full
   E2E matrix runs on the same push via `ci.yml`), and pushes with `--skip-duplicate` so re-runs
   are harmless.
@@ -189,13 +195,16 @@ CRUD API immediately — no database to stand up first (see "The core idea" abov
 ### Updating / uninstalling
 
 - **Pick up code changes after pulling a newer version of this repo:**
-  `dotnet tool update --global --add-source ./nupkg architect-luna` after re-running `dotnet pack`
-  (bump `<Version>` in `ArchitectLuna.Cli.csproj` first if you want `dotnet tool update` to see it
+  re-run both `dotnet pack` commands, then
+  `dotnet tool update --global --add-source ./nupkg architect-luna` and the same for `architect-luna-mcp`
+  (bump `<Version>` in `src/Directory.Build.props` first if you want `dotnet tool update` to see it
   as newer — otherwise `dotnet tool uninstall --global architect-luna` then re-install is the
   reliable path for a same-version rebuild).
-- **From a published feed:** `dotnet tool update --global architect-luna`.
+- **From a published feed:** `dotnet tool update --global architect-luna` and
+  `dotnet tool update --global architect-luna-mcp`, always both.
 - **Uninstall entirely:** `dotnet tool uninstall --global architect-luna`.
-- **Check what's installed and where:** `dotnet tool list --global`.
+- **Check what's installed and where:** `dotnet tool list --global`; `architect-luna --version` and
+  `architect-luna-mcp --version` should print the same.
 
 ## Quick start
 

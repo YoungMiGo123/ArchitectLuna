@@ -47,8 +47,11 @@ The second command puts `architect-luna` in your global tools folder. If your te
 Check it worked:
 
 ```bash
+architect-luna --version
 architect-luna --help
 ```
+
+If you also installed the MCP server ([docs/mcp.md](../mcp.md)), it has the same version: update both together.
 
 **After pulling new changes** to this repository, reinstall so you get them:
 

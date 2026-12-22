@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <!--
+      The one version of ArchitectLuna: the CLI and the MCP server are packed with it and print it.
+      Raise it for a release. publish-nuget.yml keeps major.minor and sets its own patch number.
+    -->
+    <Version>0.2.0</Version>
+  </PropertyGroup>
+</Project>

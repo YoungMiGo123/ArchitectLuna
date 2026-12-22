@@ -1,3 +1,4 @@
+using ArchitectLuna.Cli.Output;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 
@@ -7,9 +8,6 @@ namespace ArchitectLuna.Mcp;
 public sealed record ServerOptions(IReadOnlyList<string> Roots, bool Http, string Url, bool Help, bool Version)
 {
     public const string DefaultUrl = "http://127.0.0.1:5199";
-
-    public static string ServerVersion { get; } =
-        typeof(ServerOptions).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
     public const string Usage = """
         Usage: architect-luna-mcp [--root <folder>]... [--http [--url <url>]]
@@ -84,7 +82,7 @@ public static class ServerSetup
         return services
             .AddMcpServer(o =>
             {
-                o.ServerInfo = new Implementation { Name = "architect-luna", Title = "ArchitectLuna", Version = ServerOptions.ServerVersion };
+                o.ServerInfo = new Implementation { Name = "architect-luna", Title = "ArchitectLuna", Version = ToolVersion.Current };
                 o.ServerInstructions = Instructions;
             })
             .WithTools<ArchitectLunaTools>()

@@ -29,7 +29,7 @@ if (options.Help)
 
 if (options.Version)
 {
-    Console.Error.WriteLine(ServerOptions.ServerVersion);
+    Console.WriteLine(ToolVersion.Current); // no protocol yet, so stdout is free
     return ExitCodes.Ok;
 }
 
@@ -39,7 +39,7 @@ CliOutput.UseJson();
 Console.SetOut(Console.Error);
 
 var roots = WorkspaceRoots.From(options.Roots);
-Console.Error.WriteLine($"architect-luna-mcp {ServerOptions.ServerVersion}: workspace {string.Join(", ", roots.Roots)}");
+Console.Error.WriteLine($"architect-luna-mcp {ToolVersion.Current}: workspace {string.Join(", ", roots.Roots)}");
 
 if (options.Http)
 {

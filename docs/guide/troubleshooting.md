@@ -118,6 +118,17 @@ changed generated code outside the region markers, and `apply` wrote it again. Y
 then delete the copy. `plan` lists these files beforehand as `edits will be lost`. A solution made with an
 older version starts being checked after its next `apply`.
 
+## The installed tool is older than the docs
+
+**`Unknown command 'plan'`** (or `validate`, `apply`), or a tool that doesn't know `--version`. Update the CLI
+and the MCP server together; they share one version:
+
+```bash
+dotnet tool update --global architect-luna
+dotnet tool update --global architect-luna-mcp
+architect-luna --version && architect-luna-mcp --version   # the same number twice
+```
+
 ## Commands outside a solution
 
 **`Could not find .architect/model.yaml in this directory or any parent. Run this command from

@@ -19,6 +19,9 @@ dotnet tool install -g architect-luna-mcp --add-source ./nupkg
 architect-luna-mcp --version
 ```
 
+It has the same version as the `architect-luna` CLI. Update both together (README, *Updating*), and check
+that `architect-luna --version` prints the same.
+
 Without installing, build once and run the dll:
 `dotnet build ArchitectLuna.slnx`, then `dotnet <repo>/src/ArchitectLuna.Mcp/bin/Debug/net10.0/architect-luna-mcp.dll`.
 Don't launch it with `dotnet run`: `dotnet run` prints build output on stdout, which stdio

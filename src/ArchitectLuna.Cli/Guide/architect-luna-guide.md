@@ -26,6 +26,10 @@ dotnet build BillingService && dotnet test BillingService           # 5. verify
 - `plan` (or `apply --dry-run`) prints exactly what `apply` would do and exits with the code `apply`
   would exit with, so `plan` exiting 0 means it is safe to apply.
 
+If a command in this guide is unknown, the tool is out of date. `architect-luna --version` and
+`architect-luna-mcp --version` (the MCP server) should print the same version; update both together with
+`dotnet tool update --global <name>`.
+
 ## For agents: machine-readable output
 
 Add `--json` to `validate`, `plan` or `apply`. stdout then holds exactly one JSON document and
