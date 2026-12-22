@@ -1,0 +1,258 @@
+schemaVersion: 1
+solutionName: BillingService
+namespace: BillingService
+adapter: mediator
+persistence: InMemory
+apiStyle: MinimalApi
+layout: CleanArchitecture
+database:
+  applyMode: Manual
+features:
+- name: Invoices
+  entities:
+  - name: Invoice
+    fields:
+    - name: CustomerId
+      type: Guid
+      rules: []
+    - name: AmountCents
+      type: long
+      rules:
+      - GreaterThan(0)
+    - name: Currency
+      type: string
+      rules:
+      - MaximumLength(3)
+  - name: LineItem
+    fields:
+    - name: InvoiceId
+      type: Guid
+      rules: []
+    - name: Description
+      type: string
+      rules: []
+    - name: Quantity
+      type: int
+      rules: []
+  commands:
+  - name: CreateInvoice
+    kind: Create
+    fields:
+    - name: CustomerId
+      type: Guid
+      rules: []
+    - name: AmountCents
+      type: long
+      rules:
+      - GreaterThan(0)
+    - name: Currency
+      type: string
+      rules:
+      - MaximumLength(3)
+    route: 
+    entityName: Invoice
+  - name: UpdateInvoice
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: CustomerId
+      type: Guid
+      rules: []
+    - name: AmountCents
+      type: long
+      rules:
+      - GreaterThan(0)
+    - name: Currency
+      type: string
+      rules:
+      - MaximumLength(3)
+    route: 
+    entityName: Invoice
+  - name: DeleteInvoice
+    kind: Delete
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    route: 
+    entityName: Invoice
+  - name: CreateLineItem
+    kind: Create
+    fields:
+    - name: InvoiceId
+      type: Guid
+      rules: []
+    - name: Description
+      type: string
+      rules: []
+    - name: Quantity
+      type: int
+      rules: []
+    route: 
+    entityName: LineItem
+  - name: UpdateLineItem
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: InvoiceId
+      type: Guid
+      rules: []
+    - name: Description
+      type: string
+      rules: []
+    - name: Quantity
+      type: int
+      rules: []
+    route: 
+    entityName: LineItem
+  - name: DeleteLineItem
+    kind: Delete
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    route: 
+    entityName: LineItem
+  - name: VoidInvoice
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: Reason
+      type: string
+      rules: []
+    route: 
+    entityName: 
+  queries:
+  - name: GetInvoiceById
+    params:
+    - &o0
+      name: Id
+      type: Guid
+    resultFields: &o1
+    - *o0
+    - name: CustomerId
+      type: Guid
+    - name: AmountCents
+      type: long
+    - name: Currency
+      type: string
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: Invoice
+  - name: GetAllInvoices
+    params: []
+    resultFields: *o1
+    isCollection: true
+    isPaged: true
+    route: 
+    entityName: Invoice
+  - name: GetLineItemById
+    params:
+    - &o2
+      name: Id
+      type: Guid
+    resultFields: &o3
+    - *o2
+    - name: InvoiceId
+      type: Guid
+    - name: Description
+      type: string
+    - name: Quantity
+      type: int
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: LineItem
+  - name: GetAllLineItems
+    params: []
+    resultFields: *o3
+    isCollection: true
+    isPaged: true
+    route: 
+    entityName: LineItem
+  - name: SearchInvoices
+    params:
+    - name: CustomerId
+      type: Guid
+    resultFields: []
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: 
+- name: Customers
+  entities:
+  - name: Customer
+    fields:
+    - name: Name
+      type: string
+      rules: []
+    - name: Email
+      type: string
+      rules:
+      - EmailAddress()
+  commands:
+  - name: CreateCustomer
+    kind: Create
+    fields:
+    - name: Name
+      type: string
+      rules: []
+    - name: Email
+      type: string
+      rules:
+      - EmailAddress()
+    route: 
+    entityName: Customer
+  - name: UpdateCustomer
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: Name
+      type: string
+      rules: []
+    - name: Email
+      type: string
+      rules:
+      - EmailAddress()
+    route: 
+    entityName: Customer
+  - name: DeleteCustomer
+    kind: Delete
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    route: 
+    entityName: Customer
+  queries:
+  - name: GetCustomerById
+    params:
+    - &o4
+      name: Id
+      type: Guid
+    resultFields: &o5
+    - *o4
+    - name: Name
+      type: string
+    - name: Email
+      type: string
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: Customer
+  - name: GetAllCustomers
+    params: []
+    resultFields: *o5
+    isCollection: true
+    isPaged: true
+    route: 
+    entityName: Customer

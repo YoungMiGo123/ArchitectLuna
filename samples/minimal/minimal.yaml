@@ -1,0 +1,12 @@
+# Sample: the smallest useful spec. Only `solution` and `features` are set; every other option
+# takes its default (Mediator, in-memory storage, Clean Architecture, minimal API, net10.0, .slnx).
+# Build it with:   architect-luna apply samples/minimal/minimal.yaml
+solution: TodoApi
+
+features:
+  - name: Todos
+    entities:
+      - name: Todo
+        fields:
+          - Title: string
+          - Done: bool

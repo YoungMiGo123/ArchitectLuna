@@ -1,0 +1,308 @@
+# Cookbook
+
+Short answers to "how do I…". Each one is a spec change unless it says otherwise; apply the spec
+again afterwards (`architect-luna apply <spec>`). The sample named after each answer shows it in
+a full solution.
+
+**Spec basics**
+
+- [Start from the smallest possible spec](#start-from-the-smallest-possible-spec)
+- [Add a field](#add-a-field)
+- [Make a field optional](#make-a-field-optional)
+- [Validate a field](#validate-a-field)
+- [Give a rule its own error message](#give-a-rule-its-own-error-message)
+- [Restrict a string to a few values](#restrict-a-string-to-a-few-values-instead-of-an-enum)
+- [Store money](#store-money)
+
+**Shape of the API**
+
+- [Put two entities in one feature](#put-two-entities-in-one-feature)
+- [Add an operation that isn't CRUD](#add-an-operation-that-isnt-crud)
+- [Choose the URL yourself](#choose-the-url-yourself)
+- [Have a feature with no entity](#have-a-feature-with-no-entity)
+- [Use controllers instead of minimal APIs](#use-controllers-instead-of-minimal-apis)
+
+**Storage and hosting**
+
+- [Pick a database](#pick-a-database)
+- [Run with a database on my machine](#run-with-a-database-on-my-machine)
+- [Get a solution with no storage code at all](#get-a-solution-with-no-storage-code-at-all)
+- [Open the solution in an older tool](#open-the-solution-in-an-older-tool-that-cant-read-slnx)
+
+**Your own code**
+
+- [Write the logic of a bespoke operation](#write-the-logic-of-a-bespoke-operation)
+- [Add a service a handler needs](#add-a-service-a-handler-needs)
+- [Recover code from a removed feature](#recover-code-from-a-removed-feature)
+- [Try a change without touching my solution](#try-a-change-without-touching-my-solution)
+- [Bring an older solution under a spec](#bring-an-older-solution-under-a-spec)
+
+---
+
+## Start from the smallest possible spec
+
+```yaml
+solution: TodoApi
+features:
+  - name: Todos
+    entities:
+      - name: Todo
+        fields: [Title: string, Done: bool]
+```
+
+Sample: [minimal](../../samples/minimal/).
+
+## Add a field
+
+Add it to the entity's `fields` and apply. Create and Update requests, responses, the entity
+class, the storage mapping and the CRUD handlers all pick it up.
+
+```yaml
+        fields:
+          - Title: string
+          - DueOn: DateOnly?        # new
+```
+
+If you edited a CRUD handler's region for that entity, `apply` keeps your code and warns that the
+region is stale: add the new field to your code by hand. Sample:
+[flow-evolve-spec](../../samples/flow-evolve-spec/) step 2.
+
+From the command line instead: `architect-luna add field Todos Todo DueOn:DateOnly?`.
+
+## Make a field optional
+
+End the type with `?`: `Nickname: string?`, `ReferredBy: Guid?`, `LoyaltyPoints: int?`. Optional
+fields get no automatic `NotEmpty()` and may be `null` in JSON. Sample:
+[fields-and-rules](../../samples/fields-and-rules/).
+
+## Validate a field
+
+Use the long form and list FluentValidation calls under `rules`:
+
+```yaml
+- name: Age
+  type: int
+  rules: ["InclusiveBetween(18, 120)"]      # quote rules that contain a comma
+- name: MembershipNumber
+  type: string
+  rules: ['Matches("^MBR-[0-9]{6}$")']      # single quotes around rules with double quotes
+- name: PhoneNumber
+  type: string
+  rules: ['Matches(@"^\+?[0-9 ]{7,15}$")'] # a regex with a backslash needs C#'s @"..." 
+- name: CountryCode
+  type: string
+  rules:
+    - Length(2)
+    - Must(code => code == code.ToUpperInvariant())
+```
+
+The [spec reference](spec-reference.md#rules) lists the rules added for you. Sample:
+[fields-and-rules](../../samples/fields-and-rules/).
+
+## Give a rule its own error message
+
+Chain `WithMessage`:
+
+```yaml
+rules:
+  - 'Matches("^MBR-[0-9]{6}$").WithMessage("Use the format MBR-123456.")'
+```
+
+## Restrict a string to a few values (instead of an enum)
+
+```yaml
+- name: Type
+  type: string
+  rules: ['Must(t => t is "Asset" or "Liability" or "Equity").WithMessage("Type must be Asset, Liability or Equity.")']
+```
+
+Sample: [fintech-ledger](../../samples/fintech-ledger/).
+
+## Store money
+
+Whole cents in a `long`, with the currency beside it, avoids rounding problems in every database:
+
+```yaml
+- name: AmountCents
+  type: long
+  rules: [GreaterThan(0)]
+- Currency: string           # gets MaximumLength(3) automatically
+```
+
+`decimal` works too (`MonthlyFee: decimal` in [fields-and-rules](../../samples/fields-and-rules/)).
+
+## Put two entities in one feature
+
+List both under `entities`. The first keeps the feature's URL; the second nests under it with
+its plural name:
+
+```yaml
+- name: Orders
+  entities:
+    - name: Order          # /api/orders, /api/orders/{id}
+      fields: [CustomerId: Guid]
+    - name: OrderLine      # /api/orders/order-lines, /api/orders/order-lines/{id}
+      fields: [OrderId: Guid, Quantity: int]
+```
+
+Link them by id fields (`OrderId: Guid`). Sample: [ecommerce](../../samples/ecommerce/).
+
+## Add an operation that isn't CRUD
+
+Add a command (changes data) or a query (reads):
+
+```yaml
+- name: Orders
+  entities: [...]
+  commands:
+    - name: CancelOrder
+      kind: update                 # PUT /api/orders/{id}/cancel-order
+      fields: [Reason: string?]
+  queries:
+    - name: ListCustomerOrders     # GET /api/orders/list-customer-orders/{customerId}
+      params: [CustomerId: Guid]
+```
+
+Then write what it does inside its handler's region: see
+[write the logic of a bespoke operation](#write-the-logic-of-a-bespoke-operation). Sample:
+[custom-operations](../../samples/custom-operations/).
+
+## Choose the URL yourself
+
+```yaml
+commands:
+  - name: RejectRequest
+    kind: update
+    route: /api/requests/{id}/reject
+```
+
+Use `{id}` for the id of an `update` or `delete` command. `apply` stops with a `route clash`
+error if two operations end up with the same method and URL. Sample:
+[custom-operations](../../samples/custom-operations/).
+
+## Have a feature with no entity
+
+Give it only `commands` and/or `queries`. Useful for reports, imports and integrations:
+
+```yaml
+- name: Reports
+  commands:
+    - name: ScheduleMonthlyReport     # POST /api/reports
+      fields: [Month: int, Year: int]
+  queries:
+    - name: GetApprovalStatistics     # GET /api/reports/get-approval-statistics?from=...&to=...
+      params: [From: DateOnly, To: DateOnly]
+```
+
+Sample: [custom-operations](../../samples/custom-operations/).
+
+## Use controllers instead of minimal APIs
+
+`apiStyle: controllers` when you create the solution. Same routes and responses; one controller
+per operation. Samples: [catalog](../../samples/catalog/), [ecommerce](../../samples/ecommerce/),
+[inventory-sqlserver](../../samples/inventory-sqlserver/), [fintech-ledger](../../samples/fintech-ledger/).
+
+## Pick a database
+
+`persistence:` when you create the solution:
+
+| You want | Use | Sample |
+|---|---|---|
+| no database, data lost on restart (prototypes, demos, tests) | `in-memory` | [billing](../../samples/billing/) |
+| PostgreSQL with EF Core | `efcore-postgres` | [clinic-booking](../../samples/clinic-booking/) |
+| SQL Server with EF Core | `efcore-sqlserver` | [ecommerce](../../samples/ecommerce/) |
+| PostgreSQL as a document store | `marten` | [support-desk](../../samples/support-desk/) |
+
+## Run with a database on my machine
+
+Set `database: { applyMode: on-startup }` (tables are created when the API starts), then from the
+solution folder:
+
+```bash
+docker compose up --build
+```
+
+Without Docker, start your own PostgreSQL or SQL Server and point the API at it:
+
+```bash
+export ConnectionStrings__Default="Host=localhost;Port=5432;Database=clinic;Username=postgres;Password=postgres"
+dotnet run --project src/ClinicBooking.Api
+```
+
+See [workflows: databases and migrations](workflows.md#databases-and-migrations) for migrations.
+
+## Get a solution with no storage code at all
+
+`persistence: none`: every handler, CRUD included, is a placeholder that throws
+`NotImplementedException` inside its region, so you can call your own services, another API, or
+stored procedures. Sample: [no-persistence](../../samples/no-persistence/).
+
+## Open the solution in an older tool that can't read `.slnx`
+
+`solutionFormat: sln` when you create the solution. Samples: [catalog](../../samples/catalog/),
+[ecommerce](../../samples/ecommerce/).
+
+## Write the logic of a bespoke operation
+
+Open the handler (`Features/<Feature>/<Operation>/<Operation>Handler.cs`; in Clean Architecture
+it's in the Application project) and replace the `throw` between the region markers. Logic that
+needs only the request works today:
+
+```csharp
+// <architect:region name="handler-body">
+if (message.Delta == 0)
+{
+    return Result<AdjustStockResult>.Failure(Error.Validation("Delta must not be 0."));
+}
+...
+// </architect:region>
+```
+
+**Limit:** bespoke handlers are generated with no dependencies, so the region can't reach the
+database or your services (CRUD handlers get the storage object; bespoke ones don't). And the
+constructor (Mediator) or method parameters (Wolverine) are outside the region, so adding one
+there is undone by the next `apply`. Until the tool can inject into bespoke handlers, use one of:
+
+- **Write the operation in your own files.** Leave it out of the spec, copy the generated slice
+  (command or query, handler, result, request/response, endpoint) under a new name, and add the
+  dependencies you need. The tool never touches files it didn't generate. This is the reliable
+  option for anything that reads or writes data.
+- **Extend a CRUD handler instead,** when the operation is really "update with a rule": the
+  `Update<Entity>` handler already has storage, and its region is yours.
+
+See [known limits](known-limits.md#bespoke-commands-and-queries-are-placeholders-with-fixed-result-shapes).
+
+## Add a service a handler needs
+
+Put the service in your own file (e.g. `src/<Solution>.Application/Services/ApprovalPolicy.cs`)
+and register it in the scaffolded `ApplicationDependencyInjection.cs`, which the tool writes only
+once: `services.AddScoped<ApprovalPolicy>();`. Then use it from code you own: an operation you
+wrote yourself as above, or your own endpoint. A generated handler can't receive it, for the
+reason in the previous answer.
+
+## Recover code from a removed feature
+
+When you remove something with `--allow-removals`, any file whose region you edited is copied to
+`.architect/removed/` with its original path. Copy what you need out of there. Sample:
+[flow-evolve-spec](../../samples/flow-evolve-spec/) step 3.
+
+## Try a change without touching my solution
+
+Apply the edited spec into a scratch folder and compare:
+
+```bash
+architect-luna apply shop.yaml -o /tmp/preview
+diff -r -x bin -x obj ShopApi /tmp/preview/ShopApi
+```
+
+Or commit first, apply, and use `git diff` / `git checkout .` to inspect or undo.
+
+## Bring an older solution under a spec
+
+```bash
+cd MyOldSolution
+architect-luna spec export          # writes architect.yaml
+architect-luna apply architect.yaml # should report that it already matches
+```
+
+Sample: [flow-cli-to-spec](../../samples/flow-cli-to-spec/).

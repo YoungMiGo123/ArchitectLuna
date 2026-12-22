@@ -1,0 +1,460 @@
+schemaVersion: 1
+solutionName: ClinicBooking
+namespace: ClinicBooking
+adapter: mediator
+persistence: EfCorePostgres
+apiStyle: MinimalApi
+layout: CleanArchitecture
+database:
+  applyMode: OnStartup
+features:
+- name: Patients
+  entities:
+  - name: Patient
+    fields:
+    - name: FirstName
+      type: string
+      rules: []
+    - name: LastName
+      type: string
+      rules: []
+    - name: DateOfBirth
+      type: DateOnly
+      rules: []
+    - name: Email
+      type: string
+      rules: []
+    - name: PhoneNumber
+      type: string
+      rules:
+      - Matches(@"^\+?[0-9 ]{7,15}$")
+    - name: MedicalAidNumber
+      type: string?
+      rules: []
+  commands:
+  - name: CreatePatient
+    kind: Create
+    fields:
+    - name: FirstName
+      type: string
+      rules: []
+    - name: LastName
+      type: string
+      rules: []
+    - name: DateOfBirth
+      type: DateOnly
+      rules: []
+    - name: Email
+      type: string
+      rules: []
+    - name: PhoneNumber
+      type: string
+      rules:
+      - Matches(@"^\+?[0-9 ]{7,15}$")
+    - name: MedicalAidNumber
+      type: string?
+      rules: []
+    route: 
+    entityName: Patient
+  - name: UpdatePatient
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: FirstName
+      type: string
+      rules: []
+    - name: LastName
+      type: string
+      rules: []
+    - name: DateOfBirth
+      type: DateOnly
+      rules: []
+    - name: Email
+      type: string
+      rules: []
+    - name: PhoneNumber
+      type: string
+      rules:
+      - Matches(@"^\+?[0-9 ]{7,15}$")
+    - name: MedicalAidNumber
+      type: string?
+      rules: []
+    route: 
+    entityName: Patient
+  - name: DeletePatient
+    kind: Delete
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    route: 
+    entityName: Patient
+  queries:
+  - name: GetPatientById
+    params:
+    - &o0
+      name: Id
+      type: Guid
+    resultFields: &o1
+    - *o0
+    - name: FirstName
+      type: string
+    - name: LastName
+      type: string
+    - name: DateOfBirth
+      type: DateOnly
+    - name: Email
+      type: string
+    - name: PhoneNumber
+      type: string
+    - name: MedicalAidNumber
+      type: string?
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: Patient
+  - name: GetAllPatients
+    params: []
+    resultFields: *o1
+    isCollection: true
+    isPaged: true
+    route: 
+    entityName: Patient
+  - name: FindPatientByEmail
+    params:
+    - name: Email
+      type: string
+    resultFields: []
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: 
+- name: Practitioners
+  entities:
+  - name: Practitioner
+    fields:
+    - name: FullName
+      type: string
+      rules: []
+    - name: Specialty
+      type: string
+      rules: []
+    - name: ConsultationMinutes
+      type: int
+      rules:
+      - InclusiveBetween(10, 120)
+    - name: AcceptingNewPatients
+      type: bool
+      rules: []
+  commands:
+  - name: CreatePractitioner
+    kind: Create
+    fields:
+    - name: FullName
+      type: string
+      rules: []
+    - name: Specialty
+      type: string
+      rules: []
+    - name: ConsultationMinutes
+      type: int
+      rules:
+      - InclusiveBetween(10, 120)
+    - name: AcceptingNewPatients
+      type: bool
+      rules: []
+    route: 
+    entityName: Practitioner
+  - name: UpdatePractitioner
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: FullName
+      type: string
+      rules: []
+    - name: Specialty
+      type: string
+      rules: []
+    - name: ConsultationMinutes
+      type: int
+      rules:
+      - InclusiveBetween(10, 120)
+    - name: AcceptingNewPatients
+      type: bool
+      rules: []
+    route: 
+    entityName: Practitioner
+  - name: DeletePractitioner
+    kind: Delete
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    route: 
+    entityName: Practitioner
+  queries:
+  - name: GetPractitionerById
+    params:
+    - &o2
+      name: Id
+      type: Guid
+    resultFields: &o3
+    - *o2
+    - name: FullName
+      type: string
+    - name: Specialty
+      type: string
+    - name: ConsultationMinutes
+      type: int
+    - name: AcceptingNewPatients
+      type: bool
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: Practitioner
+  - name: GetAllPractitioners
+    params: []
+    resultFields: *o3
+    isCollection: true
+    isPaged: true
+    route: 
+    entityName: Practitioner
+- name: Appointments
+  entities:
+  - name: Appointment
+    fields:
+    - name: PatientId
+      type: Guid
+      rules: []
+    - name: PractitionerId
+      type: Guid
+      rules: []
+    - name: StartsAt
+      type: DateTimeOffset
+      rules: []
+    - name: EndsAt
+      type: DateTimeOffset
+      rules: []
+    - name: Status
+      type: string
+      rules: []
+    - name: Reason
+      type: string?
+      rules:
+      - MaximumLength(1000)
+  - name: AppointmentNote
+    fields:
+    - name: AppointmentId
+      type: Guid
+      rules: []
+    - name: AuthorId
+      type: Guid
+      rules: []
+    - name: Text
+      type: string
+      rules: []
+  commands:
+  - name: CreateAppointment
+    kind: Create
+    fields:
+    - name: PatientId
+      type: Guid
+      rules: []
+    - name: PractitionerId
+      type: Guid
+      rules: []
+    - name: StartsAt
+      type: DateTimeOffset
+      rules: []
+    - name: EndsAt
+      type: DateTimeOffset
+      rules: []
+    - name: Status
+      type: string
+      rules: []
+    - name: Reason
+      type: string?
+      rules:
+      - MaximumLength(1000)
+    route: 
+    entityName: Appointment
+  - name: UpdateAppointment
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: PatientId
+      type: Guid
+      rules: []
+    - name: PractitionerId
+      type: Guid
+      rules: []
+    - name: StartsAt
+      type: DateTimeOffset
+      rules: []
+    - name: EndsAt
+      type: DateTimeOffset
+      rules: []
+    - name: Status
+      type: string
+      rules: []
+    - name: Reason
+      type: string?
+      rules:
+      - MaximumLength(1000)
+    route: 
+    entityName: Appointment
+  - name: DeleteAppointment
+    kind: Delete
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    route: 
+    entityName: Appointment
+  - name: CreateAppointmentNote
+    kind: Create
+    fields:
+    - name: AppointmentId
+      type: Guid
+      rules: []
+    - name: AuthorId
+      type: Guid
+      rules: []
+    - name: Text
+      type: string
+      rules: []
+    route: 
+    entityName: AppointmentNote
+  - name: UpdateAppointmentNote
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: AppointmentId
+      type: Guid
+      rules: []
+    - name: AuthorId
+      type: Guid
+      rules: []
+    - name: Text
+      type: string
+      rules: []
+    route: 
+    entityName: AppointmentNote
+  - name: DeleteAppointmentNote
+    kind: Delete
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    route: 
+    entityName: AppointmentNote
+  - name: CancelAppointment
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: CancellationReason
+      type: string
+      rules:
+      - NotEmpty()
+      - MaximumLength(500)
+    route: 
+    entityName: 
+  - name: RescheduleAppointment
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: NewStartsAt
+      type: DateTimeOffset
+      rules: []
+    - name: NewEndsAt
+      type: DateTimeOffset
+      rules: []
+    route: 
+    entityName: 
+  queries:
+  - name: GetAppointmentById
+    params:
+    - &o4
+      name: Id
+      type: Guid
+    resultFields: &o5
+    - *o4
+    - name: PatientId
+      type: Guid
+    - name: PractitionerId
+      type: Guid
+    - name: StartsAt
+      type: DateTimeOffset
+    - name: EndsAt
+      type: DateTimeOffset
+    - name: Status
+      type: string
+    - name: Reason
+      type: string?
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: Appointment
+  - name: GetAllAppointments
+    params: []
+    resultFields: *o5
+    isCollection: true
+    isPaged: true
+    route: 
+    entityName: Appointment
+  - name: GetAppointmentNoteById
+    params:
+    - &o6
+      name: Id
+      type: Guid
+    resultFields: &o7
+    - *o6
+    - name: AppointmentId
+      type: Guid
+    - name: AuthorId
+      type: Guid
+    - name: Text
+      type: string
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: AppointmentNote
+  - name: GetAllAppointmentNotes
+    params: []
+    resultFields: *o7
+    isCollection: true
+    isPaged: true
+    route: 
+    entityName: AppointmentNote
+  - name: FindAvailableSlots
+    params:
+    - name: PractitionerId
+      type: Guid
+    - name: Date
+      type: DateOnly
+    resultFields: []
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: 
+  - name: ListPatientAppointments
+    params:
+    - name: PatientId
+      type: Guid
+    resultFields: []
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: 

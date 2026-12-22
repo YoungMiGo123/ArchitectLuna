@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/InventoryService.Api/InventoryService.Api.csproj" />
+    <Project Path="src/InventoryService.Application/InventoryService.Application.csproj" />
+    <Project Path="src/InventoryService.Domain/InventoryService.Domain.csproj" />
+    <Project Path="src/InventoryService.Infrastructure/InventoryService.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/InventoryService.Api.Tests/InventoryService.Api.Tests.csproj" />
+    <Project Path="tests/InventoryService.Application.Tests/InventoryService.Application.Tests.csproj" />
+    <Project Path="tests/InventoryService.Infrastructure.Tests/InventoryService.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

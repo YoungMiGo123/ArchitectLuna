@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LedgerService.Api/LedgerService.Api.csproj" />
+    <Project Path="src/LedgerService.Application/LedgerService.Application.csproj" />
+    <Project Path="src/LedgerService.Domain/LedgerService.Domain.csproj" />
+    <Project Path="src/LedgerService.Infrastructure/LedgerService.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LedgerService.Api.Tests/LedgerService.Api.Tests.csproj" />
+    <Project Path="tests/LedgerService.Application.Tests/LedgerService.Application.Tests.csproj" />
+    <Project Path="tests/LedgerService.Infrastructure.Tests/LedgerService.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

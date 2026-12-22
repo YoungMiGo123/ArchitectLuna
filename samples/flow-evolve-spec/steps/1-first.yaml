@@ -1,0 +1,21 @@
+# Step 1: the first version of the spec.
+solution: EventsApi
+adapter: mediator
+persistence: in-memory
+architecture: clean-architecture
+
+features:
+  - name: Events
+    entities:
+      - name: Event
+        fields:
+          - Title: string
+          - StartsAt: DateTimeOffset
+          - Venue: string
+
+  - name: Speakers
+    entities:
+      - name: Speaker
+        fields:
+          - FullName: string
+          - Bio: string?

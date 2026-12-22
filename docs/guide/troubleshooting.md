@@ -1,0 +1,163 @@
+# Troubleshooting
+
+Real messages from `architect-luna`, what they mean and what to do. `apply` checks everything
+before it writes, so after any of the spec errors below nothing on disk has changed: fix the
+spec and run the same command again.
+
+Search this page for a few words of the message you got.
+
+## Installing and running the tool
+
+**`architect-luna: command not found`** (macOS/Linux) or **`'architect-luna' is not recognized`**
+(Windows). The global tools folder isn't on your `PATH`. See
+[getting started, step 2](getting-started.md#2-install-architect-luna) for the line to add, then
+open a new terminal. `dotnet tool list --global` shows whether the tool is installed at all.
+
+**`Tool 'architect-luna' is already installed.`** You're installing over an existing copy.
+Uninstall first: `dotnet tool uninstall --global architect-luna`, then install again.
+
+**The tool behaves like an older version after a `git pull`.** The installed copy doesn't follow
+the repository. Re-pack and reinstall (uninstall then install), or run it from source with
+`dotnet run --project src/ArchitectLuna.Cli -- <arguments>`.
+
+**`Targeting net11.0 needs the .NET 11 SDK or newer, but the newest installed SDK is .NET 10.
+Install the .NET 11 SDK, or pick a framework you have with --framework (net10.0).`** The spec
+asks for `framework: net11.0`. Install the .NET 11 SDK or use `net10.0`.
+
+## The spec file
+
+**`Spec file 'missing.yaml' was not found.`** The path is relative to the folder you're in.
+Check with `ls`, or pass the full path.
+
+**`<file> has errors:`** followed by a list. Each line starts with where the problem is: a path
+into the file and the line number. `features[0].entities[1].fields[2] (line 14)` means the
+third field of the second entity of the first feature, on line 14. The common ones:
+
+| Message | Cause | Fix |
+|---|---|---|
+| `unknown key 'adaptor'. Allowed keys: solution, adapter, …` | a typo, or a key in the wrong place | use one of the listed keys, at the right indentation |
+| `unknown value 'postgres'. Valid values: none, in-memory, efcore-postgres, efcore-sqlserver, marten.` | value not in the list | use a listed value exactly |
+| `expected 'Name: Type' or 'Name:Type', got 'Total decimal'.` | missing colon in a field | `- Total: decimal` |
+| `'type' is required.` | a long-form field (with `name:`) has no `type:` | add `type: …` |
+| `'my-shop' is not a valid C# name (letters, digits and '_', not starting with a digit).` | a name with `-`, `.`, spaces or a leading digit | `MyShop` |
+| `the type of field 'X' must be a plain value, e.g. 'X: string'.` | something other than a plain type after `X:` | write the type as text: `X: string?` |
+| `expected a list (items starting with '-').` | `features`, `entities`, `fields`, … isn't a list | start each item with `- ` |
+| `expected a mapping (key: value pairs).` | e.g. `database: on-startup` | `database:` then `applyMode: on-startup` on the next line, indented |
+| `line 4: not valid YAML: While parsing a block collection, did not find expected '-' indicator.` | indentation is off near that line | line up items in a list under each other; use spaces, not tabs |
+
+**`spec.adapter (line 2): The 'mediatr' adapter was replaced by 'mediator' …`** MediatR was the
+old default; it needs a paid licence for commercial use from version 13. Use `adapter: mediator`.
+The message goes on to explain how to move an existing MediatR project over.
+
+**A rule with a comma builds into broken code**, e.g. `rules: [InclusiveBetween(1, 10)]`
+gives a compile error in a `...Validator.cs` file. Inside `[ ]` the comma splits the item in two.
+Quote it: `rules: ["InclusiveBetween(1, 10)"]`, or use one rule per line.
+
+**A regular expression rule gives `error CS1009: Unrecognized escape sequence`.** The rule is
+copied into C# as written, and a backslash inside a normal C# string starts an escape. Make it a
+verbatim C# string with `@`, inside single YAML quotes:
+`rules: ['Matches(@"^\+?[0-9 ]{7,15}$")']`.
+
+**A rule from an older FluentValidation example doesn't exist**, e.g. `ScalePrecision` gives
+`does not contain a definition for 'ScalePrecision'`. Generated solutions use FluentValidation
+12, where it is `PrecisionScale(precision, scale, ignoreTrailingZeros)`:
+`"PrecisionScale(10, 2, false)"`.
+
+**A rule with a typo** (`GreaterThen(0)`) isn't caught by the tool; the build fails in the
+generated validator with `'IRuleBuilderInitial<...>' does not contain a definition for
+'GreaterThen'`. Fix the rule in the spec and apply again.
+
+## The model the spec describes
+
+**`The spec describes a model that isn't valid:`** followed by a list.
+
+| Message | Fix |
+|---|---|
+| `entity 'Orders.Order': Entity 'Order' already exists in feature 'Orders'.` | two entities with one name in a feature; rename one |
+| `duplicate feature name 'Orders'.` | merge the two features or rename one |
+| `route clash: Orders.A (POST /api/x) and Orders.B (POST /api/x) map to the same HTTP route. Rename one, move it to another feature, or give it an explicit route.` | change one `route`, or move one operation to another feature |
+
+## Applying to an existing solution
+
+**`'/path/Shop' already exists but isn't an ArchitectLuna solution (no .architect/model.yaml).
+Pick another --output folder or remove it.`** The target folder exists and wasn't made by this
+tool. Use `-o` to put the solution elsewhere, or rename the folder that's in the way.
+
+**`The spec changes settings that are fixed once a solution is scaffolded (changing them needs a
+new solution):`**
+
+```
+  - adapter: the solution has 'mediator', the spec says 'wolverine'
+  - framework: the solution has 'net10.0', the spec says 'net11.0'
+```
+
+Put the old values back in the spec. To really switch, see
+[known limits](known-limits.md#switching-adapter-persistence-or-layout).
+
+**`The spec removes these, which deletes their generated code. Nothing was changed. Re-run with
+--allow-removals to go ahead (files with hand-edited code are copied to .architect/removed/ first):`**
+The spec no longer lists something the solution has. If that's intended, run again with
+`--allow-removals`; edited files are backed up to `.architect/removed/` first. If not, put it
+back in the spec. A renamed item shows up as a removal plus an addition.
+
+**`Warning: these hand-edited regions were kept, but the generator's own code for them has
+changed since you edited them (for example a new field that your custom code doesn't handle
+yet). Review and merge by hand:`** followed by files. Not an error: your code inside the named region was kept,
+but the tool's version of that region changed (usually because a field was added). Open each
+file and update your code, e.g. to set the new field.
+
+## Commands outside a solution
+
+**`Could not find .architect/model.yaml in this directory or any parent. Run this command from
+inside a solution created with 'architect-luna new api'.`** `generate`, `add …`, `sync`,
+`config set` and `spec export` work on the solution you're in. `cd` into it (any folder inside
+it works).
+
+## Building and running the generated solution
+
+**`dotnet format` warnings during `apply`.** Formatting is best effort and capped at three
+minutes; a warning doesn't fail the run. Use `--no-format` to skip it.
+
+**`NU1903: Package 'YamlDotNet' … has a known high severity vulnerability`** while building
+*this repository* (not a generated solution). Known; it's a warning only.
+
+**A request returns 500 and the log mentions a missing table or `relation "..." does not
+exist`.** The solution uses a database with `applyMode: manual` (or `on-generate` without
+migrations), so no tables were created. For local work set `database: { applyMode: on-startup }`
+in the spec and apply again, or add migrations: [workflows](workflows.md#databases-and-migrations).
+
+**A request returns 500 with `Failed to connect to 127.0.0.1:5432`** (or SQL Server's
+equivalent). The database isn't running. `docker compose up -d` in the solution folder starts
+the one the solution expects, or point `ConnectionStrings__Default` at yours. `/health/ready`
+reports this too.
+
+**A bespoke command or query returns 500 with `"code":"unexpected"`, and the log shows
+`NotImplementedException`.** Expected: bespoke handlers (and every handler with
+`persistence: none`) are placeholders. Write the logic inside
+the handler's `// <architect:region name="handler-body">` block.
+
+**A request with a date and time fails with `database_error`, and the log says `Cannot write
+DateTimeOffset with Offset=02:00:00 to PostgreSQL type 'timestamp with time zone', only offset 0
+(UTC) is supported`** (or the same for a `DateTime` with `Kind=Unspecified`). Npgsql stores only
+UTC instants. Send UTC values from the client (`2027-01-05T07:00:00Z`), or convert in the handler
+region with `.ToUniversalTime()`.
+
+**A Marten solution stops at startup with `3D000: database "ledger" does not exist`.** Marten
+creates its tables but not the database itself. `docker compose up` creates it for you (the
+`POSTGRES_DB` setting); with your own PostgreSQL run `createdb ledger` (or `CREATE DATABASE`) first.
+EF Core with `applyMode: on-startup` creates the database itself.
+
+**A Clean Architecture EF Core + PostgreSQL solution stops at startup with `Could not load file or
+assembly 'Microsoft.EntityFrameworkCore.Relational, Version=10.0.16.0'`.** A known bug in the
+package versions the tool pins today: the Infrastructure project is built against EF Core
+Relational 10.0.16, while the Api project picks up 10.0.15 through Npgsql. Until it's fixed in the
+tool, pin it in the Api project (a scaffolded file, so the change stays):
+
+```bash
+dotnet add src/ClinicBooking.Api package Microsoft.EntityFrameworkCore.Relational --version 10.0.16
+```
+
+The vertical-slice EF Core samples (one project) and the Marten samples aren't affected.
+
+**`docker compose up` fails with `Cannot connect to the Docker daemon`.** Docker Desktop (or the
+Docker service) isn't running. Start it and try again.

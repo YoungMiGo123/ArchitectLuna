@@ -1,0 +1,320 @@
+# Spec file reference
+
+A spec file is one YAML file that describes a whole solution. `architect-luna apply <spec>`
+turns it into a .NET solution, and running the same command after editing the file brings the
+solution up to date. This page lists every key the file accepts.
+
+- [The whole file at a glance](#the-whole-file-at-a-glance)
+- [Solution options](#solution-options) (top-level keys)
+- [features](#features), [entities](#entities), [fields](#fields), [rules](#rules),
+  [commands](#commands), [queries](#queries)
+- [Routes](#routes): which URL each operation gets
+- [Names](#names), [types](#field-types) and [what the loader checks](#what-the-loader-checks)
+
+## The whole file at a glance
+
+```yaml
+solution: BillingService            # required
+adapter: mediator                   # mediator | wolverine
+persistence: in-memory              # none | in-memory | efcore-postgres | efcore-sqlserver | marten
+architecture: clean-architecture    # clean-architecture | vertical-slice
+apiStyle: minimal-api               # minimal-api | controllers
+framework: net10.0                  # net10.0 | net11.0
+solutionFormat: slnx                # slnx | sln
+database:
+  applyMode: manual                 # manual | on-generate | on-startup
+
+features:                           # list of features
+  - name: Invoices                  # required
+    entities:                       # optional: each entity gets full CRUD
+      - name: Invoice               # required
+        fields:
+          - CustomerId: Guid        # shorthand: Name: Type
+          - name: AmountCents       # long form: needed for rules
+            type: long
+            rules: [GreaterThan(0)]
+    commands:                       # optional: operations beyond CRUD
+      - name: VoidInvoice           # required
+        kind: update                # create | update | delete
+        fields: [Reason: string]
+        route: /api/invoices/{id}/void   # optional
+    queries:                        # optional
+      - name: SearchInvoices        # required
+        params: [CustomerId: Guid]
+        route: /api/invoices/search      # optional
+```
+
+Only `solution` is required. A spec with no `features` is valid and gives an empty solution that
+builds and runs (health checks, Swagger, logging, and so on), which you can grow later.
+
+Keys are case-sensitive and written in camelCase (`apiStyle`, not `ApiStyle` or `api-style`).
+Values are written in lower kebab-case (`efcore-postgres`), as on the command line.
+
+## Solution options
+
+These are fixed when the solution is first created. Changing one of them in the spec of an
+existing solution stops `apply` with an error, because converting a solution in place isn't
+supported; `database.applyMode` is the exception and can change at any time.
+
+### `solution` (required)
+
+The solution's name. It becomes the solution file name, the folder name, the project name
+prefix (`BillingService.Api`, `BillingService.Application`, …) and the root C# namespace, so it
+must be a valid C# name: letters, digits and `_`, not starting with a digit. `my-shop` and
+`My.Shop` are refused; use `MyShop`.
+
+### `adapter`
+
+How a request reaches its handler. Default: `mediator`.
+
+| Value | What you get |
+|---|---|
+| `mediator` | The MIT-licensed [Mediator](https://github.com/martinothamar/Mediator) library (source-generated). Handlers are classes implementing `IRequestHandler<TRequest, TResult>` with constructor injection. |
+| `wolverine` | [Wolverine](https://wolverinefx.net). Handlers are static `Handle` methods that receive their dependencies as parameters. |
+
+Both produce the same routes, status codes and JSON. `mediatr` was the old default and is refused
+with a message explaining how to move an existing project to `mediator`.
+
+### `persistence`
+
+Where handlers keep data. Default: `in-memory`.
+
+| Value | Storage | Needs a database? | Entity classes | Shared storage file |
+|---|---|---|---|---|
+| `in-memory` | a dictionary per entity, lost when the process stops | no | `Entities/<Name>.cs` | `InMemoryStore.cs` |
+| `none` | nothing: CRUD handlers throw `NotImplementedException` inside a region, for you to fill in | no | none | none |
+| `efcore-postgres` | EF Core with PostgreSQL (Npgsql) | yes, `docker compose up` starts one | `Entities/<Name>.cs` | `<Solution>DbContext.cs` |
+| `efcore-sqlserver` | EF Core with SQL Server | yes, `docker compose up` starts one | `Entities/<Name>.cs` | `<Solution>DbContext.cs` |
+| `marten` | Marten: PostgreSQL as a document store | yes, `docker compose up` starts one | `Documents/<Name>.cs` | none (Marten's session covers every document) |
+
+For the database providers the generated `docker-compose.yml` includes the database, and
+`src/<Solution>.Api/appsettings.Development.json` has a `Default` connection string for a database
+on `localhost`.
+
+### `architecture`
+
+Which projects the code lands in. Default: `clean-architecture`.
+
+| Value | Projects |
+|---|---|
+| `clean-architecture` | `Api` (endpoints, startup), `Application` (commands, queries, handlers, validators, request/response contracts), `Domain` (entities), `Infrastructure` (storage). Application never references Infrastructure; storage is reached through an interface Application owns. Three test projects. |
+| `vertical-slice` | One `Api` project; each operation's files sit together under `Features/<Feature>/<Operation>/`. One test project. |
+
+### `apiStyle`
+
+How endpoints are hosted. Default: `minimal-api`.
+
+| Value | What you get |
+|---|---|
+| `minimal-api` | One endpoint class per operation, each implementing `IEndpointDefinition`, found and mapped at startup. |
+| `controllers` | One MVC controller per operation (`CreateInvoiceController`, `GetAllInvoicesController`, …), in the same folder the endpoint class would be. |
+
+Same routes and responses either way.
+
+### `framework`
+
+Target framework. Default: `net10.0`. Allowed: `net10.0`, `net11.0`. `net11.0` needs the .NET 11
+SDK installed; without it `apply` stops before writing anything and says so. Every NuGet package
+the tool adds is pinned to a version known to work with the chosen framework.
+
+### `solutionFormat`
+
+Default: `slnx` (the XML solution format .NET 10 creates). Use `sln` for the classic format if a
+tool you use can't open `.slnx` yet. Note that a classic `.sln` gets new random project ids each
+time a solution is created, so two fresh solutions from the same spec differ in those lines.
+
+### `database.applyMode`
+
+When database changes (tables, EF Core migrations, Marten schema) are applied. Default: `manual`.
+Only matters for `efcore-postgres`, `efcore-sqlserver` and `marten`.
+
+| Value | Behaviour |
+|---|---|
+| `manual` | Nothing automatic: the tool generates the database code and you create and change tables yourself, usually with EF Core migrations (see [workflows](workflows.md#databases-and-migrations)). Until you do, a fresh database has no tables and requests fail. The safe choice for shared and production databases. |
+| `on-generate` | Each `apply`/`generate` also runs `dotnet ef database update`. This is best effort: if `dotnet-ef` isn't installed, there are no migrations yet, or the database isn't reachable, it prints a warning and carries on. Marten has no command-line step, so for Marten this behaves like `manual`. |
+| `on-startup` | The API applies changes when it starts: EF Core applies migrations if the project has any, otherwise creates the tables from the entities (`EnsureCreated`); Marten creates its document tables. Easiest for local development, demos and the samples; think twice before using it against a shared database. |
+
+`database` must be a mapping with only `applyMode` in it.
+
+## features
+
+A list. Each feature is a group of related operations that share a URL prefix and a folder.
+
+| Key | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | C# name | yes | Folder name and URL segment (`OrderLines` → `/api/order-lines`). The URL segment is the name in kebab-case, not pluralized, so name features the way you want the URL to read (`Orders`, not `Order`). |
+| `entities` | list | no | Data the feature owns. Each entity gets Create, Update, Delete, GetById and GetAll. |
+| `commands` | list | no | Operations that change data beyond CRUD. |
+| `queries` | list | no | Reads beyond GetById/GetAll. |
+
+A feature may have no entities at all: then it holds only bespoke commands and queries, all of
+them placeholders for you to fill in (see the [custom-operations sample](../../samples/custom-operations/)).
+
+## entities
+
+| Key | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | C# name | yes | Class name, singular (`Invoice`). Used in operation names: `CreateInvoice`, `GetAllInvoices`. |
+| `fields` | list of [fields](#fields) | no | The entity's properties. `Id` (a `Guid`) and the audit fields come from the generated `BaseEntity`; don't list them. |
+
+For each entity you get:
+
+| Operation | HTTP | Success |
+|---|---|---|
+| `Create<Entity>` | `POST /api/<feature>` | 201 Created, `Location` header, body has the new id |
+| `Update<Entity>` | `PUT /api/<feature>/{id}` | 200 OK |
+| `Delete<Entity>` | `DELETE /api/<feature>/{id}` | 204 No Content |
+| `Get<Entity>ById` | `GET /api/<feature>/{id}` | 200 OK |
+| `GetAll<Entities>` | `GET /api/<feature>?page=1&pageSize=20` | 200 OK, paged |
+
+Those URLs are for the feature's first entity. Later entities in the same feature nest under it:
+see [Routes](#routes).
+
+## fields
+
+Fields appear under entities (`fields`), commands (`fields`) and queries (`params`). Each item can
+be written three ways:
+
+```yaml
+fields:
+  - CustomerId: Guid            # 1. shorthand mapping: Name: Type
+  - "Reference:string"          # 2. the command line's Name:Type string
+  - name: AmountCents           # 3. long form
+    type: long
+    rules: [GreaterThan(0)]
+```
+
+| Key (long form) | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | C# name | yes | Property name, PascalCase by convention (`DueDate`). JSON uses camelCase (`dueDate`). |
+| `type` | C# type | yes | See [field types](#field-types). |
+| `rules` | list of strings | no | Validation rules. Not allowed on query `params`. |
+
+A short list can also be written inline: `fields: [Reason: string, Notes: string?]`.
+
+### Field types
+
+The type is written into the generated C# as you write it, so any C# type the chosen persistence
+can store works. These are used in the samples and build with every persistence option:
+
+| Type | Notes |
+|---|---|
+| `string` | Required by default (`NotEmpty()` is added). |
+| `string?` | Optional text. |
+| `Guid`, `Guid?` | Ids of other entities (`CustomerId: Guid`). `NotEmpty()` is added to non-nullable Guids. |
+| `int`, `long`, `decimal` (and their `?` forms) | For money, the samples use whole cents in a `long` (`AmountCents`). |
+| `bool` | |
+| `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset` (and `?` forms) | With EF Core + PostgreSQL, send instants in UTC (`2027-01-05T07:00:00Z`): Npgsql refuses other offsets for both `DateTime` and `DateTimeOffset`. |
+
+A `?` at the end makes a field optional: no `NotEmpty()` is added and the JSON value may be
+`null`. There are no enums, collections or relationships between entities yet; see
+[known limits](known-limits.md) for the workarounds.
+
+## rules
+
+Each rule is a [FluentValidation](https://docs.fluentvalidation.net) call written exactly as it
+would follow `RuleFor(x => x.Field).` in C#, including the brackets:
+
+```yaml
+rules:
+  - GreaterThan(0)
+  - MaximumLength(200)
+  - "InclusiveBetween(1, 10)"                    # has a comma: quote it inside [ ]
+  - 'Matches("^[A-Z]{3}$")'                      # has double quotes: wrap in single quotes
+  - 'Matches(@"^\+?[0-9 ]{7,15}$")'              # backslash: make it a C# verbatim string with @
+  - 'NotEmpty().WithMessage("Say why.")'          # rules can be chained
+  - Must(code => code == code.ToUpperInvariant()) # any expression FluentValidation accepts
+```
+
+Rules are not checked by the tool; a mistake shows up as a compile error in the generated
+`<Operation>Validator.cs` when you build. Some rules are added for you, before yours:
+
+| Field | Rule added automatically |
+|---|---|
+| non-nullable `string` | `NotEmpty()` |
+| non-nullable `Guid` | `NotEmpty()` |
+| a `string` whose name contains `Email` | `EmailAddress()` |
+| a `string` whose name contains `Currency` | `MaximumLength(3)` |
+| an `int`/`long`/`decimal` named `PageSize` or `PageNumber` | `GreaterThan(0)` |
+
+A rule you write that is identical to an automatic one appears once. A failed rule gives a 400
+response listing every problem:
+
+```json
+{"success":false,"payload":null,"error":{"code":"validation_failed","message":"One or more validation errors occurred.","type":"validation","validationErrors":{"Email":["'Email' is not a valid email address."],"PhoneNumber":["'Phone Number' is not in the correct format."]}}}
+```
+
+YAML tip: in a `[ ]` list a comma separates items, so `[InclusiveBetween(1, 10)]` is read as two
+rules and the build fails. Quote it, or use a block list with one rule per line.
+
+## commands
+
+Bespoke commands: operations that change data and aren't plain CRUD (approve, cancel, transfer).
+Their handlers are generated as placeholders that throw `NotImplementedException` inside a
+protected region, where you write the logic. Your code there is kept on every later `apply`.
+
+| Key | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `name` | C# name | yes | | Operation name, verb first (`CancelOrder`). |
+| `kind` | `create` \| `update` \| `delete` | no | `create` | `create` → POST; `update` → PUT with `{id}` in the URL; `delete` → DELETE with `{id}`. |
+| `fields` | list of [fields](#fields) | no | | The request body. Rules allowed. For `update` and `delete`, the `{id}` from the URL is added for you; don't list `Id`. |
+| `route` | string | no | inferred | Explicit URL, e.g. `/api/requests/{id}/reject`. |
+
+## queries
+
+Bespoke reads beyond GetById and GetAll. Handlers are placeholders, like bespoke commands.
+
+| Key | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | C# name | yes | Operation name (`SearchInvoices`). |
+| `params` | list of [fields](#fields) without rules | no | Bound from the query string, or from the URL when the route has a matching `{param}`. |
+| `route` | string | no | Explicit URL. |
+
+## Routes
+
+All routes start with `/api/` followed by the feature name in kebab-case. An explicit `route`
+always wins; otherwise:
+
+| What | Route |
+|---|---|
+| CRUD of a feature's first entity | `/api/invoices`, `/api/invoices/{id}` |
+| CRUD of a later entity in the same feature | `/api/invoices/line-items`, `/api/invoices/line-items/{id}` (entity name, plural, kebab-case) |
+| bespoke command in a feature with entities | `POST /api/invoices/issue-invoice`; `update`/`delete`: `PUT /api/invoices/{id}/void-invoice` |
+| bespoke query in a feature with entities | `GET /api/invoices/search-invoices?customerId=…`; with exactly one param ending in `Id`: `GET /api/invoices/list-for-customer/{customerId}` |
+| bespoke command in a feature without entities | the plain feature route: `POST /api/reports`; `update`/`delete`: `PUT /api/reports/{id}` |
+| bespoke query in a feature without entities | no params: `GET /api/reports`; one param ending in `Id`: `GET /api/reports/{reportId}`; otherwise `GET /api/reports/get-statistics?from=…` |
+
+Adding a second entity never changes the first entity's routes. If two operations would end up
+with the same method and route (for example two explicit routes, or two `create` commands in a
+feature without entities), `apply` stops with a `route clash` error naming both, before writing anything.
+The routes each sample got are listed in its README.
+
+## Names
+
+Every `name` (solution, feature, entity, command, query, field) must be a valid C# name: letters,
+digits and `_`, not starting with a digit. Use PascalCase. Names must be unique where they meet:
+two features can't share a name, two entities in one feature can't, two fields on one entity
+can't, and a bespoke command can't reuse a CRUD name such as `CreateInvoice`.
+
+Renaming is a removal plus an addition: the old files go (with `--allow-removals`, backed up if
+you edited them) and new ones are generated. Move any code you wrote by hand across yourself.
+
+## What the loader checks
+
+`apply` reads the whole spec before touching anything and reports every problem at once, each
+with its path in the file and its line number:
+
+```
+typo.yaml has errors:
+  - spec (line 2): unknown key 'adaptor'. Allowed keys: solution, adapter, persistence, architecture, apiStyle,
+framework, solutionFormat, database, features.
+  - spec.persistence (line 3): unknown value 'postgres'. Valid values: none, in-memory, efcore-postgres,
+efcore-sqlserver, marten.
+  - features[0].entities[0].fields[0] (line 9): expected 'Name: Type' or 'Name:Type', got 'Total decimal'.
+  - features[0].entities[0].fields[1] (line 10): 'type' is required.
+```
+
+Unknown keys are errors, so a typo never passes silently. After the file itself, the model it
+describes is checked (duplicate names, route clashes), and on an existing solution the fixed
+settings are compared. Nothing is written until all of that passes. More messages and their
+fixes: [troubleshooting](troubleshooting.md).

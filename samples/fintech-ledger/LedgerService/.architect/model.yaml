@@ -1,0 +1,346 @@
+schemaVersion: 1
+solutionName: LedgerService
+namespace: LedgerService
+adapter: wolverine
+persistence: Marten
+apiStyle: Controllers
+layout: CleanArchitecture
+database:
+  applyMode: OnStartup
+features:
+- name: Accounts
+  entities:
+  - name: LedgerAccount
+    fields:
+    - name: AccountNumber
+      type: string
+      rules: []
+    - name: Name
+      type: string
+      rules: []
+    - name: Currency
+      type: string
+      rules: []
+    - name: Type
+      type: string
+      rules:
+      - Must(t => t is "Asset" or "Liability" or "Equity" or "Income" or "Expense").WithMessage("Type must be Asset, Liability, Equity, Income or Expense.")
+    - name: IsClosed
+      type: bool
+      rules: []
+  commands:
+  - name: CreateLedgerAccount
+    kind: Create
+    fields:
+    - name: AccountNumber
+      type: string
+      rules: []
+    - name: Name
+      type: string
+      rules: []
+    - name: Currency
+      type: string
+      rules: []
+    - name: Type
+      type: string
+      rules:
+      - Must(t => t is "Asset" or "Liability" or "Equity" or "Income" or "Expense").WithMessage("Type must be Asset, Liability, Equity, Income or Expense.")
+    - name: IsClosed
+      type: bool
+      rules: []
+    route: 
+    entityName: LedgerAccount
+  - name: UpdateLedgerAccount
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: AccountNumber
+      type: string
+      rules: []
+    - name: Name
+      type: string
+      rules: []
+    - name: Currency
+      type: string
+      rules: []
+    - name: Type
+      type: string
+      rules:
+      - Must(t => t is "Asset" or "Liability" or "Equity" or "Income" or "Expense").WithMessage("Type must be Asset, Liability, Equity, Income or Expense.")
+    - name: IsClosed
+      type: bool
+      rules: []
+    route: 
+    entityName: LedgerAccount
+  - name: DeleteLedgerAccount
+    kind: Delete
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    route: 
+    entityName: LedgerAccount
+  - name: CloseAccount
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: ClosedBy
+      type: Guid
+      rules: []
+    route: 
+    entityName: 
+  queries:
+  - name: GetLedgerAccountById
+    params:
+    - &o0
+      name: Id
+      type: Guid
+    resultFields: &o1
+    - *o0
+    - name: AccountNumber
+      type: string
+    - name: Name
+      type: string
+    - name: Currency
+      type: string
+    - name: Type
+      type: string
+    - name: IsClosed
+      type: bool
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: LedgerAccount
+  - name: GetAllLedgerAccounts
+    params: []
+    resultFields: *o1
+    isCollection: true
+    isPaged: true
+    route: 
+    entityName: LedgerAccount
+  - name: GetAccountBalance
+    params:
+    - name: AccountId
+      type: Guid
+    - name: AsOf
+      type: DateOnly?
+    resultFields: []
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: 
+- name: Journal
+  entities:
+  - name: JournalEntry
+    fields:
+    - name: Reference
+      type: string
+      rules: []
+    - name: BookedAt
+      type: DateTimeOffset
+      rules: []
+    - name: Description
+      type: string?
+      rules: []
+  - name: Posting
+    fields:
+    - name: JournalEntryId
+      type: Guid
+      rules: []
+    - name: AccountId
+      type: Guid
+      rules: []
+    - name: DebitCents
+      type: long
+      rules:
+      - GreaterThanOrEqualTo(0)
+    - name: CreditCents
+      type: long
+      rules:
+      - GreaterThanOrEqualTo(0)
+  commands:
+  - name: CreateJournalEntry
+    kind: Create
+    fields:
+    - name: Reference
+      type: string
+      rules: []
+    - name: BookedAt
+      type: DateTimeOffset
+      rules: []
+    - name: Description
+      type: string?
+      rules: []
+    route: 
+    entityName: JournalEntry
+  - name: UpdateJournalEntry
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: Reference
+      type: string
+      rules: []
+    - name: BookedAt
+      type: DateTimeOffset
+      rules: []
+    - name: Description
+      type: string?
+      rules: []
+    route: 
+    entityName: JournalEntry
+  - name: DeleteJournalEntry
+    kind: Delete
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    route: 
+    entityName: JournalEntry
+  - name: CreatePosting
+    kind: Create
+    fields:
+    - name: JournalEntryId
+      type: Guid
+      rules: []
+    - name: AccountId
+      type: Guid
+      rules: []
+    - name: DebitCents
+      type: long
+      rules:
+      - GreaterThanOrEqualTo(0)
+    - name: CreditCents
+      type: long
+      rules:
+      - GreaterThanOrEqualTo(0)
+    route: 
+    entityName: Posting
+  - name: UpdatePosting
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: JournalEntryId
+      type: Guid
+      rules: []
+    - name: AccountId
+      type: Guid
+      rules: []
+    - name: DebitCents
+      type: long
+      rules:
+      - GreaterThanOrEqualTo(0)
+    - name: CreditCents
+      type: long
+      rules:
+      - GreaterThanOrEqualTo(0)
+    route: 
+    entityName: Posting
+  - name: DeletePosting
+    kind: Delete
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    route: 
+    entityName: Posting
+  - name: PostTransfer
+    kind: Create
+    fields:
+    - name: FromAccountId
+      type: Guid
+      rules: []
+    - name: ToAccountId
+      type: Guid
+      rules: []
+    - name: AmountCents
+      type: long
+      rules:
+      - GreaterThan(0)
+    - name: Currency
+      type: string
+      rules: []
+    - name: Reference
+      type: string
+      rules: []
+    route: 
+    entityName: 
+  - name: ReverseEntry
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: Reason
+      type: string
+      rules:
+      - NotEmpty()
+    route: 
+    entityName: 
+  queries:
+  - name: GetJournalEntryById
+    params:
+    - &o2
+      name: Id
+      type: Guid
+    resultFields: &o3
+    - *o2
+    - name: Reference
+      type: string
+    - name: BookedAt
+      type: DateTimeOffset
+    - name: Description
+      type: string?
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: JournalEntry
+  - name: GetAllJournalEntries
+    params: []
+    resultFields: *o3
+    isCollection: true
+    isPaged: true
+    route: 
+    entityName: JournalEntry
+  - name: GetPostingById
+    params:
+    - &o4
+      name: Id
+      type: Guid
+    resultFields: &o5
+    - *o4
+    - name: JournalEntryId
+      type: Guid
+    - name: AccountId
+      type: Guid
+    - name: DebitCents
+      type: long
+    - name: CreditCents
+      type: long
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: Posting
+  - name: GetAllPostings
+    params: []
+    resultFields: *o5
+    isCollection: true
+    isPaged: true
+    route: 
+    entityName: Posting
+  - name: GetTrialBalance
+    params:
+    - name: AsOf
+      type: DateOnly
+    resultFields: []
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: 

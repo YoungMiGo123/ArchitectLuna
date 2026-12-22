@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WarrantyService.Api/WarrantyService.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WarrantyService.Api.Tests/WarrantyService.Api.Tests.csproj" />
+  </Folder>
+</Solution>

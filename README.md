@@ -5,6 +5,10 @@ YAML **Intent Model** (`.architect/model.yaml`) describes a solution's features 
 `architect-luna generate` turns that into a working API: commands, handlers, validators, and
 minimal-API endpoints — with real persistence wired in if you ask for it.
 
+**New here?** Start with the [user guide](docs/guide/README.md) and the
+[sample gallery](samples/README.md): a ten-minute getting-started, the full spec reference, a
+cookbook, and fourteen sample specs committed together with the solutions generated from them.
+
 It supports two interchangeable backend adapters — **Mediator** and **Wolverine** — that produce
 different implementations from the *same* model, four interchangeable persistence providers —
 **In-Memory**, **EF Core / Postgres**, **EF Core / SQL Server**, and **Marten** — that plug real
@@ -316,9 +320,13 @@ longer produced; any of them with hand-edited code is copied to `.architect/remo
 
 **Existing projects.** `architect-luna spec export` writes `architect.yaml` into the solution root
 from the current model (CRUD operations left out, since they come from the entities); from then on,
-`architect-luna apply architect.yaml` inside the solution keeps it up to date. Two complete sample
-specs live in [`samples/`](samples/): `billing.yaml` (Mediator, in-memory, Clean Architecture) and
-`catalog.yaml` (Wolverine, EF Core + Postgres, vertical slice, controllers, `.sln`).
+`architect-luna apply architect.yaml` inside the solution keeps it up to date.
+
+**Samples and guide.** [`samples/`](samples/README.md) holds fourteen sample specs, from the
+smallest possible one to a clinic booking API and a ledger, each committed together with the
+solution the tool generated from it, so you can see what every line of a spec turns into. The
+[user guide](docs/guide/README.md) covers installation on macOS, Windows and Linux, the full spec
+reference, workflows, a cookbook, troubleshooting and known limits.
 
 ## What `generate` produces
 
@@ -455,10 +463,13 @@ tests/
                                       combinations in both layouts, generation-ordering CLI error
                                       paths, protected-region regeneration, and a `dotnet test`
                                       run of one generated solution's own test suite, and
-                                      SpecApplyTests (both sample specs applied, re-applied, built)
-samples/                             Sample solution spec files for `architect-luna apply`
+                                      SpecApplyTests (both sample specs applied, re-applied, built),
+                                      SampleGalleryTests (every sample regenerated, compared, built)
+samples/                             Sample specs + the solutions generated from them (regenerate.sh)
 _bmad-output/                        BMAD planning and sprint tracking (PRD, epics, stories,
                                       sprint-status.yaml)
+docs/guide/                          User guide: getting started, spec reference, workflows,
+                                      cookbook, troubleshooting, known limits, templates
 docs/requirements/                   The requirement documents this implementation tracks
 .github/workflows/ci.yml             Paused (manual runs only, for now). Fast-test job + E2E job, plus a
                                       scaffold/generate/build smoke matrix across every adapter x

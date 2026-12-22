@@ -1,0 +1,277 @@
+schemaVersion: 1
+solutionName: MembershipService
+namespace: MembershipService
+adapter: mediator
+persistence: InMemory
+apiStyle: MinimalApi
+layout: VerticalSlice
+database:
+  applyMode: Manual
+features:
+- name: Members
+  entities:
+  - name: Member
+    fields:
+    - name: DisplayName
+      type: string
+      rules: []
+    - name: ExternalId
+      type: Guid
+      rules: []
+    - name: Email
+      type: string
+      rules: []
+    - name: Nickname
+      type: string?
+      rules: []
+    - name: ReferredBy
+      type: Guid?
+      rules: []
+    - name: LoyaltyPoints
+      type: int?
+      rules: []
+    - name: Notes
+      type: string?
+      rules: []
+    - name: IsActive
+      type: bool
+      rules: []
+    - name: Age
+      type: int
+      rules:
+      - InclusiveBetween(18, 120)
+    - name: MonthlyFee
+      type: decimal
+      rules:
+      - GreaterThanOrEqualTo(0)
+      - PrecisionScale(10, 2, false)
+    - name: LifetimeSpendCents
+      type: long
+      rules:
+      - GreaterThanOrEqualTo(0)
+    - name: DateOfBirth
+      type: DateOnly
+      rules: []
+    - name: PreferredContactTime
+      type: TimeOnly
+      rules: []
+    - name: JoinedAt
+      type: DateTimeOffset
+      rules: []
+    - name: LastSeenUtc
+      type: DateTime?
+      rules: []
+    - name: MembershipNumber
+      type: string
+      rules:
+      - Matches("^MBR-[0-9]{6}$").WithMessage("Use the format MBR-123456.")
+    - name: CountryCode
+      type: string
+      rules:
+      - Length(2)
+      - Must(code => code == code.ToUpperInvariant())
+    - name: Bio
+      type: string?
+      rules:
+      - MaximumLength(500)
+  commands:
+  - name: CreateMember
+    kind: Create
+    fields:
+    - name: DisplayName
+      type: string
+      rules: []
+    - name: ExternalId
+      type: Guid
+      rules: []
+    - name: Email
+      type: string
+      rules: []
+    - name: Nickname
+      type: string?
+      rules: []
+    - name: ReferredBy
+      type: Guid?
+      rules: []
+    - name: LoyaltyPoints
+      type: int?
+      rules: []
+    - name: Notes
+      type: string?
+      rules: []
+    - name: IsActive
+      type: bool
+      rules: []
+    - name: Age
+      type: int
+      rules:
+      - InclusiveBetween(18, 120)
+    - name: MonthlyFee
+      type: decimal
+      rules:
+      - GreaterThanOrEqualTo(0)
+      - PrecisionScale(10, 2, false)
+    - name: LifetimeSpendCents
+      type: long
+      rules:
+      - GreaterThanOrEqualTo(0)
+    - name: DateOfBirth
+      type: DateOnly
+      rules: []
+    - name: PreferredContactTime
+      type: TimeOnly
+      rules: []
+    - name: JoinedAt
+      type: DateTimeOffset
+      rules: []
+    - name: LastSeenUtc
+      type: DateTime?
+      rules: []
+    - name: MembershipNumber
+      type: string
+      rules:
+      - Matches("^MBR-[0-9]{6}$").WithMessage("Use the format MBR-123456.")
+    - name: CountryCode
+      type: string
+      rules:
+      - Length(2)
+      - Must(code => code == code.ToUpperInvariant())
+    - name: Bio
+      type: string?
+      rules:
+      - MaximumLength(500)
+    route: 
+    entityName: Member
+  - name: UpdateMember
+    kind: Update
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    - name: DisplayName
+      type: string
+      rules: []
+    - name: ExternalId
+      type: Guid
+      rules: []
+    - name: Email
+      type: string
+      rules: []
+    - name: Nickname
+      type: string?
+      rules: []
+    - name: ReferredBy
+      type: Guid?
+      rules: []
+    - name: LoyaltyPoints
+      type: int?
+      rules: []
+    - name: Notes
+      type: string?
+      rules: []
+    - name: IsActive
+      type: bool
+      rules: []
+    - name: Age
+      type: int
+      rules:
+      - InclusiveBetween(18, 120)
+    - name: MonthlyFee
+      type: decimal
+      rules:
+      - GreaterThanOrEqualTo(0)
+      - PrecisionScale(10, 2, false)
+    - name: LifetimeSpendCents
+      type: long
+      rules:
+      - GreaterThanOrEqualTo(0)
+    - name: DateOfBirth
+      type: DateOnly
+      rules: []
+    - name: PreferredContactTime
+      type: TimeOnly
+      rules: []
+    - name: JoinedAt
+      type: DateTimeOffset
+      rules: []
+    - name: LastSeenUtc
+      type: DateTime?
+      rules: []
+    - name: MembershipNumber
+      type: string
+      rules:
+      - Matches("^MBR-[0-9]{6}$").WithMessage("Use the format MBR-123456.")
+    - name: CountryCode
+      type: string
+      rules:
+      - Length(2)
+      - Must(code => code == code.ToUpperInvariant())
+    - name: Bio
+      type: string?
+      rules:
+      - MaximumLength(500)
+    route: 
+    entityName: Member
+  - name: DeleteMember
+    kind: Delete
+    fields:
+    - name: Id
+      type: Guid
+      rules: []
+    route: 
+    entityName: Member
+  queries:
+  - name: GetMemberById
+    params:
+    - &o0
+      name: Id
+      type: Guid
+    resultFields: &o1
+    - *o0
+    - name: DisplayName
+      type: string
+    - name: ExternalId
+      type: Guid
+    - name: Email
+      type: string
+    - name: Nickname
+      type: string?
+    - name: ReferredBy
+      type: Guid?
+    - name: LoyaltyPoints
+      type: int?
+    - name: Notes
+      type: string?
+    - name: IsActive
+      type: bool
+    - name: Age
+      type: int
+    - name: MonthlyFee
+      type: decimal
+    - name: LifetimeSpendCents
+      type: long
+    - name: DateOfBirth
+      type: DateOnly
+    - name: PreferredContactTime
+      type: TimeOnly
+    - name: JoinedAt
+      type: DateTimeOffset
+    - name: LastSeenUtc
+      type: DateTime?
+    - name: MembershipNumber
+      type: string
+    - name: CountryCode
+      type: string
+    - name: Bio
+      type: string?
+    isCollection: false
+    isPaged: false
+    route: 
+    entityName: Member
+  - name: GetAllMembers
+    params: []
+    resultFields: *o1
+    isCollection: true
+    isPaged: true
+    route: 
+    entityName: Member

@@ -1,0 +1,25 @@
+# Sample: `persistence: none`. Handlers are generated as placeholders that throw
+# NotImplementedException inside a protected region, ready for your own data access.
+# Vertical slice layout: one Api project with every feature inside it.
+# Build it with:   architect-luna apply samples/no-persistence/no-persistence.yaml
+solution: PricingGateway
+adapter: mediator
+persistence: none
+architecture: vertical-slice
+apiStyle: minimal-api
+
+features:
+  - name: Quotes
+    entities:
+      - name: Quote
+        fields:
+          - ProductCode: string
+          - Quantity: int
+          - name: UnitPrice
+            type: decimal
+            rules: [GreaterThan(0)]
+    queries:
+      - name: PriceProduct
+        params:
+          - ProductCode: string
+          - Quantity: int

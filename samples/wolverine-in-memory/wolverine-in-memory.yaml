@@ -1,0 +1,23 @@
+# Sample: Wolverine instead of Mediator, with in-memory storage and Clean Architecture.
+# Same routes and HTTP behaviour as a Mediator solution; only the handler style differs
+# (Wolverine handlers are static methods that receive their dependencies as parameters).
+# Build it with:   architect-luna apply samples/wolverine-in-memory/wolverine-in-memory.yaml
+solution: NotesService
+adapter: wolverine
+persistence: in-memory
+architecture: clean-architecture
+apiStyle: minimal-api
+
+features:
+  - name: Notebooks
+    entities:
+      - name: Notebook
+        fields:
+          - Title: string
+          - OwnerId: Guid
+      - name: Note
+        fields:
+          - NotebookId: Guid
+          - Title: string
+          - Body: string?
+          - Pinned: bool
