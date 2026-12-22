@@ -16,11 +16,11 @@ using Wolverine;
 namespace CatalogService.Features.Catalog.Categories;
 
 /// <summary>
-/// Every command and query under /api/catalog/categories. Validation runs in the
+/// Every command and query under /api/v1/catalog/categories. Validation runs in the
 /// dispatcher pipeline and failures come back as RFC 7807 Problem Details (400).
 /// </summary>
 [ApiController]
-[Route("api/catalog/[controller]")]
+[Route("api/v1/catalog/[controller]")]
 public sealed class CategoriesController : ControllerBase
 {
     private readonly IMessageBus _bus;
@@ -40,7 +40,7 @@ public sealed class CategoriesController : ControllerBase
     {
         var command = request.ToCommand();
         var result = await _bus.InvokeAsync<Result<CreateCategoryResult>>(command, cancellationToken);
-        return result.ToCreatedActionResponse(value => $"/api/catalog/categories/{value.Id}", value => value.ToResponse());
+        return result.ToCreatedActionResponse(value => $"/api/v1/catalog/categories/{value.Id}", value => value.ToResponse());
     }
 
     [HttpPut("{id}")]

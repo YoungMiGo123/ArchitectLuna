@@ -19,6 +19,8 @@ builder.Host.UseWolverine(opts =>
     opts.ServiceLocationPolicy = JasperFx.CodeGeneration.Model.ServiceLocationPolicy.AlwaysAllowed;
     opts.PersistMessagesWithPostgresql(builder.Configuration.GetConnectionString("Default") ?? throw new InvalidOperationException("No database connection string: set the ConnectionStrings__Default environment variable. In Development, appsettings.Development.json has one."), "wolverine");
     opts.UseEntityFrameworkCoreTransactions();
+    // The Migrations project creates Wolverine's tables; the Api never changes the schema.
+    opts.AutoBuildMessageStorageOnStartup = AutoCreate.None;
     opts.UseFluentValidation(RegistrationBehavior.ExplicitRegistration);
 });
 

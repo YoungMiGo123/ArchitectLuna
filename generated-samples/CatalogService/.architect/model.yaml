@@ -7,4 +7,6 @@ apiStyle: Controllers
 layout: VerticalSlice
 database:
   applyMode: OnStartup
+  migrationsProject: true
+apiVersion: 1
 features: []

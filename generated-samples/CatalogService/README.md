@@ -10,19 +10,20 @@ database apply mode `on-startup`.
 dotnet run --project src/CatalogService.AppHost
 ```
 
-That starts PostgreSQL in a Docker container, the API (with its connection string handed over by Aspire) and the Aspire dashboard.
+That starts PostgreSQL in a Docker container, the migrations (which create or update its tables), the API (with its connection string handed over by Aspire) and the Aspire dashboard.
 
 - **Aspire dashboard:** http://localhost:15992. The console prints a login link with a token; open that one.
   It shows every resource, its logs, traces and metrics.
-- **API:** http://localhost:5080
-- **Swagger UI:** http://localhost:5080/swagger
-- **Health:** http://localhost:5080/health (process up) and http://localhost:5080/health/ready (can serve, database included)
+- **API:** http://localhost:23992
+- **Swagger UI:** http://localhost:23992/swagger
+- **Health:** http://localhost:23992/health (process up) and http://localhost:23992/health/ready (can serve, database included)
 
 ## Projects
 
 | Project | What it's for |
 | --- | --- |
 | `src/CatalogService.AppHost` | Start here. .NET Aspire app host: runs the API, PostgreSQL and the dashboard together. |
+| `src/CatalogService.Migrations` | Brings the database schema up to date, then exits: the EF Core migrations. The only thing that changes the schema. |
 | `src/CatalogService.Api` | The whole API: a folder per feature under `Features/` (`Features/<Module>/` for a feature in a module), with a folder per operation (request, handler, validator, mappings) and a controller per route group; shared code under `Common/`, persistence (EF Core on PostgreSQL) and `Program.cs`. |
 | `tests/CatalogService.Api.Tests` | Starts the API in memory and checks it answers. |
 
@@ -38,8 +39,9 @@ That starts PostgreSQL in a Docker container, the API (with its connection strin
 
 ```bash
 docker compose up -d db                     # just the database
-dotnet run --project src/CatalogService.Api          # the API alone, http://localhost:5080
-docker compose up --build                   # API and database as containers, http://localhost:8080
+dotnet run --project src/CatalogService.Migrations   # create or update its tables; the API won't start without them
+dotnet run --project src/CatalogService.Api          # the API alone, http://localhost:23992
+docker compose up --build                   # API and database as containers, http://localhost:26992
 dotnet run --project src/CatalogService.AppHost --launch-profile https   # dashboard over HTTPS (needs a trusted dev certificate)
 ```
 
@@ -47,7 +49,7 @@ The development connection string is in `src/CatalogService.Api/appsettings.Deve
 both the AppHost's and the `docker compose` database. The `ConnectionStrings__Default` environment variable overrides it: the AppHost sets
 it for you, and in Azure Container Apps or any other host you set it from a secret.
 
-The AppHost and `docker compose` both publish PostgreSQL on `localhost:5432`, so stop one before
+The AppHost and `docker compose` both publish PostgreSQL on `localhost:25992`, so stop one before
 starting the other, or change the port in `AppHost.cs`.
 
 ## Build and test
@@ -85,13 +87,17 @@ No spec file yet? `architect-luna spec export` (run in this folder) writes one f
 
 ## Database
 
-Apply mode is `on-startup`: `manual` applies nothing by itself, `on-generate` applies schema changes when
-`apply`/`generate` runs, `on-startup` applies them when the API starts (fine for local and internal
-environments). Change it with `architect-luna config set database.applyMode on-startup`.
+Only `src/CatalogService.Migrations` changes the schema. The AppHost and `docker compose` run it before the API. In a
+pipeline, run it before the deploy with `ConnectionStrings__Default` set, or build it as an image:
+`docker build --target migrations .`. The API checks at startup and stops if the database is behind.
+Apply mode is `on-startup`: with `on-generate`, `apply`/`generate` also runs it; `manual` and `on-startup` leave it
+to the AppHost, `docker compose` or you.
 
-EF Core migrations (`database update` needs the database running, and reads its connection string from `ConnectionStrings__Default` or `--connection`):
+`apply` adds an EF Core migration to `src/CatalogService.Migrations/Migrations` whenever an entity changes: read it, commit it,
+run it. After changing an entity configuration by hand, add one yourself:
 
 ```bash
-dotnet ef migrations add Initial --project src/CatalogService.Api --startup-project src/CatalogService.Api
-dotnet ef database update --project src/CatalogService.Api --startup-project src/CatalogService.Api
+dotnet tool restore
+dotnet ef migrations add AddMyIndex --project src/CatalogService.Migrations
+dotnet run --project src/CatalogService.Migrations
 ```

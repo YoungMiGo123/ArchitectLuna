@@ -13,7 +13,7 @@ usage guide.
   with `architect-luna spec export` (run in this folder).
 - **`.architect/model.yaml`** is the model `apply` builds from the spec. Don't edit it by hand when
   you use a spec: the next `apply` replaces it.
-- **`.architect/manifest.json`** lists the generated files and hashes of hand-edited regions.
+- **`.architect/manifest.json`** lists the generated files and hashes to recognise hand edits.
   Never edit it.
 
 ## Changing the API
@@ -33,7 +33,8 @@ Add `--json` to `validate`, `plan` or `apply` to get one JSON document on stdout
 - Every entity's CRUD (create, get by id, paged list, update, delete) works as generated.
 - Bespoke commands and queries are stubs: their handler body throws `NotImplementedException`
   (the endpoint answers 500) until someone writes it. `architect-luna plan <spec>` lists them as
-  `handlersToWrite`.
+  `handlersToWrite`. The database is already open inside it, and the `services` region takes
+  any other service the handler needs.
 - The generated tests are smoke tests (startup, health checks), not business-logic tests.
 
 ## What you may edit
@@ -46,6 +47,7 @@ Add `--json` to `validate`, `plan` or `apply` to get one JSON document on stdout
   `appsettings*.json`, README and docs: written once, yours to edit.
 - **Nothing else in a generated file.** Code outside regions is overwritten on the next
   `apply`/`generate`. To change a field, route, rule, command or query, change the spec.
+  `plan` lists files edited there; `apply` copies them to `.architect/overwritten/` first.
 
 ## Guardrails
 

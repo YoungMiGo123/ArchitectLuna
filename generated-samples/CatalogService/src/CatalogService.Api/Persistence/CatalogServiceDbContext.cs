@@ -2,6 +2,7 @@ using CatalogService.Common.Abstractions;
 using CatalogService.Persistence.Common;
 using CatalogService.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace CatalogService.Persistence;
 
@@ -24,6 +25,20 @@ public sealed class CatalogServiceDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CatalogServiceDbContext).Assembly);
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcConverter>();
+    }
+
+    /// <summary>PostgreSQL stores a moment, not an offset, and Npgsql refuses any offset but UTC. The moment stays the same.</summary>
+    private sealed class UtcConverter : ValueConverter<DateTimeOffset, DateTimeOffset>
+    {
+        public UtcConverter()
+            : base(value => value.ToUniversalTime(), value => value)
+        {
+        }
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
