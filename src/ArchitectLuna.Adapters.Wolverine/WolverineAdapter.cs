@@ -107,7 +107,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             HandlerOpen = binding.Open?.Invoke($"{binding.DependencyParam}"),
         };
 
-        var (hasRouteId, hasBody, hasResponse) = CommandShape(command.Kind);
+        var (hasRouteId, hasBody, hasResponse, hasValidator) = CommandShape(command);
         var httpMapMethod = command.Kind switch
         {
             CommandKind.Update => "MapPut",
@@ -115,7 +115,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             _ => "MapPost",
         };
 
-        var dispatchCall = CommandDispatchCall(names, command.Kind, wrappedResultType);
+        var dispatchCall = CommandDispatchCall(names, command, wrappedResultType);
         var successExpression = CommandSuccessExpression(command.Kind, route, controllers: false);
         var successStatusCode = CommandSuccessStatusCode(command.Kind);
 
@@ -134,6 +134,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             HttpMapMethod = httpMapMethod,
             HasRouteId = hasRouteId,
             HasBody = hasBody,
+            HasValidator = hasValidator,
             DispatcherUsing = DispatcherUsing,
             DispatcherType = DispatcherType,
             DispatcherParam = DispatcherParam,
@@ -170,7 +171,10 @@ public sealed class WolverineAdapter : IFrameworkAdapter
                 RecordName = names.Request,
                 Fields = requestFields,
             })));
+        }
 
+        if (hasValidator)
+        {
             var validatorModel = new ValidatorRenderModel
             {
                 Namespace = slice.ApplicationNamespace,
@@ -387,7 +391,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
         var names = new SliceNames(command.Name, "Command");
         var slice = new SlicePaths(context, feature, command.Name);
         var route = RouteInference.CommandRoute(feature, command);
-        var (hasRouteId, hasBody, hasResponse) = CommandShape(command.Kind);
+        var (hasRouteId, hasBody, hasResponse, hasValidator) = CommandShape(command);
 
         usings.Add(slice.ApplicationNamespace);
         if (hasBody || hasResponse)
@@ -406,7 +410,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
         var produces = new List<string>
         {
             hasResponse ? $"typeof(ApiResponse<{names.Response}>), {successStatusCode}" : successStatusCode,
-            hasBody ? "typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest" : "typeof(ProblemDetails), StatusCodes.Status400BadRequest",
+            hasValidator ? "typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest" : "typeof(ProblemDetails), StatusCodes.Status400BadRequest",
             "typeof(ProblemDetails), StatusCodes.Status404NotFound",
             "typeof(ProblemDetails), StatusCodes.Status409Conflict",
             "typeof(ProblemDetails), StatusCodes.Status500InternalServerError",
@@ -416,7 +420,8 @@ public sealed class WolverineAdapter : IFrameworkAdapter
         {
             (true, true) => $"Guid id, {names.Request} request",
             (true, false) => "Guid id",
-            _ => $"{names.Request} request",
+            (false, true) => $"{names.Request} request",
+            _ => string.Empty,
         };
 
         return new ControllerActionRenderModel
@@ -428,7 +433,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             Statements = hasBody
                 ? new[] { hasRouteId ? "var command = request.ToCommand(id);" : "var command = request.ToCommand();" }
                 : Array.Empty<string>(),
-            DispatchCall = CommandDispatchCall(names, command.Kind, $"Result<{names.Result}>"),
+            DispatchCall = CommandDispatchCall(names, command, $"Result<{names.Result}>"),
             SuccessExpression = CommandSuccessExpression(command.Kind, route, controllers: true),
         };
     }
@@ -484,15 +489,18 @@ public sealed class WolverineAdapter : IFrameworkAdapter
     private static string HttpAttribute(string verb, string template) =>
         template.Length == 0 ? verb : $"{verb}(\"{template}\")";
 
-    private static (bool HasRouteId, bool HasBody, bool HasResponse) CommandShape(CommandKind kind) =>
-        (kind is CommandKind.Update or CommandKind.Delete,
-         kind is CommandKind.Create or CommandKind.Update,
-         kind is not CommandKind.Delete);
+    /// <summary>A command has a request body only when it has a field to put there; an update's Id comes from the route.</summary>
+    private static (bool HasRouteId, bool HasBody, bool HasResponse, bool HasValidator) CommandShape(CommandModel command) =>
+        (command.Kind is not CommandKind.Create,
+         command.Kind is CommandKind.Create ? command.Fields.Count > 0 : command.Kind is CommandKind.Update && command.Fields.Any(f => f.Name != "Id"),
+         command.Kind is not CommandKind.Delete,
+         command.Kind is not CommandKind.Delete && command.Fields.Count > 0);
 
-    private static string CommandDispatchCall(SliceNames names, CommandKind kind, string wrappedResultType) =>
-        kind == CommandKind.Delete
-            ? Dispatch(wrappedResultType, $"new {names.Message}(id)")
-            : Dispatch(wrappedResultType, "command");
+    private static string CommandDispatchCall(SliceNames names, CommandModel command, string wrappedResultType)
+    {
+        var (hasRouteId, hasBody, _, _) = CommandShape(command);
+        return Dispatch(wrappedResultType, hasBody ? "command" : $"new {names.Message}({(hasRouteId ? "id" : string.Empty)})");
+    }
 
     private static string CommandSuccessExpression(CommandKind kind, string route, bool controllers)
     {

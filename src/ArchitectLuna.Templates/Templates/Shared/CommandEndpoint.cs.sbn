@@ -27,10 +27,16 @@ public sealed class {{ endpoint_name }} : IEndpointDefinition
             var result = await {{ dispatch_call }};
             return {{ success_expression }};
         })
-        {{~ else ~}}
+        {{~ else if has_body ~}}
         app.{{ http_map_method }}("{{ route }}", async ({{ request_name }} request, {{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken) =>
         {
             var command = request.ToCommand();
+            var result = await {{ dispatch_call }};
+            return {{ success_expression }};
+        })
+        {{~ else ~}}
+        app.{{ http_map_method }}("{{ route }}", async ({{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken) =>
+        {
             var result = await {{ dispatch_call }};
             return {{ success_expression }};
         })
@@ -40,7 +46,7 @@ public sealed class {{ endpoint_name }} : IEndpointDefinition
         {{~ else ~}}
             .Produces({{ success_status_code }})
         {{~ end ~}}
-        {{~ if has_body ~}}
+        {{~ if has_validator ~}}
             .ProducesValidationProblem()
         {{~ else ~}}
             .ProducesProblem(StatusCodes.Status400BadRequest)

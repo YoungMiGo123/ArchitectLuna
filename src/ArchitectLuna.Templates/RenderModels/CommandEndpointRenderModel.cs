@@ -33,8 +33,11 @@ public sealed class CommandEndpointRenderModel
     /// <summary>True for Update/Delete: the route carries a "{id}" segment bound as a Guid.</summary>
     public required bool HasRouteId { get; init; }
 
-    /// <summary>True for Create/Update: the request carries a JSON body bound and validated.</summary>
+    /// <summary>True for a Create/Update with at least one field (besides the route's id): the request carries a JSON body.</summary>
     public required bool HasBody { get; init; }
+
+    /// <summary>True when the command has a validator, so a 400 can be a ValidationProblemDetails.</summary>
+    public required bool HasValidator { get; init; }
 
     /// <summary>Namespace to "using" for the dispatcher type (e.g. "Mediator", "Wolverine").</summary>
     public required string DispatcherUsing { get; init; }
@@ -51,7 +54,7 @@ public sealed class CommandEndpointRenderModel
     /// <summary>Where the Result pattern types live — the dispatch expression can name Result&lt;T&gt; explicitly (Wolverine's InvokeAsync).</summary>
     public required string ResultsNamespace { get; init; }
 
-    /// <summary>The Request DTO bound from the JSON body; null when <see cref="HasBody"/> is false (Delete).</summary>
+    /// <summary>The Request DTO bound from the JSON body; null when <see cref="HasBody"/> is false.</summary>
     public string? RequestName { get; init; }
 
     /// <summary>Where the Request/Response DTOs live (the Contracts target's slice namespace).</summary>

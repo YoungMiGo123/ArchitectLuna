@@ -288,7 +288,7 @@ protected region, where you write the logic. Your code there is kept on every la
 |---|---|---|---|---|
 | `name` | C# name | yes | | Operation name, verb first (`CancelOrder`). |
 | `kind` | `create` \| `update` \| `delete` | no | `create` | `create` → POST; `update` → PUT with `{id}` in the URL; `delete` → DELETE with `{id}`. |
-| `fields` | list of [fields](#fields) | no | | The request body. Rules allowed. For `update` and `delete`, the `{id}` from the URL is added for you; don't list `Id`. |
+| `fields` | list of [fields](#fields) | no | | The request body. Rules allowed. For `update` and `delete`, the `{id}` from the URL is added for you; don't list `Id`. Without fields the endpoint takes no body. |
 | `route` | string | no | inferred | Explicit URL, e.g. `/api/requests/{id}/reject`. |
 
 ## queries
