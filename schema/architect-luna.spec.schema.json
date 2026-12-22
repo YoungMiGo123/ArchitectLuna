@@ -231,13 +231,13 @@
           "$ref": "#/$defs/identifier"
         },
         "fields": {
-          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type and rules.",
+          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, rules and readOnly.",
           "type": [
             "array",
             "null"
           ],
           "items": {
-            "$ref": "#/$defs/field"
+            "$ref": "#/$defs/entityField"
           }
         },
         "behaviours": {
@@ -255,6 +255,72 @@
           }
         }
       }
+    },
+    "entityField": {
+      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, rules and readOnly.",
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "Shorthand: 'Name: Type'.",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "not": {
+              "enum": [
+                "name",
+                "type",
+                "rules",
+                "readOnly"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/typeName"
+          }
+        },
+        {
+          "type": "string",
+          "description": "Shorthand: \"Name:Type\".",
+          "pattern": "^\\s*[A-Za-z_][A-Za-z0-9_]*\\s*:\\s*\\S"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "type"
+          ],
+          "properties": {
+            "name": {
+              "description": "Field name, a C# name such as AmountCents.",
+              "$ref": "#/$defs/identifier"
+            },
+            "type": {
+              "description": "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?).",
+              "$ref": "#/$defs/typeName"
+            },
+            "rules": {
+              "description": "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\".",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/rule"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/rule"
+                  }
+                }
+              ]
+            },
+            "readOnly": {
+              "description": "true for a field only your own command handlers set, such as CancelledAt. It is stored and returned by GetById and GetAll, but Create and Update don't accept it. Default: false.",
+              "type": "boolean"
+            }
+          }
+        }
+      ]
     },
     "field": {
       "description": "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules.",

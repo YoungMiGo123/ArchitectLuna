@@ -1,3 +1,5 @@
+using YamlDotNet.Serialization;
+
 namespace ArchitectLuna.Core.Model;
 
 /// <summary>
@@ -17,4 +19,11 @@ public sealed class FieldModel
     /// the template to add them — that produces invalid double-call syntax like "GreaterThan(0)()".
     /// </summary>
     public List<string> Rules { get; init; } = new();
+
+    /// <summary>
+    /// Entity fields only: stored and returned by queries, but left out of Create and Update, so only
+    /// a bespoke command's handler sets it (<c>CancelledAt</c>).
+    /// </summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
+    public bool ReadOnly { get; init; }
 }

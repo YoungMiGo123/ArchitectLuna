@@ -45,7 +45,7 @@ Settings, if the request doesn't say:
 
 Things the request implies but the spec can't say directly (see the guide's *What you get*):
 - A state change ("cancel with a reason"): add the nullable fields it sets to the entity
-  (`CancelledAt: DateTimeOffset?`, `CancellationReason: string?`) plus an `update` command.
+  marked `readOnly: true` (`CancelledAt: DateTimeOffset?`), so a normal PUT can't undo them, plus an `update` command.
 - "X's Ys" ("a practitioner's appointments"): a query in the Ys feature with an `<X>Id` param and
   a REST-style `route`, e.g. `/api/appointments/by-practitioner/{practitionerId}`.
 - Links between entities are `Guid` `<Entity>Id` fields (no foreign keys); no enums (use string).

@@ -28,6 +28,7 @@ public static partial class SpecLoader
     private static readonly string[] FeatureKeys = SpecDefinition.Names(SpecDefinition.Feature);
     private static readonly string[] EntityKeys = SpecDefinition.Names(SpecDefinition.Entity);
     private static readonly string[] FieldKeys = SpecDefinition.Names(SpecDefinition.Field);
+    private static readonly string[] EntityFieldKeys = SpecDefinition.Names(SpecDefinition.EntityField);
     private static readonly string[] CommandKeys = SpecDefinition.Names(SpecDefinition.Command);
     private static readonly string[] QueryKeys = SpecDefinition.Names(SpecDefinition.Query);
     private static readonly string[] ParamKeys = SpecDefinition.Names(SpecDefinition.Param);
@@ -237,7 +238,7 @@ public static partial class SpecLoader
 
         reader.CheckKeys(map, path, EntityKeys);
         var name = reader.RequiredIdentifier(map, "name", path);
-        var fields = reader.Items(map, "fields", path, (n, p) => ReadField(reader, n, p, allowRules: true));
+        var fields = reader.Items(map, "fields", path, (n, p) => ReadField(reader, n, p, EntityFieldKeys));
         List<string>? behaviours = null;
         if (reader.Child(map, "behaviours") is { } listed)
         {
@@ -261,7 +262,7 @@ public static partial class SpecLoader
         reader.CheckKeys(map, path, CommandKeys);
         var name = reader.RequiredIdentifier(map, "name", path);
         var kind = reader.Option(map, "kind", path, new SpecOption(SpecVocabulary.CommandKinds, "create"));
-        var fields = reader.Items(map, "fields", path, (n, p) => ReadField(reader, n, p, allowRules: true));
+        var fields = reader.Items(map, "fields", path, (n, p) => ReadField(reader, n, p, FieldKeys));
         var route = reader.OptionalString(map, "route", path);
         return name is null ? null : new CommandSpec(name, kind, fields, route);
     }
@@ -276,7 +277,7 @@ public static partial class SpecLoader
         reader.CheckKeys(map, path, QueryKeys);
         var name = reader.RequiredIdentifier(map, "name", path);
         var parameters = reader.Items(map, "params", path, (n, p) =>
-            ReadField(reader, n, p, allowRules: false) is { } f ? new ParamSpec(f.Name, f.Type) : null);
+            ReadField(reader, n, p, ParamKeys) is { } f ? new ParamSpec(f.Name, f.Type) : null);
         string? returns = null;
         List<ParamSpec>? resultFields = null;
         if (reader.Child(map, "returns") is YamlScalarNode)
@@ -286,7 +287,7 @@ public static partial class SpecLoader
         else if (reader.Child(map, "returns") is { } listed)
         {
             resultFields = reader.Items(map, "returns", path, (n, p) =>
-                ReadField(reader, n, p, allowRules: false) is { } f ? new ParamSpec(f.Name, f.Type) : null);
+                ReadField(reader, n, p, ParamKeys) is { } f ? new ParamSpec(f.Name, f.Type) : null);
             if (listed is YamlSequenceNode { Children.Count: 0 })
             {
                 reader.Error(listed, $"{path}.returns", SpecErrorCodes.InvalidValue, "name an entity, or list at least one field.");
@@ -304,7 +305,7 @@ public static partial class SpecLoader
     /// <c>- "Name:Type"</c> (the CLI's <c>--field</c> syntax), or the long form
     /// <c>- { name: Name, type: Type, rules: [...] }</c>.
     /// </summary>
-    private static FieldSpec? ReadField(Reader reader, YamlNode node, string path, bool allowRules)
+    private static FieldSpec? ReadField(Reader reader, YamlNode node, string path, string[] keys)
     {
         switch (node)
         {
@@ -324,7 +325,7 @@ public static partial class SpecLoader
 
             case YamlMappingNode map when map.Children.Count == 1
                 && map.Children.Keys.Single() is YamlScalarNode key
-                && !FieldKeys.Contains(key.Value):
+                && !EntityFieldKeys.Contains(key.Value):
             {
                 // Shorthand: "- CustomerId: Guid".
                 var name = key.Value ?? string.Empty;
@@ -339,11 +340,12 @@ public static partial class SpecLoader
 
             case YamlMappingNode map:
             {
-                reader.CheckKeys(map, path, allowRules ? FieldKeys : ParamKeys);
+                reader.CheckKeys(map, path, keys);
                 var name = reader.RequiredIdentifier(map, "name", path);
                 var type = reader.RequiredString(map, "type", path);
-                var rules = allowRules ? reader.StringList(map, "rules", path) : Array.Empty<string>();
-                return name is null || type is null ? null : new FieldSpec(name, type, rules);
+                var rules = keys.Contains("rules") ? reader.StringList(map, "rules", path) : Array.Empty<string>();
+                var readOnly = keys.Contains("readOnly") && reader.Flag(map, "readOnly", path);
+                return name is null || type is null ? null : new FieldSpec(name, type, rules, readOnly);
             }
 
             default:

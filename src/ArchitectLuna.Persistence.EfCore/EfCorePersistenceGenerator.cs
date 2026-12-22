@@ -558,7 +558,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         sb.AppendLine($"var entity = new {entity.Name}");
         sb.AppendLine("{");
         sb.AppendLine("    Id = Guid.NewGuid(),");
-        foreach (var field in entity.Fields)
+        foreach (var field in entity.Fields.Where(f => !f.ReadOnly))
         {
             sb.AppendLine($"    {field.Name} = message.{field.Name},");
         }
@@ -579,7 +579,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         sb.AppendLine($"    return Result<{resultName}>.Failure(Error.NotFound($\"{entity.Name} '{{message.Id}}' was not found.\"));");
         sb.AppendLine("}");
         sb.AppendLine();
-        foreach (var field in entity.Fields)
+        foreach (var field in entity.Fields.Where(f => !f.ReadOnly))
         {
             sb.AppendLine($"entity.{field.Name} = message.{field.Name};");
         }

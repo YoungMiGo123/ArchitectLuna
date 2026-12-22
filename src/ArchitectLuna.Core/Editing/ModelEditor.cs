@@ -158,7 +158,7 @@ public static class ModelEditor
         // new field too, so the standard `generate` pipeline (re-rendering from the model) keeps
         // every dependent artifact in sync once this edit is saved — see CrudSynthesizer for how
         // those command/query field lists are derived from EntityModel.Fields.
-        foreach (var command in feature.Commands.Where(c => c.EntityName == entityName && c.Kind != CommandKind.Delete))
+        foreach (var command in feature.Commands.Where(c => !field.ReadOnly && c.EntityName == entityName && c.Kind != CommandKind.Delete))
         {
             if (command.Fields.All(f => f.Name != field.Name))
             {

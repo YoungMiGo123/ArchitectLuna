@@ -66,6 +66,7 @@ public static class CrudSynthesizer
             new List<QueryModel> { getByIdQuery, getAllQuery });
     }
 
+    /// <summary>What Create and Update accept: every field but the read-only ones.</summary>
     private static List<FieldModel> CloneFields(IEnumerable<FieldModel> fields) =>
-        fields.Select(f => new FieldModel { Name = f.Name, Type = f.Type, Rules = new List<string>(f.Rules) }).ToList();
+        fields.Where(f => !f.ReadOnly).Select(f => new FieldModel { Name = f.Name, Type = f.Type, Rules = new List<string>(f.Rules) }).ToList();
 }

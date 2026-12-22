@@ -71,6 +71,11 @@ public static partial class ModelValidator
                     errors.Add($"entity '{feature.Name}.{entity.Name}': remove field 'Id'; every entity already has one.");
                 }
 
+                foreach (var field in entity.Fields.Where(f => f.ReadOnly && f.Rules.Count > 0))
+                {
+                    errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' is readOnly, so its rules are never checked; remove them.");
+                }
+
                 foreach (var behaviour in EntityBehaviours.Of(entity))
                 {
                     foreach (var field in entity.Fields.Where(f => behaviour.Properties.Any(p => p.Name == f.Name)))

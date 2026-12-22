@@ -35,8 +35,11 @@ public sealed record FeatureSpec(
 /// <summary>An entity; null <see cref="Behaviours"/> means the defaults (<see cref="Model.EntityBehaviours"/>).</summary>
 public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields, IReadOnlyList<string>? Behaviours = null);
 
-/// <summary>A field with optional FluentValidation rule expressions (same format as <c>--rule</c>).</summary>
-public sealed record FieldSpec(string Name, string Type, IReadOnlyList<string> Rules);
+/// <summary>
+/// A field with optional FluentValidation rule expressions (same format as <c>--rule</c>).
+/// <see cref="ReadOnly"/> is for entity fields only.
+/// </summary>
+public sealed record FieldSpec(string Name, string Type, IReadOnlyList<string> Rules, bool ReadOnly = false);
 
 /// <summary>A bespoke command; <see cref="Kind"/> is <c>create</c>, <c>update</c> or <c>delete</c>.</summary>
 public sealed record CommandSpec(string Name, string Kind, IReadOnlyList<FieldSpec> Fields, string? Route);

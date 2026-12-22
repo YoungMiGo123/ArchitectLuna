@@ -192,6 +192,8 @@ an `include:` that points at nothing is an error; then validate `solution.yaml`,
 - A **field** is `Name: Type`, `"Name:Type"` or `{ name, type, rules }`. Types are C# types:
   `string`, `int`, `long`, `decimal`, `double`, `bool`, `Guid`, `DateTime`, `DateTimeOffset`,
   `DateOnly`, `TimeOnly`, `TimeSpan`, and `?` for optional.
+- An entity's field can also be `readOnly: true`: only your command handlers set it (see
+  *A state-changing command* below).
 - **rules** are FluentValidation expressions: `NotEmpty()`, `GreaterThan(0)`,
   `MaximumLength(200)`, `EmailAddress()`, `Matches("^[A-Z]{3}$")`. Quote a rule with a comma inside
   `[ ]`: `rules: ["InclusiveBetween(1, 10)"]`. Sensible defaults are added for you (for example
@@ -229,9 +231,9 @@ Write only the operations CRUD doesn't cover.
 - **No relationships:** a link to another entity is a `Guid` field named `<Entity>Id`, with no
   foreign key or existence check. No enums yet: use `string` or `int` with rules.
 - **A state-changing command** (cancel, approve, void): add the nullable fields it sets to the
-  entity (`CancelledAt: DateTimeOffset?`, `CancellationReason: string?`) and set them in the
-  command's handler. Entity fields are also settable through Create/Update; enforce the rest in
-  handlers.
+  entity and set them in the command's handler. Mark them `readOnly`, so that they are stored and
+  returned but an ordinary Create or Update can't change them:
+  `{ name: CancelledAt, type: "DateTimeOffset?", readOnly: true }`.
 - **Tests:** a new solution's test projects hold smoke tests (the app starts, health checks
   answer). Passing tests mean it builds and runs, not that business logic is covered.
 - **Routes:** inferred routes for bespoke operations are `/api/<feature>/<operation>`; give a

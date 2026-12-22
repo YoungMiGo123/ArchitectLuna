@@ -108,7 +108,9 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
         $"[{string.Join(", ", EntityBehaviours.Of(entity).Select(b => b.Name))}]";
 
     private static string Describe(FieldModel field) =>
-        field.Rules.Count == 0 ? field.Type : $"{field.Type} [{string.Join(", ", field.Rules)}]";
+        field.Type
+        + (field.ReadOnly ? " readOnly" : string.Empty)
+        + (field.Rules.Count == 0 ? string.Empty : $" [{string.Join(", ", field.Rules)}]");
 
     private static string Describe(CommandModel command) =>
         $"{command.Kind}|{command.Route}|{string.Join(";", command.Fields.Select(f => $"{f.Name}:{Describe(f)}"))}";

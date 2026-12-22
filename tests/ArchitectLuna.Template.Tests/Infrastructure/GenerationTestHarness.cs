@@ -2,7 +2,10 @@ using Xunit;
 using ArchitectLuna.Adapters.Mediator;
 using ArchitectLuna.Adapters.Wolverine;
 using ArchitectLuna.Core.Generation;
+using ArchitectLuna.Cli.Adapters;
+using ArchitectLuna.Cli.Scaffolding;
 using ArchitectLuna.Core.Model;
+using ArchitectLuna.Core.Spec;
 using ArchitectLuna.Persistence.EfCore;
 using ArchitectLuna.Persistence.InMemory;
 using ArchitectLuna.Persistence.Marten;
@@ -18,6 +21,16 @@ namespace ArchitectLuna.Template.Tests.Infrastructure;
 public static class GenerationTestHarness
 {
     public const string SolutionName = "BillingService";
+
+    /// <summary>The model a spec describes; fails the test when the spec isn't valid.</summary>
+    public static ArchitectModel ModelFrom(string yaml)
+    {
+        var loaded = SpecLoader.Load(yaml, SpecApplier.Vocabulary);
+        Assert.True(loaded.Success, string.Join("\n", loaded.Errors));
+        var built = SpecModelBuilder.Build(loaded.Spec!, PersistenceRegistry.ParseProvider(loaded.Spec!.Persistence));
+        Assert.True(built.Success, string.Join("\n", built.Errors));
+        return built.Model!;
+    }
 
     public static GenerationContext VerticalSliceContext() =>
         GenerationContext.ForVerticalSlice(SolutionName, $"src/{SolutionName}.Api");

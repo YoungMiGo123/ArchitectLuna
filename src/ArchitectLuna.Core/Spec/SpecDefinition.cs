@@ -42,7 +42,7 @@ public static class SpecDefinition
     public static readonly IReadOnlyList<SpecKey> Entity = new SpecKey[]
     {
         new("name", "Entity name, a singular C# name such as Invoice. An Id (Guid) is added automatically.", Required: true),
-        new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type and rules."),
+        new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, rules and readOnly."),
         new("behaviours", "Common behaviour the entity implements: 'audit' (IAudit: created/updated at and by), 'correlation' (ICorrelation: the request that last wrote the row), 'softDelete' (ISoftDelete: DELETE marks the row and reads leave it out). Default: [audit, correlation]. Use [] for none."),
     };
 
@@ -52,6 +52,12 @@ public static class SpecDefinition
         new("type", "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?).", Required: true),
         new("rules", "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\"."),
     };
+
+    /// <summary>An entity's field: what any field has, plus what only makes sense on stored data.</summary>
+    public static readonly IReadOnlyList<SpecKey> EntityField = Field.Concat(new SpecKey[]
+    {
+        new("readOnly", "true for a field only your own command handlers set, such as CancelledAt. It is stored and returned by GetById and GetAll, but Create and Update don't accept it. Default: false."),
+    }).ToList();
 
     public static readonly IReadOnlyList<SpecKey> Command = new SpecKey[]
     {

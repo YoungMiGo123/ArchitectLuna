@@ -90,8 +90,9 @@ public static class SpecSchema
                 {
                     "name" => Described(Ref("identifier"), k),
                     "behaviours" => Described(ListOf(new JsonObject { ["enum"] = Strings(Model.EntityBehaviours.Names) }), k),
-                    _ => Described(ListOf(Ref("field")), k),
+                    _ => Described(ListOf(Ref("entityField")), k),
                 }),
+                ["entityField"] = Field(SpecDefinition.EntityField, "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, rules and readOnly."),
                 ["field"] = Field(SpecDefinition.Field, "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules."),
                 ["param"] = Field(SpecDefinition.Param, "A parameter: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name and type."),
                 ["command"] = MappingOf(SpecDefinition.Command, k => k.Name switch
@@ -127,6 +128,7 @@ public static class SpecSchema
         {
             "name" => Described(Ref("identifier"), k),
             "type" => Described(Ref("typeName"), k),
+            "readOnly" => Described(new JsonObject { ["type"] = "boolean" }, k),
             _ => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("rule"), ListOf(Ref("rule"), nullable: false)) }, k),
         });
 
