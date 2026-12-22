@@ -43,6 +43,7 @@ public sealed class SpecApplyTests
             AssertOk(ProcessRunner.RunCli(cli, workDir, "apply", "billing.yaml", "--no-format"), "first apply");
             var root = Path.Combine(workDir, "BillingService");
             Assert.True(File.Exists(Path.Combine(root, "BillingService.slnx")));
+            AssertHasAspireProjectsAndReadme(root, "BillingService");
             var app = Path.Combine(root, "src", "BillingService.Application", "Features");
             Assert.True(File.Exists(Path.Combine(app, "Invoices", "CreateLineItem", "CreateLineItemHandler.cs")));
             Assert.True(File.Exists(Path.Combine(app, "Invoices", "VoidInvoice", "VoidInvoiceHandler.cs")));
@@ -103,6 +104,7 @@ public sealed class SpecApplyTests
             AssertOk(ProcessRunner.RunCli(cli, workDir, "apply", "catalog.yaml", "--no-format"), "first apply");
             var root = Path.Combine(workDir, "CatalogService");
             Assert.True(File.Exists(Path.Combine(root, "CatalogService.sln")));
+            AssertHasAspireProjectsAndReadme(root, "CatalogService");
             AssertBuilds(root, "after the first apply");
 
             var features = Path.Combine(root, "src", "CatalogService.Api", "Features");
@@ -172,5 +174,21 @@ public sealed class SpecApplyTests
         {
             TempWorkspace.TryDelete(workDir);
         }
+    }
+
+    /// <summary>docs/plans/011: every solution gets an AppHost and ServiceDefaults registered in its solution file, and a README.</summary>
+    private static void AssertHasAspireProjectsAndReadme(string root, string solution)
+    {
+        Assert.True(File.Exists(Path.Combine(root, "src", $"{solution}.AppHost", $"{solution}.AppHost.csproj")));
+        Assert.True(File.Exists(Path.Combine(root, "src", $"{solution}.AppHost", "AppHost.cs")));
+        Assert.True(File.Exists(Path.Combine(root, "src", $"{solution}.ServiceDefaults", $"{solution}.ServiceDefaults.csproj")));
+        var solutionFile = Directory.GetFiles(root, $"{solution}.sln*").Single();
+        var solutionText = File.ReadAllText(solutionFile);
+        Assert.Contains($"{solution}.AppHost.csproj", solutionText);
+        Assert.Contains($"{solution}.ServiceDefaults.csproj", solutionText);
+        Assert.Contains("builder.AddServiceDefaults();", File.ReadAllText(Path.Combine(root, "src", $"{solution}.Api", "Program.cs")));
+        var readme = File.ReadAllText(Path.Combine(root, "README.md"));
+        Assert.Contains($"dotnet run --project src/{solution}.AppHost", readme);
+        Assert.Contains("## Projects", readme);
     }
 }
