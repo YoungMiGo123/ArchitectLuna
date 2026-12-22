@@ -13,7 +13,7 @@ See Story 3.8 in `../planning-artifacts/epics.md` (Epic 3) — kept there as the
 ## Tasks / Subtasks
 
 - [ ] Specify the contract once (probes, non-root image, Deployment/Service, probe wiring)
-- [ ] Pack scaffolders implement it; C# pack already does (plan 011)
+- [ ] Pack scaffolders implement it; C# pack already does (plan 012)
 - [ ] Conformance checks in Story 3.9
 
 ## Dev Notes

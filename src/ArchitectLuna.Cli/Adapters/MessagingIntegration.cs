@@ -3,7 +3,7 @@ using ArchitectLuna.Core.Model;
 namespace ArchitectLuna.Cli.Adapters;
 
 /// <summary>
-/// Messaging framework × database integration (docs/plans/011-modules-split-specs-wolverine-db.md).
+/// Messaging framework × database integration (docs/plans/012-modules-split-specs-wolverine-db.md).
 /// Lives in the CLI because it is the one place that knows both the adapter and the provider names
 /// (AGENTS.md invariant 2). Today only Wolverine integrates: with EF Core it keeps its durable
 /// inbox/outbox in the same database (PostgreSQL or SQL Server) and wraps handlers that use the

@@ -36,10 +36,12 @@ development_status:
   2-5-sample-gallery: ready-for-dev
   2-6-user-guide-and-cookbook: ready-for-dev
   2-7-prove-both-flows: done
+  # Added 2026-12-22 (Martin: "the aspire app host project should be included in every item"); plan docs/plans/011.
+  2-8-aspire-apphost-and-solution-readme: done
   epic-2-retrospective: optional
 
   # Epic 4: Modules, split specs/models, grouped controllers, Wolverine at the DB level
-  # (docs/plans/011-modules-split-specs-wolverine-db.md) — delivered 2026-12-22 outside a sprint.
+  # (docs/plans/012-modules-split-specs-wolverine-db.md) — delivered 2026-12-22 outside a sprint.
   epic-4: done
 
   # Epic 3: Language-neutral core (multi-language readiness) — stories only, not scheduled yet.

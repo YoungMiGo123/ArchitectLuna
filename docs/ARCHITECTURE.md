@@ -186,7 +186,7 @@ endpoint, and every provider's GetAll binding does `Skip`/`Take` + a total `Coun
 
 ## Modules (bounded contexts)
 
-`FeatureModel.Module` (plan 011) places a feature in a module. Generators never branch on it
+`FeatureModel.Module` (plan 012) places a feature in a module. Generators never branch on it
 beyond one call: `ProjectTarget.ForModule(feature.Module)` scopes a project target to
 `Modules/{Module}` / `.Modules.{Module}` (and returns the target unchanged for no module), and
 `RouteInference` prefixes `/api/{module}`. Shared foundation code (Common, Results, persistence

@@ -1,4 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="../CatalogService.ServiceDefaults/CatalogService.ServiceDefaults.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="FluentValidation" Version="12.2.0" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
@@ -20,4 +25,5 @@
     <PackageReference Include="WolverineFx.Postgresql" Version="7.3.0" />
     <PackageReference Include="WolverineFx.RuntimeCompilation" Version="7.3.0" />
   </ItemGroup>
+
 </Project>

@@ -8,7 +8,7 @@ using Xunit;
 
 namespace ArchitectLuna.Core.Tests.Spec;
 
-/// <summary>Plan 011: modules, multi-file specs and split model storage.</summary>
+/// <summary>Plan 012: modules, multi-file specs and split model storage.</summary>
 public sealed class ModulesAndSplitFilesTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "al-008-" + Guid.NewGuid().ToString("N"));

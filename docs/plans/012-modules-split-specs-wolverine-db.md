@@ -1,4 +1,4 @@
-# Plan 011: Modules, split specs/models, grouped controllers, Wolverine at the database level
+# Plan 012: Modules, split specs/models, grouped controllers, Wolverine at the database level
 
 - **Status:** Done
 - **Complexity:** L (model schema change, `Core/Generation/` change, both adapters, three persistence providers, adapter × persistence integration)

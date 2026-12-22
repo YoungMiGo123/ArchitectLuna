@@ -246,8 +246,11 @@ Write only the operations CRUD doesn't cover.
 ```bash
 dotnet build <solution folder>
 dotnet test <solution folder>                       # the generated test project
-dotnet run --project <solution>/src/<Solution>.Api  # Swagger UI at /swagger (Development), health at /health
+dotnet run --project <solution>/src/<Solution>.AppHost  # database + API + Aspire dashboard (Docker for a database)
+dotnet run --project <solution>/src/<Solution>.Api      # API alone: Swagger UI at /swagger (Development), health at /health
 ```
+
+Every solution's own `README.md` lists its projects, what each is for, and how to run it.
 
 ## Other commands
 

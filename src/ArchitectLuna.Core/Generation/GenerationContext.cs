@@ -61,7 +61,7 @@ public sealed record GenerationContext(
     /// <summary>
     /// True when the messaging framework integrates with the persistence provider at the database
     /// level — durable inbox/outbox in the same database, transactional middleware committing the
-    /// handler's unit of work (docs/plans/011-modules-split-specs-wolverine-db.md). The CLI sets it
+    /// handler's unit of work (docs/plans/012-modules-split-specs-wolverine-db.md). The CLI sets it
     /// (it alone knows both names: Wolverine with a real database); a provider whose registration
     /// has to opt in (Marten's IntegrateWithWolverine) reads it. Core stays name-free.
     /// </summary>

@@ -49,6 +49,12 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     // generated DatabaseInitializer (IHostedService) and DatabaseHealthCheck (IHealthCheck) live in
     // the Infrastructure *class library*, which doesn't get them from the web framework the way the
     // single-project vertical-slice layout does.
+    //
+    // Microsoft.EntityFrameworkCore.Relational is referenced explicitly so its version matches
+    // EF Core's: Design (PrivateAssets=all) lifts it in this project only, so without the explicit
+    // reference a Clean Architecture Api project ends up with the provider's older Relational and
+    // fails at startup with FileNotFoundException as soon as Infrastructure code uses it (the
+    // on-startup DatabaseInitializer does).
     public IReadOnlyList<string> RequiredPackages => _kind == EfCoreProviderKind.Postgres
         ? new[] { "Microsoft.EntityFrameworkCore", "Microsoft.EntityFrameworkCore.Relational", "Npgsql.EntityFrameworkCore.PostgreSQL", "Microsoft.EntityFrameworkCore.Design", "Microsoft.Extensions.Hosting.Abstractions", "Microsoft.Extensions.Diagnostics.HealthChecks" }
         : new[] { "Microsoft.EntityFrameworkCore", "Microsoft.EntityFrameworkCore.Relational", "Microsoft.EntityFrameworkCore.SqlServer", "Microsoft.EntityFrameworkCore.Design", "Microsoft.Extensions.Hosting.Abstractions", "Microsoft.Extensions.Diagnostics.HealthChecks" };
@@ -328,7 +334,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
 
     /// <summary>
     /// A module's entities get their own database schema (<c>billing.Invoices</c>), so modules are
-    /// separated in the database too while sharing one DbContext (plan 011: one DbContext per
+    /// separated in the database too while sharing one DbContext (plan 012: one DbContext per
     /// module would break EnsureCreated, which skips a database that already has any table).
     /// </summary>
     private static string RenderEntityConfiguration(GenerationContext context, FeatureModel feature, EntityModel entity)
@@ -439,7 +445,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         var dbContextName = DbContextName(context);
         var localConnectionString = _kind == EfCoreProviderKind.Postgres
             ? $"Host=localhost;Database={context.RootNamespace.ToLowerInvariant()};Username=postgres;Password=postgres"
-            : $"Server=localhost;Database={context.RootNamespace};Trusted_Connection=True;TrustServerCertificate=True";
+            : $"Server=localhost,1433;Database={context.RootNamespace};User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True";
         var useCall = _kind == EfCoreProviderKind.Postgres
             ? $"optionsBuilder.UseNpgsql(\"{localConnectionString}\")"
             : $"optionsBuilder.UseSqlServer(\"{localConnectionString}\")";

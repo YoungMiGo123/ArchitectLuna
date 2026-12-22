@@ -10,6 +10,7 @@ using Wolverine.Postgresql;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
 builder.Host.UseApiLogging(builder.Configuration);
 
 builder.Host.UseWolverine(opts =>
@@ -36,6 +37,7 @@ var app = builder.Build();
 
 app.UseApiMiddleware();
 app.MapApiEndpoints();
+app.MapDefaultEndpoints();
 
 app.Run();
 

@@ -13,7 +13,7 @@ See Story 3.7 in `../planning-artifacts/epics.md` (Epic 3) — kept there as the
 ## Tasks / Subtasks
 
 - [ ] Scope `IPersistenceGenerator` registration to a pack
-- [ ] Re-express plan 011's `MessagingIntegration` as a C#-pack integration
+- [ ] Re-express plan 012's `MessagingIntegration` as a C#-pack integration
 - [ ] Docs: HandlerBinding is pack-language source
 
 ## Dev Notes

@@ -219,7 +219,7 @@ solution, so that I can trust the AI-native setup.
 
 ## Epic 4: Modules, split specs and models, grouped controllers, Wolverine at the DB level
 
-Done (2026-12-22). Technical design and outcome: `docs/plans/011-modules-split-specs-wolverine-db.md`.
+Done (2026-12-22). Technical design and outcome: `docs/plans/012-modules-split-specs-wolverine-db.md`.
 Delivered: modules (bounded contexts) with per-module folders/namespaces/routes/DB schema; `include:`
 multi-file specs and per-feature model files; one controller per route group with
 `[Route("api/.../[controller]")]` and relative action routes; Wolverine durable storage and
@@ -323,7 +323,7 @@ handler-body seam (`HandlerBinding`) never carries one language's code into anot
 
 - **Given** `HandlerBinding`, **then** its body and dependency type are documented as pack-language
   source, produced only by a provider of the same pack.
-- **Given** the Wolverine/database integration (plan 011), **then** it is expressed as a C#-pack
+- **Given** the Wolverine/database integration (plan 012), **then** it is expressed as a C#-pack
   messaging × persistence integration, not as a Core flag named for one framework.
 
 ### Story 3.8: Neutral operational contract

@@ -7,7 +7,7 @@ namespace ArchitectLuna.Core.Yaml;
 /// <summary>
 /// Reads and writes the Intent Model. <see cref="Serialize"/>/<see cref="Deserialize"/> work on one
 /// YAML string (whole model). <see cref="Save"/>/<see cref="Load"/> work on disk and split it so it
-/// never grows into one huge file (docs/plans/011-modules-split-specs-wolverine-db.md):
+/// never grows into one huge file (docs/plans/012-modules-split-specs-wolverine-db.md):
 /// <c>.architect/model.yaml</c> holds the settings (with <c>features: []</c>) and every feature is
 /// its own file, <c>.architect/features/[{module}/]{Feature}.yaml</c>. Load still accepts a legacy
 /// model.yaml with inline features; the next Save moves them out.

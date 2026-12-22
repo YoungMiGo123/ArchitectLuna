@@ -208,8 +208,13 @@
   `validate_spec`, `plan`, `apply`, `export_spec`, `build_solution`, the guide, schema and samples.
   Writes are guarded to the server's workspace folders.
 
+- **.NET Aspire AppHost + solution README** (plan 011). Every generated solution gets
+  `src/<Solution>.AppHost` (starts the database its persistence option needs, the API and the Aspire
+  dashboard) and `src/<Solution>.ServiceDefaults`, and a root README with the projects and how to run
+  them.
+
 - **Modules, split specs/models, grouped controllers, Wolverine at the database level** (plan:
-  `docs/plans/011-modules-split-specs-wolverine-db.md`). Features can belong to a module (bounded
+  `docs/plans/012-modules-split-specs-wolverine-db.md`). Features can belong to a module (bounded
   context): code under `Modules/{Module}/` in every project, routes under `/api/{module}/`, a
   database schema per module. Specs `include:` files/folders (one feature per file) and
   `.architect/model.yaml` is split into one file per feature. `apiStyle: controllers` generates one
@@ -230,7 +235,7 @@
   seam that owns adapters + persistence + scaffolding + type map + comment syntax, and moving the
   framework enums out of Core. Broken into stories: BMAD **Epic 3** (`_bmad-output/planning-artifacts/epics.md`,
   stories 3.1–3.10, backlog); implementation scheduled separately.
-- **Modules follow-ups (plan 011).** `--module` on `add feature` and in the UI; `spec export`
+- **Modules follow-ups (plan 012).** `--module` on `add feature` and in the UI; `spec export`
   into one file per feature; projects-per-module and DbContext-per-module options; Wolverine EF
   transactions for Clean Architecture handlers (they inject the Application-owned DbContext
   interface, which Wolverine's EF middleware doesn't recognise, so they get the durable outbox but

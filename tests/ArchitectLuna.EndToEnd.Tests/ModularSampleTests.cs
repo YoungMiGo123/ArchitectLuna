@@ -4,7 +4,7 @@ using Xunit;
 namespace ArchitectLuna.EndToEnd.Tests;
 
 /// <summary>
-/// Plan 011: every sample (one convention — solution.yaml + modules/&lt;module&gt;/&lt;feature&gt;.yaml,
+/// Plan 012: every sample (one convention — solution.yaml + modules/&lt;module&gt;/&lt;feature&gt;.yaml,
 /// slnx) is applied from its own folder through the real CLI and the generated solution builds;
 /// a second apply of the unchanged spec changes nothing. Together with billing and catalog
 /// (SpecApplyTests) the samples cover both adapters, every persistence provider, both

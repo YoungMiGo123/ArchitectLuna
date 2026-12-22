@@ -64,5 +64,6 @@ Add `--json` to `validate`, `plan` or `apply` to get one JSON document on stdout
 ```bash
 dotnet build CatalogService.slnx
 dotnet test CatalogService.slnx
-dotnet run --project src/CatalogService.Api   # Swagger UI at /swagger in Development, health at /health
+dotnet run --project src/CatalogService.AppHost   # database (Docker) + API + Aspire dashboard
+dotnet run --project src/CatalogService.Api       # API alone: Swagger UI at /swagger in Development, health at /health
 ```

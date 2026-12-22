@@ -7,7 +7,7 @@ using Xunit;
 namespace ArchitectLuna.Template.Tests.CleanArchitecture;
 
 /// <summary>
-/// Plan 011: a feature in a module generates under Modules/{Module}/ of every project with its own
+/// Plan 012: a feature in a module generates under Modules/{Module}/ of every project with its own
 /// namespaces, routes under /api/{module}, a database schema per module, one controller per route
 /// group — and Wolverine integrates with the database when it has one.
 /// </summary>
