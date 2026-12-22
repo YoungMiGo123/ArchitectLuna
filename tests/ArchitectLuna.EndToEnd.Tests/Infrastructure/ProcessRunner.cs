@@ -53,6 +53,11 @@ public static class ProcessRunner
             UseShellExecute = false,
         };
 
+        // Reusable MSBuild nodes (`dotnet build`'s default) outlive the build and inherit its
+        // redirected stdout/stderr, so the final WaitForExit() below would block until they idle
+        // out (~15 minutes) before the next test could start.
+        psi.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+
         foreach (var arg in arguments)
         {
             psi.ArgumentList.Add(arg);

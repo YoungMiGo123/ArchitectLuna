@@ -130,6 +130,16 @@ public static class SolutionScaffolder
         }
     }
 
+    /// <summary>
+    /// `dotnet sln add` for one project. <c>--include-references false</c> because the scaffolder
+    /// registers every project explicitly: newer .NET 10 SDKs (10.0.4xx) also add a project's
+    /// referenced projects by default and then fail with "Solution folder 'src' already contains a
+    /// project with the filename ..." when, e.g., a test project references the Api project that
+    /// is already in the solution.
+    /// </summary>
+    internal static void AddToSolution(string root, string projectPath) =>
+        RunDotnet(root, "sln", "add", projectPath, "--include-references", "false");
+
     /// <summary>`dotnet add package` with the version pinned for <paramref name="targetFramework"/> — never an unpinned "latest".</summary>
     internal static void AddPackage(string root, string csprojPath, string package, string targetFramework) =>
         RunDotnet(root, "add", csprojPath, "package", package, "--version", TargetFrameworks.PackageVersion(targetFramework, package));
@@ -157,7 +167,7 @@ public static class SolutionScaffolder
         WriteApiProjectFiles(apiProjectDir, context, adapterName, PersistenceRegistry.ParseProvider(persistence.Name));
 
         var apiCsprojRelative = Path.Combine(apiProjectRelative, $"{solutionName}.Api.csproj");
-        RunDotnet(root, "sln", "add", apiCsprojRelative);
+        AddToSolution(root, apiCsprojRelative);
 
         foreach (var package in adapter.RequiredPackages.Concat(persistence.RequiredPackages).Concat(SharedApiPackages))
         {
@@ -216,7 +226,7 @@ public static class SolutionScaffolder
             (apiRelative, apiCsprojPath),
         })
         {
-            RunDotnet(root, "sln", "add", Path.Combine(relative, Path.GetFileName(csprojPath)));
+            AddToSolution(root, Path.Combine(relative, Path.GetFileName(csprojPath)));
         }
 
         foreach (var package in adapter.RequiredPackages.Concat(persistence.ApplicationRequiredPackages))
@@ -282,6 +292,10 @@ public static class SolutionScaffolder
             RedirectStandardInput = true,
             UseShellExecute = false,
         };
+
+        // A reusable MSBuild node outlives the command that started it and keeps the redirected
+        // output pipes open, so reading them "to the end" would wait until the node times out.
+        psi.Environment["MSBUILDDISABLENODEREUSE"] = "1";
 
         foreach (var arg in arguments)
         {

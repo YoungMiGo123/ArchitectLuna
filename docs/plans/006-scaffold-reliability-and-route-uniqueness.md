@@ -113,6 +113,15 @@ closes the child's stdin, drains stdout/stderr concurrently (sequential `ReadToE
 deadlock on a full pipe), and `dotnet format` runs under a 3-minute cap that kills the process
 tree and logs a warning instead of hanging.
 
+Found by GitHub CI and fixed here: newer .NET 10 SDKs (10.0.4xx; the sandbox had 10.0.1xx)
+default `dotnet sln add --include-references` to true, so adding a test project also tried to add
+the Api project it references and failed with "Solution folder 'src' already contains a project
+with the filename ...", breaking every `new api`. All `sln add` calls now go through
+`SolutionScaffolder.AddToSolution` with `--include-references false` (every project is
+registered explicitly anyway). The CLI's dotnet calls and the E2E `ProcessRunner` also set
+`MSBUILDDISABLENODEREUSE=1`: a reusable MSBuild node inherits the redirected output pipes and
+kept them open for ~15 minutes after a build, which stalled the E2E suite between tests.
+
 Found but out of scope (not fixed here): a generated `GET` list endpoint called **without**
 `page`/`pageSize` returns 500 ("Required parameter int PageSize was not provided"), although the
 README says both default (1/20). Pre-existing; separate fix.

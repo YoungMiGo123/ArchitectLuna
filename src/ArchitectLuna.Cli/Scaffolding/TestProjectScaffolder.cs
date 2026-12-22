@@ -26,7 +26,7 @@ public static class TestProjectScaffolder
 
         File.WriteAllText(Path.Combine(projectDir, "HealthCheckTests.cs"), BuildHealthCheckTests(solutionName));
 
-        SolutionScaffolder.RunDotnet(root, "sln", "add", Path.Combine("tests", $"{solutionName}.Api.Tests", $"{solutionName}.Api.Tests.csproj"));
+        SolutionScaffolder.AddToSolution(root, Path.Combine("tests", $"{solutionName}.Api.Tests", $"{solutionName}.Api.Tests.csproj"));
         foreach (var package in ApiTestPackages)
         {
             SolutionScaffolder.AddPackage(root, csprojPath, package, targetFramework);
@@ -44,7 +44,7 @@ public static class TestProjectScaffolder
 
         File.WriteAllText(Path.Combine(projectDir, "SmokeTests.cs"), BuildApplicationSmokeTests(solutionName));
 
-        SolutionScaffolder.RunDotnet(root, "sln", "add", Path.Combine("tests", $"{solutionName}.Application.Tests", $"{solutionName}.Application.Tests.csproj"));
+        SolutionScaffolder.AddToSolution(root, Path.Combine("tests", $"{solutionName}.Application.Tests", $"{solutionName}.Application.Tests.csproj"));
         foreach (var package in UnitTestPackages)
         {
             SolutionScaffolder.AddPackage(root, csprojPath, package, targetFramework);
@@ -62,7 +62,7 @@ public static class TestProjectScaffolder
 
         File.WriteAllText(Path.Combine(projectDir, "SystemDateTimeProviderTests.cs"), BuildInfrastructureSmokeTests(solutionName));
 
-        SolutionScaffolder.RunDotnet(root, "sln", "add", Path.Combine("tests", $"{solutionName}.Infrastructure.Tests", $"{solutionName}.Infrastructure.Tests.csproj"));
+        SolutionScaffolder.AddToSolution(root, Path.Combine("tests", $"{solutionName}.Infrastructure.Tests", $"{solutionName}.Infrastructure.Tests.csproj"));
         foreach (var package in UnitTestPackages)
         {
             SolutionScaffolder.AddPackage(root, csprojPath, package, targetFramework);
