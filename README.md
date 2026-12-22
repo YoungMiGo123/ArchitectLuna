@@ -33,7 +33,11 @@ Every scaffolded solution — either layout — compiles and runs immediately wi
 `BaseEntity` every generated entity inherits, `IUserContext` + `IDateTimeProvider` abstractions
 (HTTP-backed implementations provided), correlation-ID + exception-handling middleware, Serilog
 request logging, Swagger, health checks (`/health`), a mapping layer (Request/Response DTOs with
-explicit extension-method mappings), a Dockerfile + docker-compose.yml,
+explicit extension-method mappings), a **.NET Aspire AppHost** (`src/<Solution>.AppHost`: one
+`dotnet run` starts the API, the database its persistence option needs and the Aspire dashboard,
+with the connection string handed over by Aspire) plus the `ServiceDefaults` project the API calls,
+a root `README.md` that gives a one-screen overview of the projects and how to run them,
+a Dockerfile + docker-compose.yml,
 `launchSettings.json`/`appsettings.json` split by environment, generated docs and `.editorconfig`,
 and xUnit test projects already wired up. Startup stays clean — `Program.cs` is just
 `UseApiLogging` + `AddApi`/`AddApplication`/`AddInfrastructure` + `UseApiMiddleware`/`MapApiEndpoints`;
@@ -225,13 +229,17 @@ graph. Supporting a newer .NET is one new entry in that catalog.
 architect-luna new api BillingService --adapter mediator --persistence efcore-postgres --architecture vertical-slice
 ```
 
-Run it locally, or with Docker (a `Dockerfile` and `docker-compose.yml` — including a Postgres/SQL
-Server service when persistence is configured — are already in the scaffold):
+Run it with the .NET Aspire AppHost every solution gets: it starts the database the persistence
+option needs (PostgreSQL for `efcore-postgres`/`marten`, SQL Server for `efcore-sqlserver`, nothing
+for `in-memory`/`none`) in Docker, the API with `ConnectionStrings:Default` supplied by Aspire, and
+the Aspire dashboard (logs, traces, metrics; open the login link the console prints). Or run the
+API alone, or everything with Docker Compose. The generated solution's own `README.md` says the same
+for that solution, with its projects and URLs:
 
 ```bash
-dotnet run --project src/BillingService.Api    # http://localhost:5080, Swagger at /swagger, health at /health
-# or
-docker compose up --build
+dotnet run --project src/BillingService.AppHost   # database + API + Aspire dashboard
+dotnet run --project src/BillingService.Api       # just the API: http://localhost:5080, Swagger at /swagger, health at /health
+docker compose up --build                         # API (+ database) as containers
 ```
 
 Need something outside standard CRUD? Add it directly — bespoke commands/queries don't require an

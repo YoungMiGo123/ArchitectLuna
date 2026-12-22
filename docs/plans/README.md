@@ -18,3 +18,4 @@ delete completed plans — they are the design history of the project.
 | 005 | [Generation quality, entity sync, and database readiness](005-generation-quality-and-db-readiness.md) | Implemented, full E2E matrix verification pending (see Outcome) |
 | 006 | [Scaffold reliability, .sln/.slnx support, and route uniqueness](006-scaffold-reliability-and-route-uniqueness.md) | Done |
 | 007 | [One spec file in, whole solution out (`apply`)](007-spec-file-apply.md) | Done |
+| 010 | [.NET Aspire AppHost and a runnable README in every solution](010-aspire-apphost-and-solution-readme.md) | Done |

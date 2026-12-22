@@ -203,6 +203,11 @@
   `guide` (usage guide shipped in the tool), `--help` examples everywhere, `AGENTS.md`/`CLAUDE.md`
   in every new solution, and the `architect-luna` Claude skill (description → spec → solution).
 
+- **.NET Aspire AppHost + solution README** (plan 010). Every generated solution gets
+  `src/<Solution>.AppHost` (starts the database its persistence option needs, the API and the Aspire
+  dashboard) and `src/<Solution>.ServiceDefaults`, and a root README with the projects and how to run
+  them.
+
 ## Near-term — get to a demoable prototype
 
 - **Re-enable automatic CI and publishing.** Both workflows were switched to manual-only

@@ -84,7 +84,8 @@ public static class AgentFiles
         sb.AppendLine("```bash");
         sb.AppendLine($"dotnet build {solutionFile}");
         sb.AppendLine($"dotnet test {solutionFile}");
-        sb.AppendLine($"dotnet run --project src/{solutionName}.Api   # Swagger UI at /swagger in Development, health at /health");
+        sb.AppendLine($"dotnet run --project src/{solutionName}.AppHost   # database (Docker) + API + Aspire dashboard");
+        sb.AppendLine($"dotnet run --project src/{solutionName}.Api       # API alone: Swagger UI at /swagger in Development, health at /health");
         sb.AppendLine("```");
         return sb.ToString();
     }
