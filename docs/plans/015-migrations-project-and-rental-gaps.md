@@ -1,6 +1,6 @@
 # Plan 015: Migrations project and the RentalService gaps
 
-- **Status:** In progress
+- **Status:** Done
 - **Complexity:** L (solution layout, Core generation, model and spec schema, adapter × persistence matrix)
 - **Author:** Claude Opus 5.6
 - **Date started:** 2026-12-22
@@ -40,4 +40,33 @@ The critical one is that adding a field left an existing table without its colum
 
 ## Outcome
 
-Filled in when done.
+| Gap | Commit | New syntax |
+|---|---|---|
+| 1 Migrations project | `75a1f1f` | none |
+| 2 Command results | `dd85fb8` | `returns:` and `collection:` on a command |
+| 4 Entity named like its feature | `b5588b6` | none |
+| 5 Overwritten edits | `47d5e6f` | none (`files.overwrittenEdits`) |
+| 7 Constraints and 409 | `6f7b9f8` | none (a `configuration` region) |
+| 9 Default values | `e9824d9` | `default: USD` |
+| 10 `DateTimeOffset` | `2452297` | none |
+| 11 Unknown types and rules | `5b4378c` | none (`warnings`) |
+| 13 One version | `cd6e9c2` | none (`--version`) |
+| 14 Enums | `60c11de` | `type: enum`, `values: [Free, Rented]` |
+| 15 Unique fields | `8dbe6ef` | `unique: true` |
+| 16 Rules on query parameters | `f8b4c9d` | `rules:` on a param |
+| 18 Commands that store nothing | `97619e3` | `kind: action` |
+| 20 Messages | `77dd918`, `46fa91a` | none |
+| Files no longer needed, migration in the report | `0ea96ae` | none (`files.leftovers`, `migration`) |
+
+3, 6, 8, 12, 17 and 19 were closed by plan 014.
+
+Known limits:
+
+- An EF Core exclusion constraint (overlapping bookings) is written by hand in the `configuration` region
+  or a migration; the spec has no key for it.
+- `ProblemDetailsExceptionHandler.cs` is written once, so an existing solution gets the 409 only after the
+  edit in `docs/guide/troubleshooting.md`.
+- Adding `default` to an existing field makes PUT reject a request without it.
+- Marten drops columns added by hand to its own tables. Renaming a field drops its data.
+- An entity named like a layer (`Domain`, `Application`) can still clash.
+- SQL Server was built and its migration read, never run.

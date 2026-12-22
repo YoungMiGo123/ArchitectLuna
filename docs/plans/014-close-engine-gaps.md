@@ -1,6 +1,6 @@
 # Plan 014: Close nine engine gaps
 
-- **Status:** In progress
+- **Status:** Done
 - **Complexity:** L (Core generation, model and spec schema, adapter × persistence matrix)
 - **Author:** Claude Opus 5.6
 - **Date started:** 2026-12-22
@@ -85,3 +85,19 @@ Navigation properties and nested resources; cascade deletes; `add query`/`add fi
 new keys (the spec is the way to use them); ports as a spec setting.
 
 ## Outcome (fill in at delivery)
+
+| Gap | Commit | New syntax |
+|---|---|---|
+| 1 Storage in bespoke handlers | `f312911` | none (a `services` region) |
+| 2 Query results | `bb60910` | `returns: Booking` or `returns: [Total: long]`, `collection`, `paged` |
+| 3 Required dates | `778dd71` | none |
+| 4 Read-only fields | `f542aa9` | `readOnly: true` |
+| 5 Links | `8450b8d` | `references: Customer` |
+| 6 Local ports | `3dc5dee` | none |
+| 7 Health test | `e0f3286` | none |
+| 8 `handlersToWrite` | `ea8db4d` | none |
+| 9 Commands without fields | `79f0933` | none |
+| 10 Versioned routes (added later) | `3de496c` | `apiVersion: 2`, or `none` |
+
+Known limits: Marten checks a link but has no foreign key; the ports have no spec key; CRUD handlers have
+no `services` region; only one version of an operation exists at a time; SQL Server was built, never run.

@@ -232,6 +232,12 @@
   `references` between entities; required dates are validated; each solution has its own local ports;
   the health test skips without a database; `handlersToWrite` lists only what is left; commands without
   fields take no body; routes are versioned (`/api/v1`, `apiVersion`).
+- **Migrations project and the gaps of a rental service (plan 015).** New solutions have a runnable
+  `{Solution}.Migrations` project, the only thing that changes the schema: EF Core migrations, added by `apply`
+  when an entity changes, or Marten's changes and SQL files run by grate. Commands declare `returns` and
+  `kind: action`; fields can be an `enum`, `unique` or have a `default`; query parameters take `rules`;
+  a broken database constraint answers 409; `apply` backs up edits outside regions; unknown types and rules
+  give a warning; the CLI and the MCP server share one version.
 
 ## Near-term — get to a demoable prototype
 
@@ -254,8 +260,6 @@
 - **CI cell for .NET 11.** `--framework net11.0` pins are in place but unverified by a build;
   add a .NET 11 SDK smoke cell.
 
-- **Enums in the spec.** The last of the spec gaps found by the Sprint 2 agent run; result shapes, links
-  between entities and read-only fields shipped with plan 014.
 - **MCP server for the CLI.** With `--json` and stable exit codes (plan 008) an MCP wrapper is
   thin: tools for validate/plan/apply/schema so any MCP client can drive ArchitectLuna directly.
 - **`invero doctor` / `--verify`.** Run `dotnet build` after `generate` and map errors back to the
@@ -266,15 +270,6 @@
 - **Grouped/split operation-layout mode** (docs/requirements/003-improvements.md §3.3). Command +
   handler + result in one file is now the (already-shipped) default; the `split` alternative that
   breaks them into separate files was descoped from plan 005.
-- **Marten `on-generate` apply mode.** Currently behaves like `manual` — there's no CLI-side
-  equivalent to `dotnet ef database update` for Marten without the generator itself connecting to
-  a live database, which plan 005 deliberately didn't take on.
-- **EF Core migrations, first-class.** *(Largely done as of plan 005: the `Microsoft.
-  EntityFrameworkCore.Design` package and a design-time `DbContext` factory ship with every
-  `efcore-*` scaffold, so `dotnet ef migrations add`/`database update` work out of the box, and
-  `database.applyMode: on-generate` runs `dotnet ef database update` automatically after
-  `generate`.)* Remaining: scaffold an initial migration automatically on first `add entity`/
-  `generate` rather than leaving that as a manual step.
 - **UI: `--rule` support in the add-entity form.** The CLI's `add entity --rule Field:RuleExpr`
   has no UI equivalent yet (self-disclosed gap from the UI build) — only Name/Type field rows.
 - **UI: `add field`, `config set`, and compound-command support.** New in plan 005; the UI's
