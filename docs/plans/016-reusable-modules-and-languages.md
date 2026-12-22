@@ -4,6 +4,8 @@
 - **Complexity:** L (spec format, resolver, generation pipeline, language seam)
 - **Author:** Claude Opus 5.6
 - **Date started:** 2026-12-22
+- **Stories:** Epic 5 (modules), Epic 3 (languages) and Epic 6 (markers for generated code) in
+  `_bmad-output/planning-artifacts/epics.md`
 - **Builds on:** [plan 012](012-modules-split-specs-wolverine-db.md) (modules, `include`), Epic 3 in
   `_bmad-output/planning-artifacts/epics.md` (language-neutral core, stories 3.1–3.10)
 
@@ -182,13 +184,16 @@ writing the files, so protected regions, `plan` and backups work the same for ev
 | Step | Delivers | Needs |
 |---|---|---|
 | 1 | Neutral type and rule names, C# names as aliases (3.1, 3.2) | |
-| 2 | `modules:` from a local folder or git, lock file, settings, `module add/list/update` | 1 |
-| 3 | Modules bring handlers and SQL (`mode: source`), `module new/test` | 2 |
-| 4 | Pilot: move one real module out of an existing solution and use it in two | 3 |
-| 5 | `mode: package` | 4 |
+| 2 | `modules:` from a local folder or git, lock file, settings, `module add/list/update` (5.1–5.3) | 1 |
+| 3 | Modules bring handlers and SQL (`mode: source`), links between modules, `module new/test` (5.4–5.6) | 2 |
+| 4 | Pilot: move one real module out of an existing solution and use it in two (5.7) | 3 |
+| 5 | `mode: package` (5.8) | 4 |
 | 6 | C# becomes a language pack behind one interface (3.3–3.8) | 1 |
 | 7 | A second language passes the same tests (3.9, 3.10), with the pilot module | 4, 6 |
-| 8 | Packs as separate programs | 7 |
+| 8 | Packs as separate programs (3.11) | 7 |
+
+Markers for generated code (Epic 6) can be done at any point. Their file header should come before step 3,
+so that imported code says which module and version it came from.
 
 Steps 2–5 are useful with .NET alone. Steps 6–8 don't have to wait for 5.
 

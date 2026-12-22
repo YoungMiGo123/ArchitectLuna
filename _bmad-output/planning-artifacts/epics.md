@@ -363,3 +363,170 @@ before investing in Java and Python.
   service (framework chosen in the story's plan) is generated, builds, and passes the conformance
   suite with the same route table as the C# output.
 - **Given** the spike, **then** gaps found in the seam are fixed in Core or recorded as stories.
+
+### Story 3.11: Language packs as separate programs
+
+As a developer of another language, I want to write its pack in that language, so that packs can be built and released without changing Luna.
+
+**Acceptance criteria**
+
+- **Given** a pack installed as a program, **when** `apply` runs, **then** Luna sends it the validated model as JSON and receives files; Luna writes them, so protected regions, `plan` and backups work as for a built-in pack.
+- **Given** a pack that isn't installed, **then** the error says how to install it. Neither a spec nor a module can install or start one.
+- **Given** an installed pack, **then** its version and hash are in `architect.lock`, and a changed hash stops `apply`.
+- **Given** the TypeScript pack of 3.10, **then** it passes the conformance suite (3.9) as a separate program.
+
+## Epic 5: Reusable modules from a core repo
+
+Keep business modules (billing, bookings, identity) in one core repo, import them into any solution by
+name and version, and generate them in that solution's language. Covers PRD FR25–FR31. Backlog. Design,
+safety rules and open decisions: `docs/plans/016-reusable-modules-and-languages.md`.
+
+Do stories 3.1 and 3.2 (neutral types and rules) first: every module written with C# names is one to
+convert later. The other Epic 3 stories aren't needed for 5.1–5.7.
+
+### Story 5.1: Module manifest (`module.yaml`)
+
+As a platform developer, I want one file that says what a module is, so that Luna and other teams can use it without reading its code.
+
+**Acceptance criteria**
+
+- **Given** a folder with `module.yaml` (name, version, description, `luna` version range, `requires`, `settings`, `languages`) and `features/`, **when** it is validated, **then** errors carry file, line, column and a suggestion, like a spec's.
+- **Given** `features/`, **then** the format is the normal feature file, unchanged.
+- **Given** a setting with a type and default, **then** a value of the wrong type is an error. A secret setting names an environment variable and never holds a value.
+- **Then** a JSON Schema for `module.yaml` is published next to the spec's.
+
+### Story 5.2: Import a module by source and version, with a lock file
+
+As a developer, I want to list a module in my spec and get exactly that version every time, so that every machine and pipeline builds the same code.
+
+**Acceptance criteria**
+
+- **Given** `modules: [{ source, version, settings }]` with a git address or a local folder, **when** `apply` runs, **then** the module's features are added to the model under its module name and generated like the solution's own.
+- **Given** the first apply, **then** `architect.lock` records source, version, commit and content hash; later applies use it, and work offline once cached.
+- **Given** a tag that now points at another commit, **then** `apply` stops and says so.
+- **Given** modules that require others, **then** those are resolved too; incompatible versions are an error naming who asked for each.
+- **Given** `moduleSources`, **then** any other source is refused.
+- **Given** a module containing scripts or programs, **then** nothing in it is run during `apply`.
+- **Given** a spec without `modules:`, **then** nothing changes.
+
+### Story 5.3: Module commands and MCP tools
+
+As a person or an agent, I want to add, list and update modules with a command, so that I don't edit the spec and lock by hand.
+
+**Acceptance criteria**
+
+- **Given** `module add <source> --version <v>`, **then** the spec and lock are updated, keeping the spec's comments.
+- **Given** `module list`, **then** it shows each module, its version and any newer one.
+- **Given** `module update <name>`, **then** it shows the plan first; removals still need `--allow-removals`.
+- **Then** each command has `--json`, stable exit codes and an MCP tool.
+
+### Story 5.4: Modules bring their own handlers and SQL
+
+As a module author, I want my custom handlers and SQL to come with the module, so that importing it gives working business logic, not stubs.
+
+**Acceptance criteria**
+
+- **Given** a handler body for the solution's language and persistence, **then** it is generated into the handler's protected region; without one, the normal stub is generated and listed in `handlersToWrite`.
+- **Given** a handler the team edited, **when** the module is upgraded, **then** the team's version stays, and `plan` says so if the module's version also changed.
+- **Given** a module's SQL, **then** it goes to the solution's Migrations project: grate's `Scripts` for Marten, an EF Core migration for EF Core (no grate there).
+- **Given** settings, **then** handlers read them from generated configuration, not from text pasted into code.
+
+### Story 5.5: Links between modules and ownership
+
+As a developer, I want my entities to link to a module's, so that a booking can have an invoice.
+
+**Acceptance criteria**
+
+- **Given** `references: Billing.Invoice`, **then** existence checks, foreign key and delete guard work as for a link inside the solution.
+- **Given** a spec that adds a field to a module's entity, **then** it is an error that suggests an entity of one's own.
+- **Given** two modules with an entity or route of the same name, **then** it either works because it is qualified, or is reported with both sources.
+
+### Story 5.6: Create and test a module in the core repo
+
+As a module author, I want to start a module and prove it works in every setup it claims, so that a release doesn't break the solutions that use it.
+
+**Acceptance criteria**
+
+- **Given** `module new <name>`, **then** a valid module folder is created. **Given** `module extract <feature>`, **then** one is made from a feature of an existing solution, handlers included.
+- **Given** `module test`, **then** a throwaway solution per declared language and persistence is generated, built, and checked with the module's HTTP tests, one build at a time by default.
+- **Given** a removed or changed field, route or setting since the last release, **then** `module test` fails unless the major version went up.
+
+### Story 5.7: Pilot: one real module in two solutions
+
+As Martin, I want one real module used by two solutions, so that I know this works before more modules are built.
+
+**Acceptance criteria**
+
+- **Given** the pilot module, **when** two solutions import it, **then** both build, pass its tests, and need no copied code.
+- **Given** one fix in the core repo, **when** both upgrade, **then** both have it, and hand-written code is intact in each.
+- **Then** what was awkward is recorded as stories.
+
+### Story 5.8: Modules used as a package
+
+As a platform developer, I want modules that must be the same everywhere (auth, auditing) used as a package, so that nobody can change them and fixes arrive with a version.
+
+**Acceptance criteria**
+
+- **Given** `mode: package` for a language, **then** the package reference and registration are generated, not the source.
+- **Given** the same module in `source` mode for another language, **then** both expose the same HTTP surface.
+- **Given** the package needs tables, **then** the solution's Migrations project creates them.
+
+## Epic 6: Markers for generated code
+
+Anyone opening a file should see at once whether Luna generated it, which parts are theirs, and where
+to make a change instead. Today a generated file says nothing: only `.architect/manifest.json` knows.
+Covers PRD FR32–FR35. Backlog; can be done before Epics 3 and 5.
+
+### Story 6.1: A header on every generated file
+
+As a developer, I want every file Luna writes to say so at the top, so that I don't put work into code that the next `apply` replaces.
+
+**Acceptance criteria**
+
+- **Given** a file that `apply` rewrites, **then** its first lines say that ArchitectLuna generated it, which feature and operation of the spec it comes from, and that changes are lost.
+- **Given** a file with protected regions, **then** the header says that code between the region markers is kept.
+- **Given** a file written once (`Program.cs`, AppHost, Migrations project), **then** it says that it was created by Luna and is the team's to edit.
+- **Then** the header has no date, tool version or machine path, so an unchanged spec gives an unchanged file.
+- **Then** it doesn't use `<auto-generated>` on files that hold hand-written code: compilers, analysers and `dotnet format` skip those files.
+- **Given** JSON or another format without comments, **then** no header is added; the manifest covers it.
+- **Given** an existing solution, **when** the new version is applied, **then** only headers are added: regions are kept, and the header isn't reported as a lost edit.
+
+### Story 6.2: Record where each file came from
+
+As a developer, I want to trace a file to the part of the spec that made it, so that I know what to change.
+
+**Acceptance criteria**
+
+- **Given** a generated file, **then** the manifest records its kind (generated, has regions, written once), feature, operation, and module with version when it was imported.
+- **Given** `architect-luna explain <file>`, **then** it prints that, with the spec file and line, and whether the file or a region was edited by hand. It has `--json` and an MCP tool.
+- **Given** an older manifest, **then** it still loads, and the next `apply` fills this in.
+
+### Story 6.3: Markers that Git, reviews and coverage understand
+
+As a reviewer, I want pull requests to show what people wrote, so that review time goes there.
+
+**Acceptance criteria**
+
+- **Given** a new solution, **then** `.gitattributes` marks files without hand-written regions `linguist-generated`, so GitHub folds them in a diff.
+- **Given** a file with regions, **then** it isn't folded.
+- **Given** C#, **then** generated types that hold no hand-written code can be left out of code coverage.
+- **Given** `architect-luna changes`, **then** it lists only the hand-written code in the solution.
+
+### Story 6.4: Warn before generated code is edited
+
+As a developer or an agent, I want to be told when I edit generated code, so that I change the spec instead.
+
+**Acceptance criteria**
+
+- **Given** the generated `AGENTS.md`, **then** it explains the header and tells agents to change the spec or a region, never the rest.
+- **Given** `architect-luna check`, **then** it exits with an error when generated code was edited outside a region or is out of date with the spec, and names each file. It suits a pipeline or a pre-commit hook.
+- **Given** no such edits, **then** it passes and writes nothing.
+
+### Story 6.5: The same markers in every language
+
+As a platform developer, I want each language pack to use the same header and region markers in its own comment style, so that the tools above work for all of them.
+
+**Acceptance criteria**
+
+- **Given** a pack's comment syntax (3.6), **then** headers and regions use it.
+- **Given** the conformance suite (3.9), **then** it checks that every generated file has the right header.

@@ -174,3 +174,45 @@ persistence providers and scaffolding. Adding Java must not change Core.
 - **NFR6** Core references no language- or framework-specific package or name.
 - **NFR7** A second language is proven end to end (one sample spec, build, HTTP-surface match)
   before the seam is called done.
+
+---
+
+# Initiative 4: Reusable modules from a core repo
+
+Teams rebuild the same business modules in every solution. Keep them in one core repo and import them
+by version. Design: `docs/plans/016-reusable-modules-and-languages.md`. Stories: Epic 5.
+
+## Functional requirements
+
+- **FR25** A module is a folder with a manifest (name, version, settings, dependencies, languages) and
+  normal feature files.
+- **FR26** A spec imports modules from git or a folder by version; a lock file makes it repeatable.
+- **FR27** Modules can bring handler code and SQL per language and persistence provider.
+- **FR28** A solution's entities can link to a module's, and can't change them.
+- **FR29** Upgrading shows a plan first and keeps hand-written code.
+- **FR30** Commands and MCP tools to add, list, update, create and test modules.
+- **FR31** A module can be used as generated source or as a package.
+- **FR36** A language pack can be a separate program (Epic 3, story 3.11).
+
+## Non-functional requirements
+
+- **NFR8** `apply` never runs code that comes with a module.
+- **NFR9** A solution without modules is unchanged.
+
+---
+
+# Initiative 5: Markers for generated code
+
+Nothing in a generated file says that Luna wrote it, so people and agents edit code that the next
+`apply` replaces. Stories: Epic 6.
+
+## Functional requirements
+
+- **FR32** Every generated file says at the top what it is, where it comes from and what may be edited.
+- **FR33** Any file can be traced to its place in the spec, and to its module and version.
+- **FR34** Git, code review and coverage can tell generated code from hand-written code.
+- **FR35** A check for pipelines fails when generated code was edited or is out of date.
+
+## Non-functional requirements
+
+- **NFR10** Markers hold nothing that changes between runs: no date, tool version or path.

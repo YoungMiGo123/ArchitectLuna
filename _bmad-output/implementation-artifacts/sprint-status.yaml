@@ -56,4 +56,26 @@ development_status:
   3-8-neutral-operational-contract: backlog
   3-9-cross-language-conformance-suite: backlog
   3-10-typescript-spike: backlog
+  3-11-packs-as-separate-programs: backlog
   epic-3-retrospective: optional
+
+  # Epic 5: Reusable modules from a core repo — stories only, not scheduled yet.
+  epic-5: backlog
+  5-1-module-manifest: backlog
+  5-2-import-modules-with-a-lock-file: backlog
+  5-3-module-commands-and-mcp-tools: backlog
+  5-4-modules-bring-handlers-and-sql: backlog
+  5-5-references-between-modules: backlog
+  5-6-create-and-test-a-module: backlog
+  5-7-pilot-module-in-two-solutions: backlog
+  5-8-modules-as-packages: backlog
+  epic-5-retrospective: optional
+
+  # Epic 6: Markers for generated code — stories only, not scheduled yet.
+  epic-6: backlog
+  6-1-header-on-generated-files: backlog
+  6-2-record-where-each-file-came-from: backlog
+  6-3-markers-that-tools-understand: backlog
+  6-4-warn-before-editing-generated-code: backlog
+  6-5-markers-in-every-language: backlog
+  epic-6-retrospective: optional
