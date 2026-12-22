@@ -74,10 +74,12 @@ public sealed class MediatorAdapter : IFrameworkAdapter
         var slice = new SlicePaths(context, feature, command.Name);
         var route = RouteInference.CommandRoute(feature, command, context.ApiVersion);
         var resultsNamespace = $"{context.Application.RootNamespace}.Common.Results";
-        var wrappedResultType = $"Result<{names.Result}>";
+        var wrappedResultType = CommandResultType(names, command);
 
         var fields = command.Fields.Select(f => new MessageFieldRenderModel { Name = f.Name, Type = f.Type }).ToList();
-        var resultFields = new List<MessageFieldRenderModel> { new() { Name = "Id", Type = "Guid" } };
+        var resultFields = command.ResultFields.Count > 0
+            ? command.ResultFields.Select(f => new MessageFieldRenderModel { Name = f.Name, Type = f.Type }).ToList()
+            : new List<MessageFieldRenderModel> { new() { Name = "Id", Type = "Guid" } };
 
         var binding = BindCommand(context, feature, command);
 
@@ -109,7 +111,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
         };
 
         var dispatchCall = CommandDispatchCall(names, command, wrappedResultType);
-        var successExpression = CommandSuccessExpression(command.Kind, route, controllers: false);
+        var successExpression = CommandSuccessExpression(command, route, controllers: false);
         var successStatusCode = CommandSuccessStatusCode(command.Kind);
 
         var hasContractsUsing = (hasBody || hasResponse) && slice.ContractsNamespace != slice.ApplicationNamespace;
@@ -137,7 +139,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             ContractsNamespace = slice.ContractsNamespace,
             HasContractsUsing = hasContractsUsing,
             SuccessExpression = successExpression,
-            SuccessResponseType = hasResponse ? names.Response : null,
+            SuccessResponseType = hasResponse ? CommandSuccessResponseType(names, command) : null,
             SuccessStatusCode = successStatusCode,
         };
 
@@ -401,7 +403,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
         var successStatusCode = CommandSuccessStatusCode(command.Kind);
         var produces = new List<string>
         {
-            hasResponse ? $"typeof(ApiResponse<{names.Response}>), {successStatusCode}" : successStatusCode,
+            hasResponse ? $"typeof(ApiResponse<{CommandSuccessResponseType(names, command)}>), {successStatusCode}" : successStatusCode,
             hasValidator ? "typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest" : "typeof(ProblemDetails), StatusCodes.Status400BadRequest",
             "typeof(ProblemDetails), StatusCodes.Status404NotFound",
             "typeof(ProblemDetails), StatusCodes.Status409Conflict",
@@ -425,8 +427,8 @@ public sealed class MediatorAdapter : IFrameworkAdapter
             Statements = hasBody
                 ? new[] { hasRouteId ? "var command = request.ToCommand(id);" : "var command = request.ToCommand();" }
                 : Array.Empty<string>(),
-            DispatchCall = CommandDispatchCall(names, command, $"Result<{names.Result}>"),
-            SuccessExpression = CommandSuccessExpression(command.Kind, route, controllers: true),
+            DispatchCall = CommandDispatchCall(names, command, CommandResultType(names, command)),
+            SuccessExpression = CommandSuccessExpression(command, route, controllers: true),
         };
     }
 
@@ -494,13 +496,21 @@ public sealed class MediatorAdapter : IFrameworkAdapter
         return Dispatch(wrappedResultType, hasBody ? "command" : $"new {names.Message}({(hasRouteId ? "id" : string.Empty)})");
     }
 
-    private static string CommandSuccessExpression(CommandKind kind, string route, bool controllers)
+    private static string CommandResultType(SliceNames names, CommandModel command) =>
+        command.IsCollection ? $"Result<IReadOnlyList<{names.Result}>>" : $"Result<{names.Result}>";
+
+    private static string CommandSuccessResponseType(SliceNames names, CommandModel command) =>
+        command.IsCollection ? $"IReadOnlyList<{names.Response}>" : names.Response;
+
+    private static string CommandSuccessExpression(CommandModel command, string route, bool controllers)
     {
         var suffix = controllers ? "ActionResponse" : "Response";
-        return kind switch
+        return command.Kind switch
         {
             CommandKind.Create => $"result.ToCreated{suffix}(value => $\"{route}/{{value.Id}}\", value => value.ToResponse())",
-            CommandKind.Update => $"result.ToOk{suffix}(value => value.ToResponse())",
+            CommandKind.Update => command.IsCollection
+                ? $"result.ToOk{suffix}(value => value.Select(item => item.ToResponse()).ToList())"
+                : $"result.ToOk{suffix}(value => value.ToResponse())",
             _ => $"result.ToNoContent{suffix}()",
         };
     }

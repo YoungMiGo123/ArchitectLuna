@@ -77,7 +77,16 @@ public static class SpecModelBuilder
             foreach (var command in feature.Commands)
             {
                 Apply(
-                    ModelEditor.AddCommand(model, feature.Name, command.Name, ParseKind(command.Kind), ToFields(command.Fields), command.Route),
+                    ModelEditor.AddCommand(model, feature.Name, new CommandModel
+                    {
+                        Name = command.Name,
+                        Kind = ParseKind(command.Kind),
+                        Fields = ToFields(command.Fields),
+                        Route = command.Route,
+                        Returns = command.Returns,
+                        ResultFields = ToParams(command.ResultFields ?? Array.Empty<ParamSpec>()),
+                        IsCollection = command.Collection,
+                    }),
                     $"command '{feature.Name}.{command.Name}'");
             }
 
@@ -98,7 +107,7 @@ public static class SpecModelBuilder
             }
         }
 
-        // Only now: a query can return an entity from a later feature.
+        // Only now: an operation can return an entity from a later feature.
         ModelEditor.RefreshReturns(model);
 
         if (errors.Count == 0)

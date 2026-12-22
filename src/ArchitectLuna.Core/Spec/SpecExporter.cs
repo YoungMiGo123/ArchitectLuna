@@ -64,7 +64,14 @@ public static class SpecExporter
             _ => "create",
         };
 
-        return new CommandSpec(command.Name, kind, fields.Select(ToFieldSpec).ToList(), command.Route);
+        return new CommandSpec(
+            command.Name,
+            kind,
+            fields.Select(ToFieldSpec).ToList(),
+            command.Route,
+            command.Returns,
+            command.Returns is null && command.ResultFields.Count > 0 ? ToParamSpecs(command.ResultFields) : null,
+            command.IsCollection);
     }
 
     private static bool IsInjectedId(FieldModel field) => field is { Name: "Id", Type: "Guid", Rules.Count: 0 };

@@ -39,6 +39,7 @@ features:                           # list of features
       - name: VoidInvoice           # required
         kind: update                # create | update | delete
         fields: [Reason: string]
+        returns: Invoice            # optional: an entity or a list of fields; the Id when left out
         route: /api/invoices/{id}/void   # optional
     queries:                        # optional
       - name: SearchInvoices        # required
@@ -324,7 +325,17 @@ database is ready to use in it; see [the cookbook](cookbook.md#write-the-logic-o
 | `name` | C# name | yes | | Operation name, verb first (`CancelOrder`). |
 | `kind` | `create` \| `update` \| `delete` | no | `create` | `create` → POST; `update` → PUT with `{id}` in the URL; `delete` → DELETE with `{id}`. |
 | `fields` | list of [fields](#fields) | no | | The request body. Rules allowed. For `update` and `delete`, the `{id}` from the URL is added for you; don't list `Id`. Without fields the endpoint takes no body. |
+| `returns` | entity name, or list of [fields](#fields) without rules | no | the `Id` | What comes back, as for a [query](#queries): an entity (its `Id` and fields) or fields of its own. A `create`'s result needs an `Id`, because its `Location` header is made from it. A `delete` answers 204 without a body, so it takes no `returns`. |
+| `collection` | `true` \| `false` | no | `false` | Returns a list of `returns`. Not for a `create`. |
 | `route` | string | no | inferred | Explicit URL, e.g. `/api/requests/{id}/reject`. Under `/api` it gets the [version](#apiversion) too. |
+
+```yaml
+commands:
+  - name: ExtendBooking
+    kind: update
+    fields: [Days: int]
+    returns: [EndsOn: DateOnly, TotalCents: long]
+```
 
 ## queries
 

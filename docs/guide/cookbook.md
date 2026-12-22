@@ -266,7 +266,7 @@ return Result<CancelAppointmentResult>.Success(new CancelAppointmentResult(appoi
 
 Everything between the markers is kept on every `apply`. `plan` lists the handlers that are still
 placeholders. Mark a field like `CancelledAt` `readOnly: true` in the spec, so that Create and Update
-can't change it, and say what a query returns with [`returns`](spec-reference.md#queries).
+can't change it, and say what a query or command returns with [`returns`](spec-reference.md#queries).
 
 ## Add a service a handler needs
 

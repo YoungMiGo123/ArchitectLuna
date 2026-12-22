@@ -104,7 +104,7 @@ populate a feature. It expands one entity definition into:
 - `Delete{Entity}` — `DELETE /api/v1/{feature}/{id}`, no body, no validator.
 - `Get{Entity}ById` — `GET /api/v1/{feature}/{id}`, returns the entity's full field set (not just the
   id — a plain `add query ... --param Id:Guid` echoes its parameters back; in a spec, `returns` says
-  what a query really returns).
+  what a query or bespoke command really returns).
 - `GetAll{Entities}` — `GET /api/v1/{feature}`, same per-item shape as GetById, wrapped as
   `IReadOnlyList<T>`.
 

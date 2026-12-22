@@ -156,6 +156,7 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
             kind: update                    # create (POST) | update (PUT, gets an Id) | delete (DELETE)
             fields:
               - Reason: string
+            returns: Order                  # an entity, or a list of fields; the Id when left out
         queries:
           - name: FindOrdersByCustomer
             params:

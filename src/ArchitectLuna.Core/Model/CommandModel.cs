@@ -1,3 +1,5 @@
+using YamlDotNet.Serialization;
+
 namespace ArchitectLuna.Core.Model;
 
 public sealed class CommandModel
@@ -7,6 +9,21 @@ public sealed class CommandModel
     public CommandKind Kind { get; init; } = CommandKind.Create;
 
     public List<FieldModel> Fields { get; init; } = new();
+
+    /// <summary>What a bespoke command returns. Empty means the default: just the <c>Id</c>.</summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitEmptyCollections)]
+    public List<ParamModel> ResultFields { get; init; } = new();
+
+    /// <summary>
+    /// The entity a bespoke command returns (<c>returns: Invoice</c>); <see cref="ResultFields"/> then
+    /// holds its fields, as for <see cref="QueryModel.Returns"/>.
+    /// </summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
+    public string? Returns { get; init; }
+
+    /// <summary>True when the command returns a list of its result.</summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
+    public bool IsCollection { get; init; }
 
     /// <summary>
     /// Explicit route override. Null means the adapter infers a default route from

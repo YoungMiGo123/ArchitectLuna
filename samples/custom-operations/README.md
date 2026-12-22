@@ -28,6 +28,7 @@ dotnet run --project src/ApprovalsService.AppHost    # PostgreSQL (needs Docker)
 ## What to look at
 
 - `ApprovalsService/src/ApprovalsService.Api/Features/Requests/RejectRequest/RejectRequestEndpoint.cs`: a command with an explicit route
+- `ApprovalsService/src/ApprovalsService.Application/Features/Requests/ApproveRequest/ApproveRequestResult.cs`: a command that `returns` an entity
 - `ApprovalsService/src/ApprovalsService.Application/Features/Reports/`: a feature without an entity: only placeholders
 - `ApprovalsService/src/ApprovalsService.Application/Features/Requests/ListPendingRequests/ListPendingRequestsResult.cs`: a bespoke query without `returns` repeats its params (see [queries](../../docs/guide/spec-reference.md#queries))
 

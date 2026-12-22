@@ -477,6 +477,27 @@
             "$ref": "#/$defs/field"
           }
         },
+        "returns": {
+          "description": "What the command returns: an entity's name (its Id and fields), or a list of fields ('Name: Type'). Leave it out and it returns the Id. A create's result needs an Id, for its Location; a delete returns nothing.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identifier"
+            },
+            {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/param"
+              }
+            }
+          ]
+        },
+        "collection": {
+          "description": "true when the command returns a list of 'returns'. Not for a create. Default: false.",
+          "type": "boolean"
+        },
         "route": {
           "description": "Explicit route, e.g. /api/invoices/{id}/void. Under /api it gets the apiVersion too, unless it has one. Leave it out to have one inferred.",
           "type": "string",

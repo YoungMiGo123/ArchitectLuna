@@ -55,6 +55,7 @@ Add bespoke operations to the feature:
         kind: update          # PUT /api/v1/invoices/{id}/void-invoice, gets an Id
         fields:
           - Reason: string
+        returns: Invoice      # optional: an entity or a list of fields; the Id when left out
     queries:
       - name: SearchInvoices
         params:

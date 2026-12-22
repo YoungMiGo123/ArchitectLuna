@@ -50,8 +50,16 @@ public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields, IR
 /// </summary>
 public sealed record FieldSpec(string Name, string Type, IReadOnlyList<string> Rules, bool ReadOnly = false, string? References = null);
 
-/// <summary>A bespoke command; <see cref="Kind"/> is <c>create</c>, <c>update</c> or <c>delete</c>.</summary>
-public sealed record CommandSpec(string Name, string Kind, IReadOnlyList<FieldSpec> Fields, string? Route);
+/// <summary>A bespoke command; <see cref="Kind"/> is <c>create</c>, <c>update</c> or <c>delete</c>.
+/// Its result is an entity (<see cref="Returns"/>), its own fields (<see cref="ResultFields"/>) or, with neither, its Id.</summary>
+public sealed record CommandSpec(
+    string Name,
+    string Kind,
+    IReadOnlyList<FieldSpec> Fields,
+    string? Route,
+    string? Returns = null,
+    IReadOnlyList<ParamSpec>? ResultFields = null,
+    bool Collection = false);
 
 /// <summary>
 /// A bespoke query. Its result is an entity (<see cref="Returns"/>), its own fields

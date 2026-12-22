@@ -91,7 +91,11 @@ public static class ModelEditor
     /// operation is entity-backed. Delete commands take no caller-supplied fields (the id binds
     /// from the route); update commands get an Id field injected when the caller didn't supply one.
     /// </summary>
-    public static EditResult AddCommand(ArchitectModel model, string featureName, string name, CommandKind kind, List<FieldModel> fields, string? route = null)
+    public static EditResult AddCommand(ArchitectModel model, string featureName, string name, CommandKind kind, List<FieldModel> fields, string? route = null) =>
+        AddCommand(model, featureName, new CommandModel { Name = name, Kind = kind, Fields = new List<FieldModel>(fields), Route = route });
+
+    /// <inheritdoc cref="AddCommand(ArchitectModel, string, string, CommandKind, List{FieldModel}, string?)"/>
+    public static EditResult AddCommand(ArchitectModel model, string featureName, CommandModel command)
     {
         var feature = model.Features.FirstOrDefault(f => f.Name == featureName);
         if (feature is null)
@@ -99,27 +103,22 @@ public static class ModelEditor
             return EditResult.Fail($"Feature '{featureName}' does not exist. Run 'architect-luna add feature {featureName}' first.");
         }
 
-        if (feature.Commands.Any(c => c.Name == name))
+        if (feature.Commands.Any(c => c.Name == command.Name))
         {
-            return EditResult.Fail($"Command '{name}' already exists in feature '{featureName}'.");
+            return EditResult.Fail($"Command '{command.Name}' already exists in feature '{featureName}'.");
         }
 
-        if (kind == CommandKind.Delete && fields.Count > 0)
+        if (command.Kind == CommandKind.Delete && command.Fields.Count > 0)
         {
             return EditResult.Fail("A delete command takes no --field values — it only binds the id from the route.");
         }
 
-        var resolvedFields = new List<FieldModel>(fields);
-        if (kind == CommandKind.Delete)
+        if (command.Kind is CommandKind.Update or CommandKind.Delete && command.Fields.All(f => f.Name != "Id"))
         {
-            resolvedFields.Add(new FieldModel { Name = "Id", Type = "Guid" });
-        }
-        else if (kind == CommandKind.Update && resolvedFields.All(f => f.Name != "Id"))
-        {
-            resolvedFields.Insert(0, new FieldModel { Name = "Id", Type = "Guid" });
+            command.Fields.Insert(0, new FieldModel { Name = "Id", Type = "Guid" });
         }
 
-        feature.Commands.Add(new CommandModel { Name = name, Kind = kind, Fields = resolvedFields, Route = route });
+        feature.Commands.Add(command);
         return EditResult.Ok();
     }
 
@@ -184,19 +183,21 @@ public static class ModelEditor
     }
 
     /// <summary>
-    /// Fills in the result fields of every query that returns an entity (<see cref="QueryModel.Returns"/>)
+    /// Fills in the result fields of every command and query that returns an entity (<see cref="QueryModel.Returns"/>)
     /// from that entity's current fields. An unknown entity is left for <c>ModelValidator</c> to report.
     /// </summary>
     public static void RefreshReturns(ArchitectModel model)
     {
         var entities = model.Features.SelectMany(f => f.Entities).ToLookup(e => e.Name, StringComparer.Ordinal);
-        foreach (var query in model.Features.SelectMany(f => f.Queries).Where(q => q.Returns is not null))
+        var results = model.Features.SelectMany(f => f.Queries).Select(q => (q.Returns, q.ResultFields))
+            .Concat(model.Features.SelectMany(f => f.Commands).Select(c => (c.Returns, c.ResultFields)));
+        foreach (var (returns, resultFields) in results.Where(r => r.Returns is not null))
         {
-            query.ResultFields.Clear();
-            if (entities[query.Returns!].FirstOrDefault() is { } entity)
+            resultFields.Clear();
+            if (entities[returns!].FirstOrDefault() is { } entity)
             {
-                query.ResultFields.Add(new ParamModel { Name = "Id", Type = "Guid" });
-                query.ResultFields.AddRange(entity.Fields.Select(f => new ParamModel { Name = f.Name, Type = f.Type }));
+                resultFields.Add(new ParamModel { Name = "Id", Type = "Guid" });
+                resultFields.AddRange(entity.Fields.Select(f => new ParamModel { Name = f.Name, Type = f.Type }));
             }
         }
     }

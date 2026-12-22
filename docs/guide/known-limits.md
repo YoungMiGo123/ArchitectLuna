@@ -55,8 +55,8 @@ Wolverine, the constructor with Mediator). For another namespace, put a `global 
 your own. CRUD handlers have no `services` region: move logic that needs one to a bespoke command.
 
 A bespoke query returns what its `returns` says: an entity, or a list of fields, alone, as a
-`collection` or `paged`. Without `returns` the result repeats the parameters. A bespoke command always
-returns the id it acted on (`VoidInvoiceResult(Guid Id)`).
+`collection` or `paged`. Without `returns` the result repeats the parameters. A bespoke command takes
+`returns` and `collection` too; without it, it returns the id it acted on (`VoidInvoiceResult(Guid Id)`).
 
 ## Only handler bodies are protected
 

@@ -265,8 +265,32 @@ public static partial class SpecLoader
         var name = reader.RequiredIdentifier(map, "name", path);
         var kind = reader.Option(map, "kind", path, new SpecOption(SpecVocabulary.CommandKinds, "create"));
         var fields = reader.Items(map, "fields", path, (n, p) => ReadField(reader, n, p, FieldKeys));
+        var (returns, resultFields) = ReadReturns(reader, map, path);
+        var collection = reader.Flag(map, "collection", path);
         var route = reader.OptionalString(map, "route", path);
-        return name is null ? null : new CommandSpec(name, kind, fields, route);
+        return name is null ? null : new CommandSpec(name, kind, fields, route, returns, resultFields, collection);
+    }
+
+    /// <summary>What an operation returns: an entity's name, or a list of fields. Both null when it doesn't say.</summary>
+    private static (string? Entity, List<ParamSpec>? Fields) ReadReturns(Reader reader, YamlMappingNode map, string path)
+    {
+        if (reader.Child(map, "returns") is not { } node)
+        {
+            return (null, null);
+        }
+
+        if (node is YamlScalarNode)
+        {
+            return (reader.RequiredIdentifier(map, "returns", path), null);
+        }
+
+        if (node is YamlSequenceNode { Children.Count: 0 })
+        {
+            reader.Error(node, $"{path}.returns", SpecErrorCodes.InvalidValue, "name an entity, or list at least one field.");
+        }
+
+        return (null, reader.Items(map, "returns", path, (n, p) =>
+            ReadField(reader, n, p, ParamKeys) is { } f ? new ParamSpec(f.Name, f.Type) : null));
     }
 
     private static QuerySpec? ReadQuery(Reader reader, YamlNode node, string path)
@@ -280,22 +304,7 @@ public static partial class SpecLoader
         var name = reader.RequiredIdentifier(map, "name", path);
         var parameters = reader.Items(map, "params", path, (n, p) =>
             ReadField(reader, n, p, ParamKeys) is { } f ? new ParamSpec(f.Name, f.Type) : null);
-        string? returns = null;
-        List<ParamSpec>? resultFields = null;
-        if (reader.Child(map, "returns") is YamlScalarNode)
-        {
-            returns = reader.RequiredIdentifier(map, "returns", path);
-        }
-        else if (reader.Child(map, "returns") is { } listed)
-        {
-            resultFields = reader.Items(map, "returns", path, (n, p) =>
-                ReadField(reader, n, p, ParamKeys) is { } f ? new ParamSpec(f.Name, f.Type) : null);
-            if (listed is YamlSequenceNode { Children.Count: 0 })
-            {
-                reader.Error(listed, $"{path}.returns", SpecErrorCodes.InvalidValue, "name an entity, or list at least one field.");
-            }
-        }
-
+        var (returns, resultFields) = ReadReturns(reader, map, path);
         var collection = reader.Flag(map, "collection", path);
         var paged = reader.Flag(map, "paged", path);
         var route = reader.OptionalString(map, "route", path);

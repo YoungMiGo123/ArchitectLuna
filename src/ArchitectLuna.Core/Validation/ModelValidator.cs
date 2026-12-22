@@ -90,7 +90,7 @@ public static partial class ModelValidator
         }
 
         ValidateReferences(model, isWholeSolution, errors);
-        ValidateQueryResults(model, isWholeSolution, errors);
+        ValidateResults(model, isWholeSolution, errors);
         errors.AddRange(RouteInference.FindCollisions(model));
 
         return new ValidationResult(errors);
@@ -140,18 +140,49 @@ public static partial class ModelValidator
         }
     }
 
-    private static void ValidateQueryResults(ArchitectModel model, bool isWholeSolution, List<string> errors)
+    private static void ValidateResults(ArchitectModel model, bool isWholeSolution, List<string> errors)
     {
         var entities = model.Features.SelectMany(f => f.Entities).Select(e => e.Name).ToHashSet(StringComparer.Ordinal);
+        void CheckShape(string owner, string? returns, List<ParamModel> resultFields)
+        {
+            if (returns is not null && isWholeSolution && !entities.Contains(returns))
+            {
+                errors.Add($"{owner}: returns '{returns}', but '{returns}' is not an entity in this spec.");
+            }
+
+            foreach (var duplicate in resultFields.GroupBy(f => f.Name, StringComparer.Ordinal).Where(g => g.Count() > 1))
+            {
+                errors.Add($"{owner}: returns '{duplicate.Key}' more than once.");
+            }
+        }
+
         foreach (var feature in model.Features)
         {
+            foreach (var command in feature.Commands.Where(c => c.EntityName is null))
+            {
+                var owner = $"command '{feature.Name}.{command.Name}'";
+                var declared = command.Returns is not null || command.ResultFields.Count > 0;
+                CheckShape(owner, command.Returns, command.ResultFields);
+
+                if (command.IsCollection && !declared)
+                {
+                    errors.Add($"{owner}: a collection must say what it returns: an entity ('returns: Invoice') or a list of fields.");
+                }
+                else if (declared && command.Kind == CommandKind.Delete)
+                {
+                    errors.Add($"{owner}: a delete answers 204 without a body, so it can't have 'returns'; remove it, or use 'kind: update'.");
+                }
+                else if (declared && command.Kind == CommandKind.Create
+                    && (command.IsCollection || (command.Returns is null && command.ResultFields.All(f => f.Name != "Id"))))
+                {
+                    errors.Add($"{owner}: a create answers 201, and its Location header is made from the result's Id; return one item with an Id ('returns: [Id: Guid, ...]').");
+                }
+            }
+
             foreach (var query in feature.Queries.Where(q => q.EntityName is null))
             {
                 var owner = $"query '{feature.Name}.{query.Name}'";
-                if (query.Returns is not null && isWholeSolution && !entities.Contains(query.Returns))
-                {
-                    errors.Add($"{owner}: returns '{query.Returns}', but '{query.Returns}' is not an entity in this spec.");
-                }
+                CheckShape(owner, query.Returns, query.ResultFields);
 
                 if ((query.IsCollection || query.IsPaged) && query.Returns is null && query.ResultFields.Count == 0)
                 {
@@ -161,11 +192,6 @@ public static partial class ModelValidator
                 if (query.IsPaged && query.Params.Any(p => p.Name is "Page" or "PageSize"))
                 {
                     errors.Add($"{owner}: remove the Page and PageSize params; 'paged' adds Page and PageSize itself.");
-                }
-
-                foreach (var duplicate in query.ResultFields.GroupBy(f => f.Name, StringComparer.Ordinal).Where(g => g.Count() > 1))
-                {
-                    errors.Add($"{owner}: returns '{duplicate.Key}' more than once.");
                 }
             }
         }

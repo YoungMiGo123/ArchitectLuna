@@ -15,7 +15,7 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
     /// Compares the features of <paramref name="current"/> (the solution's model) with
     /// <paramref name="desired"/> (built from the spec). Entities and their fields, and bespoke
     /// (non-CRUD) commands and queries, are compared by name; a changed field type, rule list,
-    /// command kind/fields/route or query params/route counts as a change. CRUD operations aren't
+    /// command kind/fields/result/route or query params/route counts as a change. CRUD operations aren't
     /// listed separately because they follow their entity. Scaffold settings are not compared
     /// here (see <c>SpecApplier</c>), except the database apply mode and the API version.
     /// </summary>
@@ -120,7 +120,7 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
         + (field.Rules.Count == 0 ? string.Empty : $" [{string.Join(", ", field.Rules)}]");
 
     private static string Describe(CommandModel command) =>
-        $"{command.Kind}|{command.Route}|{string.Join(";", command.Fields.Select(f => $"{f.Name}:{Describe(f)}"))}";
+        $"{command.Kind}|{command.Route}|{string.Join(";", command.Fields.Select(f => $"{f.Name}:{Describe(f)}"))}|{command.Returns ?? Describe(command.ResultFields)}|{command.IsCollection}";
 
     private static string Describe(QueryModel query) =>
         $"{query.Route}|{Describe(query.Params)}|{query.Returns ?? Describe(query.ResultFields)}|{query.IsCollection}|{query.IsPaged}";

@@ -116,6 +116,7 @@ features:
       - name: VoidInvoice
         kind: update                # create (POST) | update (PUT, gets {id}) | delete (DELETE, no fields)
         fields: [Reason: string]
+        returns: Invoice                 # optional: an entity or a list of fields; the Id when left out
         route: /api/invoices/{id}/void   # optional; inferred when left out
     queries:
       - name: SearchInvoices
@@ -216,6 +217,8 @@ Write only the operations CRUD doesn't cover.
 - **commands**: `kind` is `create` (POST), `update` (PUT, an `Id` is added) or `delete` (DELETE,
   takes no fields). Without `route`, a bespoke command in a feature that has entities gets
   `/api/v1/<feature>/{id}/<command-in-kebab-case>` (update/delete) or `/api/v1/<feature>/<command>`.
+  `returns` and `collection` work as for a query; without `returns` a command returns the `Id`. A create's
+  result needs an `Id` (its `Location` is made from it), and a delete takes no `returns`.
 - **queries**: always GET. `params` are bound from the query string, or from the route when the
   only parameter ends in `Id`. `returns` is an entity's name (its Id and fields) or a list of fields;
   `collection: true` makes it a list, `paged: true` a page of one (adds `page` and `pageSize`, like
@@ -236,8 +239,8 @@ Write only the operations CRUD doesn't cover.
 - **Services in a bespoke handler:** add them in its `services` region, which survives `apply` too: a
   parameter such as `IEmailSender email,` (Wolverine), or a field and constructor parameter
   (Mediator). For an extra namespace, add a `global using` to a file of your own in that project.
-- **Query results:** say what a bespoke query returns with `returns`; only its handler body is then left
-  to write. Without it the result just repeats the parameters.
+- **Results:** say what a bespoke query or command returns with `returns`; only its handler body is then left
+  to write. Without it a query repeats its parameters and a command returns the `Id`.
 - **Links between entities:** a `Guid` field named `<Entity>Id` with `references`, for example
   `{ name: CustomerId, type: Guid, references: Customer }`. Create and Update answer 400 when that
   customer doesn't exist (or is soft-deleted), and deleting a row that others still use answers 409.

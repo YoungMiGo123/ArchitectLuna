@@ -32,6 +32,7 @@ features:
         fields:
           - ApprovedBy: Guid
           - Comment: string?
+        returns: ApprovalRequest              # an entity or a list of fields; the Id when left out
       - name: RejectRequest
         kind: update
         route: /api/requests/{id}/reject      # explicit route instead of the inferred one

@@ -105,6 +105,8 @@ public static class SpecSchema
                     "name" => Described(Ref("identifier"), k),
                     "kind" => Option(new SpecOption(SpecVocabulary.CommandKinds, "create"), k),
                     "fields" => Described(ListOf(Ref("field")), k),
+                    "returns" => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("identifier"), ListOf(Ref("param"))) }, k),
+                    "collection" => Described(new JsonObject { ["type"] = "boolean" }, k),
                     _ => Described(new JsonObject { ["type"] = "string", ["pattern"] = "^/" }, k),
                 }),
                 ["query"] = MappingOf(SpecDefinition.Query, k => k.Name switch

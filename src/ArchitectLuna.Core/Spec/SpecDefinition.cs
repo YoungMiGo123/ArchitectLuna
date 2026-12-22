@@ -66,6 +66,8 @@ public static class SpecDefinition
         new("name", "Command name, a C# verb phrase such as VoidInvoice.", Required: true),
         new("kind", "'create' (POST), 'update' (PUT, gets an Id) or 'delete' (DELETE, gets an Id, takes no fields). Default: create."),
         new("fields", "The command's input fields, in the same forms as entity fields."),
+        new("returns", "What the command returns: an entity's name (its Id and fields), or a list of fields ('Name: Type'). Leave it out and it returns the Id. A create's result needs an Id, for its Location; a delete returns nothing."),
+        new("collection", "true when the command returns a list of 'returns'. Not for a create. Default: false."),
         new("route", "Explicit route, e.g. /api/invoices/{id}/void. Under /api it gets the apiVersion too, unless it has one. Leave it out to have one inferred."),
     };
 
