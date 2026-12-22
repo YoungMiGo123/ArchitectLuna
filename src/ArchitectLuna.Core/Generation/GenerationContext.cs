@@ -67,6 +67,9 @@ public sealed record GenerationContext(
     /// </summary>
     public bool MessagingIntegration { get; init; }
 
+    /// <summary>The version in every route (<see cref="Model.ArchitectModel.ApiVersion"/>); 0 for none. The CLI sets it.</summary>
+    public int ApiVersion { get; init; }
+
     /// <summary>
     /// Every entity in the solution. A feature on its own doesn't show whether the entity namespace
     /// exists, or how an entity in another feature behaves. The CLI sets it.

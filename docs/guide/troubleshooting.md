@@ -80,7 +80,7 @@ generated validator with `'IRuleBuilderInitial<...>' does not contain a definiti
 |---|---|
 | `features[0].entities[0]: entity 'Orders.Order': Entity 'Order' already exists in feature 'Orders'.` | two entities with one name in a feature; rename one |
 | `duplicate feature name 'Orders'.` | merge the two features or rename one |
-| `route clash: Orders.A (POST /api/x) and Orders.B (POST /api/x) map to the same HTTP route. Rename one, move it to another feature, or give it an explicit route.` | change one `route`, or move one operation to another feature |
+| `route clash: Orders.A (POST /api/v1/x) and Orders.B (POST /api/v1/x) map to the same HTTP route. Rename one, move it to another feature, or give it an explicit route.` | change one `route`, or move one operation to another feature |
 
 ## Applying to an existing solution
 

@@ -177,6 +177,7 @@ public static class GenerationRunner
         with
         {
             MessagingIntegration = MessagingIntegration.Applies(model.Adapter, model.Persistence),
+            ApiVersion = model.ApiVersion,
             Entities = model.Features.SelectMany(f => f.Entities.Select(e => new EntityReference(f, e))).ToList(),
         };
 

@@ -36,11 +36,11 @@ dotnet run --project src/TodoApi.Api    # http://localhost:23134/swagger
 ## Routes
 
 ```
-GET    /api/todos
-POST   /api/todos
-DELETE /api/todos/{id}
-GET    /api/todos/{id}
-PUT    /api/todos/{id}
+GET    /api/v1/todos
+POST   /api/v1/todos
+DELETE /api/v1/todos/{id}
+GET    /api/v1/todos/{id}
+PUT    /api/v1/todos/{id}
 ```
 
 ## Make it yours

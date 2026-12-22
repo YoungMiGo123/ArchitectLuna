@@ -22,7 +22,16 @@ public sealed record SolutionSpec(
     string Framework,
     string SolutionFormat,
     string DatabaseApplyMode,
-    IReadOnlyList<FeatureSpec> Features);
+    IReadOnlyList<FeatureSpec> Features)
+{
+    public const int DefaultApiVersion = 1;
+
+    /// <summary>
+    /// The version in every route; 0 for <c>none</c>. Null when the spec doesn't say: a new solution
+    /// then gets <see cref="DefaultApiVersion"/> and an existing one keeps what it has.
+    /// </summary>
+    public int? ApiVersion { get; init; }
+}
 
 /// <summary>A feature; <see cref="Module"/> is its bounded context, or null for none.</summary>
 public sealed record FeatureSpec(

@@ -34,19 +34,19 @@ dotnet run --project src/ApprovalsService.AppHost    # PostgreSQL (needs Docker)
 ## Routes
 
 ```
-POST   /api/reports
-GET    /api/reports/get-approval-statistics
-GET    /api/requests
-POST   /api/requests
-GET    /api/requests/list-pending-requests
-POST   /api/requests/submit-request
-DELETE /api/requests/{id}
-GET    /api/requests/{id}
-PUT    /api/requests/{id}
-PUT    /api/requests/{id}/approve-request
-GET    /api/requests/{id}/history
-PUT    /api/requests/{id}/reject
-DELETE /api/requests/{id}/withdraw-request
+POST   /api/v1/reports
+GET    /api/v1/reports/get-approval-statistics
+GET    /api/v1/requests
+POST   /api/v1/requests
+GET    /api/v1/requests/list-pending-requests
+POST   /api/v1/requests/submit-request
+DELETE /api/v1/requests/{id}
+GET    /api/v1/requests/{id}
+PUT    /api/v1/requests/{id}
+PUT    /api/v1/requests/{id}/approve-request
+GET    /api/v1/requests/{id}/history
+PUT    /api/v1/requests/{id}/reject
+DELETE /api/v1/requests/{id}/withdraw-request
 ```
 
 ## Make it yours

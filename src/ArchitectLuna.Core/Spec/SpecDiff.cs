@@ -17,7 +17,7 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
     /// (non-CRUD) commands and queries, are compared by name; a changed field type, rule list,
     /// command kind/fields/route or query params/route counts as a change. CRUD operations aren't
     /// listed separately because they follow their entity. Scaffold settings are not compared
-    /// here (see <c>SpecApplier</c>), except the database apply mode.
+    /// here (see <c>SpecApplier</c>), except the database apply mode and the API version.
     /// </summary>
     public static SpecDiff Compare(ArchitectModel current, ArchitectModel desired)
     {
@@ -28,6 +28,12 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
         if (current.Database.ApplyMode != desired.Database.ApplyMode)
         {
             changed.Add($"database.applyMode {DatabaseApplyModeParser.ToKebabCase(current.Database.ApplyMode)} -> {DatabaseApplyModeParser.ToKebabCase(desired.Database.ApplyMode)}");
+        }
+
+        if (current.ApiVersion != desired.ApiVersion)
+        {
+            static string Text(int version) => version == 0 ? "none" : $"{version}";
+            changed.Add($"apiVersion {Text(current.ApiVersion)} -> {Text(desired.ApiVersion)} (every route changes)");
         }
 
         // Keyed on module + name: moving a feature to another module moves all of its files, so it is

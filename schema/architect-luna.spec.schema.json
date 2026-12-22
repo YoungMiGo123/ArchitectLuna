@@ -48,6 +48,19 @@
       ],
       "default": "minimal-api"
     },
+    "apiVersion": {
+      "description": "The version in every route: 1 gives /api/v1/... . 'none' leaves it out. Default: 1 for a new solution; an existing one keeps what it has. Changing it moves every route.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "const": "none"
+        }
+      ],
+      "default": 1
+    },
     "framework": {
       "description": "Target framework of the generated projects. The matching .NET SDK must be installed. Fixed once the solution is created. Default: net10.0.",
       "enum": [
@@ -180,11 +193,11 @@
       ],
       "properties": {
         "module": {
-          "description": "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/ and its routes under /api/<module-in-kebab-case>/. Leave it out for no module.",
+          "description": "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/ and its routes under /api/v1/<module-in-kebab-case>/. Leave it out for no module.",
           "$ref": "#/$defs/identifier"
         },
         "name": {
-          "description": "Feature name, a plural C# name such as Invoices. The first entity's routes are /api/<feature-in-kebab-case>.",
+          "description": "Feature name, a plural C# name such as Invoices. The first entity's routes are /api/v1/<feature-in-kebab-case>.",
           "$ref": "#/$defs/identifier"
         },
         "entities": {
@@ -465,7 +478,7 @@
           }
         },
         "route": {
-          "description": "Explicit route, e.g. /api/invoices/{id}/void. Leave it out to have one inferred.",
+          "description": "Explicit route, e.g. /api/invoices/{id}/void. Under /api it gets the apiVersion too, unless it has one. Leave it out to have one inferred.",
           "type": "string",
           "pattern": "^/"
         }
@@ -518,7 +531,7 @@
           "type": "boolean"
         },
         "route": {
-          "description": "Explicit route, e.g. /api/invoices/search. Leave it out to have one inferred.",
+          "description": "Explicit route, e.g. /api/invoices/search. Under /api it gets the apiVersion too, unless it has one. Leave it out to have one inferred.",
           "type": "string",
           "pattern": "^/"
         }

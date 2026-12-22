@@ -39,24 +39,24 @@ Run against PostgreSQL 16: create and paged list work.
 ## Routes
 
 ```
-GET    /api/agents
-POST   /api/agents
-DELETE /api/agents/{id}
-GET    /api/agents/{id}
-PUT    /api/agents/{id}
-GET    /api/tickets
-POST   /api/tickets
-GET    /api/tickets/list-open-tickets/{assignedAgentId}
-GET    /api/tickets/ticket-comments
-POST   /api/tickets/ticket-comments
-DELETE /api/tickets/ticket-comments/{id}
-GET    /api/tickets/ticket-comments/{id}
-PUT    /api/tickets/ticket-comments/{id}
-DELETE /api/tickets/{id}
-GET    /api/tickets/{id}
-PUT    /api/tickets/{id}
-PUT    /api/tickets/{id}/assign-ticket
-PUT    /api/tickets/{id}/resolve-ticket
+GET    /api/v1/agents
+POST   /api/v1/agents
+DELETE /api/v1/agents/{id}
+GET    /api/v1/agents/{id}
+PUT    /api/v1/agents/{id}
+GET    /api/v1/tickets
+POST   /api/v1/tickets
+GET    /api/v1/tickets/list-open-tickets/{assignedAgentId}
+GET    /api/v1/tickets/ticket-comments
+POST   /api/v1/tickets/ticket-comments
+DELETE /api/v1/tickets/ticket-comments/{id}
+GET    /api/v1/tickets/ticket-comments/{id}
+PUT    /api/v1/tickets/ticket-comments/{id}
+DELETE /api/v1/tickets/{id}
+GET    /api/v1/tickets/{id}
+PUT    /api/v1/tickets/{id}
+PUT    /api/v1/tickets/{id}/assign-ticket
+PUT    /api/v1/tickets/{id}/resolve-ticket
 ```
 
 ## Make it yours

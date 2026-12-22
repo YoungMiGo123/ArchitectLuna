@@ -139,9 +139,9 @@ its plural name:
 ```yaml
 - name: Orders
   entities:
-    - name: Order          # /api/orders, /api/orders/{id}
+    - name: Order          # /api/v1/orders, /api/v1/orders/{id}
       fields: [CustomerId: Guid]
-    - name: OrderLine      # /api/orders/order-lines, /api/orders/order-lines/{id}
+    - name: OrderLine      # /api/v1/orders/order-lines, /api/v1/orders/order-lines/{id}
       fields: [OrderId: Guid, Quantity: int]
 ```
 
@@ -156,10 +156,10 @@ Add a command (changes data) or a query (reads):
   entities: [...]
   commands:
     - name: CancelOrder
-      kind: update                 # PUT /api/orders/{id}/cancel-order
+      kind: update                 # PUT /api/v1/orders/{id}/cancel-order
       fields: [Reason: string?]
   queries:
-    - name: ListCustomerOrders     # GET /api/orders/list-customer-orders/{customerId}
+    - name: ListCustomerOrders     # GET /api/v1/orders/list-customer-orders/{customerId}
       params: [CustomerId: Guid]
 ```
 
@@ -187,10 +187,10 @@ Give it only `commands` and/or `queries`. Useful for reports, imports and integr
 ```yaml
 - name: Reports
   commands:
-    - name: ScheduleMonthlyReport     # POST /api/reports
+    - name: ScheduleMonthlyReport     # POST /api/v1/reports
       fields: [Month: int, Year: int]
   queries:
-    - name: GetApprovalStatistics     # GET /api/reports/get-approval-statistics?from=...&to=...
+    - name: GetApprovalStatistics     # GET /api/v1/reports/get-approval-statistics?from=...&to=...
       params: [From: DateOnly, To: DateOnly]
 ```
 
@@ -199,7 +199,7 @@ Sample: [custom-operations](../../samples/custom-operations/).
 ## Use controllers instead of minimal APIs
 
 `apiStyle: controllers` when you create the solution. Same routes and responses; one
-`[ApiController]` per route group (`/api/<feature>`, `/api/<feature>/<entity>`) with an action per operation. Samples: [catalog](../../samples/catalog/), [ecommerce](../../samples/ecommerce/),
+`[ApiController]` per route group (`/api/v1/<feature>`, `/api/v1/<feature>/<entity>`) with an action per operation. Samples: [catalog](../../samples/catalog/), [ecommerce](../../samples/ecommerce/),
 [inventory-sqlserver](../../samples/inventory-sqlserver/), [fintech-ledger](../../samples/fintech-ledger/).
 
 ## Pick a database

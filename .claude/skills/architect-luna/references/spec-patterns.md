@@ -42,7 +42,7 @@ features:
 ```
 
 Notes: "line items" belong to invoices, so they are a second entity in the same feature (routes
-`/api/invoices/line-items`). A link to another entity is a `Guid` field named `<Entity>Id`.
+`/api/v1/invoices/line-items`). A link to another entity is a `Guid` field named `<Entity>Id`.
 
 ## "...and let me void an invoice with a reason, and search invoices by customer"
 
@@ -51,13 +51,13 @@ Add bespoke operations to the feature:
 ```yaml
     commands:
       - name: VoidInvoice
-        kind: update          # PUT /api/invoices/{id}/void-invoice, gets an Id
+        kind: update          # PUT /api/v1/invoices/{id}/void-invoice, gets an Id
         fields:
           - Reason: string
     queries:
       - name: SearchInvoices
         params:
-          - CustomerId: Guid  # GET /api/invoices/search-invoices/{customerId}
+          - CustomerId: Guid  # GET /api/v1/invoices/search-invoices/{customerId}
 ```
 
 Give a `route` (e.g. `route: /api/invoices/{id}/void`) when the person names one.

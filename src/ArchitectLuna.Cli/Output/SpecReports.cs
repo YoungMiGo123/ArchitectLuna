@@ -21,13 +21,14 @@ public static class SpecReports
         ["persistence"] = spec.Persistence,
         ["architecture"] = spec.Architecture,
         ["apiStyle"] = spec.ApiStyle,
+        ["apiVersion"] = spec.ApiVersion is 0 ? "none" : spec.ApiVersion ?? SolutionSpec.DefaultApiVersion,
         ["framework"] = spec.Framework,
         ["solutionFormat"] = spec.SolutionFormat,
         ["databaseApplyMode"] = spec.DatabaseApplyMode,
     };
 
     public static string SettingsLine(SolutionSpec spec) =>
-        $"adapter {spec.Adapter}, persistence {spec.Persistence}, {spec.Architecture}, {spec.ApiStyle}, {spec.Framework}, {spec.SolutionFormat}, database applyMode {spec.DatabaseApplyMode}";
+        $"adapter {spec.Adapter}, persistence {spec.Persistence}, {spec.Architecture}, {spec.ApiStyle}, API version {(spec.ApiVersion is 0 ? "none" : spec.ApiVersion ?? SolutionSpec.DefaultApiVersion)}, {spec.Framework}, {spec.SolutionFormat}, database applyMode {spec.DatabaseApplyMode}";
 
     public static JsonArray Endpoints(IEnumerable<EndpointInfo> endpoints) => new(endpoints.Select(e => (JsonNode)new JsonObject
     {

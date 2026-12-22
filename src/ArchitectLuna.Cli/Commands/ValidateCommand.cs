@@ -74,7 +74,7 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
                 return Failed(loaded.Diagnostics);
             }
 
-            spec = loaded.Spec!;
+            spec = SpecApplier.WithApiVersion(loaded.Spec!, SpecApplier.ResolveRoot(fullPath, loaded.Spec!, null));
         }
 
         var built = SpecModelBuilder.Build(spec, PersistenceRegistry.ParseProvider(spec.Persistence), isWholeSolution: featureFile is null);

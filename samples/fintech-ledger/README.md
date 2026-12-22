@@ -40,26 +40,26 @@ Run against PostgreSQL 16: create, paged list and the `Type` rule work; `post-tr
 ## Routes
 
 ```
-GET    /api/accounts
-POST   /api/accounts
-GET    /api/accounts/get-account-balance
-DELETE /api/accounts/{id}
-GET    /api/accounts/{id}
-PUT    /api/accounts/{id}
-PUT    /api/accounts/{id}/close-account
-GET    /api/journal
-POST   /api/journal
-GET    /api/journal/get-trial-balance
-POST   /api/journal/post-transfer
-GET    /api/journal/postings
-POST   /api/journal/postings
-DELETE /api/journal/postings/{id}
-GET    /api/journal/postings/{id}
-PUT    /api/journal/postings/{id}
-DELETE /api/journal/{id}
-GET    /api/journal/{id}
-PUT    /api/journal/{id}
-PUT    /api/journal/{id}/reverse-entry
+GET    /api/v1/accounts
+POST   /api/v1/accounts
+GET    /api/v1/accounts/get-account-balance
+DELETE /api/v1/accounts/{id}
+GET    /api/v1/accounts/{id}
+PUT    /api/v1/accounts/{id}
+PUT    /api/v1/accounts/{id}/close-account
+GET    /api/v1/journal
+POST   /api/v1/journal
+GET    /api/v1/journal/get-trial-balance
+POST   /api/v1/journal/post-transfer
+GET    /api/v1/journal/postings
+POST   /api/v1/journal/postings
+DELETE /api/v1/journal/postings/{id}
+GET    /api/v1/journal/postings/{id}
+PUT    /api/v1/journal/postings/{id}
+DELETE /api/v1/journal/{id}
+GET    /api/v1/journal/{id}
+PUT    /api/v1/journal/{id}
+PUT    /api/v1/journal/{id}/reverse-entry
 ```
 
 ## Make it yours

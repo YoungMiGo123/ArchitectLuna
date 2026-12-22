@@ -95,13 +95,14 @@ adapter: mediator                   # mediator | wolverine
 persistence: in-memory              # in-memory | none | efcore-postgres | efcore-sqlserver | marten
 architecture: clean-architecture    # clean-architecture | vertical-slice
 apiStyle: minimal-api               # minimal-api | controllers
+apiVersion: 1                       # the version in every route (/api/v1/...), or none
 framework: net10.0                  # net10.0 | net11.0
 solutionFormat: slnx                # slnx | sln
 database:
   applyMode: manual                 # manual | on-generate | on-startup
 
 features:
-  - name: Invoices                  # plural; routes start at /api/invoices
+  - name: Invoices                  # plural; routes start at /api/v1/invoices
     entities:
       - name: Invoice               # singular; gets Create, Update, Delete, GetById, paged GetAll
         fields:
@@ -154,7 +155,7 @@ keys are errors, so typos never pass silently.
 ### Modules and multi-file specs
 
 A feature can belong to a **module** (bounded context) with `module: Billing`. Its features are
-grouped under `Features/Billing/` and its routes under `/api/billing/...`. All tables are in the database's
+grouped under `Features/Billing/` and its routes under `/api/v1/billing/...`. All tables are in the database's
 default schema (`public`). Entity and feature names stay unique across the whole solution.
 
 **Write one file per feature**, whatever the size of the spec: settings in `solution.yaml`, each feature in
@@ -183,13 +184,17 @@ an `include:` that points at nothing is an error; then validate `solution.yaml`,
 ### Features, entities, fields
 
 - A **feature** groups entities, commands and queries. Its first entity's routes are
-  `/api/<feature-in-kebab-case>`; later entities nest: `/api/invoices/line-items`.
+  `/api/v1/<feature-in-kebab-case>`; later entities nest: `/api/v1/invoices/line-items`.
+- **Versioning:** every route starts with `/api/v1`. Set `apiVersion: 2` for another, or `none` to leave
+  it out. A `route:` under `/api` gets the version too, so write it without one; write
+  `/api/v2/...` to serve one operation under another version. An existing solution without a version
+  keeps its routes until its spec sets `apiVersion`; changing it moves every route, so tell the person.
 - An entity's `behaviours` pick the interfaces it implements: `audit` (created/updated at and by),
   `correlation` (the request that last wrote the row) and `softDelete` (DELETE marks the row, reads leave
   it out). Default: `[audit, correlation]`. Their fields are added and filled in for you; don't list them.
-- An **entity** gets an `Id` (Guid) automatically and full CRUD: `POST /api/invoices`,
-  `GET /api/invoices/{id}`, `GET /api/invoices?page=1&pageSize=20`, `PUT /api/invoices/{id}`,
-  `DELETE /api/invoices/{id}`.
+- An **entity** gets an `Id` (Guid) automatically and full CRUD: `POST /api/v1/invoices`,
+  `GET /api/v1/invoices/{id}`, `GET /api/v1/invoices?page=1&pageSize=20`, `PUT /api/v1/invoices/{id}`,
+  `DELETE /api/v1/invoices/{id}`.
 - A **field** is `Name: Type`, `"Name:Type"` or `{ name, type, rules }`. Types are C# types:
   `string`, `int`, `long`, `decimal`, `double`, `bool`, `Guid`, `DateTime`, `DateTimeOffset`,
   `DateOnly`, `TimeOnly`, `TimeSpan`, and `?` for optional.
@@ -206,7 +211,7 @@ Write only the operations CRUD doesn't cover.
 
 - **commands**: `kind` is `create` (POST), `update` (PUT, an `Id` is added) or `delete` (DELETE,
   takes no fields). Without `route`, a bespoke command in a feature that has entities gets
-  `/api/<feature>/{id}/<command-in-kebab-case>` (update/delete) or `/api/<feature>/<command>`.
+  `/api/v1/<feature>/{id}/<command-in-kebab-case>` (update/delete) or `/api/v1/<feature>/<command>`.
 - **queries**: always GET. `params` are bound from the query string, or from the route when the
   only parameter ends in `Id`. `returns` is an entity's name (its Id and fields) or a list of fields;
   `collection: true` makes it a list, `paged: true` a page of one (adds `page` and `pageSize`, like
@@ -218,7 +223,7 @@ Write only the operations CRUD doesn't cover.
 - **Works out of the box:** every entity's CRUD (create, get by id, paged list, update, delete)
   with validation (run in the dispatcher pipeline), persistence, endpoints, the standard success
   envelope and RFC 7807 Problem Details for every error. `apiStyle: controllers` gives one
-  `[ApiController]` per route group: `/api/<feature>`, and one for each later entity.
+  `[ApiController]` per route group: `/api/v1/<feature>`, and one for each later entity.
 - **Stubs to fill in:** every bespoke command and query. Its handler body is a protected region
   that throws `NotImplementedException` (the endpoint answers 500) until you write it. `validate`,
   `plan` and `apply` list them as `handlersToWrite`. The stub already opens storage: keep that first
@@ -240,7 +245,7 @@ Write only the operations CRUD doesn't cover.
   `{ name: CancelledAt, type: "DateTimeOffset?", readOnly: true }`.
 - **Tests:** a new solution's test projects hold smoke tests (the app starts, health checks
   answer). Passing tests mean it builds and runs, not that business logic is covered.
-- **Routes:** inferred routes for bespoke operations are `/api/<feature>/<operation>`; give a
+- **Routes:** inferred routes for bespoke operations are `/api/v1/<feature>/<operation>`; give a
   `route` for a REST-style one, such as `route: /api/appointments/by-practitioner/{practitionerId}`.
 
 ## Working in a generated solution

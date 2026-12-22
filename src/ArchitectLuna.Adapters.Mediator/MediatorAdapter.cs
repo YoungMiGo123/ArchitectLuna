@@ -72,7 +72,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     {
         var names = new SliceNames(command.Name, "Command");
         var slice = new SlicePaths(context, feature, command.Name);
-        var route = RouteInference.CommandRoute(feature, command);
+        var route = RouteInference.CommandRoute(feature, command, context.ApiVersion);
         var resultsNamespace = $"{context.Application.RootNamespace}.Common.Results";
         var wrappedResultType = $"Result<{names.Result}>";
 
@@ -227,7 +227,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     {
         var names = new SliceNames(query.Name, "Query");
         var slice = new SlicePaths(context, feature, query.Name);
-        var route = RouteInference.QueryRoute(feature, query);
+        var route = RouteInference.QueryRoute(feature, query, context.ApiVersion);
         var resultsNamespace = $"{context.Application.RootNamespace}.Common.Results";
 
         var parameters = query.Params.Select(p => new MessageFieldRenderModel { Name = p.Name, Type = p.Type }).ToList();
@@ -366,8 +366,8 @@ public sealed class MediatorAdapter : IFrameworkAdapter
                     ApiRootNamespace = context.Api.RootNamespace,
                     ResultsNamespace = $"{context.Application.RootNamespace}.Common.Results",
                     ControllerName = group.Key,
-                    RoutePrefix = RouteInference.ControllerBaseRoute(feature, group.First()),
-                    RouteTemplate = RouteInference.ControllerRouteTemplate(feature, group.First()),
+                    RoutePrefix = RouteInference.ControllerBaseRoute(feature, group.First(), context.ApiVersion),
+                    RouteTemplate = RouteInference.ControllerRouteTemplate(feature, group.First(), context.ApiVersion),
                     DispatcherUsing = DispatcherUsing,
                     DispatcherType = DispatcherType,
                     DispatcherParam = DispatcherParam,
@@ -382,7 +382,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     {
         var names = new SliceNames(command.Name, "Command");
         var slice = new SlicePaths(context, feature, command.Name);
-        var route = RouteInference.CommandRoute(feature, command);
+        var route = RouteInference.CommandRoute(feature, command, context.ApiVersion);
         var (hasRouteId, hasBody, hasResponse, hasValidator) = CommandShape(command);
 
         usings.Add(slice.ApplicationNamespace);
@@ -419,7 +419,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
         return new ControllerActionRenderModel
         {
             MethodName = command.Name,
-            HttpAttribute = HttpAttribute(verb, RouteInference.ActionRoute(feature, command.EntityName, route)),
+            HttpAttribute = HttpAttribute(verb, RouteInference.ActionRoute(feature, command.EntityName, route, context.ApiVersion)),
             Produces = produces,
             Parameters = parameters,
             Statements = hasBody
@@ -434,7 +434,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
     {
         var names = new SliceNames(query.Name, "Query");
         var slice = new SlicePaths(context, feature, query.Name);
-        var route = RouteInference.QueryRoute(feature, query);
+        var route = RouteInference.QueryRoute(feature, query, context.ApiVersion);
         var (isSingleRouteParam, isZeroParam, routeParamName) = QueryShape(query);
 
         usings.Add(slice.ApplicationNamespace);
@@ -462,7 +462,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
         return new ControllerActionRenderModel
         {
             MethodName = query.Name,
-            HttpAttribute = HttpAttribute("HttpGet", RouteInference.ActionRoute(feature, query.EntityName, route)),
+            HttpAttribute = HttpAttribute("HttpGet", RouteInference.ActionRoute(feature, query.EntityName, route, context.ApiVersion)),
             Produces = new[]
             {
                 $"typeof(ApiResponse<{QuerySuccessResponseType(context, names, query)}>), StatusCodes.Status200OK",

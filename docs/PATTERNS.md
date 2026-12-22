@@ -98,14 +98,14 @@ those live in a different project than `Program.cs` itself.
 `add entity <Feature> <Entity> --field Name:Type [--rule Field:Rule]` is the primary way to
 populate a feature. It expands one entity definition into:
 
-- `Create{Entity}` — `POST /api/{feature}`, body = entity fields, validated, returns `{ Id }`.
-- `Update{Entity}` — `PUT /api/{feature}/{id}`, body = entity fields (+ `Id`), the route `id`
+- `Create{Entity}` — `POST /api/v1/{feature}`, body = entity fields, validated, returns `{ Id }`.
+- `Update{Entity}` — `PUT /api/v1/{feature}/{id}`, body = entity fields (+ `Id`), the route `id`
   overrides whatever `Id` was in the body (`command with { Id = id }`), validated.
-- `Delete{Entity}` — `DELETE /api/{feature}/{id}`, no body, no validator.
-- `Get{Entity}ById` — `GET /api/{feature}/{id}`, returns the entity's full field set (not just the
+- `Delete{Entity}` — `DELETE /api/v1/{feature}/{id}`, no body, no validator.
+- `Get{Entity}ById` — `GET /api/v1/{feature}/{id}`, returns the entity's full field set (not just the
   id — a plain `add query ... --param Id:Guid` still defaults to echoing the id back, since it has
   no entity to draw a result shape from).
-- `GetAll{Entities}` — `GET /api/{feature}`, same per-item shape as GetById, wrapped as
+- `GetAll{Entities}` — `GET /api/v1/{feature}`, same per-item shape as GetById, wrapped as
   `IReadOnlyList<T>`.
 
 This is deliberately the *only* place CRUD gets scaffolded automatically. `add command`/`add

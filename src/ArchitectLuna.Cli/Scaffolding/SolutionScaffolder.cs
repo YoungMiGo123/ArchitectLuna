@@ -3,6 +3,7 @@ using ArchitectLuna.Cli.Adapters;
 using ArchitectLuna.Core.Generation;
 using ArchitectLuna.Core.Manifest;
 using ArchitectLuna.Core.Model;
+using ArchitectLuna.Core.Spec;
 using ArchitectLuna.Core.Yaml;
 
 namespace ArchitectLuna.Cli.Scaffolding;
@@ -83,6 +84,7 @@ public static class SolutionScaffolder
         Directory.CreateDirectory(Path.Combine(root, ".architect"));
         var model = new ArchitectModel
         {
+            ApiVersion = SolutionSpec.DefaultApiVersion,
             SolutionName = solutionName,
             Namespace = solutionName,
             Adapter = adapterName,

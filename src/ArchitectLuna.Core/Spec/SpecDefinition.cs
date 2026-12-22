@@ -18,6 +18,7 @@ public static class SpecDefinition
         new("persistence", "Where entities are stored: 'in-memory' (no database), 'efcore-postgres', 'efcore-sqlserver', 'marten' (PostgreSQL documents) or 'none' (handlers only). Fixed once the solution is created."),
         new("architecture", "'clean-architecture' (Api, Application, Domain and Infrastructure projects) or 'vertical-slice' (one Api project with a folder per feature). Fixed once the solution is created."),
         new("apiStyle", "'minimal-api' (endpoint mapping) or 'controllers' (ASP.NET Core controllers). Both expose the same routes. Fixed once the solution is created."),
+        new("apiVersion", "The version in every route: 1 gives /api/v1/... . 'none' leaves it out. Default: 1 for a new solution; an existing one keeps what it has. Changing it moves every route."),
         new("framework", "Target framework of the generated projects. The matching .NET SDK must be installed. Fixed once the solution is created."),
         new("solutionFormat", "Solution file format: 'slnx' (new XML format) or 'sln' (classic). Fixed once the solution is created."),
         new("database", "Database settings. Can change on an existing solution."),
@@ -32,8 +33,8 @@ public static class SpecDefinition
 
     public static readonly IReadOnlyList<SpecKey> Feature = new SpecKey[]
     {
-        new("module", "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/ and its routes under /api/<module-in-kebab-case>/. Leave it out for no module."),
-        new("name", "Feature name, a plural C# name such as Invoices. The first entity's routes are /api/<feature-in-kebab-case>.", Required: true),
+        new("module", "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/ and its routes under /api/v1/<module-in-kebab-case>/. Leave it out for no module."),
+        new("name", "Feature name, a plural C# name such as Invoices. The first entity's routes are /api/v1/<feature-in-kebab-case>.", Required: true),
         new("entities", "Entities in this feature. Each one gets full CRUD: Create, Update, Delete, GetById and a paged GetAll, with validators, endpoints and persistence."),
         new("commands", "Bespoke commands beyond CRUD (CRUD comes from the entities). Each gets a handler, validator and endpoint."),
         new("queries", "Bespoke queries beyond CRUD. Each gets a handler and a GET endpoint."),
@@ -65,7 +66,7 @@ public static class SpecDefinition
         new("name", "Command name, a C# verb phrase such as VoidInvoice.", Required: true),
         new("kind", "'create' (POST), 'update' (PUT, gets an Id) or 'delete' (DELETE, gets an Id, takes no fields). Default: create."),
         new("fields", "The command's input fields, in the same forms as entity fields."),
-        new("route", "Explicit route, e.g. /api/invoices/{id}/void. Leave it out to have one inferred."),
+        new("route", "Explicit route, e.g. /api/invoices/{id}/void. Under /api it gets the apiVersion too, unless it has one. Leave it out to have one inferred."),
     };
 
     public static readonly IReadOnlyList<SpecKey> Query = new SpecKey[]
@@ -75,7 +76,7 @@ public static class SpecDefinition
         new("returns", "What the query returns: an entity's name (its Id and fields), or a list of fields ('Name: Type'). Leave it out and the result repeats the parameters."),
         new("collection", "true when the query returns a list of 'returns'. Default: false."),
         new("paged", "true when it returns one page of a list. Adds page and pageSize to the query string, like GetAll. Default: false."),
-        new("route", "Explicit route, e.g. /api/invoices/search. Leave it out to have one inferred."),
+        new("route", "Explicit route, e.g. /api/invoices/search. Under /api it gets the apiVersion too, unless it has one. Leave it out to have one inferred."),
     };
 
     public static readonly IReadOnlyList<SpecKey> Param = new SpecKey[]

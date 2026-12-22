@@ -1,6 +1,6 @@
 # E-commerce (domain sample): Mediator, EF Core + PostgreSQL, vertical slice, .sln
 
-An online shop: catalog (products and categories), customers, and orders with order lines. Mediator, PostgreSQL, vertical slice, controllers, classic `.sln`. `Product` keeps `/api/catalog` (the feature name) and `Category` nests under it, which is why feature names should read the way you want the URL to read.
+An online shop: catalog (products and categories), customers, and orders with order lines. Mediator, PostgreSQL, vertical slice, controllers, classic `.sln`. `Product` keeps `/api/v1/catalog` (the feature name) and `Category` nests under it, which is why feature names should read the way you want the URL to read.
 
 | Option | Value |
 |---|---|
@@ -38,36 +38,36 @@ With the database running, `dotnet test` runs the generated tests.
 ## Routes
 
 ```
-GET    /api/catalog
-POST   /api/catalog
-GET    /api/catalog/categories
-POST   /api/catalog/categories
-DELETE /api/catalog/categories/{id}
-GET    /api/catalog/categories/{id}
-PUT    /api/catalog/categories/{id}
-GET    /api/catalog/search-products
-DELETE /api/catalog/{id}
-GET    /api/catalog/{id}
-PUT    /api/catalog/{id}
-GET    /api/customers
-POST   /api/customers
-DELETE /api/customers/{id}
-GET    /api/customers/{id}
-PUT    /api/customers/{id}
-GET    /api/orders
-POST   /api/orders
-GET    /api/orders/list-customer-orders/{customerId}
-GET    /api/orders/order-lines
-POST   /api/orders/order-lines
-DELETE /api/orders/order-lines/{id}
-GET    /api/orders/order-lines/{id}
-PUT    /api/orders/order-lines/{id}
-POST   /api/orders/place-order
-DELETE /api/orders/{id}
-GET    /api/orders/{id}
-PUT    /api/orders/{id}
-PUT    /api/orders/{id}/cancel-order
-PUT    /api/orders/{id}/mark-order-shipped
+GET    /api/v1/catalog
+POST   /api/v1/catalog
+GET    /api/v1/catalog/categories
+POST   /api/v1/catalog/categories
+DELETE /api/v1/catalog/categories/{id}
+GET    /api/v1/catalog/categories/{id}
+PUT    /api/v1/catalog/categories/{id}
+GET    /api/v1/catalog/search-products
+DELETE /api/v1/catalog/{id}
+GET    /api/v1/catalog/{id}
+PUT    /api/v1/catalog/{id}
+GET    /api/v1/customers
+POST   /api/v1/customers
+DELETE /api/v1/customers/{id}
+GET    /api/v1/customers/{id}
+PUT    /api/v1/customers/{id}
+GET    /api/v1/orders
+POST   /api/v1/orders
+GET    /api/v1/orders/list-customer-orders/{customerId}
+GET    /api/v1/orders/order-lines
+POST   /api/v1/orders/order-lines
+DELETE /api/v1/orders/order-lines/{id}
+GET    /api/v1/orders/order-lines/{id}
+PUT    /api/v1/orders/order-lines/{id}
+POST   /api/v1/orders/place-order
+DELETE /api/v1/orders/{id}
+GET    /api/v1/orders/{id}
+PUT    /api/v1/orders/{id}
+PUT    /api/v1/orders/{id}/cancel-order
+PUT    /api/v1/orders/{id}/mark-order-shipped
 ```
 
 ## Make it yours

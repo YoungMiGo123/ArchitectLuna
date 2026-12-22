@@ -33,7 +33,7 @@ public sealed class ServiceTests
         Assert.Null(feature["solution"]);
         var whole = await service.ValidateSpecAsync("shop.yaml", null, default);
         AssertOk(whole);
-        Assert.Contains(whole["endpoints"]!.AsArray(), e => e!["route"]!.GetValue<string>() == "/api/orders");
+        Assert.Contains(whole["endpoints"]!.AsArray(), e => e!["route"]!.GetValue<string>() == "/api/v1/orders");
 
         var again = await service.InitSpecAsync("shop.yaml", null, null, null, null, null, overwrite: false, writeSchema: true, default);
         Assert.Equal(2, again["exitCode"]!.GetValue<int>());

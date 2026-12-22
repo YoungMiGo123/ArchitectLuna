@@ -40,31 +40,31 @@ Send times in UTC (`...Z`); see [troubleshooting](../../docs/guide/troubleshooti
 ## Routes
 
 ```
-GET    /api/appointments
-POST   /api/appointments
-GET    /api/appointments/appointment-notes
-POST   /api/appointments/appointment-notes
-DELETE /api/appointments/appointment-notes/{id}
-GET    /api/appointments/appointment-notes/{id}
-PUT    /api/appointments/appointment-notes/{id}
-GET    /api/appointments/find-available-slots
-GET    /api/appointments/list-patient-appointments/{patientId}
-DELETE /api/appointments/{id}
-GET    /api/appointments/{id}
-PUT    /api/appointments/{id}
-PUT    /api/appointments/{id}/cancel-appointment
-PUT    /api/appointments/{id}/reschedule-appointment
-GET    /api/patients
-POST   /api/patients
-GET    /api/patients/find-patient-by-email
-DELETE /api/patients/{id}
-GET    /api/patients/{id}
-PUT    /api/patients/{id}
-GET    /api/practitioners
-POST   /api/practitioners
-DELETE /api/practitioners/{id}
-GET    /api/practitioners/{id}
-PUT    /api/practitioners/{id}
+GET    /api/v1/appointments
+POST   /api/v1/appointments
+GET    /api/v1/appointments/appointment-notes
+POST   /api/v1/appointments/appointment-notes
+DELETE /api/v1/appointments/appointment-notes/{id}
+GET    /api/v1/appointments/appointment-notes/{id}
+PUT    /api/v1/appointments/appointment-notes/{id}
+GET    /api/v1/appointments/find-available-slots
+GET    /api/v1/appointments/list-patient-appointments/{patientId}
+DELETE /api/v1/appointments/{id}
+GET    /api/v1/appointments/{id}
+PUT    /api/v1/appointments/{id}
+PUT    /api/v1/appointments/{id}/cancel-appointment
+PUT    /api/v1/appointments/{id}/reschedule-appointment
+GET    /api/v1/patients
+POST   /api/v1/patients
+GET    /api/v1/patients/find-patient-by-email
+DELETE /api/v1/patients/{id}
+GET    /api/v1/patients/{id}
+PUT    /api/v1/patients/{id}
+GET    /api/v1/practitioners
+POST   /api/v1/practitioners
+DELETE /api/v1/practitioners/{id}
+GET    /api/v1/practitioners/{id}
+PUT    /api/v1/practitioners/{id}
 ```
 
 ## Make it yours

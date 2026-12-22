@@ -41,18 +41,18 @@ Not run against SQL Server here (no SQL Server was available). Being Clean Archi
 ## Routes
 
 ```
-GET    /api/stock
-POST   /api/stock
-GET    /api/stock/find-low-stock/{warehouseId}
-DELETE /api/stock/{id}
-GET    /api/stock/{id}
-PUT    /api/stock/{id}
-PUT    /api/stock/{id}/adjust-stock
-GET    /api/warehouses
-POST   /api/warehouses
-DELETE /api/warehouses/{id}
-GET    /api/warehouses/{id}
-PUT    /api/warehouses/{id}
+GET    /api/v1/stock
+POST   /api/v1/stock
+GET    /api/v1/stock/find-low-stock/{warehouseId}
+DELETE /api/v1/stock/{id}
+GET    /api/v1/stock/{id}
+PUT    /api/v1/stock/{id}
+PUT    /api/v1/stock/{id}/adjust-stock
+GET    /api/v1/warehouses
+POST   /api/v1/warehouses
+DELETE /api/v1/warehouses/{id}
+GET    /api/v1/warehouses/{id}
+PUT    /api/v1/warehouses/{id}
 ```
 
 ## Make it yours

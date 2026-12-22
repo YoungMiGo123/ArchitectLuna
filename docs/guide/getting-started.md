@@ -124,11 +124,11 @@ dotnet run --project src/TodoApi.Api
 The API listens on http://localhost:23134. In a second terminal:
 
 ```bash
-curl -s -X POST http://localhost:23134/api/todos -H 'Content-Type: application/json' \
+curl -s -X POST http://localhost:23134/api/v1/todos -H 'Content-Type: application/json' \
      -d '{"title":"Write the docs","done":false}'
 # {"success":true,"payload":{"id":"6f1c..."},"error":null}
 
-curl -s http://localhost:23134/api/todos
+curl -s http://localhost:23134/api/v1/todos
 # {"success":true,"payload":{"items":[{"id":"6f1c...","title":"Write the docs","done":false}],"page":1,"pageSize":20,...},"error":null}
 ```
 

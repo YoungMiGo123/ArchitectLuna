@@ -73,7 +73,7 @@ database: { applyMode: manual }     # manual | on-generate | on-startup
 # include: [features]               # optional: more features, one per file, in files/folders beside the spec
 
 features:
-  - name: Invoices                  # plural; routes /api/invoices
+  - name: Invoices                  # plural; routes /api/v1/invoices
     entities:                       # each gets Create/Update/Delete/GetById/paged GetAll + an Id
       - name: Invoice
         fields:

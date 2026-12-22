@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
@@ -80,6 +81,7 @@ public static partial class SpecLoader
         var persistence = reader.Option(root, "persistence", "spec", vocabulary.Persistence);
         var architecture = reader.Option(root, "architecture", "spec", SpecVocabulary.Architecture);
         var apiStyle = reader.Option(root, "apiStyle", "spec", SpecVocabulary.ApiStyle);
+        var apiVersion = reader.ApiVersion(root);
         var framework = reader.Option(root, "framework", "spec", vocabulary.Framework);
         var solutionFormat = reader.Option(root, "solutionFormat", "spec", vocabulary.SolutionFormat);
 
@@ -130,7 +132,7 @@ public static partial class SpecLoader
         }
 
         return new SpecLoadResult(
-            new SolutionSpec(solution, adapter, persistence, architecture, apiStyle, framework, solutionFormat, applyMode, features),
+            new SolutionSpec(solution, adapter, persistence, architecture, apiStyle, framework, solutionFormat, applyMode, features) { ApiVersion = apiVersion },
             Array.Empty<SpecDiagnostic>());
     }
 
@@ -450,6 +452,24 @@ public static partial class SpecLoader
 
             Error(Child(map, key)!, $"{path}.{key}", SpecErrorCodes.InvalidValue, $"'{value}' should be true or false.");
             return false;
+        }
+
+        /// <summary><c>apiVersion</c>: a whole number from 1, 0 for <c>none</c>, null when it isn't there.</summary>
+        public int? ApiVersion(YamlMappingNode root)
+        {
+            var value = OptionalString(root, "apiVersion", "spec");
+            if (value is null or "none")
+            {
+                return value is null ? null : 0;
+            }
+
+            if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var version) && version > 0)
+            {
+                return version;
+            }
+
+            Error(Child(root, "apiVersion")!, "spec.apiVersion", SpecErrorCodes.InvalidValue, $"'{value}' should be a whole number such as 1, or none.");
+            return null;
         }
 
         public string? RequiredString(YamlMappingNode map, string key, string path)

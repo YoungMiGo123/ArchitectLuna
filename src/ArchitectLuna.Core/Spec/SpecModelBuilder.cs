@@ -38,6 +38,7 @@ public static class SpecModelBuilder
             ApiStyle = ParseApiStyle(spec.ApiStyle),
             Layout = ParseLayout(spec.Architecture),
             Database = new DatabaseSettings { ApplyMode = DatabaseApplyModeParser.Parse(spec.DatabaseApplyMode) },
+            ApiVersion = spec.ApiVersion ?? SolutionSpec.DefaultApiVersion,
             Features = new List<FeatureModel>(),
         };
 

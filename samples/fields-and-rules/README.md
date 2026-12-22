@@ -33,11 +33,11 @@ dotnet run --project src/MembershipService.AppHost    # PostgreSQL (needs Docker
 ## Routes
 
 ```
-GET    /api/members
-POST   /api/members
-DELETE /api/members/{id}
-GET    /api/members/{id}
-PUT    /api/members/{id}
+GET    /api/v1/members
+POST   /api/v1/members
+DELETE /api/v1/members/{id}
+GET    /api/v1/members/{id}
+PUT    /api/v1/members/{id}
 ```
 
 ## Make it yours

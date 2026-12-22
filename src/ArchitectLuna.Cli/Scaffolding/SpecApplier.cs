@@ -105,6 +105,7 @@ public static partial class SpecApplier
         var persistence = PersistenceRegistry.ParseProvider(spec.Persistence);
         var root = ResolveRoot(fullPath, spec, outputDirectory);
         var modelPath = Path.Combine(root, ".architect", "model.yaml");
+        spec = WithApiVersion(spec, root);
         assessment = assessment with { Spec = spec, Root = root };
 
         return File.Exists(modelPath)
@@ -143,6 +144,7 @@ public static partial class SpecApplier
             Namespace = built.Model.Namespace,
             Adapter = built.Model.Adapter,
             Database = built.Model.Database,
+            ApiVersion = built.Model.ApiVersion,
             Features = new List<FeatureModel>(),
         };
         assessment = assessment with { Desired = built.Model, Diff = SpecDiff.Compare(empty, built.Model) };
@@ -266,6 +268,18 @@ public static partial class SpecApplier
             var message = $"apply stopped while building the solution: {ex.Message}";
             return new ApplyResult(assessment, ExitCodes.Failed, new[] { new SpecDiagnostic(CliErrorCodes.DotnetFailed, message) }, "apply failed:");
         }
+    }
+
+    /// <summary>
+    /// Fills in the API version when the spec doesn't set one: an existing solution keeps its own, so
+    /// upgrading the tool never moves its routes; a new one gets the default.
+    /// </summary>
+    public static SolutionSpec WithApiVersion(SolutionSpec spec, string root)
+    {
+        var modelPath = Path.Combine(root, ".architect", "model.yaml");
+        return spec.ApiVersion is not null
+            ? spec
+            : spec with { ApiVersion = File.Exists(modelPath) ? ModelSerializer.Load(modelPath).ApiVersion : SolutionSpec.DefaultApiVersion };
     }
 
     /// <summary>

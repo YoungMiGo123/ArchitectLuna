@@ -63,6 +63,7 @@ public sealed class SpecModelBuilderTests
             Adapter = "mediator",
             Persistence = PersistenceProvider.InMemory,
             Layout = SolutionLayout.CleanArchitecture,
+            ApiVersion = 1,
             Features = new List<FeatureModel>(),
         };
         ModelEditor.AddFeature(byHand, "Orders");

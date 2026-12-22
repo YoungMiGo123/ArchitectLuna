@@ -25,7 +25,8 @@ public static class SpecExporter
             Framework: framework,
             SolutionFormat: solutionFormat,
             DatabaseApplyMode: DatabaseApplyModeParser.ToKebabCase(model.Database.ApplyMode),
-            Features: model.Features.Select(ExportFeature).ToList());
+            Features: model.Features.Select(ExportFeature).ToList())
+        { ApiVersion = model.ApiVersion };
 
     private static FeatureSpec ExportFeature(FeatureModel feature) =>
         new(

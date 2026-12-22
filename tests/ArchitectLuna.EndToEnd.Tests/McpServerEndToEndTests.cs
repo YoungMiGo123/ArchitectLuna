@@ -96,7 +96,7 @@ public sealed class McpServerEndToEndTests
             });
 
             var validate = await Call(client, "validate_spec", new() { ["specPath"] = "shop.yaml" });
-            Assert.Contains(validate["endpoints"]!.AsArray(), e => e!["route"]!.GetValue<string>() == "/api/products");
+            Assert.Contains(validate["endpoints"]!.AsArray(), e => e!["route"]!.GetValue<string>() == "/api/v1/products");
 
             var plan = await Call(client, "plan", new() { ["specPath"] = "shop.yaml", ["outputDirectory"] = "out" });
             Assert.Equal("create", plan["action"]!.GetValue<string>());

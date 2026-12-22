@@ -26,6 +26,11 @@ public static partial class SpecWriter
         sb.AppendLine($"persistence: {Scalar(spec.Persistence)}");
         sb.AppendLine($"architecture: {Scalar(spec.Architecture)}");
         sb.AppendLine($"apiStyle: {Scalar(spec.ApiStyle)}");
+        if (spec.ApiVersion is { } apiVersion)
+        {
+            sb.AppendLine($"apiVersion: {(apiVersion == 0 ? "none" : apiVersion)}");
+        }
+
         sb.AppendLine($"framework: {Scalar(spec.Framework)}");
         sb.AppendLine($"solutionFormat: {Scalar(spec.SolutionFormat)}");
         sb.AppendLine("database:");

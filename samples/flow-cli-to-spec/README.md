@@ -63,13 +63,13 @@ The last line is the proof: the exported spec describes the solution exactly. Fr
 ## Routes
 
 ```
-GET    /api/claims
-POST   /api/claims
-GET    /api/claims/find-claims-by-serial
-DELETE /api/claims/{id}
-GET    /api/claims/{id}
-PUT    /api/claims/{id}
-PUT    /api/claims/{id}/approve-claim
+GET    /api/v1/claims
+POST   /api/v1/claims
+GET    /api/v1/claims/find-claims-by-serial
+DELETE /api/v1/claims/{id}
+GET    /api/v1/claims/{id}
+PUT    /api/v1/claims/{id}
+PUT    /api/v1/claims/{id}/approve-claim
 ```
 
 More in [workflows](../../docs/guide/workflows.md#bring-an-existing-project-over-spec-export).

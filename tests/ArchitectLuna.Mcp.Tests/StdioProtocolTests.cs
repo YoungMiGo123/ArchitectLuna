@@ -56,7 +56,7 @@ public sealed class StdioProtocolTests
 
         var validate = await client.CallAsync("validate_spec", new() { ["specPath"] = "shop.yaml" });
         AssertOk(validate);
-        Assert.Contains(validate["endpoints"]!.AsArray(), e => e!["route"]!.GetValue<string>() == "/api/orders");
+        Assert.Contains(validate["endpoints"]!.AsArray(), e => e!["route"]!.GetValue<string>() == "/api/v1/orders");
 
         var plan = await client.CallAsync("plan", new() { ["specPath"] = "shop.yaml" });
         AssertOk(plan);

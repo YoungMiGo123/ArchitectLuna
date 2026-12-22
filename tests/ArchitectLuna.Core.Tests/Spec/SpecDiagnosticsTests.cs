@@ -97,12 +97,12 @@ public sealed class SpecDiagnosticsTests
 
         var endpoints = EndpointList.From(model).Select(e => $"{e.Method} {e.Route} {e.Operation}").ToList();
 
-        Assert.Contains("POST /api/invoices CreateInvoice", endpoints);
-        Assert.Contains("GET /api/invoices/{id} GetInvoiceById", endpoints);
-        Assert.Contains("POST /api/invoices/line-items CreateLineItem", endpoints);
-        Assert.Contains("PUT /api/invoices/{id}/void VoidInvoice", endpoints);
-        Assert.Contains("GET /api/customers GetAllCustomers", endpoints);
-        Assert.True(endpoints.IndexOf("GET /api/invoices GetAllInvoices") < endpoints.IndexOf("POST /api/invoices CreateInvoice"), "GET sorts before POST on one route");
-        Assert.True(endpoints.FindIndex(e => e.Contains("/api/customers")) > endpoints.FindLastIndex(e => e.Contains("/api/invoices")), "features stay in spec order");
+        Assert.Contains("POST /api/v1/invoices CreateInvoice", endpoints);
+        Assert.Contains("GET /api/v1/invoices/{id} GetInvoiceById", endpoints);
+        Assert.Contains("POST /api/v1/invoices/line-items CreateLineItem", endpoints);
+        Assert.Contains("PUT /api/v1/invoices/{id}/void VoidInvoice", endpoints);
+        Assert.Contains("GET /api/v1/customers GetAllCustomers", endpoints);
+        Assert.True(endpoints.IndexOf("GET /api/v1/invoices GetAllInvoices") < endpoints.IndexOf("POST /api/v1/invoices CreateInvoice"), "GET sorts before POST on one route");
+        Assert.True(endpoints.FindIndex(e => e.Contains("/api/v1/customers")) > endpoints.FindLastIndex(e => e.Contains("/api/v1/invoices")), "features stay in spec order");
     }
 }

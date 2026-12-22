@@ -51,11 +51,11 @@ spec file (apply) ─▶ SpecLoader → SpecModelBuilder (via ModelEditor) ─�
    200 (Update/queries), or 204 (Delete).
 5. **Route inference** — `RouteInference` (`ArchitectLuna.Core/Naming/RouteInference.cs`) is
    shared by both adapters so the same model always produces the same route shape regardless of
-   `--adapter`: `POST /api/{feature}` for Create, `PUT`/`DELETE /api/{feature}/{id}` for
-   Update/Delete, `GET /api/{feature}/{id}` for a single-id-param query, `GET /api/{feature}` for
+   `--adapter`: `POST /api/v1/{feature}` for Create, `PUT`/`DELETE /api/v1/{feature}/{id}` for
+   Update/Delete, `GET /api/v1/{feature}/{id}` for a single-id-param query, `GET /api/v1/{feature}` for
    a zero-param (list) query. That's the feature's first entity; later entities in the same
-   feature nest as `/api/{feature}/{entity-plural}[/{id}]`, and bespoke (non-entity) operations in
-   a feature with entities add their own kebab name (`PUT /api/{feature}/{id}/{name}`).
+   feature nest as `/api/v1/{feature}/{entity-plural}[/{id}]`, and bespoke (non-entity) operations in
+   a feature with entities add their own kebab name (`PUT /api/v1/{feature}/{id}/{name}`).
    `RouteInference.FindCollisions` (run by `ModelValidator`) turns any remaining same
    method + route pair into a validation error before generation.
 6. **Templates** — `.sbn` (Scriban) files embedded as resources in `ArchitectLuna.Templates`.
@@ -189,7 +189,7 @@ endpoint, and every provider's GetAll binding does `Skip`/`Take` + a total `Coun
 `FeatureModel.Module` (plan 012) places a feature in a module. Generators never branch on it
 beyond one call: `ProjectTarget.ForFeature(feature)` scopes a project target to
 `Features/{Module}/{Feature}` (`Features/{Feature}` for no module, or when both have the same name), and
-`RouteInference` prefixes `/api/{module}`. Shared foundation code (Common, Results, persistence
+`RouteInference` prefixes `/api/v1/{module}`. Shared foundation code (Common, Results, persistence
 abstractions, the one DbContext/store) stays on the unscoped targets. Every table uses
 the database's default schema, whatever its module. `RouteInference.ControllerName` defines the
 route group (one controller file per group, from `IFrameworkAdapter.GenerateControllers`).

@@ -80,17 +80,17 @@ Next: dotnet build "<folder>/EventsApi" && dotnet test "<folder>/EventsApi"
 ## Routes after step 3
 
 ```
-GET    /api/events
-POST   /api/events
-GET    /api/events/list-upcoming-events
-GET    /api/events/sessions
-POST   /api/events/sessions
-DELETE /api/events/sessions/{id}
-GET    /api/events/sessions/{id}
-PUT    /api/events/sessions/{id}
-DELETE /api/events/{id}
-GET    /api/events/{id}
-PUT    /api/events/{id}
+GET    /api/v1/events
+POST   /api/v1/events
+GET    /api/v1/events/list-upcoming-events
+GET    /api/v1/events/sessions
+POST   /api/v1/events/sessions
+DELETE /api/v1/events/sessions/{id}
+GET    /api/v1/events/sessions/{id}
+PUT    /api/v1/events/sessions/{id}
+DELETE /api/v1/events/{id}
+GET    /api/v1/events/{id}
+PUT    /api/v1/events/{id}
 ```
 
 ## Try it yourself

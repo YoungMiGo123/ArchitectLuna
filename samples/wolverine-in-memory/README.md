@@ -1,6 +1,6 @@
 # Wolverine with in-memory storage, Clean Architecture
 
-Wolverine handlers (static `Handle` methods that receive the store as a parameter) in Clean Architecture with in-memory storage. Two entities in one feature (`Note` nests under `/api/notebooks/notes`) and an optional field (`Body: string?`).
+Wolverine handlers (static `Handle` methods that receive the store as a parameter) in Clean Architecture with in-memory storage. Two entities in one feature (`Note` nests under `/api/v1/notebooks/notes`) and an optional field (`Body: string?`).
 
 | Option | Value |
 |---|---|
@@ -33,16 +33,16 @@ dotnet run --project src/NotesService.Api    # http://localhost:23281/swagger
 ## Routes
 
 ```
-GET    /api/notebooks
-POST   /api/notebooks
-GET    /api/notebooks/notes
-POST   /api/notebooks/notes
-DELETE /api/notebooks/notes/{id}
-GET    /api/notebooks/notes/{id}
-PUT    /api/notebooks/notes/{id}
-DELETE /api/notebooks/{id}
-GET    /api/notebooks/{id}
-PUT    /api/notebooks/{id}
+GET    /api/v1/notebooks
+POST   /api/v1/notebooks
+GET    /api/v1/notebooks/notes
+POST   /api/v1/notebooks/notes
+DELETE /api/v1/notebooks/notes/{id}
+GET    /api/v1/notebooks/notes/{id}
+PUT    /api/v1/notebooks/notes/{id}
+DELETE /api/v1/notebooks/{id}
+GET    /api/v1/notebooks/{id}
+PUT    /api/v1/notebooks/{id}
 ```
 
 ## Make it yours

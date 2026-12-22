@@ -19,6 +19,7 @@ adapter: mediator                   # mediator | wolverine
 persistence: in-memory              # none | in-memory | efcore-postgres | efcore-sqlserver | marten
 architecture: clean-architecture    # clean-architecture | vertical-slice
 apiStyle: minimal-api               # minimal-api | controllers
+apiVersion: 1                       # in every route: /api/v1/... (or none)
 framework: net10.0                  # net10.0 | net11.0
 solutionFormat: slnx                # slnx | sln
 database:
@@ -60,7 +61,7 @@ Values are written in lower kebab-case (`efcore-postgres`), as on the command li
 
 These are fixed when the solution is first created. Changing one of them in the spec of an
 existing solution stops `apply` with an error, because converting a solution in place isn't
-supported; `database.applyMode` is the exception and can change at any time.
+supported; `apiVersion` and `database.applyMode` are the exceptions and can change at any time.
 
 ### `solution` (required)
 
@@ -114,9 +115,21 @@ How endpoints are hosted. Default: `minimal-api`.
 | Value | What you get |
 |---|---|
 | `minimal-api` | One endpoint class per operation, each implementing `IEndpointDefinition`, found and mapped at startup. |
-| `controllers` | One `[ApiController]` per route group (`InvoicesController`, and `LineItemsController` for a second entity, both in `Features/Invoices/`) with one action per operation, routed at `/api/<feature>[/<entity>]` (`[Route("api/[controller]")]`, with the controller name turned into kebab-case: `PurchaseOrdersController` → `/api/purchase-orders`). |
+| `controllers` | One `[ApiController]` per route group (`InvoicesController`, and `LineItemsController` for a second entity, both in `Features/Invoices/`) with one action per operation, routed at `/api/v1/<feature>[/<entity>]` (`[Route("api/v1/[controller]")]`, with the controller name turned into kebab-case: `PurchaseOrdersController` → `/api/v1/purchase-orders`). |
 
 Same routes and responses either way.
+
+### `apiVersion`
+
+The version in every route. Default for a new solution: `1`, which gives `/api/v1/invoices`. Allowed: a
+whole number from 1, or `none` for `/api/invoices`.
+
+- A `route:` under `/api` gets the version too: `/api/invoices/{id}/void` becomes
+  `/api/v1/invoices/{id}/void`. One that names a version (`/api/v2/...`) or isn't under `/api` stays as written.
+- An existing solution created without a version keeps its routes until its spec sets `apiVersion`.
+- It can change at any time, but every route moves and clients have to follow. `plan` shows it.
+- Only one version of an operation is generated. To serve the old and new side by side, add a command or
+  query with a `route:` under the other version.
 
 ### `framework`
 
@@ -160,8 +173,8 @@ A list. Each feature is a group of related operations that share a URL prefix an
 
 | Key | Type | Required | Meaning |
 |---|---|---|---|
-| `name` | C# name | yes | Folder name and URL segment (`OrderLines` → `/api/order-lines`). The URL segment is the name in kebab-case, not pluralized, so name features the way you want the URL to read (`Orders`, not `Order`). |
-| `module` | C# name | no | Groups features into a bounded context: code under `Features/<Module>/<Feature>/` and routes under `/api/<module>/`. Tables stay in the default schema. |
+| `name` | C# name | yes | Folder name and URL segment (`OrderLines` → `/api/v1/order-lines`). The URL segment is the name in kebab-case, not pluralized, so name features the way you want the URL to read (`Orders`, not `Order`). |
+| `module` | C# name | no | Groups features into a bounded context: code under `Features/<Module>/<Feature>/` and routes under `/api/v1/<module>/`. Tables stay in the default schema. |
 | `entities` | list | no | Data the feature owns. Each entity gets Create, Update, Delete, GetById and GetAll. |
 | `commands` | list | no | Operations that change data beyond CRUD. |
 | `queries` | list | no | Reads beyond GetById/GetAll. |
@@ -189,11 +202,11 @@ For each entity you get:
 
 | Operation | HTTP | Success |
 |---|---|---|
-| `Create<Entity>` | `POST /api/<feature>` | 201 Created, `Location` header, body has the new id |
-| `Update<Entity>` | `PUT /api/<feature>/{id}` | 200 OK |
-| `Delete<Entity>` | `DELETE /api/<feature>/{id}` | 204 No Content |
-| `Get<Entity>ById` | `GET /api/<feature>/{id}` | 200 OK |
-| `GetAll<Entities>` | `GET /api/<feature>?page=1&pageSize=20` | 200 OK, paged |
+| `Create<Entity>` | `POST /api/v1/<feature>` | 201 Created, `Location` header, body has the new id |
+| `Update<Entity>` | `PUT /api/v1/<feature>/{id}` | 200 OK |
+| `Delete<Entity>` | `DELETE /api/v1/<feature>/{id}` | 204 No Content |
+| `Get<Entity>ById` | `GET /api/v1/<feature>/{id}` | 200 OK |
+| `GetAll<Entities>` | `GET /api/v1/<feature>?page=1&pageSize=20` | 200 OK, paged |
 
 Those URLs are for the feature's first entity. Later entities in the same feature nest under it:
 see [Routes](#routes).
@@ -271,7 +284,7 @@ request pipeline before the handler, in both adapters and both API styles. A fai
 
 ```json
 {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,
- "instance":"POST /api/todos","errors":{"Title":["'Title' must not be empty."]},
+ "instance":"POST /api/v1/todos","errors":{"Title":["'Title' must not be empty."]},
  "traceId":"00-9ceb...-00","correlationId":"feb2a501-..."}
 ```
 
@@ -289,7 +302,7 @@ protected region, where you write the logic. Your code there is kept on every la
 | `name` | C# name | yes | | Operation name, verb first (`CancelOrder`). |
 | `kind` | `create` \| `update` \| `delete` | no | `create` | `create` → POST; `update` → PUT with `{id}` in the URL; `delete` → DELETE with `{id}`. |
 | `fields` | list of [fields](#fields) | no | | The request body. Rules allowed. For `update` and `delete`, the `{id}` from the URL is added for you; don't list `Id`. Without fields the endpoint takes no body. |
-| `route` | string | no | inferred | Explicit URL, e.g. `/api/requests/{id}/reject`. |
+| `route` | string | no | inferred | Explicit URL, e.g. `/api/v1/requests/{id}/reject`. |
 
 ## queries
 
@@ -303,17 +316,17 @@ Bespoke reads beyond GetById and GetAll. Handlers are placeholders, like bespoke
 
 ## Routes
 
-All routes start with `/api/` followed by the feature name in kebab-case. An explicit `route`
-always wins; otherwise:
+All routes start with `/api/v1/` followed by the feature name in kebab-case. An explicit `route`
+always wins, apart from the version ([`apiVersion`](#apiversion)); otherwise:
 
 | What | Route |
 |---|---|
-| CRUD of a feature's first entity | `/api/invoices`, `/api/invoices/{id}` |
-| CRUD of a later entity in the same feature | `/api/invoices/line-items`, `/api/invoices/line-items/{id}` (entity name, plural, kebab-case) |
-| bespoke command in a feature with entities | `POST /api/invoices/issue-invoice`; `update`/`delete`: `PUT /api/invoices/{id}/void-invoice` |
-| bespoke query in a feature with entities | `GET /api/invoices/search-invoices?customerId=…`; with exactly one param ending in `Id`: `GET /api/invoices/list-for-customer/{customerId}` |
+| CRUD of a feature's first entity | `/api/v1/invoices`, `/api/v1/invoices/{id}` |
+| CRUD of a later entity in the same feature | `/api/v1/invoices/line-items`, `/api/v1/invoices/line-items/{id}` (entity name, plural, kebab-case) |
+| bespoke command in a feature with entities | `POST /api/v1/invoices/issue-invoice`; `update`/`delete`: `PUT /api/v1/invoices/{id}/void-invoice` |
+| bespoke query in a feature with entities | `GET /api/v1/invoices/search-invoices?customerId=…`; with exactly one param ending in `Id`: `GET /api/v1/invoices/list-for-customer/{customerId}` |
 | bespoke command in a feature without entities | the plain feature route: `POST /api/reports`; `update`/`delete`: `PUT /api/reports/{id}` |
-| bespoke query in a feature without entities | no params: `GET /api/reports`; one param ending in `Id`: `GET /api/reports/{reportId}`; otherwise `GET /api/reports/get-statistics?from=…` |
+| bespoke query in a feature without entities | no params: `GET /api/v1/reports`; one param ending in `Id`: `GET /api/v1/reports/{reportId}`; otherwise `GET /api/v1/reports/get-statistics?from=…` |
 
 Adding a second entity never changes the first entity's routes. If two operations would end up
 with the same method and route (for example two explicit routes, or two `create` commands in a

@@ -73,7 +73,7 @@ If nothing changed it says `EventsApi already matches events.yaml; regenerated w
 and no file changes.
 
 What you can change freely: features, entities, fields, rules, bespoke commands and queries,
-and `database.applyMode`. What you can't: `solution`, `adapter`, `persistence`, `architecture`,
+`apiVersion` and `database.applyMode`. What you can't: `solution`, `adapter`, `persistence`, `architecture`,
 `apiStyle`, `framework`, `solutionFormat`. To change one of those, make a new solution from the
 edited spec in another folder and move your hand-written code across (see
 [known limits](known-limits.md#switching-adapter-persistence-or-layout)).

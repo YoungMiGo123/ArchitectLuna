@@ -41,6 +41,11 @@ public static class SpecSchema
             {
                 "solution" => Described(Ref("identifier"), key),
                 "database" => Described(MappingOf(SpecDefinition.Database, k => Option(SpecVocabulary.DatabaseApplyMode, k), nullable: true), key),
+                "apiVersion" => Described(new JsonObject
+                {
+                    ["anyOf"] = new JsonArray(new JsonObject { ["type"] = "integer", ["minimum"] = 1 }, new JsonObject { ["const"] = "none" }),
+                    ["default"] = SolutionSpec.DefaultApiVersion,
+                }, key),
                 "include" => Described(new JsonObject { ["anyOf"] = new JsonArray(NonEmptyString(), ListOf(NonEmptyString())) }, key),
                 "features" => Described(ListOf(Ref("feature")), key),
                 _ => Option(options[key.Name], key),
