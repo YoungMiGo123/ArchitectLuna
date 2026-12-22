@@ -27,6 +27,35 @@ public sealed class PaginationSnapshotTests
         Assert.Contains("int PageSize", message);
     }
 
+    /// <summary>
+    /// Without defaults, `GET /api/invoices` (no `?page=&amp;pageSize=`) failed to bind the
+    /// [AsParameters]/[FromQuery] record ("Required parameter int PageSize was not provided") and
+    /// returned 500, although the docs promise defaults of 1/20.
+    /// </summary>
+    [Theory]
+    [InlineData("mediatr")]
+    [InlineData("wolverine")]
+    public void Message_DefaultsPageAndPageSize_SoTheyAreOptional(string adapter)
+    {
+        var files = GenerationTestHarness.GenerateFeature(
+            GenerationTestHarness.VerticalSliceContext(), adapter, "in-memory", GenerationTestHarness.InvoiceFeature());
+        var message = GenerationTestHarness.ContentOf(files, $"{Slice}/GetAllInvoicesQuery.cs");
+
+        Assert.Contains("int Page = 1, int PageSize = 20)", message);
+    }
+
+    [Theory]
+    [InlineData("mediatr")]
+    [InlineData("wolverine")]
+    public void NonPagedMessages_GetNoDefaults(string adapter)
+    {
+        var files = GenerationTestHarness.GenerateFeature(
+            GenerationTestHarness.VerticalSliceContext(), adapter, "in-memory", GenerationTestHarness.InvoiceFeature());
+        var message = GenerationTestHarness.ContentOf(files, "src/BillingService.Api/Features/Invoices/GetInvoiceById/GetInvoiceByIdQuery.cs");
+
+        Assert.DoesNotContain(" = ", message);
+    }
+
     [Theory]
     [InlineData("mediatr")]
     [InlineData("wolverine")]

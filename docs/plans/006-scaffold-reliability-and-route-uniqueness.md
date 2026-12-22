@@ -132,6 +132,12 @@ Architecture on the build from before the abstractions fix, which then passed on
 CI on SDK 10.0.405 passed fast tests and all 20 adapter × persistence × layout smoke cells; its
 E2E job was cancelled when GitHub Actions were paused (manual-only) at Martin's request.
 
-Found but out of scope (not fixed here): a generated `GET` list endpoint called **without**
-`page`/`pageSize` returns 500 ("Required parameter int PageSize was not provided"), although the
-README says both default (1/20). Pre-existing; separate fix.
+Paging fix (added at Martin's request after the review): a generated `GET` list endpoint called
+without `page`/`pageSize` returned 500 ("Required parameter int PageSize was not provided"),
+although the README says both default to 1/20. The paged query record now declares
+`int Page = 1, int PageSize = 20` (new optional `MessageFieldRenderModel.DefaultValue`, rendered
+by both adapters' Message templates), which minimal-API `[AsParameters]` and controller
+`[FromQuery]` binding both honour. The handler-side clamp (page >= 1, pageSize capped at 100) is
+unchanged. Verified with Template tests for both adapters and by calling `GET /api/invoices`
+with no paging parameters on a MediatR minimal-API and a Wolverine controllers solution (200,
+page 1, pageSize 20).
