@@ -25,6 +25,9 @@ public static class SpecPlanner
     {
         /// <summary>Files edited outside a protected region; apply overwrites them, after copying them to .architect/overwritten/.</summary>
         public IReadOnlyList<string> OverwrittenEdits { get; init; } = Array.Empty<string>();
+
+        /// <summary>Files no longer generated that apply keeps, because they may be hand-edited and nobody allowed removals.</summary>
+        public IReadOnlyList<string> Leftovers { get; init; } = Array.Empty<string>();
     }
 
     /// <summary>Null when the assessment never got as far as a model (invalid spec, target taken).</summary>
@@ -65,7 +68,11 @@ public static class SpecPlanner
         }
 
         var producedPaths = produced.Select(f => f.RelativePath).ToHashSet(StringComparer.Ordinal);
-        var delete = ManifestPruner.FindStale(manifest, producedPaths)
+        var staleFiles = ManifestPruner.FindStale(manifest, producedPaths);
+        var leftovers = assessment.AllowRemovals || assessment.Diff?.Removed.Count > 0
+            ? new List<string>()
+            : staleFiles.Where(path => !ManifestPruner.IsUnedited(root, manifest, path)).ToList();
+        var delete = staleFiles.Except(leftovers)
             .Select(path =>
             {
                 var fullPath = FullPath(root, path);
@@ -77,6 +84,7 @@ public static class SpecPlanner
         return new FilePlan(false, create, regenerate, delete, kept, stale)
         {
             OverwrittenEdits = HandEdits.FindOverwritten(root, produced, manifest),
+            Leftovers = leftovers,
         };
     }
 

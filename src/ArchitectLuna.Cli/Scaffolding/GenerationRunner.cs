@@ -23,7 +23,7 @@ public static class GenerationRunner
     /// Delete generated files this run no longer produces (see <see cref="ManifestPruner"/>),
     /// backing up hand-edited ones first. Only `apply --allow-removals` asks for this.
     /// </param>
-    public sealed record Options(bool Format, bool PruneStaleFiles = false);
+    public sealed record Options(bool Format, bool PruneStaleFiles = false, bool PruneUneditedFiles = false);
 
     /// <summary>How many generated files are merged and written at once.</summary>
     internal static readonly int WriteParallelism = Math.Clamp(Environment.ProcessorCount, 2, 8);
@@ -33,6 +33,9 @@ public static class GenerationRunner
     {
         /// <summary>Hand-edited regions kept although the generator's code for them changed (<c>path (region 'name')</c>).</summary>
         public IReadOnlyList<string> StaleRegions { get; init; } = Array.Empty<string>();
+
+        /// <summary>Files no longer generated that were kept because they may be hand-edited.</summary>
+        public IReadOnlyList<string> Leftovers { get; init; } = Array.Empty<string>();
 
         /// <summary>The EF Core migration this run added, or why it couldn't; null when none was needed.</summary>
         public MigrationResult? Migration { get; init; }
@@ -97,9 +100,10 @@ public static class GenerationRunner
 
         Timings.Report($"write {files.Count} file(s), up to {WriteParallelism} at a time", writeTimer.Elapsed);
 
-        IReadOnlyList<PrunedFile> pruned = options.PruneStaleFiles
-            ? ManifestPruner.Prune(root, manifest, produced)
+        IReadOnlyList<PrunedFile> pruned = options.PruneStaleFiles || options.PruneUneditedFiles
+            ? ManifestPruner.Prune(root, manifest, produced, onlyUnedited: !options.PruneStaleFiles)
             : Array.Empty<PrunedFile>();
+        var leftovers = options.PruneUneditedFiles ? ManifestPruner.FindStale(manifest, produced) : Array.Empty<string>();
 
         HandEdits.RecordFiles(root, produced, manifest);
         ManifestStore.Save(manifestPath, manifest);
@@ -120,6 +124,11 @@ public static class GenerationRunner
             {
                 AnsiConsole.MarkupLineInterpolated($"  [yellow]- {file.RelativePath} had hand-edited code; a copy was kept at {file.BackupPath}.[/]");
             }
+        }
+
+        foreach (var path in leftovers)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[yellow]Warning: {path} is no longer generated, but may hold code of yours, so it was kept and is still in use. Delete it if you don't need it.[/]");
         }
 
         if (staleRegions.Count > 0)
@@ -152,7 +161,7 @@ public static class GenerationRunner
         }
 
         AnsiConsole.MarkupLineInterpolated($"[green]Generated {fileCount} file(s) using the '{model.Adapter}' adapter (persistence: {model.Persistence}).[/]");
-        return new Outcome(true, fileCount, pruned) { StaleRegions = staleRegions, OverwrittenEdits = overwritten, Migration = migration };
+        return new Outcome(true, fileCount, pruned) { StaleRegions = staleRegions, OverwrittenEdits = overwritten, Leftovers = leftovers, Migration = migration };
     }
 
     /// <summary>

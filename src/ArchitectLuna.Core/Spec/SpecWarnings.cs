@@ -1,3 +1,5 @@
+using ArchitectLuna.Core.Generation;
+
 namespace ArchitectLuna.Core.Spec;
 
 /// <summary>
@@ -9,6 +11,10 @@ public static class SpecWarnings
     public static IReadOnlyList<SpecDiagnostic> Check(SolutionSpec spec, SpecSource source)
     {
         var warnings = new List<SpecDiagnostic>();
+        var enums = spec.Features
+            .SelectMany(f => f.Entities.Select(e => (Owner: e.Name, e.Fields)).Concat(f.Commands.Select(c => (Owner: c.Name, c.Fields))))
+            .SelectMany(x => x.Fields.Where(f => EnumTypes.IsEnum(f.Type)).Select(f => x.Owner + f.Name));
+        var known = SpecDefinition.KnownTypes.Concat(enums).Append("enum").ToHashSet(StringComparer.Ordinal);
         foreach (var feature in spec.Features)
         {
             foreach (var field in feature.Entities.SelectMany(e => e.Fields).Concat(feature.Commands.SelectMany(c => c.Fields)))
@@ -17,9 +23,11 @@ public static class SpecWarnings
                 CheckRules(field, field.Rules);
             }
 
-            foreach (var param in feature.Queries.SelectMany(q => q.Params.Concat(q.ResultFields ?? Array.Empty<ParamSpec>())))
+            foreach (var param in feature.Queries.SelectMany(q => q.Params.Concat(q.ResultFields ?? Array.Empty<ParamSpec>()))
+                .Concat(feature.Commands.SelectMany(c => c.ResultFields ?? Array.Empty<ParamSpec>())))
             {
                 CheckType(param, param.Type);
+                CheckRules(param, param.Rules ?? Array.Empty<string>());
             }
         }
 
@@ -27,13 +35,13 @@ public static class SpecWarnings
 
         void CheckType(object element, string type)
         {
-            foreach (var name in NamesIn(type).Where(n => !SpecDefinition.KnownTypes.Contains(n)))
+            foreach (var name in NamesIn(type).Where(n => !known.Contains(n)))
             {
                 warnings.Add(source.Diagnostic(
                     SpecErrorCodes.UnknownType,
                     $"type '{name}' isn't one ArchitectLuna knows. Fine if it is your own type and every project can see it; otherwise the solution won't build.",
                     element,
-                    SpecSuggestions.Closest(name, SpecDefinition.KnownTypes),
+                    SpecSuggestions.Closest(name, known),
                     "type"));
             }
         }

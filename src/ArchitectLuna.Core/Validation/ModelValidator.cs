@@ -139,11 +139,13 @@ public static partial class ModelValidator
                 }
             }
 
-            foreach (var query in feature.Queries.Where(q => q.EntityName is null))
+            var outputs = feature.Queries.Where(q => q.EntityName is null).Select(q => ($"query '{feature.Name}.{q.Name}'", q.Params.Concat(q.Returns is null ? q.ResultFields : new List<ParamModel>())))
+                .Concat(feature.Commands.Where(c => c.EntityName is null && c.Returns is null).Select(c => ($"command '{feature.Name}.{c.Name}'", c.ResultFields.AsEnumerable())));
+            foreach (var (owner, fields) in outputs)
             {
-                foreach (var field in query.Params.Concat(query.Returns is null ? query.ResultFields : new List<ParamModel>()).Where(p => EnumTypes.IsEnum(p.Type)))
+                foreach (var field in fields.Where(p => EnumTypes.IsEnum(p.Type)))
                 {
-                    errors.Add($"query '{feature.Name}.{query.Name}': '{field.Name}' can't declare an enum; use the name of an enum that an entity's or command's field declares, such as MachineStatus for the Status of Machine.");
+                    errors.Add($"{owner}: '{field.Name}' can't declare an enum; use the name of an enum that an entity's or command's field declares, such as MachineStatus for the Status of Machine.");
                 }
             }
         }

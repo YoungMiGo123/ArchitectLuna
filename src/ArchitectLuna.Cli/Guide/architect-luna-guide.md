@@ -48,11 +48,13 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 - `plan --json` adds `action` (`create`, `update` or `none`), `wouldApply`, `root`, `settings`,
   `changes` (`added`/`changed`/`removed`), `endpoints` (`method`, `route`, `feature`, `operation`,
   `kind`, `entity`) and `files` (`scaffold`, `create`, `regenerate`, `delete` with `handEdited`,
-  `keptRegions`, `staleRegions`, `overwrittenEdits`: files whose edits outside a region would be lost).
+  `keptRegions`, `staleRegions`, `overwrittenEdits`: files whose edits outside a region would be lost,
+  `leftovers`: files no longer generated that stay because they may hold hand-written code).
 - `apply --json` adds `action`, `root`, `settings`, `changes`, `files` (`generated`: a count;
   `removed`: a list of `path`/`backup`; `staleRegions`: a list; `overwrittenEdits`:
-  a list of `path`/`backup`) and `next` (the build and test
-  commands to run).
+  a list of `path`/`backup`; `leftovers`), `migration` (the EF Core migration it added: `name`,
+  `losesData`, `message`; `name` is null when it couldn't be added, and `message` says what to do) and
+  `next` (the build and test commands to run).
 - All three list `warnings`, in the same shape as `errors`: things that don't stop anything (exit code
   stays 0) but probably need fixing, such as `unknown-type`.
 - All three list `handlersToWrite`: bespoke commands and queries whose handler body is still the
@@ -86,6 +88,7 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 | `model-invalid` | The spec is well formed but describes an invalid model: duplicates, a delete command with fields, two operations on one route. For a duplicate or clash, the line is the last one written. |
 | `unknown-type` | Warning: a field or param type the tool doesn't know. Fix the typo (`suggestion`), or ignore it if the type is your own. |
 | `unknown-rule` | Warning: not a FluentValidation rule. Fix the typo (`suggestion`), or ignore it if it is your own extension method. |
+| `database-needs-update` | Warning: the entities change in an EF Core solution from before the Migrations project existed, so nothing updates its tables. |
 | `spec-not-found` | The spec file doesn't exist. |
 | `target-exists` | The target folder exists but isn't an ArchitectLuna solution. |
 | `fixed-setting-changed` | The spec changes a setting fixed at scaffold time (see below). |
@@ -299,6 +302,9 @@ Write only the operations CRUD doesn't cover.
   exit code 2 until you pass `--allow-removals`. Then generated files no longer produced are
   deleted; hand-edited ones are first copied to `.architect/removed/`. Agents: only pass it when
   the person asked for the removal, and show them `plan --allow-removals` first.
+- **Files that aren't needed any more** though nothing was removed, such as the validator of a query that
+  lost its last rule, are deleted without the flag if nobody edited them. An edited one stays, still
+  works, and is listed in `files.leftovers`: check whether it should go.
 - **Fixed settings** (`solution`, `adapter`, `persistence`, `architecture`, `apiStyle`,
   `framework`, `solutionFormat`) can't change on an existing solution; `apply` refuses (exit 2).
   Changing one means a new solution.

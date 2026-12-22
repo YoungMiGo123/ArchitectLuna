@@ -186,6 +186,7 @@ public static class SpecReports
             ["keptRegions"] = CliOutput.Strings(files.KeptRegions),
             ["staleRegions"] = CliOutput.Strings(files.StaleRegions),
             ["overwrittenEdits"] = CliOutput.Strings(files.OverwrittenEdits),
+            ["leftovers"] = CliOutput.Strings(files.Leftovers),
         };
         json["errors"] = CliOutput.Diagnostics(a.Errors);
         json["warnings"] = CliOutput.Diagnostics(a.Warnings);
@@ -254,6 +255,11 @@ public static class SpecReports
                     AnsiConsole.MarkupLineInterpolated($"  [yellow]edits will be lost: {path} (changed outside a protected region; apply keeps a copy in {HandEdits.OverwrittenFolder}/)[/]");
                 }
 
+                foreach (var path in files.Leftovers)
+                {
+                    AnsiConsole.MarkupLineInterpolated($"  [yellow]kept: {path} (no longer generated, but may hold code of yours; delete it if you don't need it)[/]");
+                }
+
                 foreach (var region in files.KeptRegions)
                 {
                     AnsiConsole.MarkupLineInterpolated($"  keep hand edits: {region}");
@@ -305,6 +311,13 @@ public static class SpecReports
             ["removed"] = new JsonArray(r.Pruned.Select(p => (JsonNode)new JsonObject { ["path"] = p.RelativePath, ["backup"] = p.BackupPath }).ToArray()),
             ["staleRegions"] = CliOutput.Strings(r.StaleRegions),
             ["overwrittenEdits"] = new JsonArray(r.OverwrittenEdits.Select(f => (JsonNode)new JsonObject { ["path"] = f.RelativePath, ["backup"] = f.BackupPath }).ToArray()),
+            ["leftovers"] = CliOutput.Strings(r.Leftovers),
+        };
+        json["migration"] = r.Migration is null ? null : new JsonObject
+        {
+            ["name"] = r.Migration.Name,
+            ["losesData"] = r.Migration.LosesData,
+            ["message"] = r.Migration.Message,
         };
         json["errors"] = CliOutput.Diagnostics(r.Errors);
         json["warnings"] = CliOutput.Diagnostics(a.Warnings);

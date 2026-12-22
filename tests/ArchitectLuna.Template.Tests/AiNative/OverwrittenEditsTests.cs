@@ -171,6 +171,31 @@ public sealed class OverwrittenEditsTests : IDisposable
         Assert.Equal("public class Mine;", File.ReadAllText(Full($".architect/overwritten/{mine}")));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AValidatorWhoseLastRuleWent_IsDeleted_UnlessItHoldsHandWrittenCode(bool edited)
+    {
+        const string validator = "src/Shop.Api/Features/Orders/LateOrders/LateOrdersValidator.cs";
+        string WithQuery(string rules) => Yaml + $"\n    queries: [{{ name: LateOrders, params: [{{ name: Days, type: int{rules} }}] }}]";
+        File.WriteAllText(Spec, WithQuery(", rules: [GreaterThan(0)]"));
+        Apply();
+        Assert.Contains("GreaterThan(0)", File.ReadAllText(Full(validator)));
+        if (edited)
+        {
+            Edit(validator, c => c + "\n// mine\npublic sealed class Mine;");
+        }
+
+        File.WriteAllText(Spec, WithQuery(string.Empty));
+        var plan = SpecPlanner.Files(SpecApplier.Assess(Spec, null, allowRemovals: false))!;
+        var result = Apply();
+
+        Assert.Equal(edited ? [validator] : [], plan.Leftovers);
+        Assert.Equal(edited ? [] : [validator], plan.Delete.Select(d => d.Path));
+        Assert.Equal(plan.Leftovers, result.Leftovers);
+        Assert.Equal(edited, File.Exists(Full(validator)));
+    }
+
     [Fact]
     public void ARemovedFileEditedOutsideItsRegions_IsBackedUpToo()
     {

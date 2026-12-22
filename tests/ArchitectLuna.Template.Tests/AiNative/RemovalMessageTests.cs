@@ -52,6 +52,29 @@ public sealed class RemovalMessageTests : IDisposable
     }
 
     [Theory]
+    [InlineData("efcore-postgres", false, "Total: int", true)]
+    [InlineData("efcore-postgres", false, "{ name: Code, type: string, rules: [NotEmpty()] }", false)]
+    [InlineData("efcore-postgres", true, "Total: int", false)]
+    [InlineData("marten", false, "Total: int", false)]
+    public void ChangedEntities_WarnOnlyWhenNothingUpdatesTheTables(string persistence, bool migrationsProject, string field, bool warns)
+    {
+        string Yaml(string fields) => $"solution: Shop\npersistence: {persistence}\nfeatures: [{{ name: Orders, entities: [{{ name: Order, fields: [{fields}] }}] }}]";
+        var model = GenerationTestHarness.ModelFrom(Yaml("Code: string"));
+        model.Database.MigrationsProject = migrationsProject;
+        var root = Path.Combine(_folder, "Shop");
+        Directory.CreateDirectory(Path.Combine(root, ".architect"));
+        ModelSerializer.Save(Path.Combine(root, ".architect", "model.yaml"), model);
+        var spec = Path.Combine(_folder, "spec.yaml");
+        File.WriteAllText(spec, Yaml(field.Contains("Code") ? field : "Code: string, " + field));
+
+        Assert.Equal(warns, SpecApplier.Assess(spec, null, allowRemovals: false).Warnings.Any(w => w.Code == CliErrorCodes.DatabaseNeedsUpdate));
+
+        File.WriteAllText(spec, Yaml(string.Empty));
+        var removal = Assert.Single(SpecApplier.Assess(spec, null, allowRemovals: false).Errors).Message;
+        Assert.Equal(migrationsProject, removal.Contains("apply adds a migration that drops its column WITH ITS DATA"));
+    }
+
+    [Theory]
     [InlineData(0, false)]
     [InlineData(2, true)]
     public void Plan_AsksForTheFlag_OnlyWhenApplyWouldRefuse(int exitCode, bool asks)

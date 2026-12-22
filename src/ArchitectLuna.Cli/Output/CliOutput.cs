@@ -42,6 +42,9 @@ public static class CliErrorCodes
     public const string SdkMissing = "sdk-missing";
     public const string DotnetFailed = "dotnet-failed";
     public const string GenerationFailed = "generation-failed";
+
+    /// <summary>A warning: an EF Core solution without a Migrations project changes its entities.</summary>
+    public const string DatabaseNeedsUpdate = "database-needs-update";
     public const string FileExists = "file-exists";
     public const string Usage = "usage";
     public const string Unexpected = "unexpected";

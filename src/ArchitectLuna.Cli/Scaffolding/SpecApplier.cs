@@ -59,6 +59,8 @@ public static partial class SpecApplier
 
         public SpecDiff? Diff { get; init; }
 
+        public bool AllowRemovals { get; init; }
+
         public bool CanProceed => ExitCode == ExitCodes.Ok;
 
         public string SpecFileName => Path.GetFileName(SpecPath);
@@ -74,6 +76,10 @@ public static partial class SpecApplier
         public IReadOnlyList<string> StaleRegions { get; init; } = Array.Empty<string>();
 
         public IReadOnlyList<BackedUpFile> OverwrittenEdits { get; init; } = Array.Empty<BackedUpFile>();
+
+        public IReadOnlyList<string> Leftovers { get; init; } = Array.Empty<string>();
+
+        public MigrationResult? Migration { get; init; }
     }
 
     /// <summary>
@@ -84,7 +90,7 @@ public static partial class SpecApplier
     public static Assessment Assess(string specPath, string? outputDirectory, bool allowRemovals)
     {
         var fullPath = Path.GetFullPath(specPath);
-        var assessment = new Assessment { SpecPath = fullPath };
+        var assessment = new Assessment { SpecPath = fullPath, AllowRemovals = allowRemovals };
         if (!File.Exists(fullPath))
         {
             return assessment with
@@ -208,6 +214,16 @@ public static partial class SpecApplier
         built.Model!.Database.MigrationsProject = current.Database.MigrationsProject;
         var diff = SpecDiff.Compare(current, built.Model);
         assessment = assessment with { Desired = built.Model, Diff = diff };
+        if (MigrationsFiles.IsEfCore(persistence) && !built.Model.Database.MigrationsProject && Tables(current) != Tables(built.Model))
+        {
+            assessment = assessment with
+            {
+                Warnings = assessment.Warnings.Append(new SpecDiagnostic(
+                    CliErrorCodes.DatabaseNeedsUpdate,
+                    "the entities change, but this solution has no Migrations project, so nothing updates its existing tables, and the API won't start on outdated ones. Add an EF Core migration of your own, or drop a development database so that it is created again.")).ToList(),
+            };
+        }
+
         if (diff.Removed.Count > 0 && !allowRemovals)
         {
             return assessment with
@@ -220,6 +236,11 @@ public static partial class SpecApplier
 
         return assessment;
     }
+
+    /// <summary>What decides the database's tables, as text to compare: entities, their behaviours and columns, but not validation rules.</summary>
+    private static string Tables(ArchitectModel model) =>
+        string.Join('\n', model.Features.SelectMany(f => f.Entities).OrderBy(e => e.Name, StringComparer.Ordinal).Select(e =>
+            $"{e.Name} {string.Join(',', EntityBehaviours.Of(e).Select(b => b.Name))} {string.Join(',', e.Fields.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"{f.Name}:{f.Type}:{f.Unique}:{f.References}"))}"));
 
     /// <summary>What goes with one <see cref="SpecDiff.Removed"/> entry (<c>field Orders.Order.Total</c>), what happens to its data, and how to allow it.</summary>
     private static string RemovalMessage(string removed, ArchitectModel current)
@@ -244,6 +265,8 @@ public static partial class SpecApplier
             (_, PersistenceProvider.InMemory, _) => "Its data is only in memory, so it is gone when the app restarts.",
             (_, PersistenceProvider.Marten, "field") => "Stored documents keep the old value until each is next saved, and then lose it.",
             (_, PersistenceProvider.Marten, _) => "Its documents stay in the database, unused, until you drop their table.",
+            (_, _, "field") when current.Database.MigrationsProject => "apply adds a migration that drops its column WITH ITS DATA; the database changes when you run the Migrations project.",
+            _ when current.Database.MigrationsProject => "apply adds a migration that drops its table WITH ITS ROWS; the database changes when you run the Migrations project.",
             (_, _, "field") => "Its column and data stay in the database until a migration drops them; until then, a column that can't be null makes new rows fail.",
             _ => "Its table and rows stay in the database until a migration drops them.",
         };
@@ -285,7 +308,7 @@ public static partial class SpecApplier
             var outcome = GenerationRunner.Run(
                 root,
                 modelPath,
-                new GenerationRunner.Options(options.Format, PruneStaleFiles: assessment.Action == "update" && options.AllowRemovals));
+                new GenerationRunner.Options(options.Format, PruneStaleFiles: assessment.Action == "update" && options.AllowRemovals, PruneUneditedFiles: assessment.Action == "update"));
             if (!outcome.Success)
             {
                 var message = "Generation failed; see the messages above.";
@@ -298,6 +321,8 @@ public static partial class SpecApplier
                 Pruned = outcome.Pruned,
                 StaleRegions = outcome.StaleRegions,
                 OverwrittenEdits = outcome.OverwrittenEdits,
+                Leftovers = outcome.Leftovers,
+                Migration = outcome.Migration,
             };
         }
         catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or IOException)

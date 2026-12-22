@@ -65,6 +65,20 @@ public sealed class SpecWarningsTests
     public void WhatCompiles_GetsNoWarning(string field) => Assert.Empty(CheckField(field));
 
     [Fact]
+    public void Enums_AreKnownByName_AndMisspeltOnesAreNot()
+    {
+        var warnings = Check("""
+            solution: Shop
+            features:
+              - name: Machines
+                entities: [{ name: Machine, fields: [{ name: Status, type: enum, values: [Free, Rented] }] }]
+                commands: [{ name: CheckMachine, kind: action, returns: [Now: MachineStatus, Then: MachineStatsu] }]
+                queries: [{ name: ByStatus, params: [{ name: Status, type: "MachineStatus?", rules: [IsInEnm()] }] }]
+            """);
+        Assert.Equal(new[] { "MachineStatus", "IsInEnum" }, warnings.Select(w => w.Suggestion).Order(StringComparer.Ordinal).Reverse());
+    }
+
+    [Fact]
     public void OwnTypeInsideAKnownOne_IsNamed() =>
         Assert.Contains("type 'Money'", Assert.Single(CheckField("Prices: \"List<Money>\"")).Message);
 

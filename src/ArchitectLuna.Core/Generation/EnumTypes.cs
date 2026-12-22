@@ -71,6 +71,7 @@ public static class EnumTypes
             foreach (var command in feature.Commands)
             {
                 ResolveFields(command.EntityName ?? command.Name, command.Fields);
+                ResolveParams(command.EntityName ?? command.Returns, command.ResultFields);
             }
 
             foreach (var query in feature.Queries)
