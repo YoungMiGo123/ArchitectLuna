@@ -530,3 +530,117 @@ As a platform developer, I want each language pack to use the same header and re
 
 - **Given** a pack's comment syntax (3.6), **then** headers and regions use it.
 - **Given** the conformance suite (3.9), **then** it checks that every generated file has the right header.
+
+## Epic 7: Versions and upgrades
+
+Luna will keep changing after solutions are made with it. Today nothing records which version made a
+solution, `apply` with a newer Luna quietly brings its new output, and files written once (`Program.cs`,
+project files, the exception handler) never get later fixes. This epic gives Luna versions people can rely
+on and a reviewed way to move a solution from one to the next. Covers PRD FR37–FR43. Backlog.
+
+Do 7.1 first, before many more solutions exist: a solution made without a recorded version can only be
+guessed at later. 7.2 costs little and can go with it. 7.3 and 7.4 come next; the rest builds on them.
+
+Not to be confused with `apiVersion`, which is the version of a solution's own API.
+
+### Story 7.1: Record which Luna version a solution uses
+
+As a developer, I want a solution to say which Luna version generated it, so that everyone and every pipeline uses the same one and an upgrade knows where it starts.
+
+**Acceptance criteria**
+
+- **Given** a new solution, **then** `.architect/manifest.json` holds the version, and `.config/dotnet-tools.json` pins the CLI to it, so `dotnet tool restore` gives everyone the same one.
+- **Given** a solution without a recorded version (made before this story), **then** it counts as `before 0.3` and still works.
+- **Given** an older tool on a newer solution, **then** `apply` stops and names the version to install.
+- **Given** a newer tool on an older solution, **then** `plan` and `apply` say so and point to `upgrade` (7.3).
+- **Then** the version is in the manifest only, not in generated files (see 6.1).
+
+### Story 7.2: Rules for version numbers, and a changelog
+
+As a person who owns a solution, I want the version number to tell me what an upgrade can break, so that I know when to plan time for it.
+
+**Acceptance criteria**
+
+- **Then** the rules are written down. Patch: fixes only. Minor: new keys or output, and existing solutions still build with the same routes, data and responses. Major: anything a client, a database or hand-written code could notice.
+- **Given** a change to templates or defaults, **then** its pull request says which of these it is and adds a changelog entry, with what a solution owner has to do.
+- **Given** `architect-luna changelog --from 0.2.0`, **then** it prints only the entries after that version. It has `--json`.
+- **Given** a new default (as versioned routes were), **then** existing solutions keep the old one until their owner changes it.
+- **Then** the publish workflow takes the version from the repo instead of the run number, and tags the commit.
+
+### Story 7.3: An `upgrade` command that shows its plan first
+
+As a developer, I want to upgrade a solution to a newer Luna in one reviewed step, so that it isn't mixed up with changes to my spec.
+
+**Acceptance criteria**
+
+- **Given** `architect-luna upgrade --plan`, **then** it lists the changelog entries, files that change, steps to run (7.4) and what needs a person, and writes nothing.
+- **Given** `upgrade`, **then** it runs the steps in order, regenerates, builds, and records the new version only when that worked.
+- **Given** a spec that also has changes not applied yet, or uncommitted files in Git, **then** it stops and says so.
+- **Given** hand-written regions, **then** they are kept; stale ones and overwritten edits are reported as `apply` does.
+- **Given** a failure, **then** it says which step failed and how to go back. Running it again continues safely.
+- **Then** it has `--json`, stable exit codes and an MCP tool.
+
+### Story 7.4: Upgrade steps for files Luna writes only once
+
+As a developer, I want `Program.cs`, project files and the exception handler to get fixes too, so that an old solution isn't stuck with old behaviour.
+
+**Acceptance criteria**
+
+- **Given** a release that changes a file written once, **then** it comes with a numbered step that makes the change in an existing solution. Steps run once, in order, across several versions.
+- **Given** a file nobody edited (its hash is in the manifest), **then** the step replaces it.
+- **Given** an edited file, **then** the step merges the change when it doesn't touch the edited lines; otherwise it leaves the file alone and shows the change to make by hand.
+- **Given** a solution from before the hashes, **then** these files count as edited.
+- **Then** a step never changes a database. It can add a migration for the Migrations project to run.
+
+### Story 7.5: First steps: Migrations project and 409 handler
+
+As the owner of a solution made with 0.1, I want the Migrations project and the constraint handling that new solutions get, so that I don't have to generate it again.
+
+**Acceptance criteria**
+
+- **Given** an EF Core solution without a Migrations project, **when** its owner chooses this step, **then** the project is added, existing migrations move to it, and the AppHost and Compose run it.
+- **Given** a database that was created without migrations, **then** the first one is recorded as already done, so that nothing is created twice or lost.
+- **Given** Marten, **then** the project is added with grate and an empty `Scripts` folder.
+- **Given** an old `ProblemDetailsExceptionHandler.cs`, **then** a broken constraint answers 409 afterwards.
+- **Then** both are tested on a database with rows.
+
+### Story 7.6: Package and .NET upgrades
+
+As a developer, I want Luna to move a solution to newer packages and a newer .NET, so that security fixes reach every solution.
+
+**Acceptance criteria**
+
+- **Given** a newer Luna, **then** `upgrade` raises the packages Luna added to its tested versions. It never lowers one, and leaves the team's own packages alone.
+- **Given** `framework: net11.0` in the spec of a net10.0 solution, **then** `upgrade` changes the projects, Dockerfile and packages. Today this setting is fixed.
+- **Given** a security advisory for a package Luna pins, **then** a patch release raises it.
+
+### Story 7.7: Versions for the spec and model formats
+
+As a developer, I want old specs to keep working when the format changes, so that upgrading Luna doesn't mean rewriting them.
+
+**Acceptance criteria**
+
+- **Given** a renamed or removed key, **then** the old one works with a warning for at least one minor version, and `upgrade` rewrites it, keeping comments.
+- **Given** an older `model.yaml` or manifest, **then** it is converted when loaded. `schemaVersion` exists today but nothing reads it.
+- **Given** a newer format than the tool knows, **then** it stops and names the version needed.
+- **Then** each release publishes its own JSON Schema.
+
+### Story 7.8: Test upgrades from every released version
+
+As a maintainer, I want each release tested on solutions made by older ones, so that an upgrade that breaks something is found before release.
+
+**Acceptance criteria**
+
+- **Given** a release, **then** a small solution it generated, with hand-written regions and edits, is kept as test input.
+- **Given** a change to Luna, **then** each kept solution is upgraded, built and tested, and its database keeps its rows.
+- **Given** a changed route, response or column that the changelog doesn't mention, **then** the test fails.
+
+### Story 7.9: See which solutions are behind
+
+As the person who runs the factory, I want a list of solutions with their Luna version, so that I know which to upgrade first.
+
+**Acceptance criteria**
+
+- **Given** `architect-luna status <folder>`, **then** it lists each solution below it with its version, the latest version, and whether security fixes or breaking changes lie between.
+- **Given** `--json`, **then** a pipeline can use it to open an upgrade pull request per solution.
+- **Given** imported modules (Epic 5), **then** their versions are listed too.

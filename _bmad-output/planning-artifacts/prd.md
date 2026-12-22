@@ -216,3 +216,25 @@ Nothing in a generated file says that Luna wrote it, so people and agents edit c
 ## Non-functional requirements
 
 - **NFR10** Markers hold nothing that changes between runs: no date, tool version or path.
+
+---
+
+# Initiative 6: Versions and upgrades
+
+Solutions outlive the Luna version that made them. They need a known version and a safe way to a newer one.
+Stories: Epic 7.
+
+## Functional requirements
+
+- **FR37** A solution records the Luna version it uses, and everyone who works on it gets that version.
+- **FR38** The version number says what an upgrade can break, and a changelog says what to do.
+- **FR39** An upgrade is its own step, shows its plan first and keeps hand-written code.
+- **FR40** Upgrades also reach files that are written only once.
+- **FR41** Upgrades cover packages, the .NET version, and the spec and model formats.
+- **FR42** Each release is tested on solutions made by earlier ones.
+- **FR43** The solutions that are behind can be listed.
+
+## Non-functional requirements
+
+- **NFR11** An upgrade never changes a database itself; the Migrations project does.
+- **NFR12** A new default never changes an existing solution without its owner's choice.
