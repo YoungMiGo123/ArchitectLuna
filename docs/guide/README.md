@@ -4,7 +4,9 @@ ArchitectLuna turns one YAML file describing an API (a **spec**) into a complete
 projects, endpoints, handlers, validation, storage, Docker, tests. Edit the spec and apply it
 again, and the solution follows, keeping the code you wrote by hand.
 
-This guide is for people using the tool and for AI agents driving it. If you're changing the
+This guide is for people using the tool and for AI agents driving it. Agents can also run
+`architect-luna guide`, which prints a compact version written for them, and every generated
+solution carries its own `AGENTS.md`. If you're changing the
 tool itself, read [`AGENTS.md`](../../AGENTS.md) and [`ARCHITECTURE.md`](../ARCHITECTURE.md) instead.
 
 ## Reading order
@@ -72,7 +74,8 @@ with 400 for validation, 404 not found, 409 conflict, 500 anything else.
 dotnet pack src/ArchitectLuna.Cli/ArchitectLuna.Cli.csproj -c Release -o ./nupkg
 dotnet tool install --global --add-source ./nupkg architect-luna
 
-# make a solution from a sample spec, build it, run it
+# check a sample spec, then make a solution from it, build it, run it
+architect-luna validate samples/minimal/minimal.yaml --endpoints
 architect-luna apply samples/minimal/minimal.yaml -o /tmp/demo
 cd /tmp/demo/TodoApi && dotnet build && dotnet run --project src/TodoApi.Api
 # open http://localhost:5080/swagger

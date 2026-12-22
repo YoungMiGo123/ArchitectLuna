@@ -12,7 +12,8 @@ empty folder. [`WarrantyService/`](WarrantyService/) is the result. Look at:
 
 - [`WarrantyService/architect.yaml`](WarrantyService/architect.yaml): the exported spec. CRUD
   operations aren't listed (the entity produces them), fields without rules use the short form, and
-  every option is written out.
+  every option is written out. Its first line points editors at
+  `architect-luna.spec.schema.json`, which `spec export` writes next to it for autocomplete.
 - `WarrantyService/.architect/model.yaml`: the internal model the commands built.
 
 ## The commands
@@ -51,6 +52,9 @@ Wrote <folder>/WarrantyService/architect.yaml. Run 'architect-luna apply' on it 
 solution.
 Generated 49 file(s) using the 'wolverine' adapter (persistence: InMemory).
 WarrantyService already matches architect.yaml; regenerated with no model changes.
+To write by hand: 2 bespoke handler(s) start as stubs that throw NotImplementedException (answer 500) until you fill 
+their 'handler-body' region: Claims.FindClaimsBySerial, Claims.ApproveClaim.
+Next: dotnet build "<folder>/WarrantyService" && dotnet test "<folder>/WarrantyService"
 ```
 
 The last line is the proof: the exported spec describes the solution exactly. From here on, edit

@@ -1,5 +1,6 @@
+# yaml-language-server: $schema=./architect-luna.spec.schema.json
 # Spec for WarrantyService, exported by architect-luna.
-# Edit it and run 'architect-luna apply architect.yaml' to update the solution.
+# Edit it, check it with 'architect-luna validate architect.yaml', then run 'architect-luna apply architect.yaml' to update the solution.
 solution: WarrantyService
 adapter: wolverine
 persistence: in-memory

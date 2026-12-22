@@ -4,7 +4,9 @@ Real messages from `architect-luna`, what they mean and what to do. `apply` chec
 before it writes, so after any of the spec errors below nothing on disk has changed: fix the
 spec and run the same command again.
 
-Search this page for a few words of the message you got.
+Search this page for a few words of the message you got. The exit code tells you the kind of
+problem: `0` ok, `1` the spec (or the command's input) is invalid, `2` refused for safety (removals,
+fixed settings, a folder in the way), `3` failed while running, `64` bad command line.
 
 ## Installing and running the tool
 
@@ -21,21 +23,23 @@ the repository. Re-pack and reinstall (uninstall then install), or run it from s
 `dotnet run --project src/ArchitectLuna.Cli -- <arguments>`.
 
 **`Targeting net11.0 needs the .NET 11 SDK or newer, but the newest installed SDK is .NET 10.
-Install the .NET 11 SDK, or pick a framework you have with --framework (net10.0).`** The spec
-asks for `framework: net11.0`. Install the .NET 11 SDK or use `net10.0`.
+Install the .NET 11 SDK, or pick a framework you have with --framework (net10.0).`** (exit code 3)
+The spec asks for `framework: net11.0`. Install the .NET 11 SDK or use `net10.0`.
 
 ## The spec file
 
 **`Spec file 'missing.yaml' was not found.`** The path is relative to the folder you're in.
 Check with `ls`, or pass the full path.
 
-**`<file> has errors:`** followed by a list. Each line starts with where the problem is: a path
-into the file and the line number. `features[0].entities[1].fields[2] (line 14)` means the
-third field of the second entity of the first feature, on line 14. The common ones:
+**`<file> is not valid (N problem(s)):`** (from `validate`) or **`<file> has errors:`** (from
+`apply`), followed by a list. Each line starts with where the problem is: `file:line:column`, then
+a path into the file. `typo.yaml:14:13: features[0].entities[1].fields[2]` means the third field
+of the second entity of the first feature, on line 14. A misspelt key gets `Did you mean ...?`.
+`architect-luna validate <spec>` shows the same list without touching anything. The common ones:
 
 | Message | Cause | Fix |
 |---|---|---|
-| `unknown key 'adaptor'. Allowed keys: solution, adapter, …` | a typo, or a key in the wrong place | use one of the listed keys, at the right indentation |
+| `unknown key 'adaptor'. Allowed keys: solution, adapter, … Did you mean 'adapter'?` | a typo, or a key in the wrong place | use one of the listed keys, at the right indentation |
 | `unknown value 'postgres'. Valid values: none, in-memory, efcore-postgres, efcore-sqlserver, marten.` | value not in the list | use a listed value exactly |
 | `expected 'Name: Type' or 'Name:Type', got 'Total decimal'.` | missing colon in a field | `- Total: decimal` |
 | `'type' is required.` | a long-form field (with `name:`) has no `type:` | add `type: …` |
@@ -43,7 +47,7 @@ third field of the second entity of the first feature, on line 14. The common on
 | `the type of field 'X' must be a plain value, e.g. 'X: string'.` | something other than a plain type after `X:` | write the type as text: `X: string?` |
 | `expected a list (items starting with '-').` | `features`, `entities`, `fields`, … isn't a list | start each item with `- ` |
 | `expected a mapping (key: value pairs).` | e.g. `database: on-startup` | `database:` then `applyMode: on-startup` on the next line, indented |
-| `line 4: not valid YAML: While parsing a block collection, did not find expected '-' indicator.` | indentation is off near that line | line up items in a list under each other; use spaces, not tabs |
+| `yamlerr.yaml:4:3: line 4: not valid YAML: While parsing a block collection, did not find expected '-' indicator.` | indentation is off near that line | line up items in a list under each other; use spaces, not tabs |
 
 **`spec.adapter (line 2): The 'mediatr' adapter was replaced by 'mediator' …`** MediatR was the
 old default; it needs a paid licence for commercial use from version 13. Use `adapter: mediator`.
@@ -69,26 +73,26 @@ generated validator with `'IRuleBuilderInitial<...>' does not contain a definiti
 
 ## The model the spec describes
 
-**`The spec describes a model that isn't valid:`** followed by a list.
+**Model problems** come in the same list, after the file's own problems.
 
 | Message | Fix |
 |---|---|
-| `entity 'Orders.Order': Entity 'Order' already exists in feature 'Orders'.` | two entities with one name in a feature; rename one |
+| `features[0].entities[0]: entity 'Orders.Order': Entity 'Order' already exists in feature 'Orders'.` | two entities with one name in a feature; rename one |
 | `duplicate feature name 'Orders'.` | merge the two features or rename one |
 | `route clash: Orders.A (POST /api/x) and Orders.B (POST /api/x) map to the same HTTP route. Rename one, move it to another feature, or give it an explicit route.` | change one `route`, or move one operation to another feature |
 
 ## Applying to an existing solution
 
 **`'/path/Shop' already exists but isn't an ArchitectLuna solution (no .architect/model.yaml).
-Pick another --output folder or remove it.`** The target folder exists and wasn't made by this
+Pick another --output folder or remove it.`** (exit code 2) The target folder exists and wasn't made by this
 tool. Use `-o` to put the solution elsewhere, or rename the folder that's in the way.
 
 **`The spec changes settings that are fixed once a solution is scaffolded (changing them needs a
-new solution):`**
+new solution):`** (exit code 2)
 
 ```
-  - adapter: the solution has 'mediator', the spec says 'wolverine'
-  - framework: the solution has 'net10.0', the spec says 'net11.0'
+  - spec.adapter: adapter: the solution has 'mediator', the spec says 'wolverine'
+  - spec.framework: framework: the solution has 'net10.0', the spec says 'net11.0'
 ```
 
 Put the old values back in the spec. To really switch, see
@@ -96,7 +100,7 @@ Put the old values back in the spec. To really switch, see
 
 **`The spec removes these, which deletes their generated code. Nothing was changed. Re-run with
 --allow-removals to go ahead (files with hand-edited code are copied to .architect/removed/ first):`**
-The spec no longer lists something the solution has. If that's intended, run again with
+(exit code 2) The spec no longer lists something the solution has. If that's intended, run again with
 `--allow-removals`; edited files are backed up to `.architect/removed/` first. If not, put it
 back in the spec. A renamed item shows up as a removal plus an addition.
 

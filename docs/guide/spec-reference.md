@@ -44,7 +44,13 @@ features:                           # list of features
         route: /api/invoices/search      # optional
 ```
 
-Only `solution` is required. A spec with no `features` is valid and gives an empty solution that
+Only `solution` is required. `architect-luna spec init` writes a commented starter spec, and
+`architect-luna schema` prints a JSON Schema for spec files: with the schema next to a spec (`spec
+init` and `spec export` put it there, with a `# yaml-language-server: $schema=...` line at the
+top), editors such as VS Code with the YAML extension autocomplete keys and values and underline
+mistakes as you type. In this repository the sample specs are already mapped to the schema (`.vscode/settings.json`).
+
+ A spec with no `features` is valid and gives an empty solution that
 builds and runs (health checks, Swagger, logging, and so on), which you can grow later.
 
 Keys are case-sensitive and written in camelCase (`apiStyle`, not `ApiStyle` or `api-style`).
@@ -301,20 +307,21 @@ you edited them) and new ones are generated. Move any code you wrote by hand acr
 
 ## What the loader checks
 
-`apply` reads the whole spec before touching anything and reports every problem at once, each
-with its path in the file and its line number:
+`architect-luna validate <spec>` (and `apply`, which runs the same checks first) reads the whole
+spec before touching anything and reports every problem at once, each as `file:line:column`, its
+path in the file, and what's wrong, with a suggestion for a misspelt key:
 
 ```
-typo.yaml has errors:
-  - spec (line 2): unknown key 'adaptor'. Allowed keys: solution, adapter, persistence, architecture, apiStyle,
-framework, solutionFormat, database, features.
-  - spec.persistence (line 3): unknown value 'postgres'. Valid values: none, in-memory, efcore-postgres,
+typo.yaml is not valid (4 problem(s)):
+  - typo.yaml:2:1: spec: unknown key 'adaptor'. Allowed keys: solution, adapter, persistence, architecture, apiStyle,
+framework, solutionFormat, database, features. Did you mean 'adapter'?
+  - typo.yaml:3:14: spec.persistence: unknown value 'postgres'. Valid values: none, in-memory, efcore-postgres,
 efcore-sqlserver, marten.
-  - features[0].entities[0].fields[0] (line 9): expected 'Name: Type' or 'Name:Type', got 'Total decimal'.
-  - features[0].entities[0].fields[1] (line 10): 'type' is required.
+  - typo.yaml:9:13: features[0].entities[0].fields[0]: expected 'Name: Type' or 'Name:Type', got 'Total decimal'.
+  - typo.yaml:10:13: features[0].entities[0].fields[1]: 'type' is required.
 ```
 
-Unknown keys are errors, so a typo never passes silently. After the file itself, the model it
-describes is checked (duplicate names, route clashes), and on an existing solution the fixed
+Unknown keys are errors, so a typo never passes silently. `validate --endpoints` also lists the
+routes the spec produces. After the file itself, the model it describes is checked (duplicate names, route clashes), and on an existing solution the fixed
 settings are compared. Nothing is written until all of that passes. More messages and their
 fixes: [troubleshooting](troubleshooting.md).

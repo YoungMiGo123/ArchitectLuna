@@ -87,13 +87,17 @@ features:
           - Done: bool
 ```
 
+(Or let the tool start one for you: `architect-luna spec init todo.yaml --solution TodoApi` writes
+a commented starter spec.)
+
 That's a complete spec. Everything not written takes its default: Mediator, in-memory storage
 (no database needed), Clean Architecture, minimal APIs, .NET 10, a `.slnx` solution file. The
 [spec reference](spec-reference.md) lists every key.
 
-## 4. Apply it
+## 4. Check it and apply it
 
 ```bash
+architect-luna validate todo.yaml --endpoints   # lists any mistakes, and the routes you'll get
 architect-luna apply todo.yaml
 ```
 

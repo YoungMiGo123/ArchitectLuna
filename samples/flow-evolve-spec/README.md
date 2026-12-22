@@ -35,10 +35,12 @@ Generated 69 file(s) using the 'mediator' adapter (persistence: InMemory).
 Created EventsApi at <folder>/EventsApi from events.yaml: 2 feature(s) and 2 entity(s) (adapter: mediator, 
 persistence: in-memory, architecture: clean-architecture, api-style: minimal-api, framework: net10.0, solution format: 
 slnx).
+Next: dotnet build "<folder>/EventsApi" && dotnet test "<folder>/EventsApi"
 
 === Applying the same spec again changes nothing
 Generated 69 file(s) using the 'mediator' adapter (persistence: InMemory).
 EventsApi already matches events.yaml; regenerated with no model changes.
+Next: dotnet build "<folder>/EventsApi" && dotnet test "<folder>/EventsApi"
 
 === Custom code: a line inside the CreateSpeaker handler's region
 
@@ -52,6 +54,9 @@ Updated EventsApi from events.yaml:
   added: entity Events.Session
   added: query Events.ListUpcomingEvents
   added: field Speakers.Speaker.Email
+To write by hand: 1 bespoke handler(s) start as stubs that throw NotImplementedException (answer 500) until you fill 
+their 'handler-body' region: Events.ListUpcomingEvents.
+Next: dotnet build "<folder>/EventsApi" && dotnet test "<folder>/EventsApi"
 
 === Step 3: the spec drops Speakers; apply refuses without --allow-removals
 The spec removes these, which deletes their generated code. Nothing was changed. Re-run with --allow-removals to go 
@@ -67,6 +72,9 @@ Generated 75 file(s) using the 'mediator' adapter (persistence: InMemory).
 Updated EventsApi from events.yaml:
   removed: field Events.Session.SpeakerId
   removed: feature Speakers
+To write by hand: 1 bespoke handler(s) start as stubs that throw NotImplementedException (answer 500) until you fill 
+their 'handler-body' region: Events.ListUpcomingEvents.
+Next: dotnet build "<folder>/EventsApi" && dotnet test "<folder>/EventsApi"
 ```
 
 ## Routes after step 3

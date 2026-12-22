@@ -25,12 +25,17 @@ has a matching sample you can read in [`samples/`](../../samples/README.md).
 2. Edit `solution:` and `features:`. Pick the options (`adapter`, `persistence`, …) now: they
    can't change once the solution exists. The [spec reference](spec-reference.md) explains each.
 
-3. Apply it:
+3. Check it, see what it will do, then apply it:
 
    ```bash
    cd ~/src
-   architect-luna apply todo.yaml            # creates ~/src/TodoApi
+   architect-luna validate todo.yaml --endpoints   # every problem at once, plus the routes; writes nothing
+   architect-luna plan todo.yaml                   # what apply would create; writes nothing
+   architect-luna apply todo.yaml                  # creates ~/src/TodoApi
    ```
+
+   Starting from nothing instead of a sample, `architect-luna spec init todo.yaml --solution TodoApi`
+   writes a commented starter spec plus the JSON Schema for editor autocomplete.
 
    `-o <folder>` puts the solution in `<folder>/<solution>` instead of next to the spec.
 
@@ -50,7 +55,8 @@ and `architect-luna apply architect.yaml` run from the solution root updates tha
 
 ## Change the spec and apply again
 
-Edit the spec and run the same `apply` command. The tool rebuilds the whole model from the spec,
+Edit the spec and run the same `apply` command (`plan` first if you want to see the changes
+without writing anything). The tool rebuilds the whole model from the spec,
 compares it with the solution's current model, prints what changed, and regenerates.
 
 ```
@@ -176,11 +182,18 @@ command and then exports it.
 
 ## Work command by command
 
-The spec is the recommended way, but every change also has a single command. They act on the
-solution in the current folder (or a parent of it):
+The spec is the recommended way. These are all the commands; the ones after `guide` act on the
+solution in the current folder (or a parent of it) and are the older one-change-at-a-time style:
 
 | Command | What it does |
 |---|---|
+| `architect-luna validate <spec> [--endpoints] [--json]` | Check a spec; writes nothing. |
+| `architect-luna plan <spec> [-o …] [--allow-removals] [--json]` | What `apply` would do, and its exit code; writes nothing. |
+| `architect-luna apply <spec> [-o …] [--allow-removals] [--no-format] [--json]` | Create or update the solution. |
+| `architect-luna spec init [path] [--solution …] [--adapter …] …` | Write a commented starter spec and its schema. |
+| `architect-luna spec export [path] [--force]` | Write a spec from an existing solution. |
+| `architect-luna schema [--output file]` | Print or write the JSON Schema for specs. |
+| `architect-luna guide` | Print the usage guide (the same text an agent reads). |
 | `architect-luna new api <Name> [--adapter …] [--persistence …] [--architecture …] [--api-style …] [--framework …] [--solution-format …] [--database-apply-mode …]` | Create an empty solution (same options as the spec, written as flags). |
 | `architect-luna add feature <Feature>` | Add a feature. |
 | `architect-luna add entity <Feature> <Entity> --field Name:Type ... [--rule Field:Rule ...] [--yes]` | Add an entity with CRUD. `--yes` creates the feature if it's missing. |
@@ -268,20 +281,49 @@ They're scaffolded files, so add your own tests to them freely.
 
 ## Use it from a script, CI or an AI agent
 
-Every command runs without prompts when given its arguments (`add entity` only asks when the
-feature is missing and `--yes` wasn't given), prints plain text, and exits with code `0` on
-success and `1` on any error. Errors are printed before anything is written. That makes the
-following loop safe for a person, a CI job or an agent alike:
+Nothing prompts when input or output is redirected (`add entity` asks only in a terminal, when
+the feature is missing and `--yes` wasn't given). `validate`, `plan` and `apply` take `--json`
+and then print exactly one JSON document on stdout, with progress and warnings on stderr:
 
-1. Write or edit the spec.
-2. Run `architect-luna apply <spec>`. On exit code 1, read the listed errors (each has a path
-   and a line), fix the spec, repeat. Nothing was written.
-3. If the output lists removals, decide whether they were meant, then re-run with
+```bash
+architect-luna validate todo.yaml --json
+```
+
+```json
+{
+  "command": "validate",
+  "ok": false,
+  "exitCode": 1,
+  "errors": [
+    { "code": "unknown-key", "message": "unknown key 'adaptor'. ...", "path": "spec",
+      "line": 2, "column": 1, "suggestion": "adapter", "text": "..." }
+  ],
+  "...": "solution, settings, summary, endpoints, handlersToWrite"
+}
+```
+
+Exit codes are the same for people and machines:
+
+| Code | Meaning | What to do |
+|---|---|---|
+| 0 | ok | |
+| 1 | the spec or the command line input is invalid | fix the listed errors; nothing was written |
+| 2 | refused for safety: removals without `--allow-removals`, a fixed setting changed, a folder in the way | decide; re-run with the flag only if the removal is intended |
+| 3 | failed while running (e.g. the .NET 11 SDK is missing) | read the message |
+| 64 | bad command line | check `--help` |
+
+A safe loop for a person, a CI job or an agent:
+
+1. Write or edit the spec (`spec init` to start; copy the closest sample if one fits).
+2. `architect-luna validate <spec> --json` until `ok` is true.
+3. `architect-luna plan <spec> --json`: check the changes and endpoints. Exit code 2 means
+   something would be removed or a fixed setting changed; only a person should decide to add
    `--allow-removals`.
-4. If the output has a stale-region warning, open each named file and merge by hand.
-5. Run `dotnet build` and `dotnet test` in the solution.
+4. `architect-luna apply <spec> --json`.
+5. If a stale-region warning appeared, open each named file and merge by hand.
+6. `dotnet build` and `dotnet test` in the solution. The `handlersToWrite` list in the JSON names
+   the placeholder handlers still to fill in.
 
-Useful habits for agents: read [the spec reference](spec-reference.md) before writing a spec,
-copy the closest sample rather than starting from nothing, use `--no-format` while iterating
-(formatting adds about a minute) and drop it for the final run, and never edit generated files
-outside a region.
+`architect-luna guide` prints the agent-oriented usage guide, and every generated solution has
+its own `AGENTS.md` and `CLAUDE.md`. Use `--no-format` while iterating (formatting adds about a
+minute) and drop it for the final run, and never edit generated files outside a region.
