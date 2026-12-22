@@ -10,12 +10,12 @@ namespace ArchitectLuna.Cli.Scaffolding;
 /// </summary>
 public static class ProjectFiles
 {
-    public const string DirectoryBuildProps =
-        """
+    public static string DirectoryBuildProps(string targetFramework = TargetFrameworks.Default) =>
+        $$"""
         <Project>
 
           <PropertyGroup>
-            <TargetFramework>net10.0</TargetFramework>
+            <TargetFramework>{{targetFramework}}</TargetFramework>
             <ImplicitUsings>enable</ImplicitUsings>
             <Nullable>enable</Nullable>
           </PropertyGroup>

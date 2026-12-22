@@ -81,4 +81,40 @@ public sealed class AutoFormattingTests
             TempWorkspace.TryDelete(workDir);
         }
     }
+
+    /// <summary>
+    /// Both solution formats: `--solution-format sln` creates a classic .sln, formatting finds it
+    /// (it used to look only for {name}.sln, so .NET 10's default .slnx was never formatted), the
+    /// Dockerfile restores the file that actually exists, and the solution builds.
+    /// </summary>
+    [Theory]
+    [Trait("Category", "EndToEnd")]
+    [InlineData("sln")]
+    [InlineData("slnx")]
+    public void NewApi_EitherSolutionFormat_IsFormattedAndBuilds(string solutionFormat)
+    {
+        var cliDllPath = CliLocator.ResolveCliDllPath();
+        var workDir = TempWorkspace.CreateUnique();
+        try
+        {
+            var name = "Format" + solutionFormat.ToUpperInvariant() + "Api";
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", name, "--adapter", "mediatr", "--persistence", "in-memory", "--architecture", "vertical-slice", "--solution-format", solutionFormat);
+            Assert.True(newApi.ExitCode == 0, $"'new api --solution-format {solutionFormat}' failed:\n{newApi}");
+            Assert.DoesNotContain("'dotnet format' failed", newApi.ToString());
+            Assert.DoesNotContain("'dotnet format' was skipped", newApi.ToString());
+
+            var solutionRoot = Path.Combine(workDir, name);
+            var solutionFile = $"{name}.{solutionFormat}";
+            Assert.True(File.Exists(Path.Combine(solutionRoot, solutionFile)), $"expected {solutionFile}");
+            Assert.Contains($"RUN dotnet restore \"{solutionFile}\"", File.ReadAllText(Path.Combine(solutionRoot, "Dockerfile")));
+
+            var build = ProcessRunner.RunDotnetBuild(solutionRoot);
+            Assert.True(build.ExitCode == 0, $"build failed:\n{build}");
+        }
+        finally
+        {
+            TempWorkspace.TryDelete(workDir);
+        }
+    }
 }
+

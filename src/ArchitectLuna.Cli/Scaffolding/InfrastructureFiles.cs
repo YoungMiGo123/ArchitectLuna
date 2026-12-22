@@ -13,15 +13,15 @@ namespace ArchitectLuna.Cli.Scaffolding;
 /// </summary>
 public static class InfrastructureFiles
 {
-    public static string Dockerfile(string solutionName) =>
+    public static string Dockerfile(string solutionName, string? solutionFile = null, string targetFramework = TargetFrameworks.Default) =>
         $$"""
-        FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+        FROM mcr.microsoft.com/dotnet/sdk:{{TargetFrameworks.DockerTag(targetFramework)}} AS build
         WORKDIR /src
         COPY . .
-        RUN dotnet restore "{{solutionName}}.sln"
+        RUN dotnet restore "{{solutionFile ?? solutionName + ".slnx"}}"
         RUN dotnet publish "src/{{solutionName}}.Api/{{solutionName}}.Api.csproj" -c Release -o /app/publish --no-restore
 
-        FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+        FROM mcr.microsoft.com/dotnet/aspnet:{{TargetFrameworks.DockerTag(targetFramework)}} AS runtime
         WORKDIR /app
         RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
         COPY --from=build /app/publish .

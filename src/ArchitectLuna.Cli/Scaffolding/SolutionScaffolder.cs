@@ -24,8 +24,13 @@ namespace ArchitectLuna.Cli.Scaffolding;
 /// </summary>
 public static class SolutionScaffolder
 {
-    public static string Scaffold(string parentDirectory, string solutionName, string adapterName, string persistenceName = "in-memory", SolutionLayout layout = SolutionLayout.CleanArchitecture, ApiStyle apiStyle = ApiStyle.MinimalApi, bool format = true, DatabaseApplyMode applyMode = DatabaseApplyMode.Manual)
+    public static string Scaffold(string parentDirectory, string solutionName, string adapterName, string persistenceName = "in-memory", SolutionLayout layout = SolutionLayout.CleanArchitecture, ApiStyle apiStyle = ApiStyle.MinimalApi, bool format = true, DatabaseApplyMode applyMode = DatabaseApplyMode.Manual, string targetFramework = TargetFrameworks.Default, SolutionFormat solutionFormat = SolutionFormat.Slnx)
     {
+        if (!TargetFrameworks.IsSupported(targetFramework))
+        {
+            throw new InvalidOperationException($"Unsupported target framework '{targetFramework}'. Supported: {string.Join(", ", TargetFrameworks.Supported)}.");
+        }
+
         var root = Path.Combine(parentDirectory, solutionName);
         if (Directory.Exists(root))
         {
@@ -37,12 +42,13 @@ public static class SolutionScaffolder
         var persistence = PersistenceRegistry.Resolve(persistenceName);
 
         Directory.CreateDirectory(root);
-        RunDotnet(root, "new", "sln", "-n", solutionName);
-        File.WriteAllText(Path.Combine(root, "Directory.Build.props"), ProjectFiles.DirectoryBuildProps);
+        RunDotnet(root, "new", "sln", "-n", solutionName, "--format", solutionFormat == SolutionFormat.Sln ? "sln" : "slnx");
+        var solutionFile = SolutionFiles.Find(root, solutionName) ?? SolutionFiles.FileName(solutionName, solutionFormat);
+        File.WriteAllText(Path.Combine(root, "Directory.Build.props"), ProjectFiles.DirectoryBuildProps(targetFramework));
 
         var (apiCsprojRelative, context) = layout == SolutionLayout.CleanArchitecture
-            ? ScaffoldCleanArchitecture(root, solutionName, adapterName, adapter, persistence, applyMode)
-            : ScaffoldVerticalSlice(root, solutionName, adapterName, adapter, persistence, applyMode);
+            ? ScaffoldCleanArchitecture(root, solutionName, adapterName, adapter, persistence, applyMode, targetFramework)
+            : ScaffoldVerticalSlice(root, solutionName, adapterName, adapter, persistence, applyMode, targetFramework);
 
         // The production foundation: Result pattern, BaseEntity, abstractions, middleware, and
         // the extension methods Program.cs is built from. Scaffold-time only — `generate` never
@@ -55,7 +61,7 @@ public static class SolutionScaffolder
         // are added).
         WriteGeneratedFiles(root, persistence.GenerateSolutionPersistence(context, Array.Empty<EntityReference>(), applyMode));
 
-        File.WriteAllText(Path.Combine(root, "Dockerfile"), InfrastructureFiles.Dockerfile(solutionName));
+        File.WriteAllText(Path.Combine(root, "Dockerfile"), InfrastructureFiles.Dockerfile(solutionName, solutionFile, targetFramework));
         File.WriteAllText(Path.Combine(root, "docker-compose.yml"), InfrastructureFiles.DockerCompose(solutionName, persistenceProvider));
         File.WriteAllText(Path.Combine(root, ".gitignore"), InfrastructureFiles.GitIgnoreContent);
         File.WriteAllText(Path.Combine(root, ".editorconfig"), InfrastructureFiles.EditorConfig());
@@ -82,11 +88,11 @@ public static class SolutionScaffolder
 
         if (layout == SolutionLayout.CleanArchitecture)
         {
-            TestProjectScaffolder.CreateApplicationTests(root, solutionName, Path.Combine("src", $"{solutionName}.Application", $"{solutionName}.Application.csproj"));
-            TestProjectScaffolder.CreateInfrastructureTests(root, solutionName, Path.Combine("src", $"{solutionName}.Infrastructure", $"{solutionName}.Infrastructure.csproj"));
+            TestProjectScaffolder.CreateApplicationTests(root, solutionName, Path.Combine("src", $"{solutionName}.Application", $"{solutionName}.Application.csproj"), targetFramework);
+            TestProjectScaffolder.CreateInfrastructureTests(root, solutionName, Path.Combine("src", $"{solutionName}.Infrastructure", $"{solutionName}.Infrastructure.csproj"), targetFramework);
         }
 
-        TestProjectScaffolder.CreateApiTests(root, solutionName, apiCsprojRelative);
+        TestProjectScaffolder.CreateApiTests(root, solutionName, apiCsprojRelative, targetFramework);
 
         if (format)
         {
@@ -104,15 +110,26 @@ public static class SolutionScaffolder
     /// </summary>
     internal static void TryRunDotnetFormat(string root, string solutionName)
     {
+        var solutionFile = SolutionFiles.Find(root, solutionName);
+        if (solutionFile is null)
+        {
+            Console.Error.WriteLine($"Warning: 'dotnet format' was skipped: no {solutionName}.slnx or {solutionName}.sln found in '{root}'.");
+            return;
+        }
+
         try
         {
-            RunDotnet(root, "format", $"{solutionName}.sln", "--verbosity", "quiet");
+            RunDotnet(root, "format", solutionFile, "--verbosity", "quiet");
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"Warning: 'dotnet format' failed and was skipped: {ex.Message}");
         }
     }
+
+    /// <summary>`dotnet add package` with the version pinned for <paramref name="targetFramework"/> — never an unpinned "latest".</summary>
+    internal static void AddPackage(string root, string csprojPath, string package, string targetFramework) =>
+        RunDotnet(root, "add", csprojPath, "package", package, "--version", TargetFrameworks.PackageVersion(targetFramework, package));
 
     private static void WriteGeneratedFiles(string root, IReadOnlyList<GeneratedFile> files)
     {
@@ -124,7 +141,7 @@ public static class SolutionScaffolder
         }
     }
 
-    private static (string ApiCsprojRelative, GenerationContext Context) ScaffoldVerticalSlice(string root, string solutionName, string adapterName, IFrameworkAdapter adapter, IPersistenceGenerator persistence, DatabaseApplyMode applyMode)
+    private static (string ApiCsprojRelative, GenerationContext Context) ScaffoldVerticalSlice(string root, string solutionName, string adapterName, IFrameworkAdapter adapter, IPersistenceGenerator persistence, DatabaseApplyMode applyMode, string targetFramework)
     {
         var apiProjectRelative = Path.Combine("src", $"{solutionName}.Api");
         var apiProjectDir = Path.Combine(root, apiProjectRelative);
@@ -141,13 +158,13 @@ public static class SolutionScaffolder
 
         foreach (var package in adapter.RequiredPackages.Concat(persistence.RequiredPackages).Concat(SharedApiPackages))
         {
-            RunDotnet(root, "add", csprojPath, "package", package);
+            AddPackage(root, csprojPath, package, targetFramework);
         }
 
         return (apiCsprojRelative, context);
     }
 
-    private static (string ApiCsprojRelative, GenerationContext Context) ScaffoldCleanArchitecture(string root, string solutionName, string adapterName, IFrameworkAdapter adapter, IPersistenceGenerator persistence, DatabaseApplyMode applyMode)
+    private static (string ApiCsprojRelative, GenerationContext Context) ScaffoldCleanArchitecture(string root, string solutionName, string adapterName, IFrameworkAdapter adapter, IPersistenceGenerator persistence, DatabaseApplyMode applyMode, string targetFramework)
     {
         var apiRelative = $"src/{solutionName}.Api";
         var applicationRelative = $"src/{solutionName}.Application";
@@ -201,7 +218,7 @@ public static class SolutionScaffolder
 
         foreach (var package in adapter.RequiredPackages.Concat(persistence.ApplicationRequiredPackages))
         {
-            RunDotnet(root, "add", applicationCsprojPath, "package", package);
+            AddPackage(root, applicationCsprojPath, package, targetFramework);
         }
 
         // Class libraries don't get the web SDK's implicit framework reference, so the generated
@@ -210,22 +227,22 @@ public static class SolutionScaffolder
         // `none`/`in-memory` providers reference no packages at all.
         foreach (var package in persistence.RequiredPackages.Concat(ClassLibraryExtensionPackages))
         {
-            RunDotnet(root, "add", infrastructureCsprojPath, "package", package);
+            AddPackage(root, infrastructureCsprojPath, package, targetFramework);
         }
 
         foreach (var package in SharedApiPackages)
         {
-            RunDotnet(root, "add", apiCsprojPath, "package", package);
+            AddPackage(root, apiCsprojPath, package, targetFramework);
         }
 
         return (Path.Combine(apiRelative, $"{solutionName}.Api.csproj"), context);
     }
 
     /// <summary>Packages every Api project needs regardless of adapter/persistence/layout: Swagger + structured logging.</summary>
-    private static readonly string[] SharedApiPackages = { "Swashbuckle.AspNetCore", "Serilog.AspNetCore", "Serilog.Sinks.Console" };
+    public static readonly IReadOnlyList<string> SharedApiPackages = new[] { "Swashbuckle.AspNetCore", "Serilog.AspNetCore", "Serilog.Sinks.Console" };
 
     /// <summary>What a plain class library needs to declare IServiceCollection/IConfiguration extension methods.</summary>
-    private static readonly string[] ClassLibraryExtensionPackages =
+    public static readonly IReadOnlyList<string> ClassLibraryExtensionPackages = new[]
     {
         "Microsoft.Extensions.DependencyInjection.Abstractions",
         "Microsoft.Extensions.Configuration.Abstractions",

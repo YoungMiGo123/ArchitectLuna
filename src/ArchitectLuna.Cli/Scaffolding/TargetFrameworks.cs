@@ -1,0 +1,161 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+
+namespace ArchitectLuna.Cli.Scaffolding;
+
+/// <summary>
+/// The .NET versions a scaffolded solution can target, and the exact NuGet package version every
+/// scaffolded project gets for each of them. .NET 10 is the floor and the default.
+///
+/// Every <c>dotnet add package</c> the scaffolder runs is pinned through <see cref="PackageVersion"/>.
+/// Unpinned adds resolve "latest", which silently breaks the moment a package's newest release
+/// drops support for the target framework (Microsoft.AspNetCore.Mvc.Testing 11.x is net11.0-only,
+/// so an unpinned `new api` on .NET 10 failed outright). Pinning also makes a scaffold
+/// reproducible: the same CLI version always produces the same package graph.
+///
+/// Adding a .NET version = one new entry in <see cref="Catalog"/> (plus the CI matrix). Adding a
+/// package to an adapter/persistence provider = one line per framework here; a package with no
+/// pin fails fast with an explicit error instead of quietly resolving "latest".
+/// </summary>
+public static class TargetFrameworks
+{
+    public const string Default = "net10.0";
+
+    private static readonly IReadOnlyDictionary<string, string> Net10 = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        // Adapters
+        ["MediatR"] = "15.0.0",
+        ["WolverineFx"] = "7.3.0",
+        ["WolverineFx.RuntimeCompilation"] = "7.3.0",
+        ["FluentValidation"] = "12.2.0",
+        ["FluentValidation.DependencyInjectionExtensions"] = "12.2.0",
+
+        // Persistence
+        ["Microsoft.EntityFrameworkCore"] = "10.0.16",
+        ["Microsoft.EntityFrameworkCore.SqlServer"] = "10.0.16",
+        ["Microsoft.EntityFrameworkCore.Design"] = "10.0.16",
+        ["Npgsql.EntityFrameworkCore.PostgreSQL"] = "10.0.4",
+        ["Marten"] = "10.6.0",
+        ["Microsoft.Extensions.Diagnostics.HealthChecks"] = "10.0.16",
+        ["Microsoft.Extensions.Hosting.Abstractions"] = "10.0.16",
+
+        // Shared Api / class-library plumbing
+        ["Swashbuckle.AspNetCore"] = "11.0.1",
+        ["Serilog.AspNetCore"] = "10.0.0",
+        ["Serilog.Sinks.Console"] = "6.1.2",
+        ["Microsoft.Extensions.DependencyInjection.Abstractions"] = "10.0.16",
+        ["Microsoft.Extensions.Configuration.Abstractions"] = "10.0.16",
+
+        // Test projects
+        ["Microsoft.NET.Test.Sdk"] = "18.13.0",
+        ["xunit"] = "2.9.3",
+        ["xunit.runner.visualstudio"] = "4.0.2",
+        ["Microsoft.AspNetCore.Mvc.Testing"] = "10.0.16",
+    };
+
+    private static readonly IReadOnlyDictionary<string, string> Net11 = new Dictionary<string, string>(Net10, StringComparer.OrdinalIgnoreCase)
+    {
+        ["Microsoft.EntityFrameworkCore"] = "11.0.1",
+        ["Microsoft.EntityFrameworkCore.SqlServer"] = "11.0.1",
+        ["Microsoft.EntityFrameworkCore.Design"] = "11.0.1",
+        ["Npgsql.EntityFrameworkCore.PostgreSQL"] = "11.0.0",
+        ["Microsoft.Extensions.Diagnostics.HealthChecks"] = "11.0.1",
+        ["Microsoft.Extensions.Hosting.Abstractions"] = "11.0.1",
+        ["Serilog.AspNetCore"] = "11.0.1",
+        ["Microsoft.Extensions.DependencyInjection.Abstractions"] = "11.0.1",
+        ["Microsoft.Extensions.Configuration.Abstractions"] = "11.0.1",
+        ["Microsoft.AspNetCore.Mvc.Testing"] = "11.0.1",
+    };
+
+    private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Catalog =
+        new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["net10.0"] = Net10,
+            ["net11.0"] = Net11,
+        };
+
+    public static IReadOnlyList<string> Supported { get; } = Catalog.Keys.OrderBy(k => MajorVersion(k)).ToList();
+
+    public static bool IsSupported(string framework) => Catalog.ContainsKey(framework);
+
+    /// <summary>"net10.0" → 10.</summary>
+    public static int MajorVersion(string framework)
+    {
+        var match = Regex.Match(framework, @"^net(?<major>\d+)\.0$", RegexOptions.IgnoreCase);
+        if (!match.Success)
+        {
+            throw new InvalidOperationException($"'{framework}' is not a .NET target framework moniker like 'net10.0'.");
+        }
+
+        return int.Parse(match.Groups["major"].Value);
+    }
+
+    /// <summary>Docker image tag for the framework's SDK/runtime images: "net10.0" → "10.0".</summary>
+    public static string DockerTag(string framework) => $"{MajorVersion(framework)}.0";
+
+    public static string PackageVersion(string framework, string package)
+    {
+        if (!Catalog.TryGetValue(framework, out var versions))
+        {
+            throw new InvalidOperationException(
+                $"Unsupported target framework '{framework}'. Supported: {string.Join(", ", Supported)}.");
+        }
+
+        if (!versions.TryGetValue(package, out var version))
+        {
+            throw new InvalidOperationException(
+                $"Package '{package}' has no pinned version for {framework}. Add it to TargetFrameworks in ArchitectLuna.Cli/Scaffolding/TargetFrameworks.cs.");
+        }
+
+        return version;
+    }
+
+    /// <summary>Every package id pinned for <paramref name="framework"/> — used by tests to prove each adapter/provider package is covered.</summary>
+    public static IReadOnlyCollection<string> PinnedPackages(string framework) =>
+        Catalog.TryGetValue(framework, out var versions) ? versions.Keys.ToList() : Array.Empty<string>();
+
+    /// <summary>
+    /// Fails fast with a readable message when the installed .NET SDKs can't build
+    /// <paramref name="framework"/>, instead of letting the first `dotnet add package` fail
+    /// halfway through a scaffold. Returns null when an SDK of that major version (or newer) is
+    /// installed, or when the SDK list can't be read (never blocks on a probe failure).
+    /// </summary>
+    public static string? MissingSdkError(string framework)
+    {
+        var required = MajorVersion(framework);
+        IReadOnlyList<int> installed;
+        try
+        {
+            installed = InstalledSdkMajors();
+        }
+        catch
+        {
+            return null;
+        }
+
+        if (installed.Count == 0 || installed.Any(major => major >= required))
+        {
+            return null;
+        }
+
+        return $"Targeting {framework} needs the .NET {required} SDK or newer, but the newest installed SDK is .NET {installed.Max()}. " +
+               $"Install the .NET {required} SDK, or pick a framework you have with --framework ({string.Join(", ", Supported.Where(f => MajorVersion(f) <= installed.Max()))}).";
+    }
+
+    private static IReadOnlyList<int> InstalledSdkMajors()
+    {
+        var psi = new ProcessStartInfo("dotnet", "--list-sdks")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start 'dotnet --list-sdks'.");
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+
+        return Regex.Matches(output, @"^(?<major>\d+)\.\d+\.\d+", RegexOptions.Multiline)
+            .Select(m => int.Parse(m.Groups["major"].Value))
+            .ToList();
+    }
+}
