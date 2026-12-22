@@ -25,6 +25,15 @@ into vertical-slice APIs through two seams — `IFrameworkAdapter` (MediatR/Wolv
 5. **Verify & deliver** — see commands below; update docs made stale; fill the plan's Outcome
    section; commit to a feature branch, never `main`.
 
+## Sprints and stories (BMAD)
+
+Work is planned and tracked in the BMAD Method layout under `_bmad-output/` (see its `README.md`):
+requirements in `planning-artifacts/prd.md`, epics and stories in `planning-artifacts/epics.md`,
+the live tracker in `implementation-artifacts/sprint-status.yaml`, one file per story next to it,
+and a record of what landed in `implementation-artifacts/sprint-N.md`. When you work a story, move
+its status as you go (`ready-for-dev` → `in-progress` → `review` → `done`), fill its Dev Agent
+Record, and add the commit to the sprint record. L-sized design still goes in `docs/plans/`.
+
 ## Build & test
 
 ```bash
