@@ -1,0 +1,91 @@
+name: Products
+module: Catalog
+entities:
+- name: Product
+  fields:
+  - name: Sku
+    type: string
+    rules: []
+  - name: Name
+    type: string
+    rules: []
+  - name: PriceCents
+    type: long
+    rules:
+    - GreaterThan(0)
+commands:
+- name: CreateProduct
+  kind: Create
+  fields:
+  - name: Sku
+    type: string
+    rules: []
+  - name: Name
+    type: string
+    rules: []
+  - name: PriceCents
+    type: long
+    rules:
+    - GreaterThan(0)
+  route: 
+  entityName: Product
+- name: UpdateProduct
+  kind: Update
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  - name: Sku
+    type: string
+    rules: []
+  - name: Name
+    type: string
+    rules: []
+  - name: PriceCents
+    type: long
+    rules:
+    - GreaterThan(0)
+  route: 
+  entityName: Product
+- name: DeleteProduct
+  kind: Delete
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  route: 
+  entityName: Product
+queries:
+- name: GetProductById
+  params:
+  - &o0
+    name: Id
+    type: Guid
+  resultFields: &o1
+  - *o0
+  - name: Sku
+    type: string
+  - name: Name
+    type: string
+  - name: PriceCents
+    type: long
+  isCollection: false
+  isPaged: false
+  route: 
+  entityName: Product
+- name: GetAllProducts
+  params: []
+  resultFields: *o1
+  isCollection: true
+  isPaged: true
+  route: 
+  entityName: Product
+- name: FindBySku
+  params:
+  - name: Sku
+    type: string
+  resultFields: []
+  isCollection: false
+  isPaged: false
+  route: 
+  entityName: 

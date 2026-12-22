@@ -1,6 +1,7 @@
 # Samples
 
-Specs for `architect-luna apply`. Each builds a whole solution.
+Specs for `architect-luna apply`. Each builds a whole solution. Only specs live here; an example of
+the generated output is in [`generated-samples/`](../generated-samples/).
 
 Every sample follows the same convention: `solution.yaml` holds the settings and
 `include: [modules]`; each feature is one file under `modules/<module>/`; every feature belongs to a
@@ -31,8 +32,8 @@ How the multi-file layout works:
 - A module's code is generated under `Modules/{Module}/` in every project, its routes under
   `/api/{module}/{feature}`, and (EF Core / Marten) its tables in a `{module}` database schema.
 - With `apiStyle: controllers` there is one controller per route group (`InvoicesController`
-  holds exactly the `/api/billing/invoices` endpoints), one file per action under
-  `Controllers/{Group}/`.
+  holds exactly the `/api/billing/invoices` endpoints), next to its feature's slices in
+  `Features/{Feature}/`.
 
 Run one: `architect-luna apply samples/clinic/solution.yaml --output ~/src`, then
 `dotnet run --project ~/src/Clinic/src/Clinic.Api` (in-memory, nothing else needed). For a database

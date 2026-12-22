@@ -1,0 +1,68 @@
+name: Categories
+module: Catalog
+entities:
+- name: Category
+  fields:
+  - name: Name
+    type: string
+    rules: []
+  - name: Slug
+    type: string
+    rules: []
+commands:
+- name: CreateCategory
+  kind: Create
+  fields:
+  - name: Name
+    type: string
+    rules: []
+  - name: Slug
+    type: string
+    rules: []
+  route: 
+  entityName: Category
+- name: UpdateCategory
+  kind: Update
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  - name: Name
+    type: string
+    rules: []
+  - name: Slug
+    type: string
+    rules: []
+  route: 
+  entityName: Category
+- name: DeleteCategory
+  kind: Delete
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  route: 
+  entityName: Category
+queries:
+- name: GetCategoryById
+  params:
+  - &o0
+    name: Id
+    type: Guid
+  resultFields: &o1
+  - *o0
+  - name: Name
+    type: string
+  - name: Slug
+    type: string
+  isCollection: false
+  isPaged: false
+  route: 
+  entityName: Category
+- name: GetAllCategories
+  params: []
+  resultFields: *o1
+  isCollection: true
+  isPaged: true
+  route: 
+  entityName: Category
