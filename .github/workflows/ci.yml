@@ -25,10 +25,10 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Restore
-        run: dotnet restore ArchitectLuna.sln
+        run: dotnet restore ArchitectLuna.slnx
 
       - name: Build
-        run: dotnet build ArchitectLuna.sln --no-restore --configuration Release
+        run: dotnet build ArchitectLuna.slnx --no-restore --configuration Release
 
       - name: Core unit tests
         run: dotnet test tests/ArchitectLuna.Core.Tests --no-build --configuration Release
@@ -53,10 +53,10 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Restore
-        run: dotnet restore ArchitectLuna.sln
+        run: dotnet restore ArchitectLuna.slnx
 
       - name: Build
-        run: dotnet build ArchitectLuna.sln --no-restore --configuration Release
+        run: dotnet build ArchitectLuna.slnx --no-restore --configuration Release
 
       - name: End-to-end tests
         run: dotnet test tests/ArchitectLuna.EndToEnd.Tests --no-build --configuration Release

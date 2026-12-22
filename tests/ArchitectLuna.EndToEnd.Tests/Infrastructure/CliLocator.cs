@@ -6,7 +6,7 @@ namespace ArchitectLuna.EndToEnd.Tests.Infrastructure;
 ///
 /// Uses the same "walk up from a starting directory until a marker is found" technique as
 /// ArchitectLuna.Core.Workspace.WorkspaceLocator (which walks up looking for
-/// .architect/model.yaml) — here the marker is ArchitectLuna.sln, found relative to the *test
+/// .architect/model.yaml) — here the marker is ArchitectLuna.slnx, found relative to the *test
 /// assembly's own location* (AppContext.BaseDirectory), not the process's current directory.
 /// From the repo root we then descend into
 /// src/ArchitectLuna.Cli/bin/{Debug|Release}/net10.0/architect-luna.dll.
@@ -17,7 +17,7 @@ namespace ArchitectLuna.EndToEnd.Tests.Infrastructure;
 public static class CliLocator
 {
     private const string EnvVarOverride = "ARCHITECTLUNA_CLI_PATH";
-    private const string SolutionFileName = "ArchitectLuna.sln";
+    private const string SolutionFileName = "ArchitectLuna.slnx";
     private const string CliRelativeProjectDir = "src/ArchitectLuna.Cli";
     private const string CliDllName = "architect-luna.dll";
     private const string TargetFramework = "net10.0";
@@ -55,7 +55,7 @@ public static class CliLocator
             $"{EnvVarOverride} environment variable to an explicit path.");
     }
 
-    /// <summary>Walks up from <paramref name="startDirectory"/> until a directory containing ArchitectLuna.sln is found.</summary>
+    /// <summary>Walks up from <paramref name="startDirectory"/> until a directory containing ArchitectLuna.slnx is found.</summary>
     public static string LocateRepoRoot(string startDirectory)
     {
         var dir = new DirectoryInfo(startDirectory);

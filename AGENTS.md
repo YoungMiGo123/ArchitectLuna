@@ -38,12 +38,12 @@ Record, and add the commit to the sprint record. L-sized design still goes in `d
 ## Build & test
 
 ```bash
-dotnet build ArchitectLuna.sln                    # always
+dotnet build ArchitectLuna.slnx                    # always
 dotnet test tests/ArchitectLuna.Core.Tests        # fast suite — Core/naming/model/merge changes
 dotnet test tests/ArchitectLuna.Template.Tests    # fast in-memory snapshot suite — any change to
                                                   # generated-output shape (templates, adapters,
                                                   # foundation files, Program.cs)
-dotnet test ArchitectLuna.sln                     # full incl. slow E2E (scaffolds + builds real
+dotnet test ArchitectLuna.slnx                     # full incl. slow E2E (scaffolds + builds real
                                                   # solutions across adapter × persistence matrix)
                                                   # — required for template/adapter/provider/CLI changes
 ```

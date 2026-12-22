@@ -24,5 +24,5 @@ schema or generation behavior). Reference: `src/ArchitectLuna.Cli/Commands/*.cs`
 
 ## Definition of done
 
-`dotnet test ArchitectLuna.sln` green; running the new command against a scratch solution behaves
+`dotnet test ArchitectLuna.slnx` green; running the new command against a scratch solution behaves
 as documented, and `--help` output reads correctly.

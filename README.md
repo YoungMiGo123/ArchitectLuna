@@ -466,9 +466,9 @@ docs/requirements/                   The requirement documents this implementati
                                       cell also runs the generated solution's tests)
 ```
 
-Targets **.NET 10**. Build with `dotnet build ArchitectLuna.sln`, test the fast suites with
+Targets **.NET 10**. Build with `dotnet build ArchitectLuna.slnx`, test the fast suites with
 `dotnet test tests/ArchitectLuna.Core.Tests` and `dotnet test tests/ArchitectLuna.Template.Tests`,
-or everything (including the slow end-to-end suite) with `dotnet test ArchitectLuna.sln`.
+or everything (including the slow end-to-end suite) with `dotnet test ArchitectLuna.slnx`.
 
 ## Contributing / working with AI agents
 
