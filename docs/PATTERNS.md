@@ -45,6 +45,7 @@ persistence parity) is identical regardless of layout.
   tests/{Solution}.Api.Tests/
     {Solution}.Api.Tests.csproj
     HealthCheckTests.cs      # WebApplicationFactory<Program> smoke test against /health
+    DatabaseFactAttribute.cs # only when the app needs its database to start: skips the test, with the reason, if there is none
 ```
 
 ## Solution shape (`new api --architecture clean-architecture`)

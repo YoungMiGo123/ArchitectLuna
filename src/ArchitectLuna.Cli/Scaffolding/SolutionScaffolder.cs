@@ -101,7 +101,7 @@ public static class SolutionScaffolder
             solutionProjects.Add(TestProjectScaffolder.CreateInfrastructureTests(root, solutionName, Path.Combine("src", $"{solutionName}.Infrastructure", $"{solutionName}.Infrastructure.csproj"), targetFramework));
         }
 
-        solutionProjects.Add(TestProjectScaffolder.CreateApiTests(root, solutionName, apiCsprojRelative, targetFramework));
+        solutionProjects.Add(TestProjectScaffolder.CreateApiTests(root, solutionName, apiCsprojRelative, adapterName, persistenceProvider, applyMode, targetFramework));
 
         // One `dotnet sln add` for every project, in the order they were created (the order a
         // classic .sln lists them in), instead of one process per project.
