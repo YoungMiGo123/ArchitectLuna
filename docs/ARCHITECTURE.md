@@ -190,12 +190,12 @@ endpoint, and every provider's GetAll binding does `Skip`/`Take` + a total `Coun
 beyond one call: `ProjectTarget.ForFeature(feature)` scopes a project target to
 `Features/{Module}/{Feature}` (`Features/{Feature}` for no module, or when both have the same name), and
 `RouteInference` prefixes `/api/{module}`. Shared foundation code (Common, Results, persistence
-abstractions, the one DbContext/store) stays on the unscoped targets. EF Core and Marten map a
-module's entities to a `{module}` database schema. `RouteInference.ControllerName` defines the
+abstractions, the one DbContext/store) stays on the unscoped targets. Every table uses
+the database's default schema, whatever its module. `RouteInference.ControllerName` defines the
 route group (one controller file per group, from `IFrameworkAdapter.GenerateControllers`).
 `GenerationContext.MessagingIntegration` is set by the CLI (`Adapters/MessagingIntegration`) when
 Wolverine runs on a real database; Program.cs gets Wolverine's storage options, handlers get `[NonTransactional]`, and
-Marten's registration chains `IntegrateWithWolverine()`.
+Marten's registration chains `IntegrateWithWolverine` (message tables in the `wolverine` schema).
 
 ## Component map
 

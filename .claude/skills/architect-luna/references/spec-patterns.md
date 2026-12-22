@@ -3,6 +3,9 @@
 Worked examples for the `architect-luna` skill. Every example here validates with
 `architect-luna validate` (a test in the repo checks that).
 
+The examples are inline so each fits in one block. When you write a real spec, put each entry under `features:`
+in a file of its own (`features/<feature>.yaml`) and list `include: [features]` in `solution.yaml` instead.
+
 ## "A billing API with invoices, line items and customers, on Postgres"
 
 ```yaml

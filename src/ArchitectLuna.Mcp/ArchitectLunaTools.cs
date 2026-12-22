@@ -26,17 +26,17 @@ public sealed class ArchitectLunaTools(ArchitectLunaService service)
     public static string GetSchema() => ArchitectLunaService.Schema();
 
     [McpServerTool(Name = "list_samples", Title = "List sample specs", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Lists the sample spec files that ship with ArchitectLuna, with their settings and features. Read one with get_sample to copy its patterns.")]
+    [Description("Lists the sample spec files that ship with ArchitectLuna, with their settings and features. Read one with get_sample to copy its patterns and its layout (one file per feature).")]
     public CallToolResult ListSamples() => ToResult(service.ListSamples());
 
     [McpServerTool(Name = "get_sample", Title = "Read a sample spec", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Returns the YAML text of one sample spec (see list_samples).")]
+    [Description("Returns the files of one sample spec (see list_samples): solution.yaml with the settings, and one file per feature. Lay your own spec out the same way.")]
     public CallToolResult GetSample(
         [Description("Sample name, e.g. 'billing.yaml' or 'billing'.")] string name) =>
         ToResult(service.GetSample(name));
 
     [McpServerTool(Name = "init_spec", Title = "Create a starter spec", Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Writes a commented starter spec (every option with its allowed values, one example feature) and the JSON Schema beside it. Returns the spec text. Next: edit the features with write_spec, then validate_spec, plan and apply.")]
+    [Description("Writes a commented starter spec (every option with its allowed values, features included from a features/ folder) and the JSON Schema beside it. Returns the spec text and an example feature file, which is not saved. Next: write one file per feature with write_spec, then validate_spec, plan and apply.")]
     public async Task<CallToolResult> InitSpec(
         [Description("Where to write the spec, relative to the workspace root or absolute inside it. Default: architect.yaml.")] string path = "",
         [Description("Solution name, a C# name such as BillingService. Default: from the folder name.")] string solution = "",
@@ -49,15 +49,15 @@ public sealed class ArchitectLunaTools(ArchitectLunaService service)
         ToResult(await service.InitSpecAsync(N(path), N(solution), N(adapter), N(persistence), N(architecture), N(apiStyle), overwrite, writeSchema: true, cancellationToken));
 
     [McpServerTool(Name = "write_spec", Title = "Save a spec file", Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Saves spec YAML to a file inside the workspace (creating or replacing it) and validates it. For clients that can't write files themselves. The result is validate_spec's: fix any errors (each has a line, column, path and often a suggestion) and write again.")]
+    [Description("Saves spec YAML to a file inside the workspace (creating or replacing it) and validates it. Use one file per feature: write features/<feature>.yaml (or features/<module>/<feature>.yaml) for each, then the solution spec with 'include: [features]'. A feature file is checked on its own; validate the solution spec to check them together. For clients that can't write files themselves. The result is validate_spec's: fix any errors (each has a line, column, path and often a suggestion) and write again.")]
     public async Task<CallToolResult> WriteSpec(
-        [Description("Spec file path, relative to the workspace root or absolute inside it, e.g. billing.yaml.")] string path,
-        [Description("The complete spec YAML.")] string text,
+        [Description("Spec file path, relative to the workspace root or absolute inside it, e.g. solution.yaml or features/billing/invoices.yaml.")] string path,
+        [Description("The file's complete YAML: a solution spec, or one feature (module, name, entities, commands, queries).")] string text,
         CancellationToken cancellationToken = default) =>
         ToResult(await service.WriteSpecAsync(path, text, cancellationToken));
 
     [McpServerTool(Name = "validate_spec", Title = "Validate a spec", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Checks a spec without writing anything: the file format (every problem with line, column, path, code and a did-you-mean where one exists) and the model it describes (duplicates, route clashes). Also lists the endpoints and the bespoke handlers you will need to write. Pass specPath or specText. Loop until ok is true.")]
+    [Description("Checks a spec without writing anything: the file format (every problem with line, column, path, code and a did-you-mean where one exists) and the model it describes (duplicates, route clashes). Also lists the endpoints and the bespoke handlers you will need to write. Pass specPath or specText. Loop until ok is true. Also takes one feature file on its own.")]
     public async Task<CallToolResult> ValidateSpec(
         [Description("Path to a spec file in the workspace.")] string specPath = "",
         [Description("Spec YAML to check directly, instead of a file.")] string specText = "",

@@ -384,9 +384,9 @@ commands:
 ```
 
 A module's features are grouped under `Features/{Module}/{Feature}/` (`Commerce.Application.Features.Billing.Invoices...`;
-a feature named like its module isn't nested twice), its routes under `/api/{module}/`
-(`/api/billing/invoices`), and with EF Core or Marten its tables in a `{module}` database schema
-(one DbContext/store for the solution, so entity names are unique across modules). Features
+a feature named like its module isn't nested twice), and its routes under `/api/{module}/`
+(`/api/billing/invoices`). Entity tables are in the database's default schema (`public` on PostgreSQL; Wolverine's own are in `wolverine`), with one
+DbContext/store for the solution, so entity names are unique across modules. Features
 without `module:` generate exactly as before. Errors in an included file name that file
 (`features/billing/invoices.yaml (line 4): ...`). The internal model is split the same way:
 `.architect/model.yaml` holds settings, every feature is `.architect/features/[{module}/]{Feature}.yaml`
@@ -460,7 +460,8 @@ remaining time is `dotnet format`. With `--no-format` the solution is restored b
 **Check and preview before you apply.** `architect-luna validate <spec>` reports every problem
 with its line, column and a did-you-mean hint; `architect-luna plan <spec>` (or `apply --dry-run`)
 shows what `apply` would create, change or delete and the HTTP endpoints, and writes nothing.
-`architect-luna spec init` writes a commented starter spec. The JSON Schema for specs is
+`architect-luna spec init` writes a commented starter spec and an example feature in `features/`: keep one file
+per feature. The JSON Schema for specs is
 [`schema/architect-luna.spec.schema.json`](schema/architect-luna.spec.schema.json) (also
 `architect-luna schema`): with the YAML extension in VS Code, a spec starting with
 `# yaml-language-server: $schema=./architect-luna.spec.schema.json` gets autocomplete and hover

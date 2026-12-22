@@ -88,7 +88,8 @@ features:
 ```
 
 (Or let the tool start one for you: `architect-luna spec init todo.yaml --solution TodoApi` writes
-a commented starter spec.)
+a commented starter spec, with an example feature in `features/`. One file per feature is the layout to use for
+anything real: see [include](spec-reference.md#include).)
 
 That's a complete spec. Everything not written takes its default: Mediator, in-memory storage
 (no database needed), Clean Architecture, minimal APIs, .NET 10, a `.slnx` solution file. The

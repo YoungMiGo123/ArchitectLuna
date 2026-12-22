@@ -21,6 +21,19 @@ public sealed class ServiceTests
         Assert.Contains("solution: ShopService", File.ReadAllText(temp.Combine("shop.yaml")));
         Assert.Contains("persistence: efcore-postgres", json["text"]!.GetValue<string>());
         Assert.True(File.Exists(temp.Combine("architect-luna.spec.schema.json")));
+        Assert.Contains("- features", json["text"]!.GetValue<string>());
+        // Returned, not saved: a leftover example would become part of the solution.
+        Assert.False(File.Exists(temp.Combine("features", "orders.yaml")));
+        AssertOk(await service.ValidateSpecAsync("shop.yaml", null, default));
+
+        // The documented next step: one file per feature, each checked on its own, then together.
+        var feature = await service.WriteSpecAsync(json["exampleFeature"]!["path"]!.GetValue<string>(), json["exampleFeature"]!["text"]!.GetValue<string>(), default);
+        AssertOk(feature);
+        Assert.True(feature["featureFile"]!.GetValue<bool>());
+        Assert.Null(feature["solution"]);
+        var whole = await service.ValidateSpecAsync("shop.yaml", null, default);
+        AssertOk(whole);
+        Assert.Contains(whole["endpoints"]!.AsArray(), e => e!["route"]!.GetValue<string>() == "/api/orders");
 
         var again = await service.InitSpecAsync("shop.yaml", null, null, null, null, null, overwrite: false, writeSchema: true, default);
         Assert.Equal(2, again["exitCode"]!.GetValue<int>());
@@ -90,6 +103,39 @@ public sealed class ServiceTests
         Assert.Equal("write_spec", json["command"]!.GetValue<string>());
         Assert.Equal("BillingService", json["solution"]!.GetValue<string>());
         Assert.True(File.Exists(temp.Combine("specs", "billing.yaml")));
+        Assert.Contains("one file per feature", json["next"]![0]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task WriteSpec_FeatureFileWithATypo_ReportsTheTypoNotAMissingSolution()
+    {
+        using var temp = new TempFolder();
+
+        var json = await ServiceFor(temp).WriteSpecAsync("features/invoices.yaml", "name: Invoices\nentitys: []\n", default);
+
+        Assert.Equal(1, json["exitCode"]!.GetValue<int>());
+        var error = Assert.Single(json["errors"]!.AsArray())!;
+        Assert.Equal("unknown-key", error["code"]!.GetValue<string>());
+        Assert.Equal("entities", error["suggestion"]!.GetValue<string>());
+        Assert.Equal(2, error["line"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task EverySample_SavedFileByFileAsReturned_IsValid()
+    {
+        foreach (var name in ArchitectLunaService.SampleNames())
+        {
+            using var temp = new TempFolder();
+            var service = ServiceFor(temp);
+            var files = service.GetSample(name)["files"]!.AsArray();
+            Assert.Equal("solution.yaml", files[0]!["path"]!.GetValue<string>());
+
+            // Features first, solution.yaml last, as get_sample says.
+            foreach (var file in files.Reverse())
+            {
+                AssertOk(await service.WriteSpecAsync(file!["path"]!.GetValue<string>(), file["text"]!.GetValue<string>(), default));
+            }
+        }
     }
 
     [Fact]
@@ -171,7 +217,7 @@ public sealed class ServiceTests
         Assert.Contains(list["samples"]!.AsArray(), s => s!["name"]!.GetValue<string>() == "billing.yaml");
 
         AssertOk(service.GetSample("billing"));
-        // Samples are folders in the repo; what is served must work as one saved file.
+        // The resource form of a sample is a single text; it must work as one saved file.
         foreach (var name in ArchitectLunaService.SampleNames())
         {
             var loaded = ArchitectLuna.Core.Spec.SpecLoader.Load(ArchitectLunaService.Sample(name)!, ArchitectLuna.Cli.Scaffolding.SpecApplier.Vocabulary);

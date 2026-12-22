@@ -47,8 +47,8 @@ public sealed class SpecInitCommandSettings : CommandSettings
 }
 
 /// <summary>
-/// Writes a commented starter spec (every option listed with its valid values, one example
-/// feature) plus the JSON Schema next to it, so an editor autocompletes it from the first keystroke.
+/// Writes a commented starter spec (every option listed with its valid values), an example feature
+/// in a file of its own, plus the JSON Schema next to it, so an editor autocompletes it from the first keystroke.
 /// </summary>
 public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
 {
@@ -65,7 +65,7 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
         var text = Starter(solution, settings.Adapter, settings.Persistence, settings.Architecture, settings.ApiStyle, writeSchemaHint: !settings.NoSchema);
 
         // Never write a starter that doesn't load: a bad option value fails here with the loader's message.
-        var loaded = SpecLoader.Load(text, SpecApplier.Vocabulary);
+        var loaded = CheckStarter(text);
         if (!loaded.Success)
         {
             CliOutput.PrintErrors("These options aren't valid:", loaded.Diagnostics);
@@ -74,20 +74,30 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
 
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
         File.WriteAllText(target, text);
+
+        // The example only goes into a new features folder: never next to (or over) someone's own files.
+        var features = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(target)!, FeaturesFolder);
+        var writeExample = !Directory.Exists(features);
+        if (writeExample)
+        {
+            Directory.CreateDirectory(features);
+            File.WriteAllText(System.IO.Path.Combine(features, ExampleFeatureFile), ExampleFeature);
+        }
+
         if (!settings.NoSchema)
         {
             SpecExportCommand.WriteSchemaNextTo(target);
         }
 
         var name = System.IO.Path.GetFileName(target);
-        AnsiConsole.MarkupLineInterpolated($"[green]Wrote {target}.[/] Edit the features, then:");
+        AnsiConsole.MarkupLineInterpolated($"[green]Wrote {target}[/]{(writeExample ? $" and {FeaturesFolder}/{ExampleFeatureFile}, an example" : string.Empty)}. Put one feature per file in {FeaturesFolder}/, then:");
         AnsiConsole.MarkupLineInterpolated($"  architect-luna validate {name}   # check it");
         AnsiConsole.MarkupLineInterpolated($"  architect-luna plan {name}       # see what apply would do");
         AnsiConsole.MarkupLineInterpolated($"  architect-luna apply {name}      # build the solution");
         return ExitCodes.Ok;
     }
 
-    /// <summary>A starter spec: options with their valid values in comments, one example feature.</summary>
+    /// <summary>A starter spec: options with their valid values in comments, features included from a folder.</summary>
     public static string Starter(string solution, string? adapter, string? persistence, string? architecture, string? apiStyle, bool writeSchemaHint)
     {
         var v = SpecApplier.Vocabulary;
@@ -112,29 +122,49 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
         sb.AppendLine("database:");
         sb.AppendLine($"  applyMode: {SpecVocabulary.DatabaseApplyMode.Default,-20}# {Values(SpecVocabulary.DatabaseApplyMode)}");
         sb.AppendLine();
-        sb.AppendLine("features:");
-        sb.AppendLine("  # A feature groups entities, commands and queries under /api/<feature>.");
-        sb.AppendLine("  - name: Orders");
-        sb.AppendLine("    entities:");
-        sb.AppendLine("      # Each entity gets Create, Update, Delete, GetById and a paged GetAll. An Id is added for you.");
-        sb.AppendLine("      - name: Order");
-        sb.AppendLine("        fields:");
-        sb.AppendLine("          - CustomerId: Guid            # shorthand  Name: Type");
-        sb.AppendLine("          - name: TotalCents            # long form, when a field needs validation rules");
-        sb.AppendLine("            type: long");
-        sb.AppendLine("            rules: [GreaterThan(0)]");
-        sb.AppendLine("          - Notes: string?              # ? makes a field optional");
-        sb.AppendLine("    commands:                          # bespoke only; CRUD comes from the entity");
-        sb.AppendLine("      - name: CancelOrder");
-        sb.AppendLine("        kind: update                   # create (POST) | update (PUT, gets an Id) | delete (DELETE)");
-        sb.AppendLine("        fields:");
-        sb.AppendLine("          - Reason: string");
-        sb.AppendLine("    queries:");
-        sb.AppendLine("      - name: FindOrdersByCustomer");
-        sb.AppendLine("        params:");
-        sb.AppendLine("          - CustomerId: Guid");
+        sb.AppendLine("# One file per feature, in features/ (or features/<module>/). A folder means every .yaml file under it.");
+        sb.AppendLine("include:");
+        sb.AppendLine($"  - {FeaturesFolder}");
         return sb.ToString();
     }
+
+    public const string FeaturesFolder = "features";
+
+    public const string ExampleFeatureFile = "orders.yaml";
+
+    /// <summary>The example feature that goes with <see cref="Starter"/>, a file of its own in features/.</summary>
+    public const string ExampleFeature =
+        """
+        # One feature: entities, commands and queries under /api/orders.
+        # Add  module: Sales  to group it with others (Features/Sales/, /api/sales/orders).
+        name: Orders
+        entities:
+          # Each entity gets Create, Update, Delete, GetById and a paged GetAll. An Id is added for you.
+          - name: Order
+            fields:
+              - CustomerId: Guid            # shorthand  Name: Type
+              - name: TotalCents            # long form, when a field needs validation rules
+                type: long
+                rules: [GreaterThan(0)]
+              - Notes: string?              # ? makes a field optional
+        commands:                           # bespoke only; CRUD comes from the entity
+          - name: CancelOrder
+            kind: update                    # create (POST) | update (PUT, gets an Id) | delete (DELETE)
+            fields:
+              - Reason: string
+        queries:
+          - name: FindOrdersByCustomer
+            params:
+              - CustomerId: Guid
+
+        """;
+
+    /// <summary>
+    /// Checks a starter's option values. Its include folder doesn't exist yet, so that is swapped for
+    /// an empty feature list.
+    /// </summary>
+    public static SpecLoadResult CheckStarter(string starter) =>
+        SpecLoader.Load(starter[..starter.LastIndexOf("include:", StringComparison.Ordinal)], SpecApplier.Vocabulary);
 
     /// <summary>A C# solution name from a folder name (<c>billing-service</c> → <c>BillingService</c>).</summary>
     public static string SolutionNameFrom(string folder)

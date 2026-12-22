@@ -8,7 +8,8 @@ dotnet run --project src/CatalogService.AppHost
 
 It starts the database in a Docker container (Docker must be running), then the API with
 `ConnectionStrings:Default` supplied by Aspire, then the Aspire dashboard (open the login link the
-console prints). Aspire generates the database password; the dashboard shows the connection string.
+console prints). To open the database in a client, use the
+connection string in `src/CatalogService.Api/appsettings.Development.json`.
 
 Without Aspire:
 
@@ -16,7 +17,6 @@ Without Aspire:
 dotnet build CatalogService.slnx        # or CatalogService.sln, whichever was generated
 dotnet test
 docker compose up -d db   # start just the database
-export ConnectionStrings__Default='Host=localhost;Database=catalogservice;Username=postgres;Password=postgres'
 dotnet run --project src/CatalogService.Api
 ```
 

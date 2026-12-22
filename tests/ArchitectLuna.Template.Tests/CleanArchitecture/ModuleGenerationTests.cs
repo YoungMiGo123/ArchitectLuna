@@ -7,7 +7,7 @@ using Xunit;
 namespace ArchitectLuna.Template.Tests.CleanArchitecture;
 
 /// <summary>
-/// Plan 012: a feature in a module generates under Features/{Module}/{Feature}, routes under /api/{module}, a database schema per module, one controller per route
+/// Plan 012: a feature in a module generates under Features/{Module}/{Feature}, routes under /api/{module}, one controller per route
 /// group — and Wolverine integrates with the database when it has one.
 /// </summary>
 public sealed class ModuleGenerationTests
@@ -55,13 +55,13 @@ public sealed class ModuleGenerationTests
         Assert.Equal(new ProjectTarget($"src/App/{folder}", rootNamespace), new ProjectTarget("src/App", "App").ForFeature(new FeatureModel { Name = "Shows", Module = module }));
 
     [Fact]
-    public void EfCore_PutsAModulesTablesInItsOwnSchema_AndTheDbContextSeesEveryModule()
+    public void EfCore_KeepsAModulesTablesInTheDefaultSchema_AndTheDbContextSeesEveryModule()
     {
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.CleanArchitectureContext(), "wolverine", "efcore-postgres", BillingInvoices(), ApiStyle.MinimalApi);
 
         var configuration = GenerationTestHarness.ContentOf(files, "src/BillingService.Infrastructure/Configurations/InvoiceConfiguration.cs");
-        Assert.Contains("builder.ToTable(\"Invoices\", \"billing\");", configuration);
+        Assert.DoesNotContain("ToTable", configuration);
 
         var dbContext = GenerationTestHarness.ContentOf(files, "src/BillingService.Infrastructure/BillingServiceDbContext.cs");
         Assert.Contains("using BillingService.Domain.Entities;", dbContext);
@@ -141,9 +141,10 @@ public sealed class ModuleGenerationTests
             GenerationTestHarness.PersistenceSolutionFiles(context, "marten", BillingInvoices()),
             "src/BillingService.Infrastructure/PersistenceRegistration.cs");
 
-        Assert.Contains(".IntegrateWithWolverine()", registration);
+        Assert.Contains(".IntegrateWithWolverine(integration => integration.MessageStorageSchemaName = \"wolverine\")", registration);
         Assert.Contains("using Wolverine.Marten;", registration);
-        Assert.Contains("options.Schema.For<Invoice>().DatabaseSchemaName(\"billing\");", registration);
+        Assert.Contains("options.RegisterDocumentType<Invoice>();", registration);
+        Assert.DoesNotContain("DatabaseSchemaName", registration);
         Assert.DoesNotContain("AutoApplyTransactions", ProgramCsBuilder.BuildProgramCs(context, "wolverine", PersistenceProvider.Marten));
     }
 

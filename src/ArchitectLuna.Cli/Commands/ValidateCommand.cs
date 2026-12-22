@@ -18,7 +18,7 @@ public sealed class ValidateCommandSettings : SpecCommandSettings
 /// <summary>
 /// Checks a spec without writing anything and without needing a solution: the file format (every
 /// problem with line, column, path, code and a did-you-mean where one exists) and the model it
-/// describes (duplicates, route clashes). A missing .NET SDK for the spec's framework is a warning.
+/// describes (duplicates, route clashes). Also takes one feature file on its own. A missing .NET SDK for the spec's framework is a warning.
 /// </summary>
 public sealed class ValidateCommand : Command<ValidateCommandSettings>
 {
@@ -53,17 +53,34 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
             return Failed(new[] { new SpecDiagnostic(CliErrorCodes.SpecNotFound, $"Spec file '{specPath}' was not found.") });
         }
 
-        var loaded = SpecLoader.LoadFile(fullPath, SpecApplier.Vocabulary);
-        if (!loaded.Success)
+        SolutionSpec spec;
+        var featureFile = SpecLoader.LoadFeature(File.ReadAllText(fullPath), Path.GetFileName(fullPath));
+        if (featureFile is { } single)
         {
-            return Failed(loaded.Diagnostics);
+            if (single.Feature is null)
+            {
+                return Failed(single.Diagnostics) with { IsFeatureFile = true };
+            }
+
+            // Checked as the only feature of a solution with default settings; clashes with other
+            // features show up when the spec that includes it is validated.
+            spec = SpecLoader.Load("solution: FeatureFile", SpecApplier.Vocabulary).Spec! with { Features = new[] { single.Feature } };
+        }
+        else
+        {
+            var loaded = SpecLoader.LoadFile(fullPath, SpecApplier.Vocabulary);
+            if (!loaded.Success)
+            {
+                return Failed(loaded.Diagnostics);
+            }
+
+            spec = loaded.Spec!;
         }
 
-        var spec = loaded.Spec!;
         var built = SpecModelBuilder.Build(spec, PersistenceRegistry.ParseProvider(spec.Persistence));
         if (!built.Success)
         {
-            return Failed(SpecApplier.ModelErrors(built.Errors, spec), spec);
+            return Failed(SpecApplier.ModelErrors(built.Errors, spec), spec) with { IsFeatureFile = featureFile is not null };
         }
 
         var warnings = new List<SpecDiagnostic>();
@@ -81,6 +98,9 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
             EndpointList.From(built.Model!),
             spec.Features.Sum(f => f.Entities.Count),
             spec.Features.Sum(f => f.Commands.Count),
-            spec.Features.Sum(f => f.Queries.Count));
+            spec.Features.Sum(f => f.Queries.Count))
+        {
+            IsFeatureFile = featureFile is not null,
+        };
     }
 }

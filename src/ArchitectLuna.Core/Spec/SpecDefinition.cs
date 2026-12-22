@@ -32,7 +32,7 @@ public static class SpecDefinition
 
     public static readonly IReadOnlyList<SpecKey> Feature = new SpecKey[]
     {
-        new("module", "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/, its routes under /api/<module-in-kebab-case>/ and, with EF Core or Marten, its tables in that database schema. Leave it out for no module."),
+        new("module", "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/ and its routes under /api/<module-in-kebab-case>/. Leave it out for no module."),
         new("name", "Feature name, a plural C# name such as Invoices. The first entity's routes are /api/<feature-in-kebab-case>.", Required: true),
         new("entities", "Entities in this feature. Each one gets full CRUD: Create, Update, Delete, GetById and a paged GetAll, with validators, endpoints and persistence."),
         new("commands", "Bespoke commands beyond CRUD (CRUD comes from the entities). Each gets a handler, validator and endpoint."),

@@ -35,6 +35,24 @@ public static partial class SpecLoader
     public static SpecLoadResult LoadFile(string path, SpecVocabulary vocabulary) =>
         Load(File.ReadAllText(path), vocabulary, Path.GetDirectoryName(Path.GetFullPath(path)));
 
+    /// <summary>
+    /// Reads one feature file (what <c>include:</c> points at) on its own. Null when the text isn't one:
+    /// a feature file has a <c>name</c> and no <c>solution</c>.
+    /// </summary>
+    public static (FeatureSpec? Feature, IReadOnlyList<SpecDiagnostic> Diagnostics)? LoadFeature(string yaml, string fileName)
+    {
+        var errors = new List<SpecDiagnostic>();
+        if (Parse(yaml, fileName, errors) is not YamlMappingNode map
+            || !map.Children.ContainsKey(new YamlScalarNode("name"))
+            || map.Children.ContainsKey(new YamlScalarNode("solution")))
+        {
+            return null;
+        }
+
+        var feature = ReadFeature(new Reader(errors), map, fileName);
+        return (errors.Count == 0 ? feature : null, errors);
+    }
+
     /// <param name="baseDirectory">
     /// Folder that <c>include:</c> entries are relative to (the root spec's folder). Null means the
     /// spec came from a string and may not include other files.
@@ -88,7 +106,7 @@ public static partial class SpecLoader
 
         if (reader.Child(root, "include") is { } includeNode)
         {
-            var entries = reader.StringList(root, "include", "spec", "a file or folder path such as 'modules'");
+            var entries = reader.StringList(root, "include", "spec", "a file or folder path such as 'features'");
             if (baseDirectory is null)
             {
                 reader.Error(includeNode, "spec.include", SpecErrorCodes.InvalidInclude, "'include' needs the spec to be loaded from a file.");

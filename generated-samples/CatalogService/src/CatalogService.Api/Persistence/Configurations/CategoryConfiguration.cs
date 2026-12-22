@@ -9,6 +9,5 @@ public sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
     public void Configure(EntityTypeBuilder<Category> builder)
     {
         builder.HasKey(x => x.Id);
-        builder.ToTable("Categories", "catalog");
     }
 }

@@ -43,10 +43,10 @@ and `http://127.0.0.1:5199/mcp`.
 ## The workflow
 
 ```bash
-architect-luna spec init billing.yaml --solution BillingService   # starter spec + JSON Schema beside it
-architect-luna validate billing.yaml --json      # every error with line, column, path, code, suggestion
-architect-luna plan billing.yaml --json          # what apply would do; writes nothing
-architect-luna apply billing.yaml --json         # create or update the solution
+architect-luna spec init solution.yaml --solution BillingService   # starter spec + JSON Schema beside it
+architect-luna validate solution.yaml --json      # every error with line, column, path, code, suggestion
+architect-luna plan solution.yaml --json          # what apply would do; writes nothing
+architect-luna apply solution.yaml --json         # create or update the solution
 dotnet build BillingService && dotnet test BillingService
 ```
 
@@ -85,6 +85,10 @@ features:
     queries:
       - { name: SearchInvoices, params: [CustomerId: Guid] }
 ```
+
+**Write one file per feature:** settings and `include: [features]` in `solution.yaml`, each feature in
+`features/<feature>.yaml` or `features/<module>/<feature>.yaml` with the same keys as an entry above. Inline
+`features:` is for throwaway specs, or when the person asks for a single file.
 
 The JSON Schema is `schema/architect-luna.spec.schema.json` (or `architect-luna schema`); it is
 generated from the same definition the loader uses. Samples: `samples/`.

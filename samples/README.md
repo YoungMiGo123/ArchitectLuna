@@ -43,8 +43,8 @@ How the multi-file layout works:
   folder; a folder means every `*.yaml`/`*.yml` beneath it, sorted by path.
 - Every included file is **one feature**: `module:`, `name:`, `entities:`,
   `commands:`, `queries:` — the same keys as an entry under `features:`.
-- A feature with `module: Billing` is generated under `Features/Billing/{Feature}/`, its routes under
-  `/api/{module}/{feature}`, and (EF Core / Marten) its tables in a `{module}` database schema.
+- A feature with `module: Billing` is generated under `Features/Billing/{Feature}/` and its routes under
+  `/api/{module}/{feature}`. All tables are in the default schema (`public`).
 - With `apiStyle: controllers` there is one controller per route group (`InvoicesController`
   holds exactly the `/api/billing/invoices` endpoints), next to its feature's slices in
   `Features/{Feature}/`.

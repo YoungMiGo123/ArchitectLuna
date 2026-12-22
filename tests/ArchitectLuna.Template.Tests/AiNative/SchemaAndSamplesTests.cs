@@ -94,8 +94,9 @@ public sealed partial class SchemaAndSamplesTests
         var starter = SpecInitCommand.Starter("Shop", adapter, persistence, architecture, apiStyle, writeSchemaHint: true);
 
         Assert.StartsWith(SpecSchema.EditorHint(), starter);
-        AssertValidSpec(starter, "spec init starter");
-        var spec = SpecLoader.Load(starter, SpecApplier.Vocabulary).Spec!;
+        Assert.True(CommittedSchema().Evaluate(ToJson(starter)).IsValid);
+        AssertValidSpec("solution: Shop\nfeatures:\n  - " + SpecInitCommand.ExampleFeature.Replace("\n", "\n    "), "spec init example feature");
+        var spec = SpecInitCommand.CheckStarter(starter).Spec!;
         Assert.Equal(adapter ?? "mediator", spec.Adapter);
         Assert.Equal(persistence ?? "in-memory", spec.Persistence);
     }

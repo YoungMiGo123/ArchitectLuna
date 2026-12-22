@@ -56,11 +56,15 @@ the sensible default and say which in your summary.
 
 ## 2. Write the spec
 
-- New solution: write `<name-in-kebab-case>.yaml` (or the path they gave) in the working folder,
-  starting with `# yaml-language-server: $schema=./architect-luna.spec.schema.json`, and run
+- New solution: **one file per feature**. In the working folder (or the path they gave) write
+  `features/<feature>.yaml` for each feature, or `features/<module>/<feature>.yaml` when it has a module, then
+  `solution.yaml` with the settings and `include: [features]`. Start `solution.yaml` with
+  `# yaml-language-server: $schema=./architect-luna.spec.schema.json` and run
   `$AL schema --output architect-luna.spec.schema.json` beside it so editors can check it.
-  (`$AL spec init <file> --solution <Name>` writes a commented starter if you prefer to edit one.)
-- Existing solution: edit its spec (usually `architect.yaml` in the solution root). If it has
+  Use a single file only if the person asks for one.
+  (`$AL spec init solution.yaml --solution <Name>` writes a starter with an example in `features/`: replace
+  or delete the example.)
+- Existing solution: keep its layout and edit its spec (usually `architect.yaml` in the solution root). If it has
   none, run `$AL spec export` inside the solution first, then edit that.
 - Write only what differs from the defaults if the person is happy with defaults; spell options
   out when they asked for something specific, so the spec documents it.

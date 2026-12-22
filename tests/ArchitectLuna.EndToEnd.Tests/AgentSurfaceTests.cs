@@ -114,7 +114,9 @@ public sealed class AgentSurfaceTests
             Assert.True(init.ExitCode == 0, init.ToString());
             Assert.StartsWith("# yaml-language-server: $schema=./architect-luna.spec.schema.json", File.ReadAllText(Path.Combine(workDir, "starter.yaml")));
             Assert.True(File.Exists(Path.Combine(workDir, "architect-luna.spec.schema.json")));
+            Assert.True(File.Exists(Path.Combine(workDir, "features", "orders.yaml")));
             Assert.Equal(0, ProcessRunner.RunCli(cli, workDir, "validate", "starter.yaml").ExitCode);
+            Assert.Equal(0, ProcessRunner.RunCli(cli, workDir, "validate", "features/orders.yaml").ExitCode);
             Assert.Equal(2, ProcessRunner.RunCli(cli, workDir, "spec", "init", "starter.yaml").ExitCode); // exists, no --force
 
             var schema = ProcessRunner.RunCli(cli, workDir, "schema");

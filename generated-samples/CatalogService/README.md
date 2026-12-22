@@ -38,16 +38,14 @@ That starts PostgreSQL in a Docker container, the API (with its connection strin
 
 ```bash
 docker compose up -d db                     # just the database
-export ConnectionStrings__Default='Host=localhost;Database=catalogservice;Username=postgres;Password=postgres'
 dotnet run --project src/CatalogService.Api          # the API alone, http://localhost:5080
 docker compose up --build                   # API and database as containers, http://localhost:8080
 dotnet run --project src/CatalogService.AppHost --launch-profile https   # dashboard over HTTPS (needs a trusted dev certificate)
 ```
 
-The database connection string is never stored in the code or in `appsettings`: it comes from the
-`ConnectionStrings__Default` environment variable. The AppHost sets it for you (Aspire makes up the password
-and shows the connection string in the dashboard). `dotnet run`, `dotnet ef` and `dotnet test` on their own use
-whatever you export. In Azure Container Apps or any other host, set the same variable from a secret.
+The development connection string is in `src/CatalogService.Api/appsettings.Development.json` and works for
+both the AppHost's and the `docker compose` database. The `ConnectionStrings__Default` environment variable overrides it: the AppHost sets
+it for you, and in Azure Container Apps or any other host you set it from a secret.
 
 The AppHost and `docker compose` both publish PostgreSQL on `localhost:5432`, so stop one before
 starting the other, or change the port in `AppHost.cs`.
@@ -91,7 +89,7 @@ Apply mode is `on-startup`: `manual` applies nothing by itself, `on-generate` ap
 `apply`/`generate` runs, `on-startup` applies them when the API starts (fine for local and internal
 environments). Change it with `architect-luna config set database.applyMode on-startup`.
 
-EF Core migrations (`database update` needs the database running and `ConnectionStrings__Default` set):
+EF Core migrations (`database update` needs the database running, and reads its connection string from `ConnectionStrings__Default` or `--connection`):
 
 ```bash
 dotnet ef migrations add Initial --project src/CatalogService.Api --startup-project src/CatalogService.Api
