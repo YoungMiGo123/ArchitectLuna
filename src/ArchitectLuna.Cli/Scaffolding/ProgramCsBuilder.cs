@@ -71,6 +71,21 @@ public static class ProgramCsBuilder
             // validators themselves are registered by AddApplication (AddValidatorsFromAssembly).
             wolverineHostLines.Add("    opts.UseFluentValidation(RegistrationBehavior.ExplicitRegistration);");
             wolverineHostLines.Add("});");
+
+            // Wolverine 7 switched every non-Development environment to TypeLoadMode.Static: it
+            // only loads handler code pre-generated with `codegen write` and compiled into the app,
+            // so a generated solution threw at startup in Production/Staging/Docker. Dynamic is what
+            // Development already uses: handler code is compiled in memory at startup, nothing is
+            // written to disk (read-only containers are fine) and handlers can never drift from
+            // stale pre-generated code. Only the Production profile is set, so Development is
+            // unchanged. Pre-generating for a faster cold start stays an opt-in for the team.
+            usings.Add("JasperFx");
+            usings.Add("JasperFx.CodeGeneration");
+            wolverineHostLines.Add(string.Empty);
+            wolverineHostLines.Add("// Compile Wolverine's handler code at startup outside Development too (Wolverine 7 otherwise");
+            wolverineHostLines.Add("// expects pre-generated code there). To start faster in production, pre-generate it and use");
+            wolverineHostLines.Add("// TypeLoadMode.Static instead: https://wolverinefx.net/guide/codegen.html");
+            wolverineHostLines.Add("builder.Services.CritterStackDefaults(critter => critter.Production.GeneratedCodeMode = TypeLoadMode.Dynamic);");
         }
         else if (adapterName != "mediator")
         {
