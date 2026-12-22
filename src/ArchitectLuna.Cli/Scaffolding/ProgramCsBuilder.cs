@@ -35,6 +35,7 @@ public static class ProgramCsBuilder
         if (adapterName == "wolverine")
         {
             usings.Add("Wolverine");
+            usings.Add("Wolverine.FluentValidation");
             wolverineHostLines.Add("builder.Host.UseWolverine(opts =>");
             wolverineHostLines.Add("{");
             // WolverineFx core no longer ships the runtime compiler; without this the app throws
@@ -53,6 +54,11 @@ public static class ProgramCsBuilder
                 wolverineHostLines.Add("    opts.Discovery.IncludeAssembly(typeof(ApplicationDependencyInjection).Assembly);");
             }
 
+            // Validation runs as Wolverine middleware before every handler whose message has a
+            // validator; a failure throws ValidationException, which the Api's
+            // ProblemDetailsExceptionHandler returns as a 400 Problem Details response. The
+            // validators themselves are registered by AddApplication (AddValidatorsFromAssembly).
+            wolverineHostLines.Add("    opts.UseFluentValidation(RegistrationBehavior.ExplicitRegistration);");
             wolverineHostLines.Add("});");
         }
         else if (adapterName != "mediator")
