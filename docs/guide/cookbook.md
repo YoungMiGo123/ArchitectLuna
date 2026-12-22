@@ -208,9 +208,9 @@ Sample: [custom-operations](../../samples/custom-operations/).
 
 | You want | Use | Sample |
 |---|---|---|
-| no database, data lost on restart (prototypes, demos, tests) | `in-memory` | [billing](../../samples/billing/) |
+| no database, data lost on restart (prototypes, demos, tests) | `in-memory` | [minimal](../../samples/minimal/) |
 | PostgreSQL with EF Core | `efcore-postgres` | [clinic-booking](../../samples/clinic-booking/) |
-| SQL Server with EF Core | `efcore-sqlserver` | [ecommerce](../../samples/ecommerce/) |
+| SQL Server with EF Core | `efcore-sqlserver` | [inventory-sqlserver](../../samples/inventory-sqlserver/) |
 | PostgreSQL as a document store | `marten` | [support-desk](../../samples/support-desk/) |
 
 ## Run with a database on my machine

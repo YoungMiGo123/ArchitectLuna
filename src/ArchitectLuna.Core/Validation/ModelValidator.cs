@@ -56,6 +56,24 @@ public static partial class ModelValidator
                 }
 
                 entityOwners.TryAdd(entity.Name, feature.Name);
+
+                foreach (var unknown in (entity.Behaviours ?? EntityBehaviours.Default).Except(EntityBehaviours.Names))
+                {
+                    errors.Add($"entity '{feature.Name}.{entity.Name}': '{unknown}' is not a behaviour; allowed: {string.Join(", ", EntityBehaviours.Names)}.");
+                }
+
+                if (entity.Fields.Any(f => f.Name == "Id"))
+                {
+                    errors.Add($"entity '{feature.Name}.{entity.Name}': remove field 'Id'; every entity already has one.");
+                }
+
+                foreach (var behaviour in EntityBehaviours.Of(entity))
+                {
+                    foreach (var field in entity.Fields.Where(f => behaviour.Properties.Any(p => p.Name == f.Name)))
+                    {
+                        errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' already comes from the '{behaviour.Name}' behaviour; remove the field, or list the entity's behaviours without '{behaviour.Name}'.");
+                    }
+                }
             }
 
             ValidateCommands(feature, errors);

@@ -6,16 +6,17 @@ namespace CatalogService.Persistence;
 /// <summary>Readiness check: reports Unhealthy until the database is reachable.</summary>
 public sealed class DatabaseHealthCheck : IHealthCheck
 {
-    private readonly CatalogServiceDbContext _dbContext;
+    private readonly IDbContextFactory<CatalogServiceDbContext> _dbContextFactory;
 
-    public DatabaseHealthCheck(CatalogServiceDbContext dbContext)
+    public DatabaseHealthCheck(IDbContextFactory<CatalogServiceDbContext> dbContextFactory)
     {
-        _dbContext = dbContext;
+        _dbContextFactory = dbContextFactory;
     }
 
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
-        return await _dbContext.Database.CanConnectAsync(cancellationToken)
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.Database.CanConnectAsync(cancellationToken)
             ? HealthCheckResult.Healthy()
             : HealthCheckResult.Unhealthy("The database is not reachable.");
     }

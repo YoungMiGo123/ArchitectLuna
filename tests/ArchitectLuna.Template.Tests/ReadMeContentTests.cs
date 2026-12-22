@@ -37,7 +37,7 @@ public sealed class ReadMeContentTests
 
         foreach (var project in new[]
         {
-            "src/BillingService.AppHost", "src/BillingService.ServiceDefaults", "src/BillingService.Api",
+            "src/BillingService.AppHost", "src/BillingService.Api",
             "src/BillingService.Application", "src/BillingService.Domain", "src/BillingService.Infrastructure",
             "tests/BillingService.Api.Tests", "tests/BillingService.Application.Tests", "tests/BillingService.Infrastructure.Tests",
         })
@@ -81,7 +81,7 @@ public sealed class ReadMeContentTests
         Assert.Contains($"starts {engine} in a Docker container", readme);
         Assert.Contains("Docker (Docker Desktop", readme);
         Assert.Contains($"localhost:{port}", readme);
-        Assert.Contains("docker compose up db", readme);
+        Assert.Contains("docker compose up -d db", readme);
     }
 
     [Theory]
@@ -92,7 +92,7 @@ public sealed class ReadMeContentTests
         var readme = ReadMe(persistence);
 
         Assert.Contains("Nothing else is needed", readme);
-        Assert.DoesNotContain("docker compose up db", readme);
+        Assert.DoesNotContain("docker compose up -d db", readme);
     }
 
     [Theory]

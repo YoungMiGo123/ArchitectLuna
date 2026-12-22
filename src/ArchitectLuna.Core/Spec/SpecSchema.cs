@@ -89,6 +89,7 @@ public static class SpecSchema
                 ["entity"] = MappingOf(SpecDefinition.Entity, k => k.Name switch
                 {
                     "name" => Described(Ref("identifier"), k),
+                    "behaviours" => Described(ListOf(new JsonObject { ["enum"] = Strings(Model.EntityBehaviours.Names) }), k),
                     _ => Described(ListOf(Ref("field")), k),
                 }),
                 ["field"] = Field(SpecDefinition.Field, "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules."),

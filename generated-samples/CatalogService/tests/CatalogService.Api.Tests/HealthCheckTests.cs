@@ -10,7 +10,9 @@ public sealed class HealthCheckTests : IClassFixture<WebApplicationFactory<Progr
 
     public HealthCheckTests(WebApplicationFactory<Program> factory)
     {
-        _factory = factory;
+        _factory = factory.WithWebHostBuilder(host => host.UseSetting(
+            "ConnectionStrings:Default",
+            Environment.GetEnvironmentVariable("ConnectionStrings__Default") ?? "Server=localhost;Database=not-configured"));
     }
 
     [Fact]

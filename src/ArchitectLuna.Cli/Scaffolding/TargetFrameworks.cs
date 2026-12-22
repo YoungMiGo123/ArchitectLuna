@@ -59,7 +59,7 @@ public static class TargetFrameworks
         ["Microsoft.Extensions.DependencyInjection.Abstractions"] = "11.0.1",
         ["Microsoft.Extensions.Configuration.Abstractions"] = "11.0.1",
 
-        // .NET Aspire: the AppHost and ServiceDefaults projects every solution gets (AspireFiles).
+        // .NET Aspire: the AppHost project every solution gets (AspireFiles).
         // Aspire 17 supports net10.0 and later, so these pins hold for every framework above.
         ["Aspire.Hosting.AppHost"] = "17.0.2",
         ["Aspire.Hosting.Dotnet"] = "17.0.2",
@@ -69,8 +69,9 @@ public static class TargetFrameworks
         ["YamlDotNet"] = "18.1.2",
         // Aspire.Hosting.SqlServer 17.0.2 brings Microsoft.Bcl.Cryptography 10.0.15 (NU1903).
         ["Microsoft.Bcl.Cryptography"] = "10.0.16",
+
+        // Api: OpenTelemetry and HTTP resilience
         ["Microsoft.Extensions.Http.Resilience"] = "10.11.1",
-        ["Microsoft.Extensions.ServiceDiscovery"] = "10.11.1",
         ["OpenTelemetry.Exporter.OpenTelemetryProtocol"] = "1.22.0",
         ["OpenTelemetry.Extensions.Hosting"] = "1.22.0",
         ["OpenTelemetry.Instrumentation.AspNetCore"] = "1.22.0",
@@ -98,7 +99,6 @@ public static class TargetFrameworks
         ["Microsoft.Extensions.Configuration.Abstractions"] = "11.0.1",
         ["Microsoft.AspNetCore.Mvc.Testing"] = "11.0.1",
         ["Microsoft.Extensions.Http.Resilience"] = "11.1.0",
-        ["Microsoft.Extensions.ServiceDiscovery"] = "11.1.0",
     };
 
     private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Catalog =

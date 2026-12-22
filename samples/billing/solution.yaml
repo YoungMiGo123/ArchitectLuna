@@ -1,17 +1,17 @@
-# Billing: invoices and customers — Mediator, in-memory storage (no database), Clean Architecture, Minimal API.
+# Billing: invoices and customers — Mediator, EF Core + PostgreSQL, Clean Architecture, Minimal API.
 #
 # Build it:   architect-luna apply samples/billing/solution.yaml --output <folder>
 # Re-run the same command after editing any file to update the solution.
-# Convention (every sample): settings here, one feature per file under modules/<module>/.
+# Convention (every sample): settings here, one feature per file under features/<module>/.
 solution: BillingService
 adapter: mediator
-persistence: in-memory
+persistence: efcore-postgres
 architecture: clean-architecture
 apiStyle: minimal-api
 framework: net10.0
 solutionFormat: slnx
 database:
-  applyMode: manual
+  applyMode: on-startup
 
 include:
-  - modules
+  - features

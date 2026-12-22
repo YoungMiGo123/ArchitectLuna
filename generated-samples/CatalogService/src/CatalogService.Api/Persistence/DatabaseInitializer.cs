@@ -2,8 +2,6 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace CatalogService.Persistence;
 
@@ -26,7 +24,8 @@ public sealed class DatabaseInitializer : IHostedService
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         using var scope = _services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<CatalogServiceDbContext>();
+        var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<CatalogServiceDbContext>>();
+        await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
 
         if (dbContext.Database.GetMigrations().Any())
         {

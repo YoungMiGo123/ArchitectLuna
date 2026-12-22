@@ -13,6 +13,7 @@ entities:
     type: long
     rules:
     - GreaterThan(0)
+  behaviours: 
 commands:
 - name: CreateProduct
   kind: Create

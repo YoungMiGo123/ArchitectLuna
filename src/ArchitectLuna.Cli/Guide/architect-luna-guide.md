@@ -149,8 +149,8 @@ keys are errors, so typos never pass silently.
 
 ### Modules and multi-file specs
 
-A feature can belong to a **module** (bounded context) with `module: Billing`. Its code goes under
-`Modules/Billing/`, its routes under `/api/billing/...` and, with EF Core or Marten, its tables in
+A feature can belong to a **module** (bounded context) with `module: Billing`. Its features are
+grouped under `Features/Billing/`, its routes under `/api/billing/...` and, with EF Core or Marten, its tables in
 the `billing` schema. Entity and feature names stay unique across the whole solution.
 
 A larger spec can be split. `include:` lists files or folders inside the spec's own folder (a folder
@@ -159,8 +159,8 @@ entry under `features:`:
 
 ```text
 solution.yaml                    solution: BillingService
-                                 include: [modules]
-modules/billing/invoices.yaml    module: Billing
+                                 include: [features]
+features/billing/invoices.yaml   module: Billing
                                  name: Invoices
                                  entities: ...
 ```
@@ -169,6 +169,9 @@ modules/billing/invoices.yaml    module: Billing
 
 - A **feature** groups entities, commands and queries. Its first entity's routes are
   `/api/<feature-in-kebab-case>`; later entities nest: `/api/invoices/line-items`.
+- An entity's `behaviours` pick the interfaces it implements: `audit` (created/updated at and by),
+  `correlation` (the request that last wrote the row) and `softDelete` (DELETE marks the row, reads leave
+  it out). Default: `[audit, correlation]`. Their fields are added and filled in for you; don't list them.
 - An **entity** gets an `Id` (Guid) automatically and full CRUD: `POST /api/invoices`,
   `GET /api/invoices/{id}`, `GET /api/invoices?page=1&pageSize=20`, `PUT /api/invoices/{id}`,
   `DELETE /api/invoices/{id}`.

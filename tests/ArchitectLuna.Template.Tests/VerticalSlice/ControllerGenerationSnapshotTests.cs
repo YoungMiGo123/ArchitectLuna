@@ -53,7 +53,7 @@ public sealed class ControllerGenerationSnapshotTests
 
         Assert.Contains("[ApiController]", controller);
         Assert.Contains("[Route(\"api/[controller]\")]", controller);
-        Assert.Contains("public sealed class InvoicesController(", controller);
+        Assert.Contains("public sealed class InvoicesController : ControllerBase", controller);
         Assert.Contains("[HttpPost]", controller);
         Assert.Contains("[HttpPut(\"{id}\")]", controller);
         Assert.Contains("[HttpDelete(\"{id}\")]", controller);

@@ -6,8 +6,11 @@ namespace ArchitectLuna.Cli.Adapters;
 /// Messaging framework × database integration (docs/plans/012-modules-split-specs-wolverine-db.md).
 /// Lives in the CLI because it is the one place that knows both the adapter and the provider names
 /// (AGENTS.md invariant 2). Today only Wolverine integrates: with EF Core it keeps its durable
-/// inbox/outbox in the same database (PostgreSQL or SQL Server) and wraps handlers that use the
-/// DbContext in a transaction; with Marten it uses Marten's store for both (IntegrateWithWolverine).
+/// inbox/outbox in the same database (PostgreSQL or SQL Server); with Marten it uses Marten's store
+/// (IntegrateWithWolverine). Handlers open and save their own short-lived context (plan 013), so
+/// Wolverine's AutoApplyTransactions policy is deliberately not used: it only supports an injected
+/// context, and generated handlers are marked [NonTransactional] to say so. A handler that also publishes messages enlists its
+/// context explicitly with IDbContextOutbox / IMartenOutbox.
 /// </summary>
 public static class MessagingIntegration
 {
@@ -29,7 +32,7 @@ public static class MessagingIntegration
     /// <summary>Usings and lines inside Program.cs's <c>UseWolverine(opts => ...)</c>.</summary>
     public static (IReadOnlyList<string> Usings, IReadOnlyList<string> Lines) WolverineOptions(PersistenceProvider persistence)
     {
-        const string connection = "builder.Configuration.GetConnectionString(\"Default\")!";
+        const string connection = "builder.Configuration.GetConnectionString(\"Default\") ?? throw new InvalidOperationException(\"No database connection string: set the ConnectionStrings__Default environment variable, or start the AppHost.\")";
         return persistence switch
         {
             PersistenceProvider.EfCorePostgres => (
@@ -38,7 +41,6 @@ public static class MessagingIntegration
                 {
                     $"    opts.PersistMessagesWithPostgresql({connection}, \"wolverine\");",
                     "    opts.UseEntityFrameworkCoreTransactions();",
-                    "    opts.Policies.AutoApplyTransactions();",
                 }),
             PersistenceProvider.EfCoreSqlServer => (
                 new[] { "Wolverine.EntityFrameworkCore", "Wolverine.SqlServer" },
@@ -46,10 +48,9 @@ public static class MessagingIntegration
                 {
                     $"    opts.PersistMessagesWithSqlServer({connection}, \"wolverine\");",
                     "    opts.UseEntityFrameworkCoreTransactions();",
-                    "    opts.Policies.AutoApplyTransactions();",
                 }),
             // Marten's message storage comes from IntegrateWithWolverine() in the generated AddPersistence.
-            PersistenceProvider.Marten => (Array.Empty<string>(), new[] { "    opts.Policies.AutoApplyTransactions();" }),
+            PersistenceProvider.Marten => (Array.Empty<string>(), Array.Empty<string>()),
             _ => (Array.Empty<string>(), Array.Empty<string>()),
         };
     }

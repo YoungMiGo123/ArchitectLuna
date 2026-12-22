@@ -44,8 +44,8 @@ public sealed class MessageRenderModel
     public required IReadOnlyList<string> HandlerUsings { get; init; }
 
     /// <summary>
-    /// True when the handler needs one dependency injected (a DbContext, an IDocumentSession,
-    /// etc.) — Mediator gets it via constructor injection, Wolverine via an extra static-method
+    /// True when the handler needs one dependency injected (a DbContext factory, a session
+    /// factory, etc.) — Mediator gets it via constructor injection, Wolverine via an extra static-method
     /// parameter (Wolverine's own convention). Null/false means a parameterless handler.
     /// </summary>
     public bool HasHandlerDependency { get; init; }
@@ -53,4 +53,13 @@ public sealed class MessageRenderModel
     public string? HandlerDependencyType { get; init; }
 
     public string? HandlerDependencyParam { get; init; }
+
+    /// <summary>Statement that opens the short-lived context, rendered above the protected region.</summary>
+    public string? HandlerOpen { get; init; }
+
+    /// <summary>
+    /// Wolverine only: the handler opens and saves its own context, so tell Wolverine's transaction
+    /// middleware to leave it alone (it refuses to start on a DbContext factory otherwise).
+    /// </summary>
+    public bool ManagesOwnTransaction { get; init; }
 }

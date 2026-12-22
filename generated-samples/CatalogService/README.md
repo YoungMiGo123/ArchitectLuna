@@ -23,8 +23,7 @@ That starts PostgreSQL in a Docker container, the API (with its connection strin
 | Project | What it's for |
 | --- | --- |
 | `src/CatalogService.AppHost` | Start here. .NET Aspire app host: runs the API, PostgreSQL and the dashboard together. |
-| `src/CatalogService.ServiceDefaults` | Shared Aspire setup the API calls at startup: OpenTelemetry, service discovery, HTTP resilience, the `/alive` probe. |
-| `src/CatalogService.Api` | The whole API: a folder per feature under `Features/` (`Modules/<Module>/Features/` for a feature in a module), with a folder per operation (request, handler, validator, mappings) and a controller per route group; shared code under `Common/`, persistence (EF Core on PostgreSQL) and `Program.cs`. |
+| `src/CatalogService.Api` | The whole API: a folder per feature under `Features/` (`Features/<Module>/` for a feature in a module), with a folder per operation (request, handler, validator, mappings) and a controller per route group; shared code under `Common/`, persistence (EF Core on PostgreSQL) and `Program.cs`. |
 | `tests/CatalogService.Api.Tests` | Starts the API in memory and checks it answers. |
 
 `docs/architecture.md` explains the layout; `docs/local-development.md` covers local setup in more detail.
@@ -38,15 +37,20 @@ That starts PostgreSQL in a Docker container, the API (with its connection strin
 ## Other ways to run it
 
 ```bash
-docker compose up db                        # just the database, on the same port the AppHost uses
+docker compose up -d db                     # just the database
+export ConnectionStrings__Default='Host=localhost;Database=catalogservice;Username=postgres;Password=postgres'
 dotnet run --project src/CatalogService.Api          # the API alone, http://localhost:5080
 docker compose up --build                   # API and database as containers, http://localhost:8080
 dotnet run --project src/CatalogService.AppHost --launch-profile https   # dashboard over HTTPS (needs a trusted dev certificate)
 ```
 
-The AppHost, `docker compose` and `appsettings.Development.json` all use PostgreSQL on `localhost:5432`
-with the development password from `src/CatalogService.AppHost/appsettings.json` (`Parameters`), so stop one before starting
-another. Change the port in `AppHost.cs` if something else already uses it.
+The database connection string is never stored in the code or in `appsettings`: it comes from the
+`ConnectionStrings__Default` environment variable. The AppHost sets it for you (Aspire makes up the password
+and shows the connection string in the dashboard). `dotnet run`, `dotnet ef` and `dotnet test` on their own use
+whatever you export. In Azure Container Apps or any other host, set the same variable from a secret.
+
+The AppHost and `docker compose` both publish PostgreSQL on `localhost:5432`, so stop one before
+starting the other, or change the port in `AppHost.cs`.
 
 ## Build and test
 
@@ -76,7 +80,7 @@ No spec file yet? `architect-luna spec export` (run in this folder) writes one f
   `// <architect:region name="handler-body">` block. Anything between `// <architect:region ...>` and
   `// </architect:region>` survives every `apply`. CRUD handlers work as generated; bespoke commands and
   queries start as `NotImplementedException` stubs (`architect-luna plan` lists them as `handlersToWrite`).
-- **Written once, yours to edit:** `Program.cs`, `appsettings*.json`, `src/CatalogService.AppHost`, `src/CatalogService.ServiceDefaults`,
+- **Written once, yours to edit:** `Program.cs`, `appsettings*.json`, `src/CatalogService.AppHost`,
   this README, `docs/`, `Dockerfile` and `docker-compose.yml`. `apply` doesn't touch them.
 - **Everything else is generated** (listed in `.architect/manifest.json`) and rewritten on the next `apply`:
   change the spec instead of editing it. Don't edit `.architect/` by hand.
@@ -87,7 +91,7 @@ Apply mode is `on-startup`: `manual` applies nothing by itself, `on-generate` ap
 `apply`/`generate` runs, `on-startup` applies them when the API starts (fine for local and internal
 environments). Change it with `architect-luna config set database.applyMode on-startup`.
 
-EF Core migrations (with the AppHost or `docker compose up db` running):
+EF Core migrations (`database update` needs the database running and `ConnectionStrings__Default` set):
 
 ```bash
 dotnet ef migrations add Initial --project src/CatalogService.Api --startup-project src/CatalogService.Api

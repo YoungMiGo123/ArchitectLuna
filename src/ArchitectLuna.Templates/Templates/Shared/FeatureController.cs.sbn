@@ -15,8 +15,15 @@ namespace {{ namespace }};
 /// </summary>
 [ApiController]
 [Route("{{ route_template }}")]
-public sealed class {{ controller_name }}({{ dispatcher_type }} {{ dispatcher_param }}) : ControllerBase
+public sealed class {{ controller_name }} : ControllerBase
 {
+    private readonly {{ dispatcher_type }} _{{ dispatcher_param }};
+
+    public {{ controller_name }}({{ dispatcher_type }} {{ dispatcher_param }})
+    {
+        _{{ dispatcher_param }} = {{ dispatcher_param }};
+    }
+
 {{~ for action in actions ~}}
     [{{ action.http_attribute }}]
     {{~ for p in action.produces ~}}
@@ -27,7 +34,7 @@ public sealed class {{ controller_name }}({{ dispatcher_type }} {{ dispatcher_pa
         {{~ for statement in action.statements ~}}
         {{ statement }}
         {{~ end ~}}
-        var result = await {{ action.dispatch_call }};
+        var result = await _{{ action.dispatch_call }};
         return {{ action.success_expression }};
     }
 {{~ if !for.last ~}}

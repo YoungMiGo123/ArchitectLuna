@@ -5,7 +5,7 @@ namespace ArchitectLuna.Cli.Scaffolding;
 
 /// <summary>
 /// Builds the production foundation every scaffolded solution ships with (see
-/// docs/requirements/001-implementation-architecture.md): the Result pattern, BaseEntity, user
+/// docs/requirements/001-implementation-architecture.md): the Result pattern, user
 /// context and date/time abstractions, correlation-ID + exception middleware, and the extension
 /// methods (`AddApi`/`AddApplication`/`AddInfrastructure`/`UseApiMiddleware`/`MapApiEndpoints`/
 /// `UseApiLogging`) that keep Program.cs small. Everything is a pure function from
@@ -37,7 +37,6 @@ public static class FoundationFiles
             new($"{context.Application.ProjectRoot}/ApplicationDependencyInjection.cs", BuildApplicationDependencyInjection(context, adapterName)),
 
             // Domain-owned: the base model every generated entity/document inherits.
-            new($"{context.Domain.ProjectRoot}/Common/BaseEntity.cs", BuildBaseEntity(context)),
 
             // Infrastructure-owned: technical implementations + persistence registration.
             new($"{context.Infrastructure.ProjectRoot}/Services/SystemDateTimeProvider.cs", BuildSystemDateTimeProvider(context)),
@@ -54,6 +53,7 @@ public static class FoundationFiles
             new($"{context.Api.ProjectRoot}/Common/MiddlewareExtensions.cs", BuildMiddlewareExtensions(context)),
             new($"{context.Api.ProjectRoot}/Common/EndpointExtensions.cs", BuildEndpointExtensions(context, apiStyle)),
             new($"{context.Api.ProjectRoot}/Common/LoggingExtensions.cs", BuildLoggingExtensions(context)),
+            new($"{context.Api.ProjectRoot}/Common/TelemetryExtensions.cs", BuildTelemetryExtensions(context)),
             new($"{context.Api.ProjectRoot}/Services/HttpUserContext.cs", BuildHttpUserContext(context)),
             new($"{context.Api.ProjectRoot}/ApiDependencyInjection.cs", BuildApiDependencyInjection(context, apiStyle)),
         };
@@ -277,31 +277,6 @@ public static class FoundationFiles
         }
         """;
     }
-
-    public static string BuildBaseEntity(GenerationContext context) =>
-        $$"""
-        namespace {{context.Domain.RootNamespace}}.Common;
-
-        /// <summary>
-        /// Common production fields shared by every generated entity. Audit fields are declared
-        /// here so persistence and application code have one consistent shape; populating them is
-        /// business logic and belongs in handlers/interceptors.
-        /// </summary>
-        public abstract class BaseEntity
-        {
-            public Guid Id { get; set; }
-
-            public DateTime CreatedAt { get; set; }
-
-            public string? CreatedBy { get; set; }
-
-            public DateTime? UpdatedAt { get; set; }
-
-            public string? UpdatedBy { get; set; }
-
-            public bool IsDeleted { get; set; }
-        }
-        """;
 
     public static string BuildSystemDateTimeProvider(GenerationContext context) =>
         $$"""
@@ -884,22 +859,74 @@ public static class FoundationFiles
 
         public static class LoggingExtensions
         {
-            /// <summary>Structured console logging via Serilog, configured from appsettings + DI-registered enrichers.</summary>
+            /// <summary>
+            /// Structured console logging via Serilog, configured from appsettings + DI-registered enrichers.
+            /// writeToProviders also passes every event on to OpenTelemetry (see TelemetryExtensions).
+            /// </summary>
             public static IHostBuilder UseApiLogging(this IHostBuilder host, IConfiguration configuration)
             {
                 host.UseSerilog((context, services, loggerConfiguration) => loggerConfiguration
                     .ReadFrom.Configuration(context.Configuration)
                     .ReadFrom.Services(services)
                     .Enrich.FromLogContext()
-                    .WriteTo.Console());
+                    .WriteTo.Console(), writeToProviders: true);
 
                 return host;
             }
         }
         """;
 
+    public static string BuildTelemetryExtensions(GenerationContext context) =>
+        $$"""
+        using OpenTelemetry;
+        using OpenTelemetry.Metrics;
+        using OpenTelemetry.Trace;
+
+        namespace {{context.Api.RootNamespace}}.Common;
+
+        public static class TelemetryExtensions
+        {
+            /// <summary>
+            /// OpenTelemetry logs, metrics and traces for incoming requests, outgoing HTTP calls and the
+            /// .NET runtime. They are sent wherever the standard OTEL_EXPORTER_OTLP_ENDPOINT setting points
+            /// (the Aspire AppHost sets it; so can any collector); without it nothing is exported.
+            /// OTEL_SERVICE_NAME names the service.
+            /// </summary>
+            public static WebApplicationBuilder AddApiTelemetry(this WebApplicationBuilder builder)
+            {
+                // Serilog (UseApiLogging) writes the console; OpenTelemetry is the only other log provider.
+                builder.Logging.ClearProviders();
+                builder.Logging.AddOpenTelemetry(logging =>
+                {
+                    logging.IncludeFormattedMessage = true;
+                    logging.IncludeScopes = true;
+                });
+
+                var telemetry = builder.Services.AddOpenTelemetry()
+                    .WithMetrics(metrics => metrics
+                        .AddAspNetCoreInstrumentation()
+                        .AddHttpClientInstrumentation()
+                        .AddRuntimeInstrumentation())
+                    .WithTracing(tracing => tracing
+                        .AddSource(builder.Environment.ApplicationName)
+                        // Health probes run every few seconds and would drown out real requests.
+                        .AddAspNetCoreInstrumentation(options =>
+                            options.Filter = context => !context.Request.Path.StartsWithSegments("/health"))
+                        .AddHttpClientInstrumentation());
+
+                if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+                {
+                    telemetry.UseOtlpExporter();
+                }
+
+                return builder;
+            }
+        }
+        """;
+
     public static string BuildHttpUserContext(GenerationContext context) =>
         $$"""
+        using System.Diagnostics;
         using System.Security.Claims;
         using {{context.Api.RootNamespace}}.Common;
         using {{context.Application.RootNamespace}}.Common.Abstractions;
@@ -924,7 +951,8 @@ public static class FoundationFiles
                 User?.FindAll(ClaimTypes.Role).Select(claim => claim.Value).ToList() ?? new List<string>();
 
             public string? CorrelationId =>
-                _httpContextAccessor.HttpContext?.Items[CorrelationIdMiddleware.HeaderName] as string;
+                _httpContextAccessor.HttpContext?.Items[CorrelationIdMiddleware.HeaderName] as string
+            ?? Activity.Current?.TraceId.ToString();
 
             private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
         }
@@ -976,9 +1004,12 @@ public static class FoundationFiles
 
                 services.AddEndpointsApiExplorer();
                 services.AddSwaggerGen();
-                // The "live" check itself ("self") comes from ServiceDefaults; registering it here too
-                // stops the app at startup. Dependencies are "ready" checks.
-                services.AddHealthChecks();
+                // The liveness probe's only check: the process answers. Dependencies are "ready" checks.
+                services.AddHealthChecks().AddCheck("self", () => HealthCheckResult.Healthy(), tags: new[] { "live" });
+
+                // Retries, timeouts and a circuit breaker on every HttpClient made by IHttpClientFactory.
+                services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
+
                 services.AddHttpContextAccessor();
                 services.AddScoped<IUserContext, HttpUserContext>();
                 return services;

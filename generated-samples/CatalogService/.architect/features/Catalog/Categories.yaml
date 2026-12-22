@@ -9,6 +9,7 @@ entities:
   - name: Slug
     type: string
     rules: []
+  behaviours: 
 commands:
 - name: CreateCategory
   kind: Create

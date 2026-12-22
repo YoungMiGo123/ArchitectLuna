@@ -15,10 +15,10 @@
 #
 # How a sample is produced:
 #   - If samples/<name>/recipe.sh exists, it runs in an empty folder holding a copy of the
-#     sample's input files (specs, modules/, steps/), with `architect-luna` on PATH.
+#     sample's input files (specs, features/, steps/), with `architect-luna` on PATH.
 #   - Otherwise the sample's spec samples/<name>/solution.yaml is applied:
 #       architect-luna apply solution.yaml
-#   Every folder the run creates (except modules/ and steps/) is the sample's output and is copied
+#   Every folder the run creates (except features/ and steps/) is the sample's output and is copied
 #   to generated-samples/<Solution>/, minus bin/ and obj/.
 #
 # Which CLI runs: ARCHITECTLUNA_CLI_PATH (path to architect-luna.dll) if set, otherwise this
@@ -105,7 +105,7 @@ run_one() {
   for out in "$work"/run/*/; do
     out="${out%/}"
     local dir; dir="$(basename "$out")"
-    [[ "$dir" == steps || "$dir" == modules ]] && continue
+    [[ "$dir" == steps || "$dir" == features ]] && continue
     find "$out" -type d \( -name bin -o -name obj \) -prune -exec rm -rf {} +
 
     local committed="$OUT_DIR/$dir"

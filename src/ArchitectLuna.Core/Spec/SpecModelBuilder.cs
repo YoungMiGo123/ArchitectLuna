@@ -68,7 +68,7 @@ public static class SpecModelBuilder
                 }
 
                 Apply(
-                    ModelEditor.AddEntity(model, feature.Name, new EntityModel { Name = entity.Name, Fields = ToFields(entity.Fields) }),
+                    ModelEditor.AddEntity(model, feature.Name, new EntityModel { Name = entity.Name, Fields = ToFields(entity.Fields), Behaviours = entity.Behaviours?.ToList() }),
                     $"entity '{feature.Name}.{entity.Name}'");
             }
 

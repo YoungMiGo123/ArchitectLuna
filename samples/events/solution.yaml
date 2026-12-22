@@ -2,7 +2,7 @@
 #
 # Build it:   architect-luna apply samples/events/solution.yaml --output <folder>
 # Re-run the same command after editing any file to update the solution.
-# Convention (every sample): settings here, one feature per file under modules/<module>/.
+# Convention (every sample): settings here, one feature per file under features/<module>/.
 solution: Ticketing
 adapter: mediator
 persistence: efcore-postgres
@@ -14,4 +14,4 @@ database:
   applyMode: on-startup
 
 include:
-  - modules
+  - features

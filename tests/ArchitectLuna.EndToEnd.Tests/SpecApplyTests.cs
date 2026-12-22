@@ -12,7 +12,7 @@ namespace ArchitectLuna.EndToEnd.Tests;
 /// </summary>
 public sealed class SpecApplyTests
 {
-    /// <summary>Copies <c>samples/{name}/</c> (solution.yaml + modules/) into the work folder, as a user would start.</summary>
+    /// <summary>Copies <c>samples/{name}/</c> (solution.yaml + features/) into the work folder, as a user would start.</summary>
     private static string CopySample(string name, string workDir)
     {
         var source = Path.Combine(CliLocator.LocateRepoRoot(AppContext.BaseDirectory), "samples", name);
@@ -54,9 +54,9 @@ public sealed class SpecApplyTests
             AssertOk(ProcessRunner.RunCli(cli, specDir, "apply", "solution.yaml", "--no-format"), "first apply");
             var root = Path.Combine(specDir, "BillingService");
             Assert.True(File.Exists(Path.Combine(root, "BillingService.slnx")));
-            AssertHasAspireProjectsAndReadme(root, "BillingService");
-            var invoicesApp = Path.Combine(root, "src", "BillingService.Application", "Modules", "Billing", "Features", "Invoices");
-            var customersApp = Path.Combine(root, "src", "BillingService.Application", "Modules", "Customers", "Features", "Customers");
+            AssertHasAppHostAndReadme(root, "BillingService");
+            var invoicesApp = Path.Combine(root, "src", "BillingService.Application", "Features", "Billing", "Invoices");
+            var customersApp = Path.Combine(root, "src", "BillingService.Application", "Features", "Customers");
             Assert.True(File.Exists(Path.Combine(invoicesApp, "CreateLineItem", "CreateLineItemHandler.cs")));
             Assert.True(File.Exists(Path.Combine(invoicesApp, "VoidInvoice", "VoidInvoiceHandler.cs")));
             AssertBuilds(root, "after the first apply");
@@ -74,9 +74,9 @@ public sealed class SpecApplyTests
                 "// <architect:region name=\"handler-body\">",
                 "// <architect:region name=\"handler-body\">\n        // HAND-WRITTEN: keep me"));
 
-            var customersSpec = Path.Combine(specDir, "modules", "customers", "customers.yaml");
+            var customersSpec = Path.Combine(specDir, "features", "customers", "customers.yaml");
             File.WriteAllText(customersSpec, File.ReadAllText(customersSpec).Replace("rules: [EmailAddress()]", "rules: [EmailAddress()]\n      - Phone: string"));
-            var invoicesSpec = Path.Combine(specDir, "modules", "billing", "invoices.yaml");
+            var invoicesSpec = Path.Combine(specDir, "features", "billing", "invoices.yaml");
             File.WriteAllText(invoicesSpec, File.ReadAllText(invoicesSpec).Replace("\ncommands:", "\n  - name: Payment\n    fields:\n      - InvoiceId: Guid\n      - AmountCents: long\ncommands:"));
 
             var reapply = ProcessRunner.RunCli(cli, specDir, "apply", "solution.yaml", "--no-format");
@@ -116,17 +116,17 @@ public sealed class SpecApplyTests
             AssertOk(ProcessRunner.RunCli(cli, specDir, "apply", "solution.yaml", "--no-format"), "first apply");
             var root = Path.Combine(specDir, "CatalogService");
             Assert.True(File.Exists(Path.Combine(root, "CatalogService.slnx")));
-            AssertHasAspireProjectsAndReadme(root, "CatalogService");
+            AssertHasAppHostAndReadme(root, "CatalogService");
             AssertBuilds(root, "after the first apply");
 
-            var features = Path.Combine(root, "src", "CatalogService.Api", "Modules", "Catalog", "Features");
+            var features = Path.Combine(root, "src", "CatalogService.Api", "Features", "Catalog");
             var categoryHandler = Path.Combine(features, "Categories", "CreateCategory", "CreateCategoryHandler.cs");
             File.WriteAllText(categoryHandler, File.ReadAllText(categoryHandler).Replace(
                 "// <architect:region name=\"handler-body\">",
                 "// <architect:region name=\"handler-body\">\n        // HAND-WRITTEN category code"));
 
             // Removing a feature is deleting its file.
-            File.Delete(Path.Combine(specDir, "modules", "catalog", "categories.yaml"));
+            File.Delete(Path.Combine(specDir, "features", "catalog", "categories.yaml"));
 
             var refused = ProcessRunner.RunCli(cli, specDir, "apply", "solution.yaml", "--no-format");
             Assert.NotEqual(0, refused.ExitCode);
@@ -137,7 +137,7 @@ public sealed class SpecApplyTests
             var allowed = ProcessRunner.RunCli(cli, specDir, "apply", "solution.yaml", "--no-format", "--allow-removals");
             AssertOk(allowed, "apply with --allow-removals");
             Assert.False(Directory.Exists(Path.Combine(features, "Categories")));
-            var backup = Path.Combine(root, ".architect", "removed", "src", "CatalogService.Api", "Modules", "Catalog", "Features", "Categories", "CreateCategory", "CreateCategoryHandler.cs");
+            var backup = Path.Combine(root, ".architect", "removed", "src", "CatalogService.Api", "Features", "Catalog", "Categories", "CreateCategory", "CreateCategoryHandler.cs");
             Assert.Contains("HAND-WRITTEN category code", File.ReadAllText(backup));
             Assert.DoesNotContain("Categories/", File.ReadAllText(Path.Combine(root, ".architect", "manifest.json")));
             Assert.False(File.Exists(Path.Combine(root, ".architect", "features", "Catalog", "Categories.yaml")));
@@ -188,17 +188,15 @@ public sealed class SpecApplyTests
         }
     }
 
-    /// <summary>docs/plans/011: every solution gets an AppHost and ServiceDefaults registered in its solution file, and a README.</summary>
-    private static void AssertHasAspireProjectsAndReadme(string root, string solution)
+    /// <summary>docs/plans/011: every solution gets an AppHost registered in its solution file, and a README.</summary>
+    private static void AssertHasAppHostAndReadme(string root, string solution)
     {
         Assert.True(File.Exists(Path.Combine(root, "src", $"{solution}.AppHost", $"{solution}.AppHost.csproj")));
         Assert.True(File.Exists(Path.Combine(root, "src", $"{solution}.AppHost", "AppHost.cs")));
-        Assert.True(File.Exists(Path.Combine(root, "src", $"{solution}.ServiceDefaults", $"{solution}.ServiceDefaults.csproj")));
         var solutionFile = Directory.GetFiles(root, $"{solution}.sln*").Single();
         var solutionText = File.ReadAllText(solutionFile);
         Assert.Contains($"{solution}.AppHost.csproj", solutionText);
-        Assert.Contains($"{solution}.ServiceDefaults.csproj", solutionText);
-        Assert.Contains("builder.AddServiceDefaults();", File.ReadAllText(Path.Combine(root, "src", $"{solution}.Api", "Program.cs")));
+        Assert.Contains("builder.AddApiTelemetry();", File.ReadAllText(Path.Combine(root, "src", $"{solution}.Api", "Program.cs")));
         var readme = File.ReadAllText(Path.Combine(root, "README.md"));
         Assert.Contains($"dotnet run --project src/{solution}.AppHost", readme);
         Assert.Contains("## Projects", readme);

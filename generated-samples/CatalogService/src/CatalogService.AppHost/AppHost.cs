@@ -3,11 +3,10 @@
 // Written once by ArchitectLuna; yours to extend (caches, queues, other services).
 var builder = DistributedApplication.CreateBuilder(args);
 
-// PostgreSQL in a container, published on localhost:5432 with the development password from
-// appsettings.json (Parameters section), so `dotnet ef`, `docker compose up db` and the Api's
-// appsettings.Development.json all point at the same database. Data is kept in a Docker volume.
-var databasePassword = builder.AddParameter("postgres-password", secret: true);
-var databaseServer = builder.AddPostgres("postgres", password: databasePassword, port: 5432)
+// PostgreSQL in a container, published on localhost:5432. Aspire makes up the password and keeps
+// it in this project's user secrets, so none is written here; the dashboard shows the connection
+// string. Data is kept in a Docker volume.
+var databaseServer = builder.AddPostgres("postgres", port: 5432)
     .WithDataVolume();
 var database = databaseServer.AddDatabase("catalogservice");
 

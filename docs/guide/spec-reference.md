@@ -150,7 +150,7 @@ to or below the spec, and each included file is one feature, with the same keys 
 
 ```yaml
 include:
-  - modules
+  - features
 ```
 
 ## features
@@ -160,7 +160,7 @@ A list. Each feature is a group of related operations that share a URL prefix an
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `name` | C# name | yes | Folder name and URL segment (`OrderLines` → `/api/order-lines`). The URL segment is the name in kebab-case, not pluralized, so name features the way you want the URL to read (`Orders`, not `Order`). |
-| `module` | C# name | no | Groups features into a bounded context: code under `Modules/<Module>/`, routes under `/api/<module>/`, and with EF Core or Marten a database schema per module. |
+| `module` | C# name | no | Groups features into a bounded context: code under `Features/<Module>/<Feature>/`, routes under `/api/<module>/`, and with EF Core or Marten a database schema per module. |
 | `entities` | list | no | Data the feature owns. Each entity gets Create, Update, Delete, GetById and GetAll. |
 | `commands` | list | no | Operations that change data beyond CRUD. |
 | `queries` | list | no | Reads beyond GetById/GetAll. |
@@ -173,7 +173,16 @@ them placeholders for you to fill in (see the [custom-operations sample](../../s
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `name` | C# name | yes | Class name, singular (`Invoice`). Used in operation names: `CreateInvoice`, `GetAllInvoices`. |
-| `fields` | list of [fields](#fields) | no | The entity's properties. `Id` (a `Guid`) and the audit fields come from the generated `BaseEntity`; don't list them. |
+| `fields` | list of [fields](#fields) | no | The entity's properties. `Id` (a `Guid`) is added for you, and so are the fields of its behaviours; don't list them. |
+| `behaviours` | list | no | Common behaviour, each an interface the entity implements. Default `[audit, correlation]`; `[]` for none. See below. |
+
+| Behaviour | Interface | What it does |
+|---|---|---|
+| `audit` | `IAudit` | `CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy`, filled in on every save |
+| `correlation` | `ICorrelation` | `CorrelationId`: the `X-Correlation-ID` of the request that last wrote the row |
+| `softDelete` | `ISoftDelete` | `IsDeleted`: `DELETE` marks the row instead of removing it, and reads leave marked rows out |
+
+Changing an entity's behaviours changes its table, so add a migration (or recreate a development database).
 
 For each entity you get:
 

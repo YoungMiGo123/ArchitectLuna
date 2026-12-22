@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using CatalogService.Common;
 using CatalogService.Common.Abstractions;
@@ -22,7 +23,8 @@ public sealed class HttpUserContext : IUserContext
         User?.FindAll(ClaimTypes.Role).Select(claim => claim.Value).ToList() ?? new List<string>();
 
     public string? CorrelationId =>
-        _httpContextAccessor.HttpContext?.Items[CorrelationIdMiddleware.HeaderName] as string;
+        _httpContextAccessor.HttpContext?.Items[CorrelationIdMiddleware.HeaderName] as string
+    ?? Activity.Current?.TraceId.ToString();
 
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 }

@@ -1,17 +1,17 @@
-# Helpdesk: support tickets and a knowledge base — Wolverine, in-memory storage (no database), vertical slice, Minimal API.
+# Helpdesk: support tickets and a knowledge base — Wolverine, EF Core + PostgreSQL, vertical slice, Minimal API.
 #
 # Build it:   architect-luna apply samples/helpdesk/solution.yaml --output <folder>
 # Re-run the same command after editing any file to update the solution.
-# Convention (every sample): settings here, one feature per file under modules/<module>/.
+# Convention (every sample): settings here, one feature per file under features/<module>/.
 solution: Helpdesk
 adapter: wolverine
-persistence: in-memory
+persistence: efcore-postgres
 architecture: vertical-slice
 apiStyle: minimal-api
 framework: net10.0
 solutionFormat: slnx
 database:
-  applyMode: manual
+  applyMode: on-startup
 
 include:
-  - modules
+  - features

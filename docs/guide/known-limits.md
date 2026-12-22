@@ -49,7 +49,7 @@ Only CRUD handlers get working code. A bespoke handler throws `NotImplementedExc
 write its region. That's by design: the tool can't know what "approve" or "transfer" means.
 
 Bespoke handlers also get **no dependencies**: CRUD handlers receive the storage object (the
-in-memory store, the `DbContext` or Marten's session), bespoke ones receive nothing, and their
+factory for the in-memory store, the `DbContext` or Marten's session), bespoke ones receive nothing, and their
 constructor (Mediator) or parameter list (Wolverine) is outside the protected region. So code in
 a bespoke region can't read or write data or call your services.
 

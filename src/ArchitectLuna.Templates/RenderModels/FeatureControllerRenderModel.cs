@@ -5,7 +5,7 @@ namespace ArchitectLuna.Templates.RenderModels;
 /// <c>--api-style controllers</c> style: one <c>[ApiController]</c> per route group, holding an
 /// action for every command and query of that group. The dispatcher (<c>ISender</c>/<c>IMessageBus</c>) is a primary-constructor
 /// parameter, so the adapters' dispatch-call strings (<c>sender.Send(...)</c>,
-/// <c>bus.InvokeAsync(...)</c>) work unchanged inside every action.
+/// <c>bus.InvokeAsync(...)</c>) work inside every action with a leading underscore (the field).
 /// </summary>
 public sealed class FeatureControllerRenderModel
 {

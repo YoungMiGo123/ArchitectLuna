@@ -88,7 +88,7 @@ public sealed class FeatureGenerationSnapshotTests
             GenerationTestHarness.CleanArchitectureContext(), adapter, "efcore-postgres", GenerationTestHarness.InvoiceFeature());
         var handler = GenerationTestHarness.ContentOf(files, $"{Application}/Features/Invoices/CreateInvoice/CreateInvoiceHandler.cs");
 
-        Assert.Contains("IBillingServiceDbContext", handler);
+        Assert.Contains("IBillingServiceDbContextFactory", handler);
         // Application must never name the Infrastructure namespace — that would be an inward
         // dependency violation even if the project reference happened to exist.
         Assert.DoesNotContain("BillingService.Infrastructure", handler);
@@ -129,6 +129,6 @@ public sealed class FeatureGenerationSnapshotTests
             GenerationTestHarness.CleanArchitectureContext(), adapter, "marten", GenerationTestHarness.InvoiceFeature());
 
         var document = GenerationTestHarness.ContentOf(files, $"{Domain}/Documents/Invoice.cs");
-        Assert.Contains("public sealed class Invoice : BaseEntity", document);
+        Assert.Contains("public sealed class Invoice : IEntity, IAudit, ICorrelation", document);
     }
 }

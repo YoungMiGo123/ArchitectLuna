@@ -10,16 +10,15 @@ using Wolverine.Postgresql;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.AddServiceDefaults();
+builder.AddApiTelemetry();
 builder.Host.UseApiLogging(builder.Configuration);
 
 builder.Host.UseWolverine(opts =>
 {
     opts.UseRuntimeCompilation();
     opts.ServiceLocationPolicy = JasperFx.CodeGeneration.Model.ServiceLocationPolicy.AlwaysAllowed;
-    opts.PersistMessagesWithPostgresql(builder.Configuration.GetConnectionString("Default")!, "wolverine");
+    opts.PersistMessagesWithPostgresql(builder.Configuration.GetConnectionString("Default") ?? throw new InvalidOperationException("No database connection string: set the ConnectionStrings__Default environment variable, or start the AppHost."), "wolverine");
     opts.UseEntityFrameworkCoreTransactions();
-    opts.Policies.AutoApplyTransactions();
     opts.UseFluentValidation(RegistrationBehavior.ExplicitRegistration);
 });
 
@@ -37,7 +36,6 @@ var app = builder.Build();
 
 app.UseApiMiddleware();
 app.MapApiEndpoints();
-app.MapDefaultEndpoints();
 
 app.Run();
 

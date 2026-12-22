@@ -30,9 +30,12 @@ public static class ApiDependencyInjection
 
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen();
-        // The "live" check itself ("self") comes from ServiceDefaults; registering it here too
-        // stops the app at startup. Dependencies are "ready" checks.
-        services.AddHealthChecks();
+        // The liveness probe's only check: the process answers. Dependencies are "ready" checks.
+        services.AddHealthChecks().AddCheck("self", () => HealthCheckResult.Healthy(), tags: new[] { "live" });
+
+        // Retries, timeouts and a circuit breaker on every HttpClient made by IHttpClientFactory.
+        services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
+
         services.AddHttpContextAccessor();
         services.AddScoped<IUserContext, HttpUserContext>();
         return services;

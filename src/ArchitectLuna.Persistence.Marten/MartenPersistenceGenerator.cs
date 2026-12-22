@@ -14,8 +14,9 @@ namespace ArchitectLuna.Persistence.Marten;
 /// that's a "Persistence" subfolder of the API project (byte-identical to pre-multi-root output),
 /// for Clean Architecture it's the Domain project itself.
 ///
-/// Handler bodies get an <c>IDocumentSession</c> injected (Mediator via constructor, Wolverine via
-/// an extra static-method parameter), do straightforward Store/Load/Delete/Query calls — no
+/// Handlers get the generated <c>DocumentSessionFactory</c> injected (Mediator via constructor,
+/// Wolverine via an extra static-method parameter) and open one short-lived session per message,
+/// which always carries the request context (docs/plans/013). Bodies do straightforward Store/Load/Delete/Query calls — no
 /// repository layer, matching the tool's "simplistic" generated-code philosophy — and return
 /// <c>Result&lt;T&gt;</c> outcomes (NotFound as an explicit failure, never an exception for a
 /// normal business outcome). IDocumentSession also implements IQuerySession, so the same single
@@ -40,13 +41,14 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
 
     public IReadOnlyList<GeneratedFile> GenerateEntityPersistence(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
-        var documentPath = $"{context.Domain.ForModule(feature.Module).ProjectRoot}/Documents/{entity.Name}.cs";
-        return new[] { new GeneratedFile(documentPath, RenderDocumentClass(context, feature, entity)) };
+        var documentPath = $"{context.Domain.ProjectRoot}/Documents/{entity.Name}.cs";
+        return new[] { new GeneratedFile(documentPath, EntityFiles.RenderClass(context, DocumentNamespace(context, feature), entity)) };
     }
 
     public IReadOnlyList<GeneratedFile> GenerateSolutionPersistence(GenerationContext context, IReadOnlyList<EntityReference> entities, DatabaseApplyMode applyMode) =>
-        new[]
+        new List<GeneratedFile>(EntityFiles.Common(context))
         {
+            new GeneratedFile($"{context.Application.ProjectRoot}/Persistence/DocumentSessionFactory.cs", RenderSessionFactory(context)),
             new GeneratedFile($"{context.Infrastructure.ProjectRoot}/MartenHealthCheck.cs", RenderMartenHealthCheck(context)),
             new GeneratedFile($"{context.Infrastructure.ProjectRoot}/PersistenceRegistration.cs", RenderAddPersistence(context, entities, applyMode)),
         };
@@ -63,7 +65,8 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
             _ => "throw new NotImplementedException();",
         };
 
-        return new HandlerBinding(body, "IDocumentSession", "session", HandlerUsings(context, feature));
+        return new HandlerBinding(body, "DocumentSessionFactory", "sessionFactory", HandlerUsings(context, feature),
+            factory => $"await using var session = {factory}.CreateSession();");
     }
 
     public HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query)
@@ -76,7 +79,8 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
                 ? RenderGetAllBody(entity, resultName)
                 : RenderGetByIdBody(entity, resultName);
 
-        return new HandlerBinding(body, "IDocumentSession", "session", HandlerUsings(context, feature));
+        return new HandlerBinding(body, "DocumentSessionFactory", "sessionFactory", HandlerUsings(context, feature),
+            factory => $"await using var session = {factory}.CreateSession();");
     }
 
     private static string RenderAddPersistence(GenerationContext context, IReadOnlyList<EntityReference> entities, DatabaseApplyMode applyMode)
@@ -86,6 +90,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
             "Marten",
             "Microsoft.Extensions.Configuration",
             "Microsoft.Extensions.DependencyInjection",
+            $"{context.Application.RootNamespace}.Persistence",
         };
         usings.AddRange(entities.Select(e => DocumentNamespace(context, e.Feature)).Distinct().OrderBy(n => n, StringComparer.Ordinal));
 
@@ -108,8 +113,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         var autoCreate = applyMode == DatabaseApplyMode.OnStartup ? "JasperFx.AutoCreate.All" : "JasperFx.AutoCreate.CreateOrUpdate";
         var applyOnStartupCall = applyMode == DatabaseApplyMode.OnStartup ? ".ApplyAllDatabaseChangesOnStartup()" : string.Empty;
 
-        // Wolverine on Marten (plan 012): Wolverine's durable inbox/outbox lives in this store and
-        // its transactional middleware commits the handler's session.
+        // Wolverine on Marten (plan 012): Wolverine's durable inbox/outbox lives in this store.
         if (context.MessagingIntegration)
         {
             applyOnStartupCall += ".IntegrateWithWolverine()";
@@ -137,12 +141,19 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         {
             public static IServiceCollection AddPersistence(this IServiceCollection services, IConfiguration configuration)
             {
+                var connectionString = configuration.GetConnectionString("Default");
+                if (string.IsNullOrWhiteSpace(connectionString))
+                {
+                    throw new InvalidOperationException("No database connection string: set the ConnectionStrings__Default environment variable (README.md shows how), or start the AppHost, which supplies it.");
+                }
+
                 services.AddMarten(options =>
                 {
-                    options.Connection(configuration.GetConnectionString("Default")!);{{registrationBlock}}
+                    options.Connection(connectionString);{{registrationBlock}}
                     options.AutoCreateSchemaObjects = {{autoCreate}};
                 }){{applyOnStartupCall}};
 
+                services.AddScoped<DocumentSessionFactory>();
                 services.AddHealthChecks().AddCheck<MartenHealthCheck>("database", tags: new[] { "ready" });
                 return services;
             }
@@ -185,6 +196,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
 
     private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature) => new()
     {
+        $"{context.Application.RootNamespace}.Persistence",
         $"{context.Application.RootNamespace}.Common.Results",
         DocumentNamespace(context, feature),
         "Marten",
@@ -192,34 +204,71 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
 
     /// <summary>Where a feature's document classes live: Documents under the feature's module, if any.</summary>
     private static string DocumentNamespace(GenerationContext context, FeatureModel feature) =>
-        $"{context.Domain.ForModule(feature.Module).RootNamespace}.Documents";
+        $"{context.Domain.RootNamespace}.Documents";
 
-    private static string RenderDocumentClass(GenerationContext context, FeatureModel feature, EntityModel entity)
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine($"using {context.Domain.RootNamespace}.Common;");
-        sb.AppendLine();
-        sb.AppendLine($"namespace {DocumentNamespace(context, feature)};");
-        sb.AppendLine();
-        sb.AppendLine($"public sealed class {entity.Name} : BaseEntity");
-        sb.AppendLine("{");
-        var first = true;
-        foreach (var field in entity.Fields)
+    private static string NotFoundCheck(EntityModel entity) =>
+        EntityBehaviours.IsSoftDeleted(entity) ? "if (entity is null || entity.IsDeleted)" : "if (entity is null)";
+
+    private static string Filter(EntityModel entity) =>
+        EntityBehaviours.IsSoftDeleted(entity) ? ".Where(x => !x.IsDeleted)" : string.Empty;
+
+    private static string RenderSessionFactory(GenerationContext context) =>
+        $$"""
+        using Marten;
+        using {{context.Application.RootNamespace}}.Common.Abstractions;
+        using {{context.Domain.RootNamespace}}.Common;
+
+        namespace {{context.Application.RootNamespace}}.Persistence;
+
+        /// <summary>
+        /// Opens a short-lived Marten session that carries the current request's user and correlation id.
+        /// Handlers take this, never a session: open one with <c>await using</c>, use it, let it go.
+        /// </summary>
+        public sealed class DocumentSessionFactory
         {
-            if (!first)
+            private readonly IDocumentStore _store;
+            private readonly IUserContext _userContext;
+            private readonly IDateTimeProvider _clock;
+
+            public DocumentSessionFactory(IDocumentStore store, IUserContext userContext, IDateTimeProvider clock)
             {
-                sb.AppendLine();
+                _store = store;
+                _userContext = userContext;
+                _clock = clock;
             }
 
-            first = false;
-            sb.AppendLine($"    public {field.Type} {field.Name} {{ get; set; }}{DefaultInitializer(field.Type)}");
+            public IDocumentSession CreateSession()
+            {
+                var options = new Marten.Services.SessionOptions { Tracking = DocumentTracking.None };
+                options.Listeners.Add(new StampDocuments(_userContext, _clock));
+                return _store.OpenSession(options);
+            }
+
+            /// <summary>Fills in audit fields and the correlation id just before documents are written.</summary>
+            private sealed class StampDocuments : DocumentSessionListenerBase
+            {
+                private readonly IUserContext _userContext;
+                private readonly IDateTimeProvider _clock;
+
+                public StampDocuments(IUserContext userContext, IDateTimeProvider clock)
+                {
+                    _userContext = userContext;
+                    _clock = clock;
+                }
+
+                public override Task BeforeSaveChangesAsync(IDocumentSession session, CancellationToken token)
+                {
+                    foreach (var document in session.PendingChanges.AllChangedFor<object>())
+                    {
+                        var created = document is IAudit audit && audit.CreatedAt == default;
+                        EntityStamp.Apply(document, created, _clock.UtcNow, _userContext.UserId, _userContext.CorrelationId);
+                    }
+
+                    return Task.CompletedTask;
+                }
+            }
         }
-
-        sb.Append('}');
-        return sb.ToString();
-    }
-
-    private static string DefaultInitializer(string type) => type == "string" ? " = string.Empty;" : string.Empty;
+        """;
 
     private static string RenderCreateBody(EntityModel entity, string resultName)
     {
@@ -243,7 +292,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
     {
         var sb = new StringBuilder();
         sb.AppendLine($"var entity = await session.LoadAsync<{entity.Name}>(message.Id, cancellationToken);");
-        sb.AppendLine("if (entity is null)");
+        sb.AppendLine(NotFoundCheck(entity));
         sb.AppendLine("{");
         sb.AppendLine($"    return Result<{resultName}>.Failure(Error.NotFound($\"{entity.Name} '{{message.Id}}' was not found.\"));");
         sb.AppendLine("}");
@@ -263,12 +312,14 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
     {
         var sb = new StringBuilder();
         sb.AppendLine($"var entity = await session.LoadAsync<{entity.Name}>(message.Id, cancellationToken);");
-        sb.AppendLine("if (entity is null)");
+        sb.AppendLine(NotFoundCheck(entity));
         sb.AppendLine("{");
         sb.AppendLine($"    return Result<{resultName}>.Failure(Error.NotFound($\"{entity.Name} '{{message.Id}}' was not found.\"));");
         sb.AppendLine("}");
         sb.AppendLine();
-        sb.AppendLine($"session.Delete<{entity.Name}>(message.Id);");
+        sb.AppendLine(EntityBehaviours.IsSoftDeleted(entity)
+            ? "entity.IsDeleted = true;\nsession.Store(entity);"
+            : $"session.Delete<{entity.Name}>(message.Id);");
         sb.AppendLine("await session.SaveChangesAsync(cancellationToken);");
         sb.Append($"return Result<{resultName}>.Success(new {resultName}(message.Id));");
         return sb.ToString();
@@ -279,7 +330,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         var args = string.Join(", ", new[] { "entity.Id" }.Concat(entity.Fields.Select(f => $"entity.{f.Name}")));
         var sb = new StringBuilder();
         sb.AppendLine($"var entity = await session.LoadAsync<{entity.Name}>(message.Id, cancellationToken);");
-        sb.AppendLine("if (entity is null)");
+        sb.AppendLine(NotFoundCheck(entity));
         sb.AppendLine("{");
         sb.AppendLine($"    return Result<{resultName}>.Failure(Error.NotFound($\"{entity.Name} '{{message.Id}}' was not found.\"));");
         sb.AppendLine("}");
@@ -292,7 +343,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
     {
         var args = string.Join(", ", new[] { "entity.Id" }.Concat(entity.Fields.Select(f => $"entity.{f.Name}")));
         var sb = new StringBuilder();
-        sb.AppendLine($"var entities = await session.Query<{entity.Name}>().ToListAsync(cancellationToken);");
+        sb.AppendLine($"var entities = await session.Query<{entity.Name}>(){Filter(entity)}.ToListAsync(cancellationToken);");
         sb.Append($"return Result<IReadOnlyList<{resultName}>>.Success(entities.Select(entity => new {resultName}({args})).ToList());");
         return sb.ToString();
     }
@@ -304,8 +355,8 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         sb.AppendLine("var page = message.Page <= 0 ? 1 : message.Page;");
         // Capped, not just defaulted: an unbounded ?pageSize= is a resource-exhaustion vector.
         sb.AppendLine("var pageSize = message.PageSize <= 0 ? 20 : Math.Min(message.PageSize, 100);");
-        sb.AppendLine($"var totalCount = await session.Query<{entity.Name}>().CountAsync(cancellationToken);");
-        sb.AppendLine($"var entities = await session.Query<{entity.Name}>().OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);");
+        sb.AppendLine($"var totalCount = await session.Query<{entity.Name}>(){Filter(entity)}.CountAsync(cancellationToken);");
+        sb.AppendLine($"var entities = await session.Query<{entity.Name}>(){Filter(entity)}.OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);");
         sb.AppendLine($"var items = entities.Select(entity => new {resultName}({args})).ToList();");
         sb.Append($"return Result<PagedResult<{resultName}>>.Success(new PagedResult<{resultName}>(items, page, pageSize, (long)totalCount));");
         return sb.ToString();

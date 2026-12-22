@@ -7,7 +7,7 @@ namespace ArchitectLuna.Template.Tests.CleanArchitecture;
 /// <summary>
 /// docs/requirements/002-testing-layer.md §Production Foundation Tests, clean-architecture
 /// profile: the same foundation as vertical slice, but each file must land in the project that
-/// owns its concern — Result pattern and abstractions in Application, BaseEntity in Domain,
+/// owns its concern — Result pattern and abstractions in Application, entity interfaces in Domain (emitted by the persistence provider),
 /// implementations in Infrastructure, HTTP concerns in Api.
 /// </summary>
 public sealed class ProductionFoundationTests
@@ -34,7 +34,6 @@ public sealed class ProductionFoundationTests
             $"{Application}/Common/Abstractions/IDateTimeProvider.cs",
             $"{Application}/Common/Abstractions/IUserContext.cs",
             $"{Application}/ApplicationDependencyInjection.cs",
-            $"{Domain}/Common/BaseEntity.cs",
             $"{Infrastructure}/Services/SystemDateTimeProvider.cs",
             $"{Infrastructure}/InfrastructureDependencyInjection.cs",
             $"{Api}/Common/IEndpointDefinition.cs",
@@ -107,13 +106,13 @@ public sealed class ProductionFoundationTests
     }
 
     [Fact]
-    public void EfCore_AddPersistence_WiresTheApplicationOwnedInterfaceToTheConcreteDbContext()
+    public void EfCore_AddPersistence_WiresTheApplicationOwnedFactoryToEfCoresOwn()
     {
         var files = GenerationTestHarness.PersistenceSolutionFiles(GenerationTestHarness.CleanArchitectureContext(), "efcore-postgres", GenerationTestHarness.InvoiceFeature());
         var content = GenerationTestHarness.ContentOf(files, $"{Infrastructure}/PersistenceRegistration.cs");
 
-        Assert.Contains("services.AddDbContext<BillingServiceDbContext>", content);
-        Assert.Contains("services.AddScoped<IBillingServiceDbContext>(sp => sp.GetRequiredService<BillingServiceDbContext>())", content);
+        Assert.Contains("services.AddDbContextFactory<BillingServiceDbContext>", content);
+        Assert.Contains("services.AddScoped<IBillingServiceDbContextFactory, RequestDbContextFactory>();", content);
         Assert.Contains("services.AddHostedService<DatabaseInitializer>();", content);
     }
 

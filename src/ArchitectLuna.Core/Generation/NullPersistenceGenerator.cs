@@ -18,7 +18,7 @@ public sealed class NullPersistenceGenerator : IPersistenceGenerator
         Array.Empty<GeneratedFile>();
 
     public IReadOnlyList<GeneratedFile> GenerateSolutionPersistence(GenerationContext context, IReadOnlyList<EntityReference> entities, DatabaseApplyMode applyMode) =>
-        new[] { new GeneratedFile($"{context.Infrastructure.ProjectRoot}/PersistenceRegistration.cs", RenderNoOpAddPersistence(context)) };
+        EntityFiles.Common(context).Append(new GeneratedFile($"{context.Infrastructure.ProjectRoot}/PersistenceRegistration.cs", RenderNoOpAddPersistence(context))).ToList();
 
     private static string RenderNoOpAddPersistence(GenerationContext context) =>
         $$"""

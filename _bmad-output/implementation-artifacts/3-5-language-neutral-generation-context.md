@@ -14,7 +14,7 @@ See Story 3.5 in `../planning-artifacts/epics.md` (Epic 3) — kept there as the
 
 - [ ] Rename/reshape `GenerationContext`/`ProjectTarget` around logical layers
 - [ ] Pack supplies the physical layout and identifier style
-- [ ] C# paths/namespaces unchanged (incl. `Modules/{Module}/`)
+- [ ] C# paths/namespaces unchanged (incl. `Features/{Module}/{Feature}/`)
 
 ## Dev Notes
 

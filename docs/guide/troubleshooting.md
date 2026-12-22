@@ -131,6 +131,12 @@ exist`.** The solution uses a database with `applyMode: manual` (or `on-generate
 migrations), so no tables were created. For local work set `database: { applyMode: on-startup }`
 in the spec and apply again, or add migrations: [workflows](workflows.md#databases-and-migrations).
 
+**The API stops at startup with `No database connection string`.** Set `ConnectionStrings__Default`
+(the solution's README has the value for its `docker compose` database), or run the AppHost, which sets it.
+
+**After changing an entity's behaviours, or upgrading an older solution, saving fails with `column "CorrelationId"
+does not exist`.** The table is older than the entity. Add a migration, or drop and recreate a development database.
+
 **A request returns 500 with `Failed to connect to 127.0.0.1:5432`** (or SQL Server's
 equivalent). The database isn't running. `docker compose up -d` in the solution folder starts
 the one the solution expects, or point `ConnectionStrings__Default` at yours. `/health/ready`

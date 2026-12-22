@@ -36,13 +36,20 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
         {
             var prefix = newFeature.Name;
             Match(oldFeature.Entities, newFeature.Entities, e => e.Name, $"entity {prefix}.", added, removed, (oldEntity, newEntity) =>
+            {
+                if (Describe(oldEntity) != Describe(newEntity))
+                {
+                    changed.Add($"entity {prefix}.{newEntity.Name} behaviours: {Describe(oldEntity)} -> {Describe(newEntity)}");
+                }
+
                 Match(oldEntity.Fields, newEntity.Fields, f => f.Name, $"field {prefix}.{newEntity.Name}.", added, removed, (oldField, newField) =>
                 {
                     if (Describe(oldField) != Describe(newField))
                     {
                         changed.Add($"field {prefix}.{newEntity.Name}.{newField.Name}: {Describe(oldField)} -> {Describe(newField)}");
                     }
-                }));
+                });
+            });
 
             Match(Bespoke(oldFeature.Commands), Bespoke(newFeature.Commands), c => c.Name, $"command {prefix}.", added, removed, (oldCommand, newCommand) =>
             {
@@ -96,6 +103,9 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
     private static IEnumerable<CommandModel> Bespoke(IEnumerable<CommandModel> commands) => commands.Where(c => c.EntityName is null);
 
     private static IEnumerable<QueryModel> Bespoke(IEnumerable<QueryModel> queries) => queries.Where(q => q.EntityName is null);
+
+    private static string Describe(EntityModel entity) =>
+        $"[{string.Join(", ", EntityBehaviours.Of(entity).Select(b => b.Name))}]";
 
     private static string Describe(FieldModel field) =>
         field.Rules.Count == 0 ? field.Type : $"{field.Type} [{string.Join(", ", field.Rules)}]";

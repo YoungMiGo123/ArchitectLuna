@@ -32,7 +32,8 @@ public sealed record FeatureSpec(
     IReadOnlyList<QuerySpec> Queries,
     string? Module = null);
 
-public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields);
+/// <summary>An entity; null <see cref="Behaviours"/> means the defaults (<see cref="Model.EntityBehaviours"/>).</summary>
+public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields, IReadOnlyList<string>? Behaviours = null);
 
 /// <summary>A field with optional FluentValidation rule expressions (same format as <c>--rule</c>).</summary>
 public sealed record FieldSpec(string Name, string Type, IReadOnlyList<string> Rules);

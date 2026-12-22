@@ -7,8 +7,7 @@ using Xunit;
 namespace ArchitectLuna.Template.Tests.CleanArchitecture;
 
 /// <summary>
-/// Plan 012: a feature in a module generates under Modules/{Module}/ of every project with its own
-/// namespaces, routes under /api/{module}, a database schema per module, one controller per route
+/// Plan 012: a feature in a module generates under Features/{Module}/{Feature}, routes under /api/{module}, a database schema per module, one controller per route
 /// group — and Wolverine integrates with the database when it has one.
 /// </summary>
 public sealed class ModuleGenerationTests
@@ -30,23 +29,30 @@ public sealed class ModuleGenerationTests
     [InlineData("mediator", "efcore-postgres", "Entities")]
     [InlineData("wolverine", "marten", "Documents")]
     [InlineData("mediator", "in-memory", "Entities")]
-    public void ModuleCode_GoesUnderModulesFolders_WithModuleNamespaces(string adapter, string persistence, string entityFolder)
+    public void ModuleCode_GoesUnderFeatures_GroupedByModule(string adapter, string persistence, string entityFolder)
     {
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.CleanArchitectureContext(), adapter, persistence, BillingInvoices(), ApiStyle.MinimalApi);
 
-        var entity = GenerationTestHarness.ContentOf(files, $"src/BillingService.Domain/Modules/Billing/{entityFolder}/Invoice.cs");
-        Assert.Contains($"namespace BillingService.Domain.Modules.Billing.{entityFolder};", entity);
+        var entity = GenerationTestHarness.ContentOf(files, $"src/BillingService.Domain/{entityFolder}/Invoice.cs");
+        Assert.Contains($"namespace BillingService.Domain.{entityFolder};", entity);
         Assert.Contains("using BillingService.Domain.Common;", entity);
 
-        var handler = GenerationTestHarness.ContentOf(files, "src/BillingService.Application/Modules/Billing/Features/Invoices/CreateInvoice/CreateInvoiceHandler.cs");
-        Assert.Contains($"using BillingService.Domain.Modules.Billing.{entityFolder};", handler);
-        Assert.Contains("namespace BillingService.Application.Modules.Billing.Features.Invoices.CreateInvoice;", handler);
+        var handler = GenerationTestHarness.ContentOf(files, "src/BillingService.Application/Features/Billing/Invoices/CreateInvoice/CreateInvoiceHandler.cs");
+        Assert.Contains($"using BillingService.Domain.{entityFolder};", handler);
+        Assert.Contains("namespace BillingService.Application.Features.Billing.Invoices.CreateInvoice;", handler);
 
-        var endpoint = GenerationTestHarness.ContentOf(files, "src/BillingService.Api/Modules/Billing/Features/Invoices/CreateInvoice/CreateInvoiceEndpoint.cs");
+        var endpoint = GenerationTestHarness.ContentOf(files, "src/BillingService.Api/Features/Billing/Invoices/CreateInvoice/CreateInvoiceEndpoint.cs");
         Assert.Contains("\"/api/billing/invoices\"", endpoint);
         Assert.Contains(".WithTags(\"Invoices\")", endpoint);
     }
+
+    [Theory]
+    [InlineData(null, "Features/Shows", "App.Features.Shows")]
+    [InlineData("Shows", "Features/Shows", "App.Features.Shows")]
+    [InlineData("Ticketing", "Features/Ticketing/Shows", "App.Features.Ticketing.Shows")]
+    public void FeatureFolder_IsNestedUnderItsModule_ButNeverTwice(string? module, string folder, string rootNamespace) =>
+        Assert.Equal(new ProjectTarget($"src/App/{folder}", rootNamespace), new ProjectTarget("src/App", "App").ForFeature(new FeatureModel { Name = "Shows", Module = module }));
 
     [Fact]
     public void EfCore_PutsAModulesTablesInItsOwnSchema_AndTheDbContextSeesEveryModule()
@@ -54,11 +60,11 @@ public sealed class ModuleGenerationTests
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.CleanArchitectureContext(), "wolverine", "efcore-postgres", BillingInvoices(), ApiStyle.MinimalApi);
 
-        var configuration = GenerationTestHarness.ContentOf(files, "src/BillingService.Infrastructure/Modules/Billing/Configurations/InvoiceConfiguration.cs");
+        var configuration = GenerationTestHarness.ContentOf(files, "src/BillingService.Infrastructure/Configurations/InvoiceConfiguration.cs");
         Assert.Contains("builder.ToTable(\"Invoices\", \"billing\");", configuration);
 
         var dbContext = GenerationTestHarness.ContentOf(files, "src/BillingService.Infrastructure/BillingServiceDbContext.cs");
-        Assert.Contains("using BillingService.Domain.Modules.Billing.Entities;", dbContext);
+        Assert.Contains("using BillingService.Domain.Entities;", dbContext);
         Assert.Contains("DbSet<Invoice> Invoices", dbContext);
     }
 
@@ -85,22 +91,22 @@ public sealed class ModuleGenerationTests
 
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.CleanArchitectureContext(), adapter, "in-memory", feature, ApiStyle.Controllers);
-        const string root = "src/BillingService.Api/Modules/Billing/Features/Invoices";
+        const string root = "src/BillingService.Api/Features/Billing/Invoices";
         Assert.Equal(
             new[] { $"{root}/InvoicesController.cs", $"{root}/LineItemsController.cs" },
             files.Select(f => f.RelativePath).Where(p => p.EndsWith("Controller.cs", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
 
         var invoices = GenerationTestHarness.ContentOf(files, $"{root}/InvoicesController.cs");
         Assert.Contains("[Route(\"api/billing/[controller]\")]", invoices);
-        Assert.Matches(@"class InvoicesController\((ISender sender|IMessageBus bus)\) : ControllerBase", invoices);
+        Assert.Matches(@"public InvoicesController\((ISender sender|IMessageBus bus)\)", invoices);
         Assert.DoesNotContain("LineItem", invoices);
 
         var lineItems = GenerationTestHarness.ContentOf(files, $"{root}/LineItemsController.cs");
-        Assert.Contains("namespace BillingService.Api.Modules.Billing.Features.Invoices;", lineItems);
+        Assert.Contains("namespace BillingService.Api.Features.Billing.Invoices;", lineItems);
         Assert.Contains("[Route(\"api/billing/invoices/[controller]\")]", lineItems);
         Assert.Contains("[HttpPut(\"{id}\")]", lineItems);
         Assert.Contains("public async Task<IActionResult> UpdateLineItem(", lineItems);
-        Assert.DoesNotContain("CreateInvoice", lineItems.Replace("Features.Invoices", string.Empty));
+        Assert.DoesNotContain("CreateInvoice", lineItems.Replace("Billing.Invoices", string.Empty));
 
         var routes = HttpSurface.Controllers(files);
         Assert.Contains("PUT /api/billing/invoices/line-items/{id}", routes);
@@ -111,15 +117,20 @@ public sealed class ModuleGenerationTests
     }
 
     [Theory]
-    [InlineData(PersistenceProvider.EfCorePostgres, "opts.PersistMessagesWithPostgresql(builder.Configuration.GetConnectionString(\"Default\")!, \"wolverine\");")]
-    [InlineData(PersistenceProvider.EfCoreSqlServer, "opts.PersistMessagesWithSqlServer(builder.Configuration.GetConnectionString(\"Default\")!, \"wolverine\");")]
-    public void Wolverine_WithEfCore_KeepsItsMessagesInTheDatabase_AndWrapsHandlersInTransactions(PersistenceProvider persistence, string storageLine)
+    [InlineData(PersistenceProvider.EfCorePostgres, "opts.PersistMessagesWithPostgresql(builder.Configuration.GetConnectionString(\"Default\") ?? throw")]
+    [InlineData(PersistenceProvider.EfCoreSqlServer, "opts.PersistMessagesWithSqlServer(builder.Configuration.GetConnectionString(\"Default\") ?? throw")]
+    public void Wolverine_WithEfCore_KeepsItsMessagesInTheDatabase_AndLeavesHandlersTheirOwnContext(PersistenceProvider persistence, string storageLine)
     {
         var program = ProgramCsBuilder.BuildProgramCs(GenerationTestHarness.CleanArchitectureContext(), "wolverine", persistence);
 
         Assert.Contains(storageLine, program);
         Assert.Contains("opts.UseEntityFrameworkCoreTransactions();", program);
-        Assert.Contains("opts.Policies.AutoApplyTransactions();", program);
+        var handler = GenerationTestHarness.GenerateFeature(
+                GenerationTestHarness.CleanArchitectureContext() with { MessagingIntegration = true }, "wolverine", "efcore-postgres", GenerationTestHarness.InvoiceFeature())
+            .Single(f => f.RelativePath.EndsWith("/CreateInvoiceHandler.cs", StringComparison.Ordinal)).Content;
+        Assert.Contains("[NonTransactional]", handler);
+        // It only supports an injected DbContext and refuses to start with a factory (plan 013).
+        Assert.DoesNotContain("AutoApplyTransactions", program);
     }
 
     [Fact]
@@ -133,7 +144,7 @@ public sealed class ModuleGenerationTests
         Assert.Contains(".IntegrateWithWolverine()", registration);
         Assert.Contains("using Wolverine.Marten;", registration);
         Assert.Contains("options.Schema.For<Invoice>().DatabaseSchemaName(\"billing\");", registration);
-        Assert.Contains("opts.Policies.AutoApplyTransactions();", ProgramCsBuilder.BuildProgramCs(context, "wolverine", PersistenceProvider.Marten));
+        Assert.DoesNotContain("AutoApplyTransactions", ProgramCsBuilder.BuildProgramCs(context, "wolverine", PersistenceProvider.Marten));
     }
 
     [Theory]

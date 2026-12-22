@@ -6,7 +6,7 @@ public sealed class FeatureModel
 
     /// <summary>
     /// The module (bounded context) this feature belongs to, or null for none. A module's code goes
-    /// under <c>Modules/{Module}/</c> of every project, its routes under <c>/api/{module}/</c>, and
+    /// under <c>Features/{Module}/</c>, its routes under <c>/api/{module}/</c>, and
     /// (EF Core) its tables in a <c>{module}</c> database schema — see
     /// docs/plans/012-modules-split-specs-wolverine-db.md.
     /// </summary>

@@ -73,7 +73,7 @@ spec file (apply) ─▶ SpecLoader → SpecModelBuilder (via ModelEditor) ─�
 8. **Persistence binding** — before rendering a command/query's Handler file, the adapter asks the
    configured `IPersistenceGenerator` (`ArchitectLuna.Core/Generation/IPersistenceGenerator.cs`)
    for a `HandlerBinding`: the body statements plus at most one dependency to inject (a DbContext,
-   an `IDocumentSession`, etc — see `HandlerBinding.cs`'s doc comment for why it's capped at one).
+   a session factory, etc — see `HandlerBinding.cs`'s doc comment for why it's capped at one).
    `NullPersistenceGenerator` (selected by `--persistence none`) returns the original
    `throw new NotImplementedException();` placeholder unchanged, so that choice stays fully
    backward compatible; `new api` defaults to `--persistence in-memory` instead, so a freshly
@@ -141,7 +141,7 @@ foundation file as a pure function from `GenerationContext` (+ adapter/persisten
 `GeneratedFile` records — which is what lets `ArchitectLuna.Template.Tests` verify the whole
 foundation with zero file/process I/O. It emits, per project target: the Result pattern
 (`Result`/`Result<T>`/`Error`+`ErrorType`/`ValidationError`/`PagedResult<T>`) and the
-`IUserContext`/`IDateTimeProvider` abstractions into Application; `BaseEntity` into Domain;
+`IUserContext`/`IDateTimeProvider` abstractions into Application; entity behaviour interfaces (`EntityFiles`, emitted by the persistence provider) into Domain;
 `SystemDateTimeProvider` and the `AddInfrastructure` extension into Infrastructure; and the HTTP
 concerns into Api (`IEndpointDefinition`, exception + correlation-ID middleware,
 `ResultHttpExtensions.ToProblem()`, `HttpUserContext`, and the `AddApi`/`UseApiMiddleware`/
@@ -187,14 +187,14 @@ endpoint, and every provider's GetAll binding does `Skip`/`Take` + a total `Coun
 ## Modules (bounded contexts)
 
 `FeatureModel.Module` (plan 012) places a feature in a module. Generators never branch on it
-beyond one call: `ProjectTarget.ForModule(feature.Module)` scopes a project target to
-`Modules/{Module}` / `.Modules.{Module}` (and returns the target unchanged for no module), and
+beyond one call: `ProjectTarget.ForFeature(feature)` scopes a project target to
+`Features/{Module}/{Feature}` (`Features/{Feature}` for no module, or when both have the same name), and
 `RouteInference` prefixes `/api/{module}`. Shared foundation code (Common, Results, persistence
 abstractions, the one DbContext/store) stays on the unscoped targets. EF Core and Marten map a
 module's entities to a `{module}` database schema. `RouteInference.ControllerName` defines the
 route group (one controller file per group, from `IFrameworkAdapter.GenerateControllers`).
 `GenerationContext.MessagingIntegration` is set by the CLI (`Adapters/MessagingIntegration`) when
-Wolverine runs on a real database; Program.cs gets Wolverine's storage/transaction options and
+Wolverine runs on a real database; Program.cs gets Wolverine's storage options, handlers get `[NonTransactional]`, and
 Marten's registration chains `IntegrateWithWolverine()`.
 
 ## Component map

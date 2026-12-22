@@ -13,6 +13,7 @@ features:
   - name: Tickets
     entities:
       - name: Ticket
+        behaviours: [audit, correlation, softDelete]
         fields:
           - Subject: string
           - RequesterEmail: string

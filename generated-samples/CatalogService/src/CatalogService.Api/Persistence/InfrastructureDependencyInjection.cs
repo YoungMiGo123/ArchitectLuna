@@ -1,7 +1,5 @@
 using CatalogService.Common.Abstractions;
 using CatalogService.Persistence.Services;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace CatalogService.Persistence;
 

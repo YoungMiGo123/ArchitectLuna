@@ -144,13 +144,13 @@ public sealed class CrudGenerationSnapshotTests
     [Theory]
     [InlineData("mediator")]
     [InlineData("wolverine")]
-    public void GeneratedEntity_InheritsBaseEntity(string adapter)
+    public void GeneratedEntity_ImplementsTheDefaultBehaviours(string adapter)
     {
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.VerticalSliceContext(), adapter, "in-memory", GenerationTestHarness.InvoiceFeature());
         var entity = GenerationTestHarness.ContentOf(files, "src/BillingService.Api/Persistence/Entities/Invoice.cs");
 
-        Assert.Contains("public sealed class Invoice : BaseEntity", entity);
-        Assert.DoesNotContain("public Guid Id", entity);
+        Assert.Contains("public sealed class Invoice : IEntity, IAudit, ICorrelation", entity);
+        Assert.Contains("public Guid Id { get; set; }", entity);
     }
 }

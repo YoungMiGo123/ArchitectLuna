@@ -30,7 +30,7 @@ dotnet run --project src/TodoApi.Api    # http://localhost:5080/swagger
 - `solution.yaml`: the whole input
 - `TodoApi/src/TodoApi.Application/Features/Todos/`: one folder per operation: command or query, handler, validator, mappings, request/response contracts
 - `TodoApi/src/TodoApi.Api/Features/Todos/`: one endpoint class per operation
-- `TodoApi/src/TodoApi.Domain/Entities/Todo.cs`: the entity, inheriting `BaseEntity` (Id and audit fields)
+- `TodoApi/src/TodoApi.Domain/Entities/Todo.cs`: the entity, implementing `IEntity`, `IAudit` and `ICorrelation`
 - `TodoApi/src/TodoApi.Api/Program.cs`: startup stays a few lines and never changes as features grow
 
 ## Routes

@@ -70,7 +70,7 @@ apiStyle: minimal-api               # minimal-api | controllers (one [ApiControl
 framework: net10.0                  # net10.0 | net11.0
 solutionFormat: slnx                # slnx | sln
 database: { applyMode: manual }     # manual | on-generate | on-startup
-# include: [modules]                # optional: more features, one per file, in files/folders beside the spec
+# include: [features]               # optional: more features, one per file, in files/folders beside the spec
 
 features:
   - name: Invoices                  # plural; routes /api/invoices

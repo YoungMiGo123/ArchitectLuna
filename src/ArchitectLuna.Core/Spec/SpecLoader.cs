@@ -220,7 +220,17 @@ public static partial class SpecLoader
         reader.CheckKeys(map, path, EntityKeys);
         var name = reader.RequiredIdentifier(map, "name", path);
         var fields = reader.Items(map, "fields", path, (n, p) => ReadField(reader, n, p, allowRules: true));
-        return name is null ? null : new EntitySpec(name, fields);
+        List<string>? behaviours = null;
+        if (reader.Child(map, "behaviours") is { } listed)
+        {
+            behaviours = reader.StringList(map, "behaviours", path, "a behaviour such as 'audit'").ToList();
+            foreach (var unknown in behaviours.Where(b => !Model.EntityBehaviours.Names.Contains(b)))
+            {
+                reader.Error(listed, $"{path}.behaviours", SpecErrorCodes.InvalidValue, $"'{unknown}' is not a behaviour. Allowed: {string.Join(", ", Model.EntityBehaviours.Names)}.");
+            }
+        }
+
+        return name is null ? null : new EntitySpec(name, fields, behaviours);
     }
 
     private static CommandSpec? ReadCommand(Reader reader, YamlNode node, string path)

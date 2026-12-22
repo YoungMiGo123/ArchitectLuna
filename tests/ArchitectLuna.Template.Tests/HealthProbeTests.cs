@@ -22,9 +22,7 @@ public sealed class HealthProbeTests
         Assert.Contains("app.MapHealthChecks(\"/health/startup\", ready);", endpoints);
         Assert.Contains("app.MapHealthChecks(\"/health\", live);", endpoints);
         Assert.Contains("Predicate = check => check.Tags.Contains(\"live\")", endpoints);
-        // Two checks with one name stop the app at startup, so only ServiceDefaults registers "self".
-        Assert.DoesNotContain("AddCheck(\"self\"", services);
-        Assert.Contains(".AddCheck(\"self\", () => HealthCheckResult.Healthy(), [\"live\"])", AspireFiles.ServiceDefaultsExtensions);
+        Assert.Contains("AddCheck(\"self\", () => HealthCheckResult.Healthy(), tags: new[] { \"live\" })", services);
     }
 
     [Fact]

@@ -1,9 +1,9 @@
 # Sample domain: an online shop.
-# Mediator, EF Core + SQL Server, vertical slice, MVC controllers, classic .sln solution file.
+# Mediator, EF Core + PostgreSQL, vertical slice, MVC controllers, classic .sln solution file.
 # Build it with:   architect-luna apply samples/ecommerce/ecommerce.yaml
 solution: ShopApi
 adapter: mediator
-persistence: efcore-sqlserver
+persistence: efcore-postgres
 architecture: vertical-slice
 apiStyle: controllers
 solutionFormat: sln

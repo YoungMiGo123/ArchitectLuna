@@ -4,8 +4,10 @@
 # Build it with:   architect-luna apply samples/fields-and-rules/fields-and-rules.yaml
 solution: MembershipService
 adapter: mediator
-persistence: in-memory
+persistence: efcore-postgres
 architecture: vertical-slice
+database:
+  applyMode: on-startup
 
 features:
   - name: Members

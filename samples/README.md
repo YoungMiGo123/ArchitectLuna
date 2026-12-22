@@ -10,10 +10,11 @@ Read a spec, then open its solution to see what each line became. Run one:
 
 ```bash
 architect-luna apply samples/clinic/solution.yaml --output ~/src
-dotnet run --project ~/src/Clinic/src/Clinic.Api      # in-memory; http://localhost:5080/swagger
+dotnet run --project ~/src/Clinic/src/Clinic.AppHost   # PostgreSQL (needs Docker), the API and the dashboard
 ```
 
-For a sample with a database, run its AppHost instead (`src/<Solution>.AppHost`, needs Docker).
+PostgreSQL is the default in the samples. **Wolverine with PostgreSQL:** [commerce](commerce/), [catalog](catalog/) and
+[helpdesk](helpdesk/). No Docker? [minimal](minimal/) and [wolverine-in-memory](wolverine-in-memory/) need no database.
 
 ## Start here
 
@@ -23,18 +24,18 @@ For a sample with a database, run its AppHost instead (`src/<Solution>.AppHost`,
 | [fields-and-rules](fields-and-rules/) | every common field type, optional fields, all the ways to write validation rules |
 | [custom-operations](custom-operations/) | bespoke commands of each kind, queries, explicit routes, a feature with no entity |
 
-## Modules, one file per feature
+## Grouped features, one file each
 
 | Sample | Modules | Adapter | Persistence | Layout | API style |
 |---|---|---|---|---|---|
-| [commerce](commerce/) | Catalog, Customers, Ordering, Billing, Shipping (11 features) | Wolverine (DB outbox + transactions) | EF Core PostgreSQL | Clean Architecture | controllers |
-| [clinic](clinic/) | Patients, Scheduling, Pharmacy, Billing (7 features) | Mediator | in-memory | vertical slice | Minimal API |
+| [commerce](commerce/) | Catalog, Customers, Ordering, Billing, Shipping (11 features) | Wolverine (messages stored in the same database) | EF Core PostgreSQL | Clean Architecture | controllers |
+| [clinic](clinic/) | Patients, Scheduling, Pharmacy, Billing (7 features) | Mediator | EF Core PostgreSQL | vertical slice | Minimal API |
 | [logistics](logistics/) | Fleet, Dispatch, Warehousing | Wolverine (Marten integration) | Marten | Clean Architecture | Minimal API |
-| [hr](hr/) | People, Leave, Payroll | Mediator | EF Core SQL Server | Clean Architecture | controllers |
+| [hr](hr/) | People, Leave, Payroll | Mediator | EF Core PostgreSQL | Clean Architecture | controllers |
 | [events](events/) | Venues, Shows, Ticketing | Mediator | EF Core PostgreSQL | vertical slice | controllers |
-| [helpdesk](helpdesk/) | Support, Knowledge | Wolverine | in-memory | vertical slice | Minimal API |
-| [billing](billing/) | Billing, Customers | Mediator | in-memory | Clean Architecture | Minimal API |
-| [catalog](catalog/) | Catalog | Wolverine (DB outbox + transactions) | EF Core PostgreSQL | vertical slice | controllers |
+| [helpdesk](helpdesk/) | Support, Knowledge | Wolverine (messages stored in the same database) | EF Core PostgreSQL | vertical slice | Minimal API |
+| [billing](billing/) | Billing, Customers | Mediator | EF Core PostgreSQL | Clean Architecture | Minimal API |
+| [catalog](catalog/) | Catalog | Wolverine (messages stored in the same database) | EF Core PostgreSQL | vertical slice | controllers |
 
 How the multi-file layout works:
 
@@ -42,7 +43,7 @@ How the multi-file layout works:
   folder; a folder means every `*.yaml`/`*.yml` beneath it, sorted by path.
 - Every included file is **one feature**: `module:`, `name:`, `entities:`,
   `commands:`, `queries:` — the same keys as an entry under `features:`.
-- A module's code is generated under `Modules/{Module}/` in every project, its routes under
+- A feature with `module: Billing` is generated under `Features/Billing/{Feature}/`, its routes under
   `/api/{module}/{feature}`, and (EF Core / Marten) its tables in a `{module}` database schema.
 - With `apiStyle: controllers` there is one controller per route group (`InvoicesController`
   holds exactly the `/api/billing/invoices` endpoints), next to its feature's slices in
@@ -54,7 +55,7 @@ How the multi-file layout works:
 |---|---|---|
 | [clinic-booking](clinic-booking/) | patients, practitioners, appointments | Mediator, EF Core + PostgreSQL, Clean Architecture, minimal APIs |
 | [fintech-ledger](fintech-ledger/) | accounts, journal entries, postings, transfers | Wolverine, Marten, Clean Architecture, controllers |
-| [ecommerce](ecommerce/) | catalog, customers, orders | Mediator, EF Core + SQL Server, vertical slice, controllers, `.sln` |
+| [ecommerce](ecommerce/) | catalog, customers, orders | Mediator, EF Core + PostgreSQL, vertical slice, controllers, `.sln` |
 | [support-desk](support-desk/) | tickets, comments, agents | Mediator, Marten, vertical slice, minimal APIs |
 
 ## One option at a time
@@ -79,12 +80,12 @@ The modular samples are covered by their own table above.
 | Option | Values and the samples that use them |
 |---|---|
 | `adapter` | `mediator`: minimal, no-persistence, inventory-sqlserver, fields-and-rules, custom-operations, clinic-booking, ecommerce, support-desk, flow-evolve-spec · `wolverine`: wolverine-in-memory, fintech-ledger, flow-cli-to-spec |
-| `persistence` | `in-memory`: minimal, wolverine-in-memory, fields-and-rules, custom-operations, flow-evolve-spec, flow-cli-to-spec · `none`: no-persistence · `efcore-postgres`: clinic-booking · `efcore-sqlserver`: inventory-sqlserver, ecommerce · `marten`: fintech-ledger, support-desk |
+| `persistence` | `in-memory`: minimal, wolverine-in-memory, flow-evolve-spec, flow-cli-to-spec · `none`: no-persistence · `efcore-postgres`: clinic-booking, ecommerce, fields-and-rules, custom-operations · `efcore-sqlserver`: inventory-sqlserver · `marten`: fintech-ledger, support-desk |
 | `architecture` | `clean-architecture`: minimal, wolverine-in-memory, inventory-sqlserver, custom-operations, clinic-booking, fintech-ledger, flow-evolve-spec · `vertical-slice`: no-persistence, fields-and-rules, ecommerce, support-desk, flow-cli-to-spec |
 | `apiStyle` | `minimal-api`: minimal, no-persistence, wolverine-in-memory, fields-and-rules, custom-operations, clinic-booking, support-desk, flow-evolve-spec · `controllers`: inventory-sqlserver, fintech-ledger, ecommerce, flow-cli-to-spec |
 | `solutionFormat` | `slnx`: all but one · `sln`: ecommerce |
 | `framework` | `net10.0` (default) in all. `net11.0` needs the .NET 11 SDK and has no sample yet |
-| `database.applyMode` | `manual`: the in-memory and `none` samples (it has no effect there) · `on-startup`: clinic-booking, fintech-ledger, ecommerce, support-desk · `on-generate`: inventory-sqlserver |
+| `database.applyMode` | `manual`: the in-memory and `none` samples (it has no effect there) · `on-startup`: clinic-booking, fields-and-rules, custom-operations, fintech-ledger, ecommerce, support-desk · `on-generate`: inventory-sqlserver |
 
 ## Regenerating and checking the samples
 

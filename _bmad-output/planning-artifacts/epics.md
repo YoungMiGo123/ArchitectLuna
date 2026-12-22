@@ -302,7 +302,7 @@ module scoping, not .NET namespaces and projects, so that any language can place
 - **Given** a pack, **then** it maps each logical layer (+ module) to a physical folder and a
   package/namespace identifier in its own style (Java packages, Python modules, TS paths).
 - **Given** the C# pack, **then** paths and namespaces are identical to today's (including
-  `Modules/{Module}/`).
+  `Features/{Module}/{Feature}/`).
 
 ### Story 3.6: Comment-syntax-aware protected regions
 

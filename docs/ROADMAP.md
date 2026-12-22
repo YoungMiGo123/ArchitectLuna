@@ -86,7 +86,7 @@
   `docs/requirements/001-implementation-architecture.md` + `002-testing-layer.md`). Every scaffold
   now ships the Result pattern (`Result`/`Result<T>`/`Error`/`ValidationError`/`PagedResult<T>` —
   handlers return results, endpoints map them to 201/200/204 + 400/404/409/401/403/500 via one
-  `ToProblem()` extension), `BaseEntity` (inherited by every generated entity/document),
+  `ToProblem()` extension), `BaseEntity` (replaced by behaviour interfaces in plan 013),
   `IUserContext`/`IDateTimeProvider` abstractions with HTTP/system implementations, correlation-ID
   + exception middleware, Serilog request logging, and a Request/Response DTO + extension-method
   mapping layer per slice. Startup is the clean extension shape (`UseApiLogging`, `AddApi`/
@@ -210,18 +210,23 @@
 
 - **.NET Aspire AppHost + solution README** (plan 011). Every generated solution gets
   `src/<Solution>.AppHost` (starts the database its persistence option needs, the API and the Aspire
-  dashboard) and `src/<Solution>.ServiceDefaults`, and a root README with the projects and how to run
+  dashboard), and a root README with the projects and how to run
   them.
 
 - **Modules, split specs/models, grouped controllers, Wolverine at the database level** (plan:
   `docs/plans/012-modules-split-specs-wolverine-db.md`). Features can belong to a module (bounded
-  context): code under `Modules/{Module}/` in every project, routes under `/api/{module}/`, a
+  context): code under `Features/{Module}/{Feature}/`, routes under `/api/{module}/`, a
   database schema per module. Specs `include:` files/folders (one feature per file) and
   `.architect/model.yaml` is split into one file per feature. `apiStyle: controllers` generates one
   controller per route group. Wolverine + EF Core/Marten uses Wolverine's
-  durable storage and transactional middleware. Controllers use `[Route("api/.../[controller]")]`
+  durable storage. Controllers use `[Route("api/.../[controller]")]`
   (kebab-case token transformer) with relative action routes and a constructor-injected dispatcher.
   Every scaffold has `/health/live|ready|startup` probes and a non-root image. Samples `samples/commerce` and `samples/clinic`.
+
+- **DbContext factories, entity behaviours, always-formatted output** (plan:
+  `docs/plans/013-db-factory-entity-interfaces-formatting.md`). Handlers open short-lived contexts that
+  carry the request context; entities implement `IAudit`/`ICorrelation`/`ISoftDelete` per the spec's
+  `behaviours`; connection strings come from the environment; output is linted by `dotnet format`.
 
 ## Near-term — get to a demoable prototype
 
@@ -235,10 +240,7 @@
   framework enums out of Core. Broken into stories: BMAD **Epic 3** (`_bmad-output/planning-artifacts/epics.md`,
   stories 3.1–3.10, backlog); implementation scheduled separately.
 - **Modules follow-ups (plan 012).** `--module` on `add feature` and in the UI; `spec export`
-  into one file per feature; projects-per-module and DbContext-per-module options; Wolverine EF
-  transactions for Clean Architecture handlers (they inject the Application-owned DbContext
-  interface, which Wolverine's EF middleware doesn't recognise, so they get the durable outbox but
-  not the automatic transaction).
+  into one file per feature; projects-per-module and DbContext-per-module options.
 
 - **Re-enable automatic CI and publishing.** Both workflows were switched to manual-only
   (`workflow_dispatch`) on 2026-12-22 as premature until whole-project generation works; restore

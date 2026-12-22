@@ -33,7 +33,7 @@ Run against PostgreSQL 16: create and paged list work.
 
 ## What to look at
 
-- `SupportDesk/src/SupportDesk.Api/Features/Tickets/CreateTicket/CreateTicketHandler.cs`: a Mediator handler using Marten's `IDocumentSession`
+- `SupportDesk/src/SupportDesk.Api/Features/Tickets/CreateTicket/CreateTicketHandler.cs`: a Mediator handler that opens a short-lived Marten session from a factory; `Ticket` is soft-deleted
 - `SupportDesk/src/SupportDesk.Api/Persistence/`: documents and Marten registration
 
 ## Routes

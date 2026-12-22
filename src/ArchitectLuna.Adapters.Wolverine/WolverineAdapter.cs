@@ -101,6 +101,8 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             HasHandlerDependency = binding.DependencyType is not null,
             HandlerDependencyType = binding.DependencyType,
             HandlerDependencyParam = binding.DependencyParam,
+            ManagesOwnTransaction = context.MessagingIntegration && binding.Open is not null,
+            HandlerOpen = binding.Open?.Invoke($"{binding.DependencyParam}"),
         };
 
         var (hasRouteId, hasBody, hasResponse) = CommandShape(command.Kind);
@@ -258,6 +260,8 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             HasHandlerDependency = binding.DependencyType is not null,
             HandlerDependencyType = binding.DependencyType,
             HandlerDependencyParam = binding.DependencyParam,
+            ManagesOwnTransaction = context.MessagingIntegration && binding.Open is not null,
+            HandlerOpen = binding.Open?.Invoke($"{binding.DependencyParam}"),
         };
 
         var (isSingleRouteParam, isZeroParam, routeParamName) = QueryShape(query);
@@ -340,8 +344,8 @@ public sealed class WolverineAdapter : IFrameworkAdapter
     /// </summary>
     public IReadOnlyList<GeneratedFile> GenerateControllers(GenerationContext context, FeatureModel feature)
     {
-        var api = context.Api.ForModule(feature.Module);
-        var controllerNamespace = $"{api.RootNamespace}.Features.{feature.Name}";
+        var api = context.Api.ForFeature(feature);
+        var controllerNamespace = api.RootNamespace;
 
         return feature.Commands.Select(c => c.EntityName).Concat(feature.Queries.Select(q => q.EntityName))
             .GroupBy(entityName => RouteInference.ControllerName(feature, entityName), StringComparer.Ordinal)
@@ -357,7 +361,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
                     .Select(q => QueryAction(context, feature, q, usings)));
                 usings.Remove(controllerNamespace);
 
-                return new GeneratedFile($"{api.ProjectRoot}/Features/{feature.Name}/{group.Key}.cs", RenderShared("FeatureController.cs.sbn", new FeatureControllerRenderModel
+                return new GeneratedFile($"{api.ProjectRoot}/{group.Key}.cs", RenderShared("FeatureController.cs.sbn", new FeatureControllerRenderModel
                 {
                     Namespace = controllerNamespace,
                     ApiRootNamespace = context.Api.RootNamespace,
@@ -562,13 +566,12 @@ public sealed class WolverineAdapter : IFrameworkAdapter
     {
         public SlicePaths(GenerationContext context, FeatureModel feature, string operationName)
         {
-            // A feature in a module lives under Modules/{Module}/ of each project (ProjectTarget.ForModule).
-            var application = context.Application.ForModule(feature.Module);
-            var api = context.Api.ForModule(feature.Module);
-            ApplicationNamespace = $"{application.RootNamespace}.Features.{feature.Name}.{operationName}";
-            ApplicationPath = $"{application.ProjectRoot}/Features/{feature.Name}/{operationName}";
-            EndpointNamespace = $"{api.RootNamespace}.Features.{feature.Name}.{operationName}";
-            EndpointPath = $"{api.ProjectRoot}/Features/{feature.Name}/{operationName}";
+            var application = context.Application.ForFeature(feature);
+            var api = context.Api.ForFeature(feature);
+            ApplicationNamespace = $"{application.RootNamespace}.{operationName}";
+            ApplicationPath = $"{application.ProjectRoot}/{operationName}";
+            EndpointNamespace = $"{api.RootNamespace}.{operationName}";
+            EndpointPath = $"{api.ProjectRoot}/{operationName}";
             ContractsNamespace = $"{ApplicationNamespace}.Contracts";
             ContractsPath = $"{ApplicationPath}/Contracts";
         }

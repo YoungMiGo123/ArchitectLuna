@@ -56,6 +56,11 @@ public static partial class SpecWriter
                 foreach (var entity in feature.Entities)
                 {
                     sb.AppendLine($"      - name: {Scalar(entity.Name)}");
+                    if (entity.Behaviours is not null)
+                    {
+                        sb.AppendLine($"        behaviours: [{string.Join(", ", entity.Behaviours)}]");
+                    }
+
                     WriteFields(sb, "        ", "fields", entity.Fields);
                 }
             }

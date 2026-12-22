@@ -112,7 +112,7 @@ can't run commands, so it uses `write_spec` to save specs and `build_solution` t
 | `write_spec` | Saves spec YAML (`path`, `text`) and validates it. For clients that can't write files. | spec |
 | `validate_spec` | Checks a spec (`specPath` or `specText`): every error with line, column, path, code and a suggestion; the endpoints; the bespoke handlers to write. | no |
 | `plan` | Dry run of `apply`: create/update, model changes, endpoints, every file it would create or delete, kept and stale hand-edited regions, and whether it would stop. | no |
-| `apply` | Generates the solution, or updates it when the spec changed. `outputDirectory`, `allowRemovals` (only when the person asked for removals), `format` (run `dotnet format`, default false). | solution |
+| `apply` | Generates the solution, or updates it when the spec changed. `outputDirectory`, `allowRemovals` (only when the person asked for removals), `format` (run `dotnet format`, default true). | solution |
 | `export_spec` | Writes a spec describing an existing solution (`solutionDirectory`, `path`, `overwrite`). | spec |
 | `build_solution` | `dotnet build` (and `dotnet test` with `runTests`) in a solution folder; errors and the end of the output. | build output |
 

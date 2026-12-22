@@ -35,7 +35,7 @@ public static class InfrastructureFiles
         """;
 
     /// <summary>True only for providers that need an actual connection string / external database — not `none` or the zero-setup `in-memory` store.</summary>
-    private static bool NeedsConnectionString(PersistenceProvider provider) =>
+    public static bool NeedsConnectionString(PersistenceProvider provider) =>
         provider is not PersistenceProvider.None and not PersistenceProvider.InMemory;
 
     public static string DockerCompose(string solutionName, PersistenceProvider provider)
@@ -154,14 +154,9 @@ public static class InfrastructureFiles
         }
         """;
 
-    public static string AppSettings(PersistenceProvider provider)
-    {
-        var connectionStringsBlock = NeedsConnectionString(provider)
-            ? "\n  \"ConnectionStrings\": {\n    \"Default\": \"\"\n  },"
-            : string.Empty;
-
-        return $$"""
-        {{{connectionStringsBlock}}
+    public const string AppSettings =
+        """
+        {
           "Logging": {
             "LogLevel": {
               "Default": "Information",
@@ -179,23 +174,9 @@ public static class InfrastructureFiles
           "AllowedHosts": "*"
         }
         """;
-    }
 
-    public static string AppSettingsDevelopment(string solutionName, PersistenceProvider provider)
-    {
-        if (!NeedsConnectionString(provider))
-        {
-            return "{\n}";
-        }
-
-        return $$"""
-        {
-          "ConnectionStrings": {
-            "Default": "{{LocalConnectionString(solutionName, provider)}}"
-          }
-        }
-        """;
-    }
+    /// <summary>No connection string here: it is passed in as <c>ConnectionStrings__Default</c>, or by the AppHost.</summary>
+    public const string AppSettingsDevelopment = "{\n}";
 
     public const string GitIgnoreContent =
         """
@@ -206,7 +187,8 @@ public static class InfrastructureFiles
         appsettings.Local.json
         """;
 
-    private static string LocalConnectionString(string solutionName, PersistenceProvider provider) => provider switch
+    /// <summary>For the README: how to reach docker-compose.yml's database from the host.</summary>
+    public static string LocalConnectionString(string solutionName, PersistenceProvider provider) => provider switch
     {
         PersistenceProvider.EfCorePostgres or PersistenceProvider.Marten =>
             $"Host=localhost;Database={solutionName.ToLowerInvariant()};Username=postgres;Password=postgres",
@@ -240,7 +222,31 @@ public static class InfrastructureFiles
 
         [*.cs]
         dotnet_sort_system_directives_first = true
-        csharp_style_namespace_declarations = file_scoped:suggestion
+        csharp_style_namespace_declarations = file_scoped:warning
+
+        # `dotnet format` fixes these; ArchitectLuna runs it after every apply/generate.
+        # Fields are _camelCase and never need `this.`.
+        dotnet_style_qualification_for_field = false:warning
+        dotnet_style_qualification_for_property = false:warning
+        dotnet_style_qualification_for_method = false:warning
+        dotnet_diagnostic.IDE0003.severity = warning
+        dotnet_diagnostic.IDE0005.severity = warning
+        dotnet_diagnostic.IDE0161.severity = warning
+        dotnet_naming_rule.private_fields.symbols = private_fields
+        dotnet_naming_rule.private_fields.style = underscore_camel_case
+        dotnet_naming_rule.private_fields.severity = warning
+        dotnet_naming_symbols.private_fields.applicable_kinds = field
+        dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+        dotnet_naming_style.underscore_camel_case.required_prefix = _
+        dotnet_naming_style.underscore_camel_case.capitalization = camel_case
+        # Constants stay PascalCase (listed after, but more specific, so it wins).
+        dotnet_naming_rule.constants.symbols = constants
+        dotnet_naming_rule.constants.style = pascal_case
+        dotnet_naming_rule.constants.severity = warning
+        dotnet_naming_symbols.constants.applicable_kinds = field
+        dotnet_naming_symbols.constants.applicable_accessibilities = *
+        dotnet_naming_symbols.constants.required_modifiers = const
+        dotnet_naming_style.pascal_case.capitalization = pascal_case
         """;
 
     public static string ArchitectureDoc(string solutionName, string adapterName, string persistenceName, SolutionLayout layout)
@@ -252,7 +258,7 @@ public static class InfrastructureFiles
         {
             sb.AppendLine("Clean Architecture, dependency rule pointing inward:");
             sb.AppendLine();
-            sb.AppendLine($"- `src/{solutionName}.Domain` — entities and the `BaseEntity` model; references nothing.");
+            sb.AppendLine($"- `src/{solutionName}.Domain` — entities and the interfaces for common behaviour (`IEntity`, `IAudit`, `ICorrelation`, `ISoftDelete`); references nothing.");
             sb.AppendLine($"- `src/{solutionName}.Application` — use cases: commands/queries, handlers, validators, mappings, the Result pattern, abstractions (`IUserContext`, `IDateTimeProvider`). Never references Api or Infrastructure. Each operation's Request/Response DTOs live in a `Contracts/` subfolder of its own slice (e.g. `Features/{{Feature}}/{{Operation}}/Contracts/`) — there is no separate Contracts project.");
             sb.AppendLine($"- `src/{solutionName}.Infrastructure` — persistence and other technical implementations. References Application and Domain.");
             sb.AppendLine($"- `src/{solutionName}.Api` — HTTP concerns only: endpoints, middleware, composition root. May reference the Application feature slices' Contracts types; never defines its own DTOs.");
@@ -289,8 +295,7 @@ public static class InfrastructureFiles
         {
             sb.AppendLine("It starts the database in a Docker container (Docker must be running), then the API with");
             sb.AppendLine("`ConnectionStrings:Default` supplied by Aspire, then the Aspire dashboard (open the login link the");
-            sb.AppendLine("console prints). The database is published on the same localhost port as `docker compose up db`");
-            sb.AppendLine("and `appsettings.Development.json` use, so `dotnet ef` and a plain `dotnet run` reach it too.");
+            sb.AppendLine("console prints). Aspire generates the database password; the dashboard shows the connection string.");
         }
         else
         {
@@ -306,7 +311,8 @@ public static class InfrastructureFiles
         sb.AppendLine("dotnet test");
         if (NeedsConnectionString(provider))
         {
-            sb.AppendLine("docker compose up db   # start just the database");
+            sb.AppendLine("docker compose up -d db   # start just the database");
+            sb.AppendLine($"export ConnectionStrings__Default='{LocalConnectionString(solutionName, provider)}'");
         }
 
         sb.AppendLine($"dotnet run --project src/{solutionName}.Api");

@@ -34,12 +34,13 @@ storage backend wired in.
 Every scaffolded solution — either layout — compiles and runs immediately with the full
 **production foundation**: a Result pattern (`Result`/`Result<T>`/`Error`/`ValidationError`/
 `PagedResult<T>`) that handlers return and endpoints translate to consistent HTTP status codes, a
-`BaseEntity` every generated entity inherits, `IUserContext` + `IDateTimeProvider` abstractions
+interfaces for common entity behaviour (`IEntity`, `IAudit`, `ICorrelation`, `ISoftDelete`), `IUserContext` + `IDateTimeProvider` abstractions
 (HTTP-backed implementations provided), correlation-ID + exception-handling middleware, Serilog
 request logging, Swagger, health checks (`/health`), a mapping layer (Request/Response DTOs with
 explicit extension-method mappings), a **.NET Aspire AppHost** (`src/<Solution>.AppHost`: one
 `dotnet run` starts the API, the database its persistence option needs and the Aspire dashboard,
-with the connection string handed over by Aspire) plus the `ServiceDefaults` project the API calls,
+with the connection string handed over by Aspire), OpenTelemetry logs, traces and metrics
+(`builder.AddApiTelemetry()`, an extension method in the API itself),
 a root `README.md` that gives a one-screen overview of the projects and how to run them,
 a Dockerfile + docker-compose.yml,
 `launchSettings.json`/`appsettings.json` split by environment, generated docs and `.editorconfig`,
@@ -366,11 +367,11 @@ adapter: wolverine
 persistence: efcore-postgres
 apiStyle: controllers
 include:
-  - modules
+  - features
 ```
 
 ```yaml
-# modules/billing/invoices.yaml
+# features/billing/invoices.yaml
 module: Billing
 name: Invoices
 entities:
@@ -382,12 +383,12 @@ commands:
     fields: [Reason: string]
 ```
 
-A module's code goes under `Modules/{Module}/` in every project (`Commerce.Domain.Modules.Billing.Entities`,
-`Commerce.Application.Modules.Billing.Features.Invoices...`), its routes under `/api/{module}/`
+A module's features are grouped under `Features/{Module}/{Feature}/` (`Commerce.Application.Features.Billing.Invoices...`;
+a feature named like its module isn't nested twice), its routes under `/api/{module}/`
 (`/api/billing/invoices`), and with EF Core or Marten its tables in a `{module}` database schema
 (one DbContext/store for the solution, so entity names are unique across modules). Features
 without `module:` generate exactly as before. Errors in an included file name that file
-(`modules/billing/invoices.yaml (line 4): ...`). The internal model is split the same way:
+(`features/billing/invoices.yaml (line 4): ...`). The internal model is split the same way:
 `.architect/model.yaml` holds settings, every feature is `.architect/features/[{module}/]{Feature}.yaml`
 (older single-file models are still read, and split on the next save).
 
@@ -397,7 +398,7 @@ ASP.NET way:
 ```csharp
 [ApiController]
 [Route("api/billing/[controller]")]                      // InvoicesController → /api/billing/invoices
-public sealed class InvoicesController(ISender sender) : ControllerBase { ... }
+public sealed class InvoicesController : ControllerBase { ... }
 
 [HttpPut("{id}/void-invoice")]                           // the action carries only its own part
 public async Task<IActionResult> VoidInvoice(Guid id, VoidInvoiceRequest request, ...)
@@ -414,10 +415,28 @@ endpoints get the group as their OpenAPI tag, so Swagger groups the same in both
 **Wolverine at the database level.** `adapter: wolverine` with `efcore-postgres`,
 `efcore-sqlserver` or `marten` now uses Wolverine's persistence integration: the durable
 inbox/outbox lives in the app's own database (`PersistMessagesWithPostgresql`/`...SqlServer`, or
-Marten's `IntegrateWithWolverine()`), and `AutoApplyTransactions()` (plus
-`UseEntityFrameworkCoreTransactions()` for EF Core) wraps handlers in a transaction. The database
+Marten's `IntegrateWithWolverine()`). Handlers open and save their own short-lived context, so they are
+marked `[NonTransactional]`; one that also publishes messages enlists its context with
+`IDbContextOutbox` (EF Core) or `IMartenOutbox`. The database
 must be reachable at startup (Wolverine creates its message tables then). Applies to newly
 scaffolded solutions; Program.cs isn't regenerated for existing ones.
+
+**Data access.** Handlers never receive a live `DbContext`. They get a factory (`IDbContextFactory<T>`, or
+an Application-owned `I{Solution}DbContextFactory` in Clean Architecture; `DocumentSessionFactory` for
+Marten) and open one short-lived context per message, above the protected region. Every context takes the
+request context, so saving fills in the audit fields and the `X-Correlation-ID` of the request
+(plan [013](docs/plans/013-db-factory-entity-interfaces-formatting.md)). Each entity picks its common behaviour:
+
+```yaml
+- name: Customer
+  behaviours: [audit, correlation, softDelete]   # default: [audit, correlation]; [] for none
+```
+
+Connection strings are never written into the app: the API reads `ConnectionStrings__Default` from the
+environment (the AppHost supplies it) and says so clearly if it is missing.
+
+**Formatting.** `apply` and `generate` finish with `dotnet format`, using the solution's `.editorconfig`:
+`_camelCase` fields, no `this.`, sorted usings, no unused ones. `--no-format` skips it.
 
 **Health probes, every scaffold.** `/health/live` (liveness — only a "self" check, never
 the database, so an outage doesn't restart every instance), `/health/ready` and `/health/startup`
@@ -667,7 +686,7 @@ projects (automated in `ArchitectLuna.EndToEnd.Tests`, not just eyeballed by han
 CRUD synthesis, a zero-setup in-memory persistence provider (the `new api` default), real EF
 Core/Marten persistence, Clean Architecture (now the default layout),
 one-spec builds (`apply`: a whole solution from one YAML spec, safe to re-apply — Sprint 1,
-`_bmad-output/`), Mediator as the MIT-licensed default dispatcher, the full production foundation (Result pattern, BaseEntity, user-context/date-time abstractions,
+`_bmad-output/`), Mediator as the MIT-licensed default dispatcher, the full production foundation (Result pattern, entity behaviour interfaces, user-context/date-time abstractions,
 correlation-ID + exception middleware, mapping layer, extension-method startup — see
 `docs/requirements/001-implementation-architecture.md`), the three-tier test strategy
 (Core unit / Template snapshot / EndToEnd — see `docs/requirements/002-testing-layer.md`), a CI

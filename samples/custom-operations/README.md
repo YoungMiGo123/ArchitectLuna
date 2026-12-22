@@ -5,12 +5,12 @@ Bespoke commands of each `kind` (`create` → POST, `update` → PUT with `{id}`
 | Option | Value |
 |---|---|
 | `adapter` | `mediator` |
-| `persistence` | `in-memory` |
+| `persistence` | `efcore-postgres` |
 | `architecture` | `clean-architecture` |
 | `apiStyle` | `minimal-api` (default) |
 | `framework` | `net10.0` (default) |
 | `solutionFormat` | `slnx` (default) |
-| `database.applyMode` | `manual` (default) |
+| `database.applyMode` | `on-startup` |
 
 Spec: [`solution.yaml`](solution.yaml). Generated solution: [`ApprovalsService/`](../../generated-samples/ApprovalsService/), produced by
 [`samples/regenerate.sh`](../regenerate.sh) running `architect-luna apply solution.yaml`. Nothing in it
@@ -22,7 +22,7 @@ was written by hand.
 cd generated-samples/ApprovalsService
 dotnet build
 dotnet test
-dotnet run --project src/ApprovalsService.Api    # http://localhost:5080/swagger
+dotnet run --project src/ApprovalsService.AppHost    # PostgreSQL (needs Docker) and the API on http://localhost:5080/swagger
 ```
 
 ## What to look at

@@ -7,7 +7,7 @@ namespace ArchitectLuna.Template.Tests.VerticalSlice;
 
 /// <summary>
 /// docs/requirements/002-testing-layer.md §Production Foundation Tests, vertical-slice profile:
-/// every scaffold ships the Result pattern, BaseEntity, middleware, user-context/date-time
+/// every scaffold ships the Result pattern, middleware, user-context/date-time
 /// abstractions, and DI/endpoint extension methods — and Program.cs keeps the clean extension
 /// style instead of accumulating raw registrations.
 /// </summary>
@@ -31,7 +31,6 @@ public sealed class ProductionFoundationTests
             $"{Api}/Common/Results/PagedResult.cs",
             $"{Api}/Common/Abstractions/IDateTimeProvider.cs",
             $"{Api}/Common/Abstractions/IUserContext.cs",
-            $"{Api}/Persistence/Common/BaseEntity.cs",
             $"{Api}/Persistence/Services/SystemDateTimeProvider.cs",
             $"{Api}/Common/IEndpointDefinition.cs",
             $"{Api}/Common/ProblemDetailsExceptionHandler.cs",
@@ -131,19 +130,6 @@ public sealed class ProductionFoundationTests
         Assert.Contains("_problemDetailsService.TryWriteAsync(", content);
         Assert.Contains("ValidationException validation => new HttpValidationProblemDetails(", content);
         Assert.DoesNotContain("ApiResponse.Failure", content);
-    }
-
-    [Fact]
-    public void BaseEntity_CarriesProductionAuditFields()
-    {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
-        var content = GenerationTestHarness.ContentOf(files, $"{Api}/Persistence/Common/BaseEntity.cs");
-
-        Assert.Contains("public abstract class BaseEntity", content);
-        foreach (var member in new[] { "Guid Id", "DateTime CreatedAt", "string? CreatedBy", "DateTime? UpdatedAt", "string? UpdatedBy", "bool IsDeleted" })
-        {
-            Assert.Contains(member, content);
-        }
     }
 
     [Theory]
@@ -293,10 +279,10 @@ public sealed class ProductionFoundationTests
     }
 
     [Theory]
-    [InlineData("in-memory", "services.AddSingleton<InMemoryStore>();")]
-    [InlineData("efcore-postgres", "options.UseNpgsql(configuration.GetConnectionString(\"Default\")")]
-    [InlineData("efcore-sqlserver", "options.UseSqlServer(configuration.GetConnectionString(\"Default\")")]
-    [InlineData("marten", "options.Connection(configuration.GetConnectionString(\"Default\")!)")]
+    [InlineData("in-memory", "services.AddScoped<InMemoryStoreFactory>();")]
+    [InlineData("efcore-postgres", "options.UseNpgsql(connectionString")]
+    [InlineData("efcore-sqlserver", "options.UseSqlServer(connectionString")]
+    [InlineData("marten", "options.Connection(connectionString)")]
     public void AddPersistence_RegistersTheChosenPersistenceProvider(string persistence, string expectedRegistration)
     {
         var files = GenerationTestHarness.PersistenceSolutionFiles(GenerationTestHarness.VerticalSliceContext(), persistence, GenerationTestHarness.InvoiceFeature());

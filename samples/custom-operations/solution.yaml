@@ -3,8 +3,10 @@
 # Build it with:   architect-luna apply samples/custom-operations/custom-operations.yaml
 solution: ApprovalsService
 adapter: mediator
-persistence: in-memory
+persistence: efcore-postgres
 architecture: clean-architecture
+database:
+  applyMode: on-startup
 
 features:
   - name: Requests

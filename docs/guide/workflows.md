@@ -87,7 +87,7 @@ The tool writes two kinds of files and never touches a third.
 
 | Files | Who owns them | What `apply`/`generate` does |
 |---|---|---|
-| **Generated files**: everything under `Features/` (commands, queries, handlers, validators, mappings, contracts, endpoints or controllers), entity/document classes, and the storage files (`InMemoryStore.cs`, the `DbContext`, `PersistenceRegistration.cs`). Listed in `.architect/manifest.json`. | the tool | rewritten from the model every time, **except** the inside of `// <architect:region ...>` blocks |
+| **Generated files**: everything under `Features/` (commands, queries, handlers, validators, mappings, contracts, endpoints or controllers), entity/document classes, and the storage files (`InMemoryStore.cs`, the `DbContext` and its factory, `PersistenceRegistration.cs`). Listed in `.architect/manifest.json`. | the tool | rewritten from the model every time, **except** the inside of `// <architect:region ...>` blocks |
 | **Scaffolded files**: `Program.cs`, the `*DependencyInjection.cs` files, middleware, `Result`/`Error` types, `appsettings*.json`, `Dockerfile`, `docker-compose.yml`, `.csproj` files, test projects, docs. Written once when the solution is created. | you | never rewritten |
 | **Your own files**: anything you add, anywhere. | you | never touched |
 
@@ -215,9 +215,8 @@ run `spec export --force` to rewrite the spec from the solution.
 ## Databases and migrations
 
 The `efcore-postgres`, `efcore-sqlserver` and `marten` solutions include the database in
-`docker-compose.yml`, which also hands the API its connection string. For running outside Docker,
-`src/<Solution>.Api/appsettings.Development.json` has a connection string named `Default` pointing
-at a database on `localhost`; the `ConnectionStrings__Default` environment variable overrides it.
+`docker-compose.yml`, which also hands the API its connection string. The app itself never contains one:
+outside Docker it reads the `ConnectionStrings__Default` environment variable, which the AppHost sets for you.
 
 **The quickest way to a working API with a database** is `database.applyMode: on-startup` and
 Docker:

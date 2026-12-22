@@ -1,11 +1,11 @@
-# HR: people, leave and payroll — Mediator, EF Core + SQL Server, Clean Architecture, controllers.
+# HR: people, leave and payroll — Mediator, EF Core + PostgreSQL, Clean Architecture, controllers.
 #
 # Build it:   architect-luna apply samples/hr/solution.yaml --output <folder>
 # Re-run the same command after editing any file to update the solution.
-# Convention (every sample): settings here, one feature per file under modules/<module>/.
+# Convention (every sample): settings here, one feature per file under features/<module>/.
 solution: PeopleHub
 adapter: mediator
-persistence: efcore-sqlserver
+persistence: efcore-postgres
 architecture: clean-architecture
 apiStyle: controllers
 framework: net10.0
@@ -14,4 +14,4 @@ database:
   applyMode: on-startup
 
 include:
-  - modules
+  - features
