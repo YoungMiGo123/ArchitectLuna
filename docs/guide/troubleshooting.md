@@ -176,11 +176,10 @@ log shows `NotImplementedException`.** Expected: bespoke handlers (and every han
 `persistence: none`) are placeholders. Write the logic inside
 the handler's `// <architect:region name="handler-body">` block.
 
-**A request with a date and time fails with a 500, and the log says `Cannot write
-DateTimeOffset with Offset=02:00:00 to PostgreSQL type 'timestamp with time zone', only offset 0
-(UTC) is supported`** (or the same for a `DateTime` with `Kind=Unspecified`). Npgsql stores only
-UTC instants. Send UTC values from the client (`2027-01-05T07:00:00Z`), or convert in the handler
-region with `.ToUniversalTime()`.
+**A request with a date and time fails with a 500, and the log says `Cannot write DateTime with
+Kind=Unspecified to PostgreSQL type 'timestamp with time zone'`** (or `Kind=Local`). Use `DateTimeOffset` for
+the field, which takes any offset, or send UTC (`2027-01-05T07:00:00Z`). For the same message about
+`DateTimeOffset with Offset=02:00:00`, apply the spec again: current versions convert it.
 
 **A broken unique, foreign key, check or exclusion constraint returns 500 (`"title":"A database error
 occurred."`) instead of 409.** The solution was created by an older version, and `ProblemDetailsExceptionHandler.cs`

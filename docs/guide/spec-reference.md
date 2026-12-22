@@ -287,7 +287,7 @@ a typo; it never stops `apply`, because it may be your own. These are used in th
 | `Guid`, `Guid?` | Ids of other entities (`CustomerId: Guid`). `NotEmpty()` is added to non-nullable Guids. |
 | `int`, `long`, `decimal` (and their `?` forms) | For money, the samples use whole cents in a `long` (`AmountCents`). |
 | `bool` | |
-| `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset` (and `?` forms) | With EF Core + PostgreSQL, send instants in UTC (`2027-01-05T07:00:00Z`): Npgsql refuses other offsets for both `DateTime` and `DateTimeOffset`. |
+| `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset` (and `?` forms) | Use `DateTimeOffset` for a moment in time: any offset is accepted. EF Core + PostgreSQL stores and returns it in UTC (the same moment); SQL Server and Marten keep the offset. A `DateTime` must be UTC (`2027-01-05T07:00:00Z`) with EF Core + PostgreSQL. |
 
 A `?` at the end makes a field optional: no `NotEmpty()` is added and the JSON value may be
 `null`. There are no enums or collections yet; see

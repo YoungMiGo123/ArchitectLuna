@@ -551,11 +551,16 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         }
         """;
 
-    private static string RenderDbContext(GenerationContext context, IReadOnlyList<EntityReference> entities)
+    private string RenderDbContext(GenerationContext context, IReadOnlyList<EntityReference> entities)
     {
         var dbContextName = DbContextName(context);
         var sb = new StringBuilder();
         sb.AppendLine("using Microsoft.EntityFrameworkCore;");
+        if (_kind == EfCoreProviderKind.Postgres)
+        {
+            sb.AppendLine("using Microsoft.EntityFrameworkCore.Storage.ValueConversion;");
+        }
+
         sb.AppendLine($"using {context.Application.RootNamespace}.Common.Abstractions;");
         sb.AppendLine($"using {context.Domain.RootNamespace}.Common;");
         foreach (var entityNamespace in EntityNamespaces(context, entities))
@@ -600,6 +605,26 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         sb.AppendLine($"        modelBuilder.ApplyConfigurationsFromAssembly(typeof({dbContextName}).Assembly);");
         sb.AppendLine("    }");
         sb.AppendLine();
+        if (_kind == EfCoreProviderKind.Postgres)
+        {
+            sb.AppendLine("""
+                    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+                    {
+                        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcConverter>();
+                    }
+
+                    /// <summary>PostgreSQL stores a moment, not an offset, and Npgsql refuses any offset but UTC. The moment stays the same.</summary>
+                    private sealed class UtcConverter : ValueConverter<DateTimeOffset, DateTimeOffset>
+                    {
+                        public UtcConverter()
+                            : base(value => value.ToUniversalTime(), value => value)
+                        {
+                        }
+                    }
+                """);
+            sb.AppendLine();
+        }
+
         sb.AppendLine("""
                 public override int SaveChanges(bool acceptAllChangesOnSuccess)
                 {
