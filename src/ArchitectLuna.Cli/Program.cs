@@ -23,6 +23,7 @@ app.Configure(config =>
     config.AddExample("plan", "billing.yaml");
     config.AddExample("apply", "billing.yaml", "--output", "./out");
     config.AddExample("apply", "billing.yaml", "--json");
+    config.AddExample("guide");
 
     // A bad command line exits 64, any other unexpected error 3 (ExitCodes); Spectre's default is -1 for both.
     config.SetExceptionHandler((exception, _) =>
@@ -84,6 +85,10 @@ app.Configure(config =>
         .WithDescription("Print the JSON Schema for spec files, or write it with --output.")
         .WithExample("schema")
         .WithExample("schema", "--output", "architect-luna.spec.schema.json");
+
+    config.AddCommand<GuideCommand>("guide")
+        .WithDescription("Print the usage guide (Markdown): spec format, workflow, guardrails, exit codes. Written for people and AI agents.")
+        .WithExample("guide");
 
     // ----- Step by step: build or change a solution one command at a time -----
     config.AddBranch("new", newBranch =>

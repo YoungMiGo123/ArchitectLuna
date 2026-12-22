@@ -1,0 +1,220 @@
+# ArchitectLuna usage guide
+
+`architect-luna` generates complete .NET API solutions from one YAML **spec file**: projects,
+entities with full CRUD, validation, endpoints, persistence, tests, Docker and docs. Change the
+spec and run it again to update the solution; hand-written code in protected regions is kept.
+
+This guide is written for people and for AI agents. Print it any time with
+`architect-luna guide`. The JSON Schema for spec files: `architect-luna schema`.
+
+## The workflow
+
+```bash
+architect-luna spec init billing.yaml --solution BillingService   # 1. starter spec (optional)
+architect-luna validate billing.yaml                                # 2. check it, writes nothing
+architect-luna plan billing.yaml                                    # 3. preview, writes nothing
+architect-luna apply billing.yaml                                   # 4. build or update the solution
+dotnet build BillingService && dotnet test BillingService           # 5. verify
+```
+
+- `apply` creates `<spec folder>/<solution>/` the first time (`--output <folder>` puts it
+  elsewhere). If the spec sits inside an existing solution (next to `.architect/`), it updates that
+  solution.
+- Running `apply` again after editing the spec updates the solution: new things are generated,
+  changed things are regenerated, hand-edited regions are kept.
+- `plan` (or `apply --dry-run`) prints exactly what `apply` would do and exits with the code `apply`
+  would exit with, so `plan` exiting 0 means it is safe to apply.
+
+## For agents: machine-readable output
+
+Add `--json` to `validate`, `plan` or `apply`. stdout then holds exactly one JSON document and
+everything else (progress, warnings) goes to stderr. Every result has:
+
+```json
+{ "command": "apply", "ok": true, "exitCode": 0, "errors": [] }
+```
+
+Each error has `code` (stable, see below), `message`, `text` (one readable line) and, when it
+comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `line` and `column`
+(1-based), and `suggestion` (the closest valid key or value for a typo).
+
+- `validate --json` adds `solution`, `settings`, `summary` (counts), `endpoints`, `warnings`.
+- `plan --json` adds `action` (`create`, `update` or `none`), `wouldApply`, `root`, `settings`,
+  `changes` (`added`/`changed`/`removed`), `endpoints` (`method`, `route`, `feature`, `operation`,
+  `kind`, `entity`) and `files` (`scaffold`, `create`, `regenerate`, `delete` with `handEdited`,
+  `keptRegions`, `staleRegions`).
+- `apply --json` adds `action`, `root`, `settings`, `changes`, `files` (`generated`, `removed`,
+  `staleRegions`) and `next` (the build and test commands to run).
+
+### Exit codes
+
+| Code | Meaning | What to do |
+|---|---|---|
+| 0 | OK (for `plan`: `apply` would go ahead) | Continue. |
+| 1 | The spec, or the model it describes, is invalid | Fix every error listed, run `validate` again. |
+| 2 | Refused for safety | Read the errors: a removal needs `--allow-removals`, a fixed setting changed, or the target folder is taken. |
+| 3 | Failed while running | A missing .NET SDK, a failing `dotnet` call or a generation error. Read stderr. |
+| 64 | Bad command line | Unknown command or option, missing argument. See `--help`. |
+
+### Error codes
+
+| Code | Meaning |
+|---|---|
+| `yaml-syntax` | The file isn't valid YAML (line given). |
+| `not-a-mapping` | The file isn't a mapping with at least `solution:`. |
+| `unknown-key` | A key the spec doesn't have; `suggestion` names the likely one. |
+| `required` | A required key (`solution`, a `name`, a field `type`) is missing. |
+| `invalid-name` | Not a valid C# name (letters, digits, `_`, not starting with a digit). |
+| `invalid-value` | An option value that isn't allowed; `suggestion` names the likely one. |
+| `retired-value` | A value that used to be allowed (for example `adapter: mediatr`); the message says what replaced it. |
+| `wrong-shape` | A list where a mapping was expected, or the other way round. |
+| `invalid-field` | A field that isn't `Name: Type`, `"Name:Type"` or a name/type mapping. |
+| `model-invalid` | The spec is well formed but describes an invalid model: duplicates, a delete command with fields, two operations on one route. |
+| `spec-not-found` | The spec file doesn't exist. |
+| `target-exists` | The target folder exists but isn't an ArchitectLuna solution. |
+| `fixed-setting-changed` | The spec changes a setting fixed at scaffold time (see below). |
+| `removal-needs-flag` | The spec removes something; re-run with `--allow-removals` if that is intended. |
+| `retired-adapter` | The existing solution uses a retired adapter. |
+| `sdk-missing` | The .NET SDK for the spec's `framework` isn't installed (a warning in `validate`). |
+| `dotnet-failed` | A `dotnet` command failed while scaffolding. |
+| `generation-failed` | Generation stopped; see stderr. |
+
+## The spec file
+
+```yaml
+# yaml-language-server: $schema=./architect-luna.spec.schema.json
+solution: BillingService            # required: a C# name
+adapter: mediator                   # mediator | wolverine
+persistence: in-memory              # in-memory | none | efcore-postgres | efcore-sqlserver | marten
+architecture: clean-architecture    # clean-architecture | vertical-slice
+apiStyle: minimal-api               # minimal-api | controllers
+framework: net10.0                  # net10.0 | net11.0
+solutionFormat: slnx                # slnx | sln
+database:
+  applyMode: manual                 # manual | on-generate | on-startup
+
+features:
+  - name: Invoices                  # plural; routes start at /api/invoices
+    entities:
+      - name: Invoice               # singular; gets Create, Update, Delete, GetById, paged GetAll
+        fields:
+          - CustomerId: Guid        # shorthand
+          - "Reference:string"      # shorthand, CLI style
+          - name: AmountCents       # long form, needed for rules
+            type: long
+            rules: [GreaterThan(0)]
+          - DueDate: DateOnly?      # ? = optional
+    commands:                       # bespoke only: CRUD comes from the entities
+      - name: VoidInvoice
+        kind: update                # create (POST) | update (PUT, gets {id}) | delete (DELETE, no fields)
+        fields: [Reason: string]
+        route: /api/invoices/{id}/void   # optional; inferred when left out
+    queries:
+      - name: SearchInvoices
+        params: [CustomerId: Guid]
+        route: /api/invoices/search      # optional
+```
+
+Only `solution` is required. Every option has a default (the first value listed above). Unknown
+keys are errors, so typos never pass silently.
+
+### Options
+
+| Key | Values (default first) | Fixed after creation? |
+|---|---|---|
+| `solution` | a C# name | yes |
+| `adapter` | `mediator`, `wolverine` | yes |
+| `persistence` | `in-memory`, `none`, `efcore-postgres`, `efcore-sqlserver`, `marten` | yes |
+| `architecture` | `clean-architecture`, `vertical-slice` | yes |
+| `apiStyle` | `minimal-api`, `controllers` | yes |
+| `framework` | `net10.0`, `net11.0` (the SDK must be installed) | yes |
+| `solutionFormat` | `slnx`, `sln` | yes |
+| `database.applyMode` | `manual`, `on-generate`, `on-startup` | no |
+
+- **adapter**: `mediator` uses the MIT-licensed Mediator library (`ISender`); `wolverine` uses the
+  Wolverine message bus. Both produce the same HTTP surface.
+- **persistence**: `in-memory` needs no database (good for trying things); `efcore-postgres` and
+  `efcore-sqlserver` use EF Core; `marten` stores documents in PostgreSQL; `none` generates
+  handlers without storage.
+- **architecture**: `clean-architecture` makes Api, Application, Domain and Infrastructure
+  projects; `vertical-slice` makes one Api project with a folder per feature.
+- **database.applyMode**: `manual` applies nothing for you; `on-generate` runs
+  `dotnet ef database update` after generating (EF Core, best effort); `on-startup` makes the app
+  apply schema changes when it starts.
+
+### Features, entities, fields
+
+- A **feature** groups entities, commands and queries. Its first entity's routes are
+  `/api/<feature-in-kebab-case>`; later entities nest: `/api/invoices/line-items`.
+- An **entity** gets an `Id` (Guid) automatically and full CRUD: `POST /api/invoices`,
+  `GET /api/invoices/{id}`, `GET /api/invoices?page=1&pageSize=20`, `PUT /api/invoices/{id}`,
+  `DELETE /api/invoices/{id}`.
+- A **field** is `Name: Type`, `"Name:Type"` or `{ name, type, rules }`. Types are C# types:
+  `string`, `int`, `long`, `decimal`, `double`, `bool`, `Guid`, `DateTime`, `DateTimeOffset`,
+  `DateOnly`, `TimeOnly`, `TimeSpan`, and `?` for optional.
+- **rules** are FluentValidation expressions: `NotEmpty()`, `GreaterThan(0)`,
+  `MaximumLength(200)`, `EmailAddress()`, `Matches("^[A-Z]{3}$")`. Quote a rule with a comma inside
+  `[ ]`: `rules: ["InclusiveBetween(1, 10)"]`. Sensible defaults are added for you (for example
+  `NotEmpty()` on required strings and Guids).
+
+### Commands and queries
+
+Write only the operations CRUD doesn't cover.
+
+- **commands**: `kind` is `create` (POST), `update` (PUT, an `Id` is added) or `delete` (DELETE,
+  takes no fields). Without `route`, a bespoke command in a feature that has entities gets
+  `/api/<feature>/{id}/<command-in-kebab-case>` (update/delete) or `/api/<feature>/<command>`.
+- **queries**: always GET. `params` are bound from the query string, or from the route when the
+  only parameter ends in `Id`.
+- Two operations on the same method and route are rejected (`model-invalid`); give one a `route`.
+
+## Working in a generated solution
+
+- **Protected regions** (`// <architect:region name="...">` … `// </architect:region>`) hold
+  hand-written code, such as handler bodies. They survive every `apply`/`generate`. Everything
+  else in a generated file is overwritten. Files the generator doesn't list in
+  `.architect/manifest.json` (such as `Program.cs`) are written once and are yours.
+- **Don't edit** `.architect/model.yaml` (rebuilt from the spec by `apply`) or
+  `.architect/manifest.json`.
+- Every new solution has its own `AGENTS.md` and `CLAUDE.md` with these rules.
+- An existing solution built step by step can switch to the spec workflow with
+  `architect-luna spec export` (writes `architect.yaml` in the solution root).
+
+## Guardrails
+
+- **Removals** (a feature, entity, field, command or query that left the spec) are refused with
+  exit code 2 until you pass `--allow-removals`. Then generated files no longer produced are
+  deleted; hand-edited ones are first copied to `.architect/removed/`. Agents: only pass it when
+  the person asked for the removal, and show them `plan --allow-removals` first.
+- **Fixed settings** (`solution`, `adapter`, `persistence`, `architecture`, `apiStyle`,
+  `framework`, `solutionFormat`) can't change on an existing solution; `apply` refuses (exit 2).
+  Changing one means a new solution.
+- **Renames** are a removal plus an addition. Hand-written region code moves only by hand (it is
+  in `.architect/removed/` after an `--allow-removals` apply).
+- **Stale regions**: when `apply` warns that the generator's code for a region you edited has
+  changed, merge that region by hand.
+- Nothing prompts when input or output isn't a terminal, so `apply` never hangs in scripts.
+
+## Verifying the output
+
+```bash
+dotnet build <solution folder>
+dotnet test <solution folder>                       # the generated test project
+dotnet run --project <solution>/src/<Solution>.Api  # Swagger UI at /swagger (Development), health at /health
+```
+
+## Other commands
+
+| Command | What it does |
+|---|---|
+| `spec init [path]` | Commented starter spec plus the JSON Schema beside it (`--solution`, `--adapter`, `--persistence`, `--architecture`, `--api-style`). |
+| `spec export [path]` | Spec from the current solution's model. |
+| `schema [--output file]` | Print or write the JSON Schema. |
+| `new api <Name>` | Scaffold an empty solution (step-by-step workflow). |
+| `add feature/entity/crud/command/query/field` | Change the model of the solution in the current folder. |
+| `generate` | Render the model to code. |
+| `sync entity`, `update entity`, `config set` | Smaller model edits. |
+
+Every command takes `--help` with examples. Editor autocomplete: keep the
+`# yaml-language-server: $schema=...` line at the top of a spec and the schema file next to it
+(`spec init` and `spec export` write both), with the YAML extension installed in VS Code.
