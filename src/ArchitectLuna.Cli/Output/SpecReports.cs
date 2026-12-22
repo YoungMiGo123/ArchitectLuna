@@ -133,6 +133,7 @@ public static class SpecReports
         if (r.ExitCode != ExitCodes.Ok)
         {
             CliOutput.PrintErrors($"{file} is not valid ({r.Errors.Count} problem(s)):", r.Errors, file);
+            CliOutput.PrintWarnings(r.Warnings, file);
             AnsiConsole.MarkupLine("Fix these and run validate again. 'architect-luna guide' explains every key; 'architect-luna schema' prints the JSON Schema.");
             return;
         }
@@ -141,6 +142,7 @@ public static class SpecReports
         if (r.IsFeatureFile)
         {
             AnsiConsole.MarkupLineInterpolated($"[green]{file} is a valid feature file:[/] {spec.Features[0].Name}, {r.Endpoints.Count} endpoint(s). Validate the spec that includes it to check the whole solution.");
+            CliOutput.PrintWarnings(r.Warnings, file);
             if (verbose)
             {
                 PrintEndpoints(r.Endpoints);
@@ -152,10 +154,7 @@ public static class SpecReports
 
         AnsiConsole.MarkupLineInterpolated($"[green]{file} is valid:[/] {spec.Solution}, {spec.Features.Count} feature(s), {r.Entities} entity(s), {r.Commands} bespoke command(s), {r.Queries} bespoke query(s), {r.Endpoints.Count} endpoint(s).");
         AnsiConsole.MarkupLineInterpolated($"  {SettingsLine(spec)}");
-        foreach (var w in r.Warnings)
-        {
-            AnsiConsole.MarkupLineInterpolated($"  [yellow]warning: {w}[/]");
-        }
+        CliOutput.PrintWarnings(r.Warnings, file);
 
         if (verbose)
         {
@@ -189,6 +188,7 @@ public static class SpecReports
             ["overwrittenEdits"] = CliOutput.Strings(files.OverwrittenEdits),
         };
         json["errors"] = CliOutput.Diagnostics(a.Errors);
+        json["warnings"] = CliOutput.Diagnostics(a.Warnings);
         return json;
     }
 
@@ -205,6 +205,7 @@ public static class SpecReports
         var verb = a.Action == "create" ? "create" : "update";
         AnsiConsole.MarkupLineInterpolated($"[bold]Plan for {file}:[/] {verb} {a.Spec.Solution} at {a.Root}");
         AnsiConsole.MarkupLineInterpolated($"  {SettingsLine(a.Spec)}");
+        CliOutput.PrintWarnings(a.Warnings, file);
 
         if (a.Diff is { } diff)
         {
@@ -306,6 +307,7 @@ public static class SpecReports
             ["overwrittenEdits"] = new JsonArray(r.OverwrittenEdits.Select(f => (JsonNode)new JsonObject { ["path"] = f.RelativePath, ["backup"] = f.BackupPath }).ToArray()),
         };
         json["errors"] = CliOutput.Diagnostics(r.Errors);
+        json["warnings"] = CliOutput.Diagnostics(a.Warnings);
         json["next"] = r.ExitCode == ExitCodes.Ok && a.Root is not null
             ? CliOutput.Strings(new[] { $"dotnet build \"{a.Root}\"", $"dotnet test \"{a.Root}\"" })
             : new JsonArray();
@@ -316,6 +318,7 @@ public static class SpecReports
     {
         var a = r.Assessment;
         var file = a.SpecFileName;
+        CliOutput.PrintWarnings(a.Warnings, file);
         if (r.ExitCode != ExitCodes.Ok)
         {
             CliOutput.PrintErrors(r.Heading, r.Errors, file);

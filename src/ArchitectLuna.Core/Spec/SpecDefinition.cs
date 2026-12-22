@@ -101,6 +101,26 @@ public static class SpecDefinition
         "string?", "int?", "long?", "decimal?", "double?", "bool?", "Guid?", "DateTime?", "DateTimeOffset?", "DateOnly?", "TimeOnly?",
     };
 
+    /// <summary>
+    /// Every type name that compiles in a generated solution without anybody adding code. The one list to
+    /// extend when the tool learns a new type; anything else gets an <c>unknown-type</c> warning.
+    /// </summary>
+    public static readonly IReadOnlySet<string> KnownTypes = CommonTypes.Select(t => t.TrimEnd('?')).Concat(new[]
+    {
+        "byte", "sbyte", "short", "ushort", "uint", "ulong", "float", "char", "object", "Uri", "Version", "Half", "Int128", "UInt128",
+        "List", "IList", "IReadOnlyList", "ICollection", "IReadOnlyCollection", "IEnumerable", "HashSet", "Dictionary", "IDictionary", "IReadOnlyDictionary",
+    }).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>FluentValidation's own rules and options; anything else gets an <c>unknown-rule</c> warning.</summary>
+    public static readonly IReadOnlySet<string> KnownRules = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "NotEmpty", "NotNull", "Empty", "Null", "Equal", "NotEqual", "Length", "MinimumLength", "MaximumLength", "Matches", "EmailAddress", "CreditCard",
+        "GreaterThan", "GreaterThanOrEqualTo", "LessThan", "LessThanOrEqualTo", "InclusiveBetween", "ExclusiveBetween", "PrecisionScale",
+        "IsInEnum", "IsEnumName", "Must", "MustAsync", "Custom", "CustomAsync", "ChildRules", "SetValidator", "SetAsyncValidator", "SetInheritanceValidator", "ForEach",
+        "When", "WhenAsync", "Unless", "UnlessAsync", "DependentRules", "Cascade", "Configure",
+        "WithMessage", "WithName", "WithErrorCode", "WithSeverity", "WithState", "OverridePropertyName",
+    };
+
     /// <summary>FluentValidation rule examples offered for autocomplete. Any rule expression is accepted.</summary>
     public static readonly IReadOnlyList<string> RuleExamples = new[]
     {

@@ -54,6 +54,7 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
         }
 
         SolutionSpec spec;
+        SpecSource source;
         var featureFile = SpecLoader.LoadFeature(File.ReadAllText(fullPath), Path.GetFileName(fullPath));
         if (featureFile is { } single)
         {
@@ -64,6 +65,7 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
 
             // Checked as the only feature of a solution with default settings; clashes with other
             // features show up when the spec that includes it is validated.
+            source = single.Source;
             spec = SpecLoader.Load("solution: FeatureFile", SpecApplier.Vocabulary).Spec! with { Features = new[] { single.Feature } };
         }
         else
@@ -74,16 +76,17 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
                 return Failed(loaded.Diagnostics);
             }
 
+            source = loaded.Source;
             spec = SpecApplier.WithApiVersion(loaded.Spec!, SpecApplier.ResolveRoot(fullPath, loaded.Spec!, null));
         }
 
+        var warnings = SpecWarnings.Check(spec, source).ToList();
         var built = SpecModelBuilder.Build(spec, PersistenceRegistry.ParseProvider(spec.Persistence), isWholeSolution: featureFile is null);
         if (!built.Success)
         {
-            return Failed(SpecApplier.ModelErrors(built.Errors, spec), spec) with { IsFeatureFile = featureFile is not null };
+            return Failed(SpecApplier.ModelErrors(built.Errors, spec), spec) with { IsFeatureFile = featureFile is not null, Warnings = warnings };
         }
 
-        var warnings = new List<SpecDiagnostic>();
         if (TargetFrameworks.MissingSdkError(spec.Framework) is { } missingSdk)
         {
             warnings.Add(new SpecDiagnostic(CliErrorCodes.SdkMissing, missingSdk, "spec.framework"));

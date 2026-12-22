@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using ArchitectLuna.Core.Spec;
 using Spectre.Console;
 
@@ -123,11 +124,32 @@ public static class CliOutput
 
         foreach (var d in diagnostics)
         {
-            // file:line:column first, the form editors and terminals turn into a link.
-            var text = file is not null && d.Line is not null
-                ? $"{file}:{d.Line}:{d.Column}: {d with { Line = null }}"
-                : d.ToString();
-            AnsiConsole.MarkupLineInterpolated($"  [red]- {text}[/]");
+            AnsiConsole.MarkupLineInterpolated($"  [red]- {Located(d, file)}[/]");
         }
+    }
+
+    /// <summary>One <c>warning:</c> line per diagnostic.</summary>
+    public static void PrintWarnings(IReadOnlyList<SpecDiagnostic> diagnostics, string file)
+    {
+        foreach (var d in diagnostics)
+        {
+            AnsiConsole.MarkupLineInterpolated($"  [yellow]warning: {Located(d, file)}[/]");
+        }
+    }
+
+    /// <summary>
+    /// <c>file:line:column</c> first, the form editors and terminals turn into a link. The line is in the
+    /// included file when the diagnostic's path starts with one (<c>features/orders.yaml.entities[0]</c>).
+    /// </summary>
+    private static string Located(SpecDiagnostic d, string? file)
+    {
+        if (file is null || d.Line is null)
+        {
+            return d.ToString();
+        }
+
+        var included = Regex.Match(d.Path ?? string.Empty, @"^(?<file>.+?\.ya?ml)(\.(?<path>.+))?$", RegexOptions.IgnoreCase);
+        var path = included.Success ? (included.Groups["path"].Success ? included.Groups["path"].Value : null) : d.Path;
+        return $"{(included.Success ? included.Groups["file"].Value : file)}:{d.Line}:{d.Column}: {d with { Line = null, Path = path }}";
     }
 }

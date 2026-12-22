@@ -69,7 +69,7 @@ public static class ServerSetup
         Workflow: get_guide (once) -> init_spec or write_spec -> validate_spec until ok ->
         plan (writes nothing) -> apply -> build_solution. Every result is JSON with ok, exitCode
         (0 ok, 1 invalid spec, 2 refused for safety, 3 failed while running, 64 bad input) and
-        errors[] (code, message, path, line, column, suggestion).
+        errors[] (code, message, path, line, column, suggestion), and warnings[] in the same shape.
 
         Guardrails: never pass allowRemovals unless the person asked to remove those things (show
         them plan with allowRemovals first). Don't hand-edit generated code outside protected

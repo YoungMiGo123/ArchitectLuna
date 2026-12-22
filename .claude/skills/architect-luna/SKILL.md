@@ -78,7 +78,8 @@ $AL validate <spec> --json
 
 Exit 0: go on. Exit 1: read `errors[]`. Each has `code`, `path` (e.g.
 `features[0].entities[1].fields[2]`), `line`, `column`, `message` and often `suggestion` (the
-key or value you probably meant). Fix every error in one pass, then validate again. Stop after
+key or value you probably meant). Fix every error in one pass, then validate again. `warnings` has the
+same shape: fix an `unknown-type` or `unknown-rule` that is a typo, and leave the person's own types. Stop after
 three rounds that don't converge and show the person the remaining errors.
 
 `warnings[]` with `sdk-missing` means the target framework's SDK isn't installed: `apply` would

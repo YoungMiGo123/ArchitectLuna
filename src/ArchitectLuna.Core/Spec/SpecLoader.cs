@@ -8,6 +8,9 @@ namespace ArchitectLuna.Core.Spec;
 /// <summary>Outcome of <see cref="SpecLoader.Load"/>: the spec, or every problem found (never both).</summary>
 public sealed record SpecLoadResult(SolutionSpec? Spec, IReadOnlyList<SpecDiagnostic> Diagnostics)
 {
+    /// <summary>Where the spec's elements were written, for checks made after loading.</summary>
+    public SpecSource Source { get; init; } = new();
+
     public bool Success => Spec is not null && Diagnostics.Count == 0;
 
     /// <summary>The diagnostics as the one-line messages `apply` prints.</summary>
@@ -42,7 +45,7 @@ public static partial class SpecLoader
     /// Reads one feature file (what <c>include:</c> points at) on its own. Null when the text isn't one:
     /// a feature file has a <c>name</c> and no <c>solution</c>.
     /// </summary>
-    public static (FeatureSpec? Feature, IReadOnlyList<SpecDiagnostic> Diagnostics)? LoadFeature(string yaml, string fileName)
+    public static (FeatureSpec? Feature, IReadOnlyList<SpecDiagnostic> Diagnostics, SpecSource Source)? LoadFeature(string yaml, string fileName)
     {
         var errors = new List<SpecDiagnostic>();
         if (Parse(yaml, fileName, errors) is not YamlMappingNode map
@@ -52,8 +55,9 @@ public static partial class SpecLoader
             return null;
         }
 
-        var feature = ReadFeature(new Reader(errors), map, fileName);
-        return (errors.Count == 0 ? feature : null, errors);
+        var source = new SpecSource();
+        var feature = ReadFeature(new Reader(errors, source), map, fileName);
+        return (errors.Count == 0 ? feature : null, errors, source);
     }
 
     /// <param name="baseDirectory">
@@ -74,7 +78,8 @@ public static partial class SpecLoader
             return new SpecLoadResult(null, new[] { new SpecDiagnostic(SpecErrorCodes.NotAMapping, "the spec must be a YAML mapping with at least a 'solution' key.") });
         }
 
-        var reader = new Reader(errors);
+        var source = new SpecSource();
+        var reader = new Reader(errors, source);
         reader.CheckKeys(root, "spec", RootKeys);
 
         var solution = reader.RequiredIdentifier(root, "solution", "spec") ?? string.Empty;
@@ -119,7 +124,7 @@ public static partial class SpecLoader
             {
                 foreach (var file in ResolveIncludes(entries, baseDirectory, includeNode, reader))
                 {
-                    if (ReadIncludedFeature(file, baseDirectory, errors) is { } feature)
+                    if (ReadIncludedFeature(file, baseDirectory, errors, source) is { } feature)
                     {
                         features.Add(feature);
                     }
@@ -134,7 +139,10 @@ public static partial class SpecLoader
 
         return new SpecLoadResult(
             new SolutionSpec(solution, adapter, persistence, architecture, apiStyle, framework, solutionFormat, applyMode, features) { ApiVersion = apiVersion },
-            Array.Empty<SpecDiagnostic>());
+            Array.Empty<SpecDiagnostic>())
+        {
+            Source = source,
+        };
     }
 
     /// <summary>The document's root node; null when it is empty or not YAML (the latter adds an error).</summary>
@@ -198,7 +206,7 @@ public static partial class SpecLoader
     }
 
     /// <summary>An included file holds one feature: the same keys as an entry under <c>features:</c>.</summary>
-    private static FeatureSpec? ReadIncludedFeature(string file, string baseDirectory, List<SpecDiagnostic> errors)
+    private static FeatureSpec? ReadIncludedFeature(string file, string baseDirectory, List<SpecDiagnostic> errors, SpecSource source)
     {
         var relative = Path.GetRelativePath(baseDirectory, file).Replace('\\', '/');
         var before = errors.Count;
@@ -213,7 +221,7 @@ public static partial class SpecLoader
             return null;
         }
 
-        return ReadFeature(new Reader(errors), node, relative);
+        return ReadFeature(new Reader(errors, source), node, relative);
     }
 
     private static FeatureSpec? ReadFeature(Reader reader, YamlNode node, string path)
@@ -229,7 +237,14 @@ public static partial class SpecLoader
         var entities = reader.Items(map, "entities", path, (n, p) => ReadEntity(reader, n, p));
         var commands = reader.Items(map, "commands", path, (n, p) => ReadCommand(reader, n, p));
         var queries = reader.Items(map, "queries", path, (n, p) => ReadQuery(reader, n, p));
-        return name is null ? null : new FeatureSpec(name, entities, commands, queries, module);
+        if (name is null)
+        {
+            return null;
+        }
+
+        var feature = new FeatureSpec(name, entities, commands, queries, module);
+        reader.Source.Add(feature, path, node);
+        return feature;
     }
 
     private static EntitySpec? ReadEntity(Reader reader, YamlNode node, string path)
@@ -371,8 +386,10 @@ public static partial class SpecLoader
     private static partial Regex IdentifierPattern();
 
     /// <summary>Small helper that turns node lookups into values plus path-and-line errors.</summary>
-    private sealed class Reader(List<SpecDiagnostic> errors)
+    private sealed class Reader(List<SpecDiagnostic> errors, SpecSource source)
     {
+        public SpecSource Source => source;
+
         public void Error(YamlNode node, string path, string code, string message, string? suggestion = null) =>
             errors.Add(new SpecDiagnostic(code, message, path, (int)node.Start.Line, (int)node.Start.Column, suggestion));
 
@@ -429,6 +446,7 @@ public static partial class SpecLoader
             {
                 if (read(sequence.Children[i], $"{path}.{key}[{i}]") is { } item)
                 {
+                    source.Add(item, $"{path}.{key}[{i}]", sequence.Children[i]);
                     result.Add(item);
                 }
             }

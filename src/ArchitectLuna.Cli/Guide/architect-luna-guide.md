@@ -40,7 +40,7 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 (1-based), and `suggestion` (the closest valid key or value for a typo).
 
 - `validate --json` adds `solution`, `settings`, `summary` (counts), `endpoints`,
-  `handlersToWrite`, `warnings`.
+  `handlersToWrite`.
 - `plan --json` adds `action` (`create`, `update` or `none`), `wouldApply`, `root`, `settings`,
   `changes` (`added`/`changed`/`removed`), `endpoints` (`method`, `route`, `feature`, `operation`,
   `kind`, `entity`) and `files` (`scaffold`, `create`, `regenerate`, `delete` with `handEdited`,
@@ -49,6 +49,8 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
   `removed`: a list of `path`/`backup`; `staleRegions`: a list; `overwrittenEdits`:
   a list of `path`/`backup`) and `next` (the build and test
   commands to run).
+- All three list `warnings`, in the same shape as `errors`: things that don't stop anything (exit code
+  stays 0) but probably need fixing, such as `unknown-type`.
 - All three list `handlersToWrite`: bespoke commands and queries whose handler body is still the
   generated stub (see *What you get*). One you have written is no longer listed. `validate` looks for
   the solution next to the spec; without one, and for a feature file on its own, it lists them all.
@@ -78,6 +80,8 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 | `invalid-field` | A field that isn't `Name: Type`, `"Name:Type"` or a name/type mapping. |
 | `invalid-include` | An `include:` entry that doesn't exist or is outside the spec's folder, or a spec passed as text that uses `include:`. |
 | `model-invalid` | The spec is well formed but describes an invalid model: duplicates, a delete command with fields, two operations on one route. |
+| `unknown-type` | Warning: a field or param type the tool doesn't know. Fix the typo (`suggestion`), or ignore it if the type is your own. |
+| `unknown-rule` | Warning: not a FluentValidation rule. Fix the typo (`suggestion`), or ignore it if it is your own extension method. |
 | `spec-not-found` | The spec file doesn't exist. |
 | `target-exists` | The target folder exists but isn't an ArchitectLuna solution. |
 | `fixed-setting-changed` | The spec changes a setting fixed at scaffold time (see below). |

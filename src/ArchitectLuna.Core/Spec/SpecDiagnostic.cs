@@ -41,6 +41,12 @@ public static class SpecErrorCodes
     public const string InvalidField = "invalid-field";
     public const string InvalidInclude = "invalid-include";
     public const string ModelInvalid = "model-invalid";
+
+    /// <summary>A warning: the type may be the solution's own.</summary>
+    public const string UnknownType = "unknown-type";
+
+    /// <summary>A warning: the rule may be the solution's own.</summary>
+    public const string UnknownRule = "unknown-rule";
 }
 
 /// <summary>Did-you-mean: the closest candidate within a small edit distance, or null.</summary>

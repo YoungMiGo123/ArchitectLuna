@@ -57,7 +57,7 @@ public sealed class ArchitectLunaTools(ArchitectLunaService service)
         ToResult(await service.WriteSpecAsync(path, text, cancellationToken));
 
     [McpServerTool(Name = "validate_spec", Title = "Validate a spec", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Checks a spec without writing anything: the file format (every problem with line, column, path, code and a did-you-mean where one exists) and the model it describes (duplicates, route clashes). Also lists the endpoints and the bespoke handlers you will need to write. Pass specPath or specText. Loop until ok is true. Also takes one feature file on its own.")]
+    [Description("Checks a spec without writing anything: the file format (every problem with line, column, path, code and a did-you-mean where one exists) and the model it describes (duplicates, route clashes). warnings[] lists types and rules it doesn't know: fix the typos, leave the person's own. Also lists the endpoints and the bespoke handlers you will need to write. Pass specPath or specText. Loop until ok is true. Also takes one feature file on its own.")]
     public async Task<CallToolResult> ValidateSpec(
         [Description("Path to a spec file in the workspace.")] string specPath = "",
         [Description("Spec YAML to check directly, instead of a file.")] string specText = "",

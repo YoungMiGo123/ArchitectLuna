@@ -46,6 +46,9 @@ public static partial class SpecApplier
 
         public IReadOnlyList<SpecDiagnostic> Errors { get; init; } = Array.Empty<SpecDiagnostic>();
 
+        /// <summary>Types and rules that may not compile (<see cref="SpecWarnings"/>). They never stop anything.</summary>
+        public IReadOnlyList<SpecDiagnostic> Warnings { get; init; } = Array.Empty<SpecDiagnostic>();
+
         public string? Root { get; init; }
 
         public SolutionSpec? Spec { get; init; }
@@ -108,7 +111,7 @@ public static partial class SpecApplier
         var root = ResolveRoot(fullPath, spec, outputDirectory);
         var modelPath = Path.Combine(root, ".architect", "model.yaml");
         spec = WithApiVersion(spec, root);
-        assessment = assessment with { Spec = spec, Root = root };
+        assessment = assessment with { Spec = spec, Root = root, Warnings = SpecWarnings.Check(spec, loaded.Source) };
 
         return File.Exists(modelPath)
             ? AssessUpdate(assessment, modelPath, spec, persistence, allowRemovals)

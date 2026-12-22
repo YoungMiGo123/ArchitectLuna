@@ -258,7 +258,8 @@ A short list can also be written inline: `fields: [Reason: string, Notes: string
 ### Field types
 
 The type is written into the generated C# as you write it, so any C# type the chosen persistence
-can store works. These are used in the samples and build with every persistence option:
+can store works. A type or rule the tool doesn't know gives a warning, with a suggestion when it looks like
+a typo; it never stops `apply`, because it may be your own. These are used in the samples and build with every persistence option:
 
 | Type | Notes |
 |---|---|

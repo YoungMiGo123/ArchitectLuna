@@ -104,8 +104,8 @@ A rename is a removal plus an addition to the tool, so the EF Core migration dro
 
 ## Things you can only check by building
 
-Field types and rules are copied into C# without being checked, so a typo in either shows up as
-a compile error in the generated code rather than an `apply` error. Run `dotnet build` after each
+Field types and rules are copied into C# as written. `validate`, `plan` and `apply` warn about a type or
+rule name they don't know, but they can't check a rule's arguments, or whether a type of your own exists. Run `dotnet build` after each
 apply (or let your agent do it).
 
 ## `.NET 11`
