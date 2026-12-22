@@ -1,0 +1,43 @@
+namespace ArchitectLuna.Core.Spec;
+
+/// <summary>
+/// The human-facing description of a whole solution, loaded from a spec file by
+/// <see cref="SpecLoader"/> (see docs/plans/007-spec-file-apply.md for the file format). Unlike
+/// <c>model.yaml</c> it lists only what a person decides: scaffold options, features, entities and
+/// their fields, and bespoke commands/queries. CRUD operations are synthesized from entities when
+/// <see cref="SpecModelBuilder"/> turns the spec into the Intent Model.
+/// </summary>
+/// <remarks>
+/// Option values are kept as the kebab-case strings the CLI uses (<c>mediatr</c>,
+/// <c>efcore-postgres</c>, <c>clean-architecture</c>, ...) so Core never has to know the names of
+/// concrete adapters or providers; the CLI validates those against its registries through
+/// <see cref="SpecVocabulary"/>.
+/// </remarks>
+public sealed record SolutionSpec(
+    string Solution,
+    string Adapter,
+    string Persistence,
+    string Architecture,
+    string ApiStyle,
+    string Framework,
+    string SolutionFormat,
+    string DatabaseApplyMode,
+    IReadOnlyList<FeatureSpec> Features);
+
+public sealed record FeatureSpec(
+    string Name,
+    IReadOnlyList<EntitySpec> Entities,
+    IReadOnlyList<CommandSpec> Commands,
+    IReadOnlyList<QuerySpec> Queries);
+
+public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields);
+
+/// <summary>A field with optional FluentValidation rule expressions (same format as <c>--rule</c>).</summary>
+public sealed record FieldSpec(string Name, string Type, IReadOnlyList<string> Rules);
+
+/// <summary>A bespoke command; <see cref="Kind"/> is <c>create</c>, <c>update</c> or <c>delete</c>.</summary>
+public sealed record CommandSpec(string Name, string Kind, IReadOnlyList<FieldSpec> Fields, string? Route);
+
+public sealed record QuerySpec(string Name, IReadOnlyList<ParamSpec> Params, string? Route);
+
+public sealed record ParamSpec(string Name, string Type);

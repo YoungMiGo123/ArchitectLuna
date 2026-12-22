@@ -1,6 +1,6 @@
 # Story 1.1: Spec file format and loader
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -19,10 +19,10 @@ describe a solution in one file and find mistakes before anything is generated.
 
 ## Tasks / Subtasks
 
-- [ ] Add `Core/Spec/SolutionSpec.cs` (spec records) and `SpecLoader` (YamlDotNet node walk with line-aware errors)
-- [ ] Field shorthand (`Name: Type`, `"Name:Type"`) and long form (`name`/`type`/`rules`)
-- [ ] Defaults for omitted options; allowed-value checks
-- [ ] Core tests: `Spec/SpecLoaderTests`
+- [x] Add `Core/Spec/SolutionSpec.cs` (spec records) and `SpecLoader` (YamlDotNet node walk with line-aware errors)
+- [x] Field shorthand (`Name: Type`, `"Name:Type"`) and long form (`name`/`type`/`rules`)
+- [x] Defaults for omitted options; allowed-value checks
+- [x] Core tests: `Spec/SpecLoaderTests`
 
 ## Dev Notes
 
@@ -33,12 +33,23 @@ describe a solution in one file and find mistakes before anything is generated.
 
 ### Agent Model Used
 
+Claude (Claude Code)
+
 ### Completion Notes
 
+Spec is read by walking YamlDotNet nodes so fields accept three forms (`Name: Type`, `"Name:Type"`, long form with rules), unknown keys are errors, and every error carries its path and line. Option values stay kebab-case strings; the CLI supplies adapter, persistence, framework and solution-format vocabularies so Core names no frameworks. Note: a rule containing a comma must be quoted inside a flow list (`["InclusiveBetween(1, 10)"]`) or written as a block list.
+
 ### File List
+
+- `src/ArchitectLuna.Core/Spec/SolutionSpec.cs`
+- `src/ArchitectLuna.Core/Spec/SpecVocabulary.cs`
+- `src/ArchitectLuna.Core/Spec/SpecLoader.cs`
+- `tests/ArchitectLuna.Core.Tests/Spec/SpecLoaderTests.cs`
+- `tests/ArchitectLuna.Core.Tests/Spec/SpecTestData.cs`
 
 ## Change Log
 
 | Date | Change |
 |---|---|
 | 2026-12-22 | Story created for Sprint 1 |
+| 2026-12-22 | Implemented, tests green, status done |

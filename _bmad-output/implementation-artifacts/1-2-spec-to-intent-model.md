@@ -1,6 +1,6 @@
 # Story 1.2: Spec turned into the Intent Model
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -19,10 +19,10 @@ spec-built solution is identical to one built by hand.
 
 ## Tasks / Subtasks
 
-- [ ] Add `Core/Spec/SpecModelBuilder` using `ModelEditor` for every element
-- [ ] Let `ModelEditor.AddCommand`/`AddQuery` take an optional route
-- [ ] Run `ModelValidator` on the result
-- [ ] Core tests: `Spec/SpecModelBuilderTests` (CRUD parity with `add entity`, determinism, errors)
+- [x] Add `Core/Spec/SpecModelBuilder` using `ModelEditor` for every element
+- [x] Let `ModelEditor.AddCommand`/`AddQuery` take an optional route
+- [x] Run `ModelValidator` on the result
+- [x] Core tests: `Spec/SpecModelBuilderTests` (CRUD parity with `add entity`, determinism, errors)
 
 ## Dev Notes
 
@@ -33,12 +33,21 @@ spec-built solution is identical to one built by hand.
 
 ### Agent Model Used
 
+Claude (Claude Code)
+
 ### Completion Notes
 
+The spec is replayed onto an empty model through ModelEditor (AddFeature, AddEntity, AddCommand, AddQuery), so CRUD synthesis and duplicate rules are the add commands' own. ModelEditor.AddCommand/AddQuery gained an optional route. A test proves a spec-built model serializes identically to one built with ModelEditor by hand, and that building twice is identical.
+
 ### File List
+
+- `src/ArchitectLuna.Core/Spec/SpecModelBuilder.cs`
+- `src/ArchitectLuna.Core/Editing/ModelEditor.cs`
+- `tests/ArchitectLuna.Core.Tests/Spec/SpecModelBuilderTests.cs`
 
 ## Change Log
 
 | Date | Change |
 |---|---|
 | 2026-12-22 | Story created for Sprint 1 |
+| 2026-12-22 | Implemented, tests green, status done |
