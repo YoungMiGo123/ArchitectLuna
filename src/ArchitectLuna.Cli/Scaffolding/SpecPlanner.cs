@@ -1,4 +1,5 @@
 using ArchitectLuna.Core.Manifest;
+using ArchitectLuna.Core.Model;
 using ArchitectLuna.Core.ProtectedRegions;
 using ArchitectLuna.Core.Spec;
 
@@ -84,6 +85,36 @@ public static class SpecPlanner
         return manifest.RegionHashes
             .Where(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal))
             .ToDictionary(kv => kv.Key[prefix.Length..], kv => kv.Value, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// The bespoke operations whose handler body somebody still has to write: every one of them for a
+    /// new solution; for an existing one, those whose file or region is missing or is still the
+    /// generated stub, which throws NotImplementedException.
+    /// </summary>
+    public static IReadOnlyList<EndpointInfo> HandlersToWrite(ArchitectModel? model, string? root)
+    {
+        if (model is null)
+        {
+            return Array.Empty<EndpointInfo>();
+        }
+
+        var bespoke = EndpointList.From(model).Where(e => e.Entity is null).ToList();
+        if (root is null || !File.Exists(Path.Combine(root, ".architect", "model.yaml")))
+        {
+            return bespoke;
+        }
+
+        var manifest = ManifestStore.Load(Path.Combine(root, ".architect", "manifest.json"));
+        var application = GenerationRunner.ContextFor(model).Application;
+        return bespoke.Where(e =>
+        {
+            var slice = application.ForFeature(model.Features.First(f => f.Name == e.Feature));
+            var path = $"{slice.ProjectRoot}/{e.Operation}/{e.Operation}Handler.cs";
+            var fullPath = FullPath(root, path);
+            return !File.Exists(fullPath)
+                || !ProtectedRegionMerger.EditedRegions(File.ReadAllText(fullPath), KnownHashes(manifest, path)).Contains("handler-body");
+        }).ToList();
     }
 
     /// <summary>The endpoints the desired model exposes (same routes both adapters generate).</summary>

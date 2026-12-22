@@ -165,7 +165,7 @@ public static class GenerationRunner
         return files;
     }
 
-    private static GenerationContext ContextFor(ArchitectModel model) =>
+    internal static GenerationContext ContextFor(ArchitectModel model) =>
         (model.Layout == SolutionLayout.CleanArchitecture
             ? GenerationContext.ForCleanArchitecture(
                 model.Namespace,

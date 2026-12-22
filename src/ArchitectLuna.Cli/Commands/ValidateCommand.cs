@@ -101,6 +101,8 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
             spec.Features.Sum(f => f.Queries.Count))
         {
             IsFeatureFile = featureFile is not null,
+            // A feature file doesn't say which solution it belongs to, so all of its handlers are listed.
+            HandlersToWrite = SpecPlanner.HandlersToWrite(built.Model, featureFile is null ? SpecApplier.ResolveRoot(fullPath, spec, null) : null),
         };
     }
 }

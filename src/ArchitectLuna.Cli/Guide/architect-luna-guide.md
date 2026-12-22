@@ -48,8 +48,9 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 - `apply --json` adds `action`, `root`, `settings`, `changes`, `files` (`generated`: a count;
   `removed`: a list of `path`/`backup`; `staleRegions`: a list) and `next` (the build and test
   commands to run).
-- All three list `handlersToWrite`: bespoke commands and queries whose handler bodies are stubs
-  until written (see *What you get*).
+- All three list `handlersToWrite`: bespoke commands and queries whose handler body is still the
+  generated stub (see *What you get*). One you have written is no longer listed. `validate` looks for
+  the solution next to the spec; without one, and for a feature file on its own, it lists them all.
 
 ### Exit codes
 
