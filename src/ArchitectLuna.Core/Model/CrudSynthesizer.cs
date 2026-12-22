@@ -75,5 +75,5 @@ public static class CrudSynthesizer
     /// YAML serializer writes a shared one as an alias.
     /// </summary>
     internal static FieldModel ForCommand(FieldModel field) =>
-        new() { Name = field.Name, Type = field.Type, Values = field.Values?.ToList(), Rules = new List<string>(field.Rules) };
+        new() { Name = field.Name, Type = field.Type, Values = field.Values?.ToList(), Default = field.Default, Rules = new List<string>(field.Rules) };
 }

@@ -444,10 +444,10 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     private string RenderEntityConfiguration(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
         var softDelete = EntityBehaviours.IsSoftDeleted(entity) ? "\n        builder.HasQueryFilter(x => !x.IsDeleted);" : string.Empty;
-        // The column default is only for rows from before a required enum was added: a migration would give
-        // them '', which can't be read. New rows always send their own value.
-        var enums = string.Concat(entity.Fields.Where(f => f.Values is not null).Select(f =>
-            $"\n        builder.Property(x => x.{f.Name}).HasConversion<string>(){(EnumTypes.InitialValue(f) is { } initial ? $".HasDefaultValue({initial}).ValueGeneratedNever()" : string.Empty)};"));
+        // The column default is only for rows from before the field was added: without it a migration would
+        // give a required enum '', which can't be read. New rows always send their own value.
+        var columns = string.Concat(entity.Fields.Where(f => f.Values is not null || f.Default is not null).Select(f =>
+            $"\n        builder.Property(x => x.{f.Name}){(f.Values is null ? string.Empty : ".HasConversion<string>()")}{(FieldDefaults.InitialValue(f) is { } initial ? $".HasDefaultValue({initial}).ValueGeneratedNever()" : string.Empty)};"));
         var foreignKeys = string.Concat(entity.Fields.Where(f => f.References is not null).Select(f =>
             $"\n        builder.HasOne<{f.References}>().WithMany().HasForeignKey(x => x.{f.Name}).OnDelete(DeleteBehavior.Restrict);"));
         var uniqueIndexes = string.Concat(entity.Fields.Where(f => f.Unique).Select(f =>
@@ -463,7 +463,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         {
             public void Configure(EntityTypeBuilder<{{entity.Name}}> builder)
             {
-                builder.HasKey(x => x.Id);{{softDelete}}{{enums}}{{foreignKeys}}{{uniqueIndexes}}
+                builder.HasKey(x => x.Id);{{softDelete}}{{columns}}{{foreignKeys}}{{uniqueIndexes}}
 
                 // Your own indexes and constraints. Kept when the solution is regenerated:
                 // <architect:region name="configuration">

@@ -142,5 +142,5 @@ public static class SpecModelBuilder
         fields.Select(p => new ParamModel { Name = p.Name, Type = p.Type, Rules = p.Rules?.ToList() ?? new List<string>() }).ToList();
 
     private static List<FieldModel> ToFields(IEnumerable<FieldSpec> fields) =>
-        fields.Select(f => new FieldModel { Name = f.Name, Type = f.Type, Values = f.Values?.ToList(), Rules = f.Rules.ToList(), ReadOnly = f.ReadOnly, References = f.References, Unique = f.Unique }).ToList();
+        fields.Select(f => new FieldModel { Name = f.Name, Type = f.Type, Values = f.Values?.ToList(), Default = f.Default, Rules = f.Rules.ToList(), ReadOnly = f.ReadOnly, References = f.References, Unique = f.Unique }).ToList();
 }

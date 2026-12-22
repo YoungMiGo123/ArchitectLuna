@@ -218,6 +218,9 @@ an `include:` that points at nothing is an error; then validate `solution.yaml`,
   Rented, Retired] }`. It generates the C# enum `<Entity><Field>` (`MachineStatus`), stored and sent as text; an
   unknown value answers 400. Use that name as the type of other fields, `params` and `returns`:
   `params: [Status: MachineStatus?]`. Handlers can use the enum as is.
+- `default` (string, bool, number or enum) is used when a create or bespoke request leaves the field out:
+  `{ name: Currency, type: string, default: USD }`. A `readOnly` field starts with it. The CRUD Update must
+  still send the field (400 otherwise), because PUT replaces the whole row.
 - `unique: true` on an entity's field: no two rows may have the same value (`{ name: SerialNumber,
   type: string, unique: true }`). Create and Update answer 409 for a duplicate, and EF Core and Marten get a
   unique index. Empty values and soft-deleted rows don't count.

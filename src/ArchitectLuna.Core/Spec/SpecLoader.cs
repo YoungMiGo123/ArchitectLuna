@@ -375,7 +375,13 @@ public static partial class SpecLoader
                 var references = keys.Contains("references") && reader.Child(map, "references") is not null ? reader.RequiredIdentifier(map, "references", path) : null;
                 var unique = keys.Contains("unique") && reader.Flag(map, "unique", path);
                 var values = keys.Contains("values") && reader.Child(map, "values") is not null ? reader.StringList(map, "values", path, "a name such as Available") : null;
-                return name is null || type is null ? null : new FieldSpec(name, type, rules, readOnly, references, unique, values);
+                var defaultValue = keys.Contains("default") ? reader.OptionalString(map, "default", path) : null;
+                if (string.IsNullOrEmpty(defaultValue) && map.Children.FirstOrDefault(kv => (kv.Key as YamlScalarNode)?.Value == "default").Value is YamlScalarNode empty)
+                {
+                    reader.Error(empty, $"{path}.default", SpecErrorCodes.InvalidValue, "default is empty; give it a value or leave it out.");
+                }
+
+                return name is null || type is null ? null : new FieldSpec(name, type, rules, readOnly, references, unique, values, defaultValue);
             }
 
             default:

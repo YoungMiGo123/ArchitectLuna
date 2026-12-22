@@ -43,7 +43,7 @@ public static class SpecDefinition
     public static readonly IReadOnlyList<SpecKey> Entity = new SpecKey[]
     {
         new("name", "Entity name, a singular C# name such as Invoice. An Id (Guid) is added automatically.", Required: true),
-        new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, rules, readOnly, references and unique."),
+        new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, default, rules, readOnly, references and unique."),
         new("behaviours", "Common behaviour the entity implements: 'audit' (IAudit: created/updated at and by), 'correlation' (ICorrelation: the request that last wrote the row), 'softDelete' (ISoftDelete: DELETE marks the row and reads leave it out). Default: [audit, correlation]. Use [] for none."),
     };
 
@@ -52,6 +52,7 @@ public static class SpecDefinition
         new("name", "Field name, a C# name such as AmountCents.", Required: true),
         new("type", "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?). 'enum' (or 'enum?') with 'values' makes a C# enum named <Entity><Field>, such as MachineStatus; other fields and query params can use that name as their type.", Required: true),
         new("values", "The names an enum field can have, e.g. [Available, Rented, Retired]. Stored, sent and accepted as text; anything else answers 400."),
+        new("default", "The value when a create or bespoke request leaves the field out; a readOnly field starts with it. For string, bool, int, long, decimal, double and enum. A CRUD update must still send the field (400)."),
         new("rules", "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\"."),
     };
 

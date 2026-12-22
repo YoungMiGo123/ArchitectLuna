@@ -51,6 +51,7 @@ Things the request implies but the spec can't say directly (see the guide's *Wha
 - A calculation that stores nothing ("quote a price"): a command with `kind: action` and `returns`.
 - "No two may have the same" (serial numbers, usernames): `unique: true` on the field; a duplicate answers 409.
 - Links between entities are `Guid` `<Entity>Id` fields with `references: <Entity>` (existence is checked).
+- "Starts as / unless stated otherwise": `default: Open` on the field; add `readOnly: true` when clients may not set it.
 - A fixed set of values (a status, a type): `{ name: Status, type: enum, values: [Open, Closed] }`; elsewhere use it as `<Entity>Status`.
 
 Ask the person only when a wrong guess would change what gets built in a way that's costly to

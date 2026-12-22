@@ -135,7 +135,7 @@ public static partial class SpecWriter
         sb.AppendLine($"{indent}{key}:");
         foreach (var field in fields)
         {
-            if (field is { Rules.Count: 0, ReadOnly: false, References: null, Unique: false, Values: null })
+            if (field is { Rules.Count: 0, ReadOnly: false, References: null, Unique: false, Values: null, Default: null })
             {
                 sb.AppendLine($"{indent}  - {field.Name}: {Scalar(field.Type)}");
                 continue;
@@ -146,6 +146,11 @@ public static partial class SpecWriter
             if (field.Values is not null)
             {
                 sb.AppendLine($"{indent}    values: [{string.Join(", ", field.Values.Select(Scalar))}]");
+            }
+
+            if (field.Default is not null)
+            {
+                sb.AppendLine($"{indent}    default: {Scalar(field.Default)}");
             }
 
             if (field.ReadOnly)

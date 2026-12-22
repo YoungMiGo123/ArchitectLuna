@@ -29,6 +29,7 @@ features:
           - name: Tier
             type: enum
             values: [Bronze, Silver, Gold]
+            default: Bronze                            # Create may leave it out; Update has to send it
           # Value types.
           - IsActive: bool
           - name: Age

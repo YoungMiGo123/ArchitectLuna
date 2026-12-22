@@ -158,14 +158,11 @@ public sealed class MediatorAdapter : IFrameworkAdapter
 
         if (hasBody)
         {
-            var requestFields = command.Kind == CommandKind.Update
-                ? fields.Where(f => f.Name != "Id").ToList()
-                : fields;
             files.Add(new GeneratedFile($"{slice.ContractsPath}/{names.Request}.cs", RenderShared("Record.cs.sbn", new RecordRenderModel
             {
                 Namespace = slice.ContractsNamespace,
                 RecordName = names.Request,
-                Fields = requestFields,
+                Fields = MessageFieldRenderModel.ForRequest(command),
             })));
         }
 

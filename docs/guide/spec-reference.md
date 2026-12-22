@@ -237,6 +237,7 @@ fields:
 | `readOnly` | `true` \| `false` | no | Entity fields only. The field is stored and returned, but Create and Update don't accept it: only a handler you write sets it. Use it for state such as `CancelledAt`, so that an ordinary PUT can't undo a cancel. Takes no `rules`. |
 | `references` | entity name | no | Entity fields only, type `Guid` or `Guid?`. See [links between entities](#links-between-entities). |
 | `values` | list of names | with `type: enum` | See [enums](#enums). |
+| `default` | a value of the field's type | no | See [default values](#default-values). |
 | `unique` | `true` \| `false` | no | Entity fields only. See [unique fields](#unique-fields). |
 
 ### Links between entities
@@ -285,11 +286,29 @@ fields:
   one the same way. Any other field, `params` or `returns` can use it by that name: `params: [Status: MachineStatus?]`.
 - Stored, sent and accepted as text, also in Swagger. Upper and lower case don't matter in a request; an
   unknown or missing value answers 400.
-- A `readOnly` enum starts as the first value. So do rows that exist when you add an enum to an EF Core
-  entity: the migration sets it. Older Marten documents read as the first value, but a query for that value
-  doesn't find them until they are saved again.
+- A `readOnly` enum starts as its [default](#default-values), or else as the first value. A required enum added
+  to an entity gives its existing rows that value too.
 - Values are C# names. Renaming or removing one doesn't change stored rows; update those first, or reading
   them fails.
+
+### Default values
+
+```yaml
+- { name: Currency, type: string, default: USD }
+- { name: IsActive, type: bool, default: true }
+- { name: RentalCount, type: int, default: 0, readOnly: true }
+```
+
+- For `string`, `bool`, `int`, `long`, `decimal`, `double` and enums, optional or not.
+- **Create and bespoke commands:** a request that leaves the field out gets the default. An explicit `null` is
+  not the same as leaving it out.
+- **Update (PUT):** the field has to be sent, or the answer is 400. PUT replaces the whole row, so filling in the
+  default would silently undo a stored value.
+- **`readOnly`:** a new row starts with it.
+- **Existing rows:** adding a field with a default to an EF Core entity gives existing rows the value in the
+  migration. Older Marten documents read as the default, but a query for that value doesn't find them until
+  they are saved again.
+- Not together with `unique`. Rules still run, so a default has to pass them.
 
 A short list can also be written inline: `fields: [Reason: string, Notes: string?]`.
 

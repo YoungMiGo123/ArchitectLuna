@@ -126,6 +126,7 @@ public static partial class ModelValidator
 
     private static void ValidateEnums(ArchitectModel model, List<string> errors)
     {
+        var enumValues = EnumTypes.DeclaredIn(model).GroupBy(e => e.Name).ToDictionary(g => g.Key, g => g.First().Values.ToList());
         foreach (var feature in model.Features)
         {
             foreach (var (owner, fields) in feature.Entities.Select(e => ($"entity '{feature.Name}.{e.Name}'", e.Fields))
@@ -134,6 +135,7 @@ public static partial class ModelValidator
                 foreach (var field in fields)
                 {
                     ValidateEnumValues($"{owner}: field '{field.Name}'", field, errors);
+                    ValidateDefault($"{owner}: field '{field.Name}'", field, field.Values ?? enumValues.GetValueOrDefault(field.Type.Trim().TrimEnd('?')), errors);
                 }
             }
 
@@ -159,6 +161,30 @@ public static partial class ModelValidator
             {
                 errors.Add($"enum '{enums.Key}' has the same name as an entity (an enum is named after its owner and field, here {fields}); rename the field or the entity.");
             }
+        }
+    }
+
+    private static void ValidateDefault(string field, FieldModel model, List<string>? enumValues, List<string> errors)
+    {
+        if (model.Default is null)
+        {
+            return;
+        }
+
+        if (model.Unique)
+        {
+            errors.Add($"{field} is unique, so it can't have a default: a second row would always be a duplicate.");
+        }
+
+        var type = model.Type.Trim().TrimEnd('?');
+        if (enumValues is null && !FieldDefaults.Types.Contains(type))
+        {
+            errors.Add($"{field} has type '{model.Type}', which can't have a default; only {string.Join(", ", FieldDefaults.Types)} and enums can.");
+        }
+        else if (FieldDefaults.Literal(new FieldModel { Name = model.Name, Type = model.Type, Values = enumValues, Default = model.Default }) is null)
+        {
+            var expected = enumValues is null ? $"{(type == "int" ? "an" : "a")} {type}" : $"one of {string.Join(", ", enumValues)}";
+            errors.Add($"{field}: the default '{model.Default}' isn't {expected}.");
         }
     }
 

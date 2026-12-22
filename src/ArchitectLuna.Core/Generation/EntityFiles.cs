@@ -119,7 +119,7 @@ public static class EntityFiles
 
     private static string Initializer(string type, FieldModel? field)
     {
-        var value = (field is null ? null : EnumTypes.InitialValue(field)) ?? (type == "string" ? "string.Empty" : null);
+        var value = (field is null ? null : FieldDefaults.InitialValue(field)) ?? (type == "string" ? "string.Empty" : null);
         return value is null ? string.Empty : $" = {value};";
     }
 }

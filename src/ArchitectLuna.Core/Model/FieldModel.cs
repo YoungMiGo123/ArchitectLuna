@@ -17,6 +17,13 @@ public sealed class FieldModel
     public List<string>? Values { get; set; }
 
     /// <summary>
+    /// The value, as written in the spec, of a field that a request left out. Quoted, so that the text
+    /// "null" isn't read back as nothing.
+    /// </summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults, ScalarStyle = YamlDotNet.Core.ScalarStyle.DoubleQuoted)]
+    public string? Default { get; init; }
+
+    /// <summary>
     /// FluentValidation rule expressions applied to this field. Each entry is spliced directly
     /// after a leading '.' in the generated validator (e.g. "RuleFor(x => x.Field)" + "." + rule),
     /// so every entry must include its own trailing parentheses and arguments, e.g.

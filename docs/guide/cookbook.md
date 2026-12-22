@@ -12,6 +12,7 @@ a full solution.
 - [Validate a field](#validate-a-field)
 - [Give a rule its own error message](#give-a-rule-its-own-error-message)
 - [Allow only a few values](#allow-only-a-few-values)
+- [Give a field a default value](#give-a-field-a-default-value)
 - [Allow a value only once](#allow-a-value-only-once)
 - [Store money](#store-money)
 
@@ -129,6 +130,15 @@ rules:
 This generates a C# enum, `MachineStatus` for the entity Machine, stored and sent as text. Use that name as the
 type elsewhere: `params: [Status: MachineStatus?]`. See [enums](spec-reference.md#enums). Sample:
 [fields-and-rules](../../samples/fields-and-rules/).
+
+## Give a field a default value
+
+```yaml
+- { name: Currency, type: string, default: USD }
+```
+
+Create may then leave it out; Update may not. With `readOnly: true` the API sets it on Create. See
+[default values](spec-reference.md#default-values). Sample: [fields-and-rules](../../samples/fields-and-rules/).
 
 ## Allow a value only once
 

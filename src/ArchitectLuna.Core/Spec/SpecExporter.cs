@@ -77,5 +77,5 @@ public static class SpecExporter
 
     private static bool IsInjectedId(FieldModel field) => field is { Name: "Id", Type: "Guid", Rules.Count: 0 };
 
-    private static FieldSpec ToFieldSpec(FieldModel field) => new(field.Name, field.Type, field.Rules.ToList(), field.ReadOnly, field.References, field.Unique, field.Values?.ToList());
+    private static FieldSpec ToFieldSpec(FieldModel field) => new(field.Name, field.Type, field.Rules.ToList(), field.ReadOnly, field.References, field.Unique, field.Values?.ToList(), field.Default);
 }

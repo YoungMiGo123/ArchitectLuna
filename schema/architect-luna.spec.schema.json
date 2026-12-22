@@ -246,7 +246,7 @@
           "$ref": "#/$defs/identifier"
         },
         "fields": {
-          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, rules, readOnly, references and unique.",
+          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, default, rules, readOnly, references and unique.",
           "type": [
             "array",
             "null"
@@ -272,7 +272,7 @@
       }
     },
     "entityField": {
-      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, rules, readOnly, references and unique.",
+      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default, rules, readOnly, references and unique.",
       "anyOf": [
         {
           "type": "object",
@@ -286,6 +286,7 @@
                 "name",
                 "type",
                 "values",
+                "default",
                 "rules",
                 "readOnly",
                 "references",
@@ -325,6 +326,14 @@
                 "$ref": "#/$defs/identifier"
               }
             },
+            "default": {
+              "description": "The value when a create or bespoke request leaves the field out; a readOnly field starts with it. For string, bool, int, long, decimal, double and enum. A CRUD update must still send the field (400).",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
             "rules": {
               "description": "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\".",
               "anyOf": [
@@ -356,7 +365,7 @@
       ]
     },
     "field": {
-      "description": "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values and rules.",
+      "description": "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default and rules.",
       "anyOf": [
         {
           "type": "object",
@@ -370,6 +379,7 @@
                 "name",
                 "type",
                 "values",
+                "default",
                 "rules"
               ]
             }
@@ -405,6 +415,14 @@
               "items": {
                 "$ref": "#/$defs/identifier"
               }
+            },
+            "default": {
+              "description": "The value when a create or bespoke request leaves the field out; a readOnly field starts with it. For string, bool, int, long, decimal, double and enum. A CRUD update must still send the field (400).",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
             },
             "rules": {
               "description": "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\".",

@@ -101,11 +101,4 @@ public static class EnumTypes
             {{string.Join("\n", e.Values.Select((v, i) => $"    {v}{(i == 0 ? " = 1" : string.Empty)},"))}}
             }
             """)).ToList();
-
-    /// <summary>
-    /// What a required enum field holds when nobody sets it: a new entity's read-only field, and rows and
-    /// documents from before the field existed. Null for any other field.
-    /// </summary>
-    public static string? InitialValue(FieldModel field) =>
-        field.Values is { Count: > 0 } values && !field.Type.EndsWith('?') ? $"{field.Type}.{values[0]}" : null;
 }
