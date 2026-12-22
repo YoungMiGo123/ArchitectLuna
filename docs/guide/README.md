@@ -62,10 +62,15 @@ generated. Both are the tool's bookkeeping: read them, don't edit them.
 Everything else in a generated file is rewritten. Files the tool scaffolded once (`Program.cs`,
 settings, Docker) and files you add are never rewritten.
 
-**Response envelope.** Every endpoint answers
-`{"success": true, "payload": ..., "error": null}` or
-`{"success": false, "payload": null, "error": {"code": ..., "message": ..., "type": ..., "validationErrors": ...}}`,
-with 400 for validation, 404 not found, 409 conflict, 500 anything else.
+**Responses.** Success answers wrap the result:
+`{"success": true, "payload": ..., "error": null}`. Errors are RFC 7807 Problem Details
+(`application/problem+json`) with `type`, `title`, `status`, `detail`, `instance`, a `code`, the
+`traceId` and `correlationId`, and per-field `errors` for validation: 400 for validation and
+unreadable input, 404 not found, 409 conflict, 500 anything else.
+
+**Validation.** Each command has a generated FluentValidation validator, and validation runs in
+the request pipeline before the handler (a Mediator pipeline behavior, or Wolverine's FluentValidation
+middleware), so endpoints, controllers and handlers never call validators themselves.
 
 ## The two-minute version
 

@@ -121,8 +121,9 @@ So:
   (such as running `dotnet format`) don't count as edits.
 
 - **Anything that isn't a handler body goes in your own files.** Extra services, domain logic,
-  helpers, extra endpoints, extra validators: put them in new files (a `Domain/Services/` folder,
-  a `partial` endpoint of your own, a separate validator class). Register services in the
+  helpers, extra endpoints: put them in new files (a `Domain/Services/` folder, an endpoint or
+  controller of your own). Extra validation goes in the spec's `rules`; a validator class of your
+  own is also picked up by the pipeline, because validators are registered from the assembly. Register services in the
   scaffolded `*DependencyInjection.cs` files, which the tool never rewrites.
 
 - **Don't edit generated files outside a region**: those edits are lost on the next `apply`

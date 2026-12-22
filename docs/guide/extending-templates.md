@@ -24,7 +24,7 @@ src/ArchitectLuna.Templates/Templates/
   Wolverine/  Handler.cs.sbn, Message.cs.sbn             (Wolverine handlers and messages)
   Shared/     Validator.cs.sbn, Record.cs.sbn, Mappings.cs.sbn,
               CommandEndpoint.cs.sbn, QueryEndpoint.cs.sbn,      (minimal API endpoints)
-              CommandController.cs.sbn, QueryController.cs.sbn   (controllers)
+              FeatureController.cs.sbn                           (controllers: one per feature)
 ```
 
 Other generated files are built in C#, not templates:
@@ -33,7 +33,7 @@ Other generated files are built in C#, not templates:
 |---|---|
 | entity/document classes, `InMemoryStore`, `DbContext`, `PersistenceRegistration`, handler bodies for CRUD | `src/ArchitectLuna.Persistence.{InMemory,EfCore,Marten}/` |
 | which files exist per operation, their names and folders, what's passed to each template | `src/ArchitectLuna.Adapters.{Mediator,Wolverine}/` |
-| scaffolded files (`Program.cs`, middleware, results, Docker, test projects, generated README) | `src/ArchitectLuna.Cli/Scaffolding/` |
+| scaffolded files (`Program.cs`, middleware, Problem Details handler, validation behavior, results, Docker, test projects, `AGENTS.md`, generated README) | `src/ArchitectLuna.Cli/Scaffolding/` |
 | route rules | `src/ArchitectLuna.Core/Naming/RouteInference.cs` |
 | automatic validation rules | `src/ArchitectLuna.Core/Naming/DefaultValidationRules.cs` |
 

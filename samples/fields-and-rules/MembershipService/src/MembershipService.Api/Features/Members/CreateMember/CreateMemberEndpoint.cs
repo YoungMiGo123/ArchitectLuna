@@ -1,4 +1,3 @@
-using FluentValidation;
 using Mediator;
 using MembershipService.Common;
 using MembershipService.Common.Results;
@@ -15,15 +14,9 @@ public sealed class CreateMemberEndpoint : IEndpointDefinition
     public void Map(IEndpointRouteBuilder app)
     {
 
-        app.MapPost("/api/members", async (CreateMemberRequest request, IValidator<CreateMemberCommand> validator, ISender sender, CancellationToken cancellationToken) =>
+        app.MapPost("/api/members", async (CreateMemberRequest request, ISender sender, CancellationToken cancellationToken) =>
         {
             var command = request.ToCommand();
-            var validationResult = await validator.ValidateAsync(command, cancellationToken);
-            if (!validationResult.IsValid)
-            {
-                return validationResult.ToValidationErrorResponse();
-            }
-
             var result = await sender.Send(command, cancellationToken);
             return result.ToCreatedResponse(value => $"/api/members/{value.Id}", value => value.ToResponse());
         })
@@ -31,9 +24,11 @@ public sealed class CreateMemberEndpoint : IEndpointDefinition
 
             .Produces<ApiResponse<CreateMemberResponse>>(StatusCodes.Status201Created)
 
-    .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-    .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
-    .Produces<ApiResponse<object>>(StatusCodes.Status409Conflict)
-    .Produces<ApiResponse<object>>(StatusCodes.Status500InternalServerError);
+
+            .ProducesValidationProblem()
+
+    .ProducesProblem(StatusCodes.Status404NotFound)
+    .ProducesProblem(StatusCodes.Status409Conflict)
+    .ProducesProblem(StatusCodes.Status500InternalServerError);
     }
 }

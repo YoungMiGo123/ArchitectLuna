@@ -3,7 +3,6 @@ using ApprovalsService.Api.Responses;
 using ApprovalsService.Api.Results;
 using ApprovalsService.Application.Common.Results;
 using ApprovalsService.Application.Features.Requests.DeleteApprovalRequest;
-using FluentValidation;
 using Mediator;
 
 
@@ -23,9 +22,11 @@ public sealed class DeleteApprovalRequestEndpoint : IEndpointDefinition
 
             .Produces(StatusCodes.Status204NoContent)
 
-    .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-    .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
-    .Produces<ApiResponse<object>>(StatusCodes.Status409Conflict)
-    .Produces<ApiResponse<object>>(StatusCodes.Status500InternalServerError);
+
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+
+    .ProducesProblem(StatusCodes.Status404NotFound)
+    .ProducesProblem(StatusCodes.Status409Conflict)
+    .ProducesProblem(StatusCodes.Status500InternalServerError);
     }
 }

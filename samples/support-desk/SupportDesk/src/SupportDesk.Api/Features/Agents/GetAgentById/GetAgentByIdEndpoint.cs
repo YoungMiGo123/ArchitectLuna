@@ -21,8 +21,8 @@ public sealed class GetAgentByIdEndpoint : IEndpointDefinition
         })
 
     .Produces<ApiResponse<GetAgentByIdResponse>>(StatusCodes.Status200OK)
-    .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-    .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
-    .Produces<ApiResponse<object>>(StatusCodes.Status500InternalServerError);
+    .ProducesProblem(StatusCodes.Status400BadRequest)
+    .ProducesProblem(StatusCodes.Status404NotFound)
+    .ProducesProblem(StatusCodes.Status500InternalServerError);
     }
 }

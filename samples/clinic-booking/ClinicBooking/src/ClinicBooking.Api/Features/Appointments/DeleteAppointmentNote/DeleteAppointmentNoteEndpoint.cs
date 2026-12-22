@@ -3,7 +3,6 @@ using ClinicBooking.Api.Responses;
 using ClinicBooking.Api.Results;
 using ClinicBooking.Application.Common.Results;
 using ClinicBooking.Application.Features.Appointments.DeleteAppointmentNote;
-using FluentValidation;
 using Mediator;
 
 
@@ -23,9 +22,11 @@ public sealed class DeleteAppointmentNoteEndpoint : IEndpointDefinition
 
             .Produces(StatusCodes.Status204NoContent)
 
-    .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-    .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
-    .Produces<ApiResponse<object>>(StatusCodes.Status409Conflict)
-    .Produces<ApiResponse<object>>(StatusCodes.Status500InternalServerError);
+
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+
+    .ProducesProblem(StatusCodes.Status404NotFound)
+    .ProducesProblem(StatusCodes.Status409Conflict)
+    .ProducesProblem(StatusCodes.Status500InternalServerError);
     }
 }

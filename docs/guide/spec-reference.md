@@ -113,7 +113,7 @@ How endpoints are hosted. Default: `minimal-api`.
 | Value | What you get |
 |---|---|
 | `minimal-api` | One endpoint class per operation, each implementing `IEndpointDefinition`, found and mapped at startup. |
-| `controllers` | One MVC controller per operation (`CreateInvoiceController`, `GetAllInvoicesController`, …), in the same folder the endpoint class would be. |
+| `controllers` | One `[ApiController]` per feature (`InvoicesController` in `Features/Invoices/`) with one action per operation, routed at `/api/<feature>` (`[Route("api/[controller]")]`, with the controller name turned into kebab-case: `PurchaseOrdersController` → `/api/purchase-orders`). |
 
 Same routes and responses either way.
 
@@ -243,11 +243,14 @@ Rules are not checked by the tool; a mistake shows up as a compile error in the 
 | a `string` whose name contains `Currency` | `MaximumLength(3)` |
 | an `int`/`long`/`decimal` named `PageSize` or `PageNumber` | `GreaterThan(0)` |
 
-A rule you write that is identical to an automatic one appears once. A failed rule gives a 400
-response listing every problem:
+A rule you write that is identical to an automatic one appears once. Validators run in the
+request pipeline before the handler, in both adapters and both API styles. A failed rule gives a
+400 Problem Details response listing every problem per field:
 
 ```json
-{"success":false,"payload":null,"error":{"code":"validation_failed","message":"One or more validation errors occurred.","type":"validation","validationErrors":{"Email":["'Email' is not a valid email address."],"PhoneNumber":["'Phone Number' is not in the correct format."]}}}
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,
+ "instance":"POST /api/todos","errors":{"Title":["'Title' must not be empty."]},
+ "traceId":"00-9ceb...-00","correlationId":"feb2a501-..."}
 ```
 
 YAML tip: in a `[ ]` list a comma separates items, so `[InclusiveBetween(1, 10)]` is read as two

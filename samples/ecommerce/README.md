@@ -34,6 +34,7 @@ Not run against SQL Server here (no SQL Server was available); it builds and its
 ## What to look at
 
 - `ShopApi/src/ShopApi.Api/Features/Orders/`: CRUD for two entities plus place, cancel and ship operations
+- `ShopApi/src/ShopApi.Api/Features/Orders/OrdersController.cs`: one controller for orders and order lines; `[controller]` becomes `orders`
 - `ShopApi/ShopApi.sln`: the classic solution format
 
 ## Routes

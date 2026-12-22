@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ApprovalsService.Api.Common;
 using ApprovalsService.Api.Services;
 using ApprovalsService.Application.Common.Abstractions;
 
@@ -8,6 +10,20 @@ public static class ApiDependencyInjection
 {
     public static IServiceCollection AddApi(this IServiceCollection services, IConfiguration configuration)
     {
+
+        // RFC 7807 Problem Details for every error response, each carrying the request's
+        // trace and correlation IDs.
+        services.AddProblemDetails(options => options.CustomizeProblemDetails = problem =>
+        {
+            problem.ProblemDetails.Instance ??= $"{problem.HttpContext.Request.Method} {problem.HttpContext.Request.Path}";
+            problem.ProblemDetails.Extensions.TryAdd("traceId", Activity.Current?.Id ?? problem.HttpContext.TraceIdentifier);
+            if (problem.HttpContext.Items[CorrelationIdMiddleware.HeaderName] is string correlationId)
+            {
+                problem.ProblemDetails.Extensions.TryAdd("correlationId", correlationId);
+            }
+        });
+        services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
+
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen();
         services.AddHealthChecks();

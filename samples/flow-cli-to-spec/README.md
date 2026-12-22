@@ -45,12 +45,12 @@ Added entity 'WarrantyClaim' to feature 'Claims' with full CRUD: CreateWarrantyC
 DeleteWarrantyClaim, GetWarrantyClaimById, GetAllWarrantyClaims.
 Added command 'ApproveClaim' to feature 'Claims'.
 Added query 'FindClaimsBySerial' to feature 'Claims'.
-Generated 49 file(s) using the 'wolverine' adapter (persistence: InMemory).
+Generated 43 file(s) using the 'wolverine' adapter (persistence: InMemory).
 Added field 'ReportedFault' to entity 'WarrantyClaim' in feature 'Claims'.
-Generated 49 file(s) using the 'wolverine' adapter (persistence: InMemory).
+Generated 43 file(s) using the 'wolverine' adapter (persistence: InMemory).
 Wrote <folder>/WarrantyService/architect.yaml. Run 'architect-luna apply' on it after editing to update the 
 solution.
-Generated 49 file(s) using the 'wolverine' adapter (persistence: InMemory).
+Generated 43 file(s) using the 'wolverine' adapter (persistence: InMemory).
 WarrantyService already matches architect.yaml; regenerated with no model changes.
 To write by hand: 2 bespoke handler(s) start as stubs that throw NotImplementedException (answer 500) until you fill 
 their 'handler-body' region: Claims.FindClaimsBySerial, Claims.ApproveClaim.

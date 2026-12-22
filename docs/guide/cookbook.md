@@ -101,7 +101,7 @@ The [spec reference](spec-reference.md#rules) lists the rules added for you. Sam
 
 ## Give a rule its own error message
 
-Chain `WithMessage`:
+Chain `WithMessage`; the text appears under the field in the 400 response's `errors`:
 
 ```yaml
 rules:
@@ -198,8 +198,8 @@ Sample: [custom-operations](../../samples/custom-operations/).
 
 ## Use controllers instead of minimal APIs
 
-`apiStyle: controllers` when you create the solution. Same routes and responses; one controller
-per operation. Samples: [catalog](../../samples/catalog/), [ecommerce](../../samples/ecommerce/),
+`apiStyle: controllers` when you create the solution. Same routes and responses; one
+`[ApiController]` per feature at `/api/<feature>` with an action per operation. Samples: [catalog](../../samples/catalog/), [ecommerce](../../samples/ecommerce/),
 [inventory-sqlserver](../../samples/inventory-sqlserver/), [fintech-ledger](../../samples/fintech-ledger/).
 
 ## Pick a database

@@ -33,7 +33,7 @@ Run against PostgreSQL 16: tables created at startup, create and paged list work
 
 ## What to look at
 
-- `CatalogService/src/CatalogService.Api/Features/Products/CreateProduct/`: everything for one operation in one folder, controller included
+- `CatalogService/src/CatalogService.Api/Features/Products/ProductsController.cs`: one `[ApiController]` per feature at `/api/products`, one action per operation
 - `CatalogService/src/CatalogService.Api/Features/Products/CreateProduct/CreateProductHandler.cs`: a Wolverine handler: a static method that receives the `DbContext` as a parameter
 - `CatalogService/src/CatalogService.Api/Persistence/`: entities, the `DbContext`, `PersistenceRegistration` and the startup database initializer
 - `CatalogService/docker-compose.yml`: PostgreSQL plus the API

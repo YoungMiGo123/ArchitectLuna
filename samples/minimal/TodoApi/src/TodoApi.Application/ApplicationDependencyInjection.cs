@@ -1,18 +1,24 @@
 using FluentValidation;
+using Mediator;
 using Microsoft.Extensions.DependencyInjection;
+using TodoApi.Application.Common.Behaviors;
 
 namespace TodoApi.Application;
 
 /// <summary>
-/// Registers everything the Application layer owns: the dispatcher's handler discovery and
-/// the FluentValidation validators. This class is also the Application assembly's anchor
+/// Registers everything the Application layer owns: the dispatcher's handler discovery, its
+/// validation pipeline and the FluentValidation validators. This class is also the Application assembly's anchor
 /// type for assembly scanning.
 /// </summary>
 public static class ApplicationDependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
+        services.AddMediator((MediatorOptions options) =>
+        {
+            options.ServiceLifetime = ServiceLifetime.Scoped;
+            options.PipelineBehaviors = [typeof(ValidationBehavior<,>)];
+        });
         services.AddValidatorsFromAssembly(typeof(ApplicationDependencyInjection).Assembly);
         return services;
     }

@@ -30,6 +30,8 @@ dotnet run --project src/BillingService.Api    # http://localhost:5080/swagger
 - `BillingService/src/BillingService.Application/Features/Invoices/VoidInvoice/VoidInvoiceHandler.cs`: a bespoke handler: a placeholder inside a protected region
 - `BillingService/src/BillingService.Application/Features/Invoices/CreateInvoice/CreateInvoiceHandler.cs`: a CRUD handler with real storage code
 - `BillingService/src/BillingService.Application/Features/Invoices/CreateInvoice/CreateInvoiceValidator.cs`: rules from the spec plus the automatic ones
+- `BillingService/src/BillingService.Application/Common/Behaviors/ValidationBehavior.cs`: validation runs in the Mediator pipeline before every handler; endpoints never call validators
+- `BillingService/src/BillingService.Api/Common/ProblemDetailsExceptionHandler.cs`: every error becomes an RFC 7807 Problem Details response
 - `BillingService/src/BillingService.Infrastructure/InMemoryStore.cs`: the in-memory storage, behind `IInMemoryStore` in Application
 
 ## Routes

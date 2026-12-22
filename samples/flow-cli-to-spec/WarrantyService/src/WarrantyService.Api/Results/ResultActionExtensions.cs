@@ -30,46 +30,22 @@ public static class ResultActionExtensions
             : result.ToErrorActionResponse();
     }
 
-    public static IActionResult ToErrorActionResponse(this Result result)
+    /// <summary>
+    /// A failed Result as RFC 7807 Problem Details — the very same response the Minimal API
+    /// style returns (ResultExtensions.ToErrorResponse), executed as an action result.
+    /// </summary>
+    public static IActionResult ToErrorActionResponse(this Result result) =>
+        new HttpResultActionResult(result.ToErrorResponse());
+
+    private sealed class HttpResultActionResult : IActionResult
     {
-        if (result.IsSuccess)
+        private readonly IResult _result;
+
+        public HttpResultActionResult(IResult result)
         {
-            throw new InvalidOperationException("Cannot convert a successful result to an error response.");
+            _result = result;
         }
 
-        var error = result.Error!;
-        var apiError = new ApiError(error.Code, error.Message, ToErrorType(error.Type), (error as ValidationError)?.Failures);
-
-        return new ObjectResult(ApiResponse.Failure<object?>(apiError)) { StatusCode = ToStatusCode(error.Type) };
+        public Task ExecuteResultAsync(ActionContext context) => _result.ExecuteAsync(context.HttpContext);
     }
-
-    public static IActionResult ToValidationActionErrorResponse(this FluentValidation.Results.ValidationResult validationResult)
-    {
-        var failures = validationResult.Errors
-            .GroupBy(failure => failure.PropertyName)
-            .ToDictionary(group => group.Key, group => group.Select(failure => failure.ErrorMessage).ToArray());
-
-        var apiError = new ApiError("validation_failed", "One or more validation errors occurred.", "validation", failures);
-        return new ObjectResult(ApiResponse.Failure<object?>(apiError)) { StatusCode = StatusCodes.Status400BadRequest };
-    }
-
-    private static int ToStatusCode(ErrorType type) => type switch
-    {
-        ErrorType.Validation => StatusCodes.Status400BadRequest,
-        ErrorType.NotFound => StatusCodes.Status404NotFound,
-        ErrorType.Conflict => StatusCodes.Status409Conflict,
-        ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
-        ErrorType.Forbidden => StatusCodes.Status403Forbidden,
-        _ => StatusCodes.Status500InternalServerError,
-    };
-
-    private static string ToErrorType(ErrorType type) => type switch
-    {
-        ErrorType.Validation => "validation",
-        ErrorType.NotFound => "not_found",
-        ErrorType.Conflict => "conflict",
-        ErrorType.Unauthorized => "unauthorized",
-        ErrorType.Forbidden => "forbidden",
-        _ => "unexpected",
-    };
 }

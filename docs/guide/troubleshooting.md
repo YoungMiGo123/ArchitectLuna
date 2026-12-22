@@ -4,7 +4,8 @@ Real messages from `architect-luna`, what they mean and what to do. `apply` chec
 before it writes, so after any of the spec errors below nothing on disk has changed: fix the
 spec and run the same command again.
 
-Search this page for a few words of the message you got. The exit code tells you the kind of
+Search this page for a few words of the message you got. Errors from a generated API are Problem
+Details; their `traceId` and `correlationId` also appear in the API's log next to the exception. The exit code tells you the kind of
 problem: `0` ok, `1` the spec (or the command's input) is invalid, `2` refused for safety (removals,
 fixed settings, a folder in the way), `3` failed while running, `64` bad command line.
 
@@ -135,12 +136,12 @@ equivalent). The database isn't running. `docker compose up -d` in the solution 
 the one the solution expects, or point `ConnectionStrings__Default` at yours. `/health/ready`
 reports this too.
 
-**A bespoke command or query returns 500 with `"code":"unexpected"`, and the log shows
-`NotImplementedException`.** Expected: bespoke handlers (and every handler with
+**A bespoke command or query returns 500 (`"title":"An unexpected error occurred."`), and the
+log shows `NotImplementedException`.** Expected: bespoke handlers (and every handler with
 `persistence: none`) are placeholders. Write the logic inside
 the handler's `// <architect:region name="handler-body">` block.
 
-**A request with a date and time fails with `database_error`, and the log says `Cannot write
+**A request with a date and time fails with a 500, and the log says `Cannot write
 DateTimeOffset with Offset=02:00:00 to PostgreSQL type 'timestamp with time zone', only offset 0
 (UTC) is supported`** (or the same for a `DateTime` with `Kind=Unspecified`). Npgsql stores only
 UTC instants. Send UTC values from the client (`2027-01-05T07:00:00Z`), or convert in the handler

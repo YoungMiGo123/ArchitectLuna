@@ -1,4 +1,3 @@
-using FluentValidation;
 using NotesService.Api.Common;
 using NotesService.Api.Responses;
 using NotesService.Api.Results;
@@ -23,9 +22,11 @@ public sealed class DeleteNotebookEndpoint : IEndpointDefinition
 
             .Produces(StatusCodes.Status204NoContent)
 
-    .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-    .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
-    .Produces<ApiResponse<object>>(StatusCodes.Status409Conflict)
-    .Produces<ApiResponse<object>>(StatusCodes.Status500InternalServerError);
+
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+
+    .ProducesProblem(StatusCodes.Status404NotFound)
+    .ProducesProblem(StatusCodes.Status409Conflict)
+    .ProducesProblem(StatusCodes.Status500InternalServerError);
     }
 }

@@ -21,8 +21,8 @@ public sealed class GetAllPractitionersEndpoint : IEndpointDefinition
         })
 
     .Produces<ApiResponse<ClinicBooking.Api.Responses.PagedResponse<GetAllPractitionersResponse>>>(StatusCodes.Status200OK)
-    .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-    .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
-    .Produces<ApiResponse<object>>(StatusCodes.Status500InternalServerError);
+    .ProducesProblem(StatusCodes.Status400BadRequest)
+    .ProducesProblem(StatusCodes.Status404NotFound)
+    .ProducesProblem(StatusCodes.Status500InternalServerError);
     }
 }

@@ -34,7 +34,7 @@ Not run against SQL Server here (no SQL Server was available). Being Clean Archi
 
 ## What to look at
 
-- `InventoryService/src/InventoryService.Api/Features/Stock/AdjustStock/AdjustStockController.cs`: one controller per operation
+- `InventoryService/src/InventoryService.Api/Features/Stock/StockController.cs`: one controller for the whole feature, CRUD plus `AdjustStock` and `FindLowStock`
 - `InventoryService/src/InventoryService.Infrastructure/InventoryServiceDbContext.cs`: the DbContext, implementing an interface Application owns
 - `InventoryService/src/InventoryService.Infrastructure/PersistenceRegistration.cs`: SQL Server registration with retry on failure
 

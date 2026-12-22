@@ -29,6 +29,7 @@ public static class ResultExtensions
             : result.ToErrorResponse();
     }
 
+    /// <summary>A failed Result as RFC 7807 Problem Details: ValidationError → 400 with per-field errors, the rest by error type.</summary>
     public static IResult ToErrorResponse(this Result result)
     {
         if (result.IsSuccess)
@@ -37,21 +38,21 @@ public static class ResultExtensions
         }
 
         var error = result.Error!;
-        var apiError = new ApiError(error.Code, error.Message, ToErrorType(error.Type), (error as ValidationError)?.Failures);
+        var extensions = new Dictionary<string, object?> { ["code"] = error.Code };
 
         // Fully qualified: this class's own namespace has a sibling "Results" *namespace*
         // (the Result pattern types), which shadows ASP.NET's Results class here.
-        return Microsoft.AspNetCore.Http.Results.Json(ApiResponse.Failure<object?>(apiError), statusCode: ToStatusCode(error.Type));
-    }
-
-    public static IResult ToValidationErrorResponse(this FluentValidation.Results.ValidationResult validationResult)
-    {
-        var failures = validationResult.Errors
-            .GroupBy(failure => failure.PropertyName)
-            .ToDictionary(group => group.Key, group => group.Select(failure => failure.ErrorMessage).ToArray());
-
-        var apiError = new ApiError("validation_failed", "One or more validation errors occurred.", "validation", failures);
-        return Microsoft.AspNetCore.Http.Results.Json(ApiResponse.Failure<object?>(apiError), statusCode: StatusCodes.Status400BadRequest);
+        return error is ValidationError validation
+            ? Microsoft.AspNetCore.Http.Results.ValidationProblem(
+                validation.Failures.ToDictionary(pair => pair.Key, pair => pair.Value),
+                detail: error.Message,
+                title: "One or more validation errors occurred.",
+                extensions: extensions)
+            : Microsoft.AspNetCore.Http.Results.Problem(
+                detail: error.Message,
+                statusCode: ToStatusCode(error.Type),
+                title: ToTitle(error.Type),
+                extensions: extensions);
     }
 
     private static int ToStatusCode(ErrorType type) => type switch
@@ -64,13 +65,13 @@ public static class ResultExtensions
         _ => StatusCodes.Status500InternalServerError,
     };
 
-    private static string ToErrorType(ErrorType type) => type switch
+    private static string ToTitle(ErrorType type) => type switch
     {
-        ErrorType.Validation => "validation",
-        ErrorType.NotFound => "not_found",
-        ErrorType.Conflict => "conflict",
-        ErrorType.Unauthorized => "unauthorized",
-        ErrorType.Forbidden => "forbidden",
-        _ => "unexpected",
+        ErrorType.Validation => "One or more validation errors occurred.",
+        ErrorType.NotFound => "The resource was not found.",
+        ErrorType.Conflict => "The request conflicts with the current state of the resource.",
+        ErrorType.Unauthorized => "Authentication is required.",
+        ErrorType.Forbidden => "Access to the resource is forbidden.",
+        _ => "An unexpected error occurred.",
     };
 }

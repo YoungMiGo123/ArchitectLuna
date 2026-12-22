@@ -28,7 +28,7 @@ dotnet run --project src/NotesService.Api    # http://localhost:5080/swagger
 ## What to look at
 
 - `NotesService/src/NotesService.Application/Features/Notebooks/CreateNote/CreateNoteHandler.cs`: compare with the Mediator handler in the billing sample
-- `NotesService/src/NotesService.Api/Program.cs`: Wolverine is registered with `UseWolverine`
+- `NotesService/src/NotesService.Api/Program.cs`: Wolverine is registered with `UseWolverine`, and `UseFluentValidation` runs the validators before every handler
 
 ## Routes
 
