@@ -1,6 +1,9 @@
+using ArchitectLuna.Cli.Output;
 using ArchitectLuna.Cli.Scaffolding;
+using ArchitectLuna.Core.Spec;
 using ArchitectLuna.Core.Yaml;
 using ArchitectLuna.Template.Tests.Infrastructure;
+using Spectre.Console;
 using Xunit;
 
 namespace ArchitectLuna.Template.Tests.AiNative;
@@ -46,5 +49,21 @@ public sealed class RemovalMessageTests : IDisposable
         Assert.Contains(table, Message("feature Shipping/Parcels"));
         Assert.Contains("No stored data is affected", Message("command Customers.MergeCustomers"));
         Assert.Contains("No stored data is affected", Message("feature Reports"));
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(2, true)]
+    public void Plan_AsksForTheFlag_OnlyWhenApplyWouldRefuse(int exitCode, bool asks)
+    {
+        // Files can go without anything leaving the spec: a command that lost its last field has no request class.
+        var spec = SpecLoader.Load("solution: Shop", SpecApplier.Vocabulary).Spec;
+        var files = new SpecPlanner.FilePlan(false, [], 1, [new SpecPlanner.FileToDelete("src/ShipOrderRequest.cs", false)], [], []);
+        AnsiConsole.Record();
+        SpecReports.PrintPlan(new SpecApplier.Assessment { Spec = spec, SpecPath = "shop.yaml", ExitCode = exitCode }, files, [], allowRemovals: false);
+        var printed = string.Join(' ', AnsiConsole.ExportText().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)); // undo wrapping
+
+        // The recording may still hold the other case, so only the last plan counts.
+        Assert.StartsWith(asks ? "1 to delete (needs --allow-removals)." : "1 to delete.", printed[printed.LastIndexOf("1 to delete", StringComparison.Ordinal)..]);
     }
 }

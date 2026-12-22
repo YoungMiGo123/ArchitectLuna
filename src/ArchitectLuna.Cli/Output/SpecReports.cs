@@ -240,7 +240,7 @@ public static class SpecReports
             }
             else
             {
-                AnsiConsole.MarkupLineInterpolated($"[bold]Files:[/] {files.Create.Count} new, {files.Regenerate} regenerated (hand-edited regions kept), {files.Delete.Count} to delete{(files.Delete.Count > 0 && !allowRemovals ? " (needs --allow-removals)" : string.Empty)}.");
+                AnsiConsole.MarkupLineInterpolated($"[bold]Files:[/] {files.Create.Count} new, {files.Regenerate} regenerated (hand-edited regions kept), {files.Delete.Count} to delete{(a.ExitCode != ExitCodes.Ok ? " (needs --allow-removals)" : string.Empty)}.");
                 PrintCapped("new", files.Create);
                 foreach (var d in files.Delete.Where(d => d.HandEdited))
                 {
