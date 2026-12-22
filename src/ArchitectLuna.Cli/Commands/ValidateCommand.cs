@@ -77,7 +77,7 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
             spec = loaded.Spec!;
         }
 
-        var built = SpecModelBuilder.Build(spec, PersistenceRegistry.ParseProvider(spec.Persistence));
+        var built = SpecModelBuilder.Build(spec, PersistenceRegistry.ParseProvider(spec.Persistence), isWholeSolution: featureFile is null);
         if (!built.Success)
         {
             return Failed(SpecApplier.ModelErrors(built.Errors, spec), spec) with { IsFeatureFile = featureFile is not null };

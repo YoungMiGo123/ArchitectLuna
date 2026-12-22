@@ -118,6 +118,8 @@ features:
     queries:
       - name: SearchInvoices
         params: [CustomerId: Guid]
+        returns: Invoice                 # an entity, or fields: [Number: string, Total: decimal]
+        paged: true                      # or  collection: true  for a plain list; leave out for one item
         route: /api/invoices/search      # optional
 ```
 
@@ -203,7 +205,9 @@ Write only the operations CRUD doesn't cover.
   takes no fields). Without `route`, a bespoke command in a feature that has entities gets
   `/api/<feature>/{id}/<command-in-kebab-case>` (update/delete) or `/api/<feature>/<command>`.
 - **queries**: always GET. `params` are bound from the query string, or from the route when the
-  only parameter ends in `Id`.
+  only parameter ends in `Id`. `returns` is an entity's name (its Id and fields) or a list of fields;
+  `collection: true` makes it a list, `paged: true` a page of one (adds `page` and `pageSize`, like
+  `GetAll`).
 - Two operations on the same method and route are rejected (`model-invalid`); give one a `route`.
 
 ## What you get, and what is yours to write
@@ -220,9 +224,8 @@ Write only the operations CRUD doesn't cover.
 - **Services in a bespoke handler:** add them in its `services` region, which survives `apply` too: a
   parameter such as `IEmailSender email,` (Wolverine), or a field and constructor parameter
   (Mediator). For an extra namespace, add a `global using` to a file of your own in that project.
-- **Query results:** a bespoke query's result record starts with its parameters; there is no
-  spec key for the result shape yet. Shape it in the handler region, or use the entity's paged
-  `GetAll` when a filter isn't needed.
+- **Query results:** say what a bespoke query returns with `returns`; only its handler body is then left
+  to write. Without it the result just repeats the parameters.
 - **No relationships:** a link to another entity is a `Guid` field named `<Entity>Id`, with no
   foreign key or existence check. No enums yet: use `string` or `int` with rules.
 - **A state-changing command** (cancel, approve, void): add the nullable fields it sets to the

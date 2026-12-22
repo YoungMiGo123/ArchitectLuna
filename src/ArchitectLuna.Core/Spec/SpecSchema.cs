@@ -105,6 +105,8 @@ public static class SpecSchema
                 {
                     "name" => Described(Ref("identifier"), k),
                     "params" => Described(ListOf(Ref("param")), k),
+                    "returns" => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("identifier"), ListOf(Ref("param"))) }, k),
+                    "collection" or "paged" => Described(new JsonObject { ["type"] = "boolean" }, k),
                     _ => Described(new JsonObject { ["type"] = "string", ["pattern"] = "^/" }, k),
                 }),
             },

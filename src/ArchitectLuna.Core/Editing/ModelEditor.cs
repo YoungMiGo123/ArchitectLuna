@@ -179,11 +179,33 @@ public static class ModelEditor
             }
         }
 
+        RefreshReturns(model);
         return EditResult.Ok();
     }
 
+    /// <summary>
+    /// Fills in the result fields of every query that returns an entity (<see cref="QueryModel.Returns"/>)
+    /// from that entity's current fields. An unknown entity is left for <c>ModelValidator</c> to report.
+    /// </summary>
+    public static void RefreshReturns(ArchitectModel model)
+    {
+        var entities = model.Features.SelectMany(f => f.Entities).ToLookup(e => e.Name, StringComparer.Ordinal);
+        foreach (var query in model.Features.SelectMany(f => f.Queries).Where(q => q.Returns is not null))
+        {
+            query.ResultFields.Clear();
+            if (entities[query.Returns!].FirstOrDefault() is { } entity)
+            {
+                query.ResultFields.Add(new ParamModel { Name = "Id", Type = "Guid" });
+                query.ResultFields.AddRange(entity.Fields.Select(f => new ParamModel { Name = f.Name, Type = f.Type }));
+            }
+        }
+    }
+
     /// <summary>Bespoke queries are deliberately allowed without an entity (Ordering Rule 4).</summary>
-    public static EditResult AddQuery(ArchitectModel model, string featureName, string name, List<ParamModel> parameters, string? route = null)
+    public static EditResult AddQuery(ArchitectModel model, string featureName, string name, List<ParamModel> parameters, string? route = null) =>
+        AddQuery(model, featureName, new QueryModel { Name = name, Params = parameters, Route = route });
+
+    public static EditResult AddQuery(ArchitectModel model, string featureName, QueryModel query)
     {
         var feature = model.Features.FirstOrDefault(f => f.Name == featureName);
         if (feature is null)
@@ -191,12 +213,12 @@ public static class ModelEditor
             return EditResult.Fail($"Feature '{featureName}' does not exist. Run 'architect-luna add feature {featureName}' first.");
         }
 
-        if (feature.Queries.Any(q => q.Name == name))
+        if (feature.Queries.Any(q => q.Name == query.Name))
         {
-            return EditResult.Fail($"Query '{name}' already exists in feature '{featureName}'.");
+            return EditResult.Fail($"Query '{query.Name}' already exists in feature '{featureName}'.");
         }
 
-        feature.Queries.Add(new QueryModel { Name = name, Params = parameters, Route = route });
+        feature.Queries.Add(query);
         return EditResult.Ok();
     }
 }

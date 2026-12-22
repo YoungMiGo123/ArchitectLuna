@@ -25,7 +25,8 @@ public static class SpecModelBuilder
     /// The persistence provider the spec's <c>persistence</c> value names. The CLI resolves it
     /// through its registry, because Core doesn't know provider names (AGENTS.md invariant 2).
     /// </param>
-    public static SpecBuildResult Build(SolutionSpec spec, PersistenceProvider persistence, int schemaVersion = 1)
+    /// <param name="isWholeSolution">False for one feature checked on its own; see <see cref="ModelValidator.Validate"/>.</param>
+    public static SpecBuildResult Build(SolutionSpec spec, PersistenceProvider persistence, int schemaVersion = 1, bool isWholeSolution = true)
     {
         var model = new ArchitectModel
         {
@@ -82,14 +83,26 @@ public static class SpecModelBuilder
             foreach (var query in feature.Queries)
             {
                 Apply(
-                    ModelEditor.AddQuery(model, feature.Name, query.Name, query.Params.Select(p => new ParamModel { Name = p.Name, Type = p.Type }).ToList(), query.Route),
+                    ModelEditor.AddQuery(model, feature.Name, new QueryModel
+                    {
+                        Name = query.Name,
+                        Params = ToParams(query.Params),
+                        Route = query.Route,
+                        Returns = query.Returns,
+                        ResultFields = ToParams(query.ResultFields ?? Array.Empty<ParamSpec>()),
+                        IsCollection = query.Collection || query.Paged,
+                        IsPaged = query.Paged,
+                    }),
                     $"query '{feature.Name}.{query.Name}'");
             }
         }
 
+        // Only now: a query can return an entity from a later feature.
+        ModelEditor.RefreshReturns(model);
+
         if (errors.Count == 0)
         {
-            errors.AddRange(ModelValidator.Validate(model).Errors);
+            errors.AddRange(ModelValidator.Validate(model, isWholeSolution).Errors);
         }
 
         return errors.Count == 0 ? new SpecBuildResult(model, Array.Empty<string>()) : new SpecBuildResult(null, errors);
@@ -113,6 +126,9 @@ public static class SpecModelBuilder
         "delete" => CommandKind.Delete,
         _ => CommandKind.Create,
     };
+
+    private static List<ParamModel> ToParams(IEnumerable<ParamSpec> fields) =>
+        fields.Select(p => new ParamModel { Name = p.Name, Type = p.Type }).ToList();
 
     private static List<FieldModel> ToFields(IEnumerable<FieldSpec> fields) =>
         fields.Select(f => new FieldModel { Name = f.Name, Type = f.Type, Rules = f.Rules.ToList() }).ToList();

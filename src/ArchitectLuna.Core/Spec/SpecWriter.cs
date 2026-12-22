@@ -87,6 +87,17 @@ public static partial class SpecWriter
                 {
                     sb.AppendLine($"      - name: {Scalar(query.Name)}");
                     WriteFields(sb, "        ", "params", query.Params.Select(p => new FieldSpec(p.Name, p.Type, Array.Empty<string>())).ToList());
+                    if (query.Returns is not null)
+                    {
+                        sb.AppendLine($"        returns: {Scalar(query.Returns)}");
+                    }
+
+                    WriteFields(sb, "        ", "returns", (query.ResultFields ?? Array.Empty<ParamSpec>()).Select(p => new FieldSpec(p.Name, p.Type, Array.Empty<string>())).ToList());
+                    if (query.Paged || query.Collection)
+                    {
+                        sb.AppendLine($"        {(query.Paged ? "paged" : "collection")}: true");
+                    }
+
                     if (query.Route is not null)
                     {
                         sb.AppendLine($"        route: {Scalar(query.Route)}");

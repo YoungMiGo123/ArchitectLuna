@@ -41,6 +41,17 @@ public sealed record FieldSpec(string Name, string Type, IReadOnlyList<string> R
 /// <summary>A bespoke command; <see cref="Kind"/> is <c>create</c>, <c>update</c> or <c>delete</c>.</summary>
 public sealed record CommandSpec(string Name, string Kind, IReadOnlyList<FieldSpec> Fields, string? Route);
 
-public sealed record QuerySpec(string Name, IReadOnlyList<ParamSpec> Params, string? Route);
+/// <summary>
+/// A bespoke query. Its result is an entity (<see cref="Returns"/>), its own fields
+/// (<see cref="ResultFields"/>) or, with neither, its parameters.
+/// </summary>
+public sealed record QuerySpec(
+    string Name,
+    IReadOnlyList<ParamSpec> Params,
+    string? Route,
+    string? Returns = null,
+    IReadOnlyList<ParamSpec>? ResultFields = null,
+    bool Collection = false,
+    bool Paged = false);
 
 public sealed record ParamSpec(string Name, string Type);

@@ -33,9 +33,19 @@ public static class SpecExporter
             feature.Entities.Select(e => new EntitySpec(e.Name, e.Fields.Select(ToFieldSpec).ToList(), e.Behaviours)).ToList(),
             feature.Commands.Where(c => c.EntityName is null).Select(ExportCommand).ToList(),
             feature.Queries.Where(q => q.EntityName is null)
-                .Select(q => new QuerySpec(q.Name, q.Params.Select(p => new ParamSpec(p.Name, p.Type)).ToList(), q.Route))
+                .Select(q => new QuerySpec(
+                    q.Name,
+                    ToParamSpecs(q.Params),
+                    q.Route,
+                    q.Returns,
+                    q.Returns is null && q.ResultFields.Count > 0 ? ToParamSpecs(q.ResultFields) : null,
+                    Collection: q.IsCollection && !q.IsPaged,
+                    Paged: q.IsPaged))
                 .ToList(),
             feature.Module);
+
+    private static List<ParamSpec> ToParamSpecs(IEnumerable<ParamModel> fields) =>
+        fields.Select(p => new ParamSpec(p.Name, p.Type)).ToList();
 
     private static CommandSpec ExportCommand(CommandModel command)
     {

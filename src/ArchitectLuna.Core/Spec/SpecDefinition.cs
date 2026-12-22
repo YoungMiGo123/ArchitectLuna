@@ -65,6 +65,9 @@ public static class SpecDefinition
     {
         new("name", "Query name, such as SearchInvoices.", Required: true),
         new("params", "Query parameters ('Name: Type'). Bound from the query string, or the route for an inferred {id}."),
+        new("returns", "What the query returns: an entity's name (its Id and fields), or a list of fields ('Name: Type'). Leave it out and the result repeats the parameters."),
+        new("collection", "true when the query returns a list of 'returns'. Default: false."),
+        new("paged", "true when it returns one page of a list. Adds page and pageSize to the query string, like GetAll. Default: false."),
         new("route", "Explicit route, e.g. /api/invoices/search. Leave it out to have one inferred."),
     };
 

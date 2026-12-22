@@ -421,6 +421,31 @@
             "$ref": "#/$defs/param"
           }
         },
+        "returns": {
+          "description": "What the query returns: an entity's name (its Id and fields), or a list of fields ('Name: Type'). Leave it out and the result repeats the parameters.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identifier"
+            },
+            {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/param"
+              }
+            }
+          ]
+        },
+        "collection": {
+          "description": "true when the query returns a list of 'returns'. Default: false.",
+          "type": "boolean"
+        },
+        "paged": {
+          "description": "true when it returns one page of a list. Adds page and pageSize to the query string, like GetAll. Default: false.",
+          "type": "boolean"
+        },
         "route": {
           "description": "Explicit route, e.g. /api/invoices/search. Leave it out to have one inferred.",
           "type": "string",

@@ -8,7 +8,11 @@ public static partial class ModelValidator
 {
     private static readonly string[] KnownAdapters = { "mediator", "wolverine" };
 
-    public static ValidationResult Validate(ArchitectModel model)
+    /// <param name="isWholeSolution">
+    /// False when <paramref name="model"/> is one feature on its own, whose links to entities in other
+    /// features can't be checked.
+    /// </param>
+    public static ValidationResult Validate(ArchitectModel model, bool isWholeSolution = true)
     {
         var errors = new List<string>();
 
@@ -80,6 +84,7 @@ public static partial class ModelValidator
             ValidateQueries(feature, errors);
         }
 
+        ValidateQueryResults(model, isWholeSolution, errors);
         errors.AddRange(RouteInference.FindCollisions(model));
 
         return new ValidationResult(errors);
@@ -101,6 +106,37 @@ public static partial class ModelValidator
                 if (!fieldNames.Add(field.Name))
                 {
                     errors.Add($"duplicate field '{field.Name}' on command '{feature.Name}.{command.Name}'.");
+                }
+            }
+        }
+    }
+
+    private static void ValidateQueryResults(ArchitectModel model, bool isWholeSolution, List<string> errors)
+    {
+        var entities = model.Features.SelectMany(f => f.Entities).Select(e => e.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var feature in model.Features)
+        {
+            foreach (var query in feature.Queries.Where(q => q.EntityName is null))
+            {
+                var owner = $"query '{feature.Name}.{query.Name}'";
+                if (query.Returns is not null && isWholeSolution && !entities.Contains(query.Returns))
+                {
+                    errors.Add($"{owner}: returns '{query.Returns}', but '{query.Returns}' is not an entity in this spec.");
+                }
+
+                if ((query.IsCollection || query.IsPaged) && query.Returns is null && query.ResultFields.Count == 0)
+                {
+                    errors.Add($"{owner}: a collection or paged query must say what it returns: an entity ('returns: Invoice') or a list of fields.");
+                }
+
+                if (query.IsPaged && query.Params.Any(p => p.Name is "Page" or "PageSize"))
+                {
+                    errors.Add($"{owner}: remove the Page and PageSize params; 'paged' adds Page and PageSize itself.");
+                }
+
+                foreach (var duplicate in query.ResultFields.GroupBy(f => f.Name, StringComparer.Ordinal).Where(g => g.Count() > 1))
+                {
+                    errors.Add($"{owner}: returns '{duplicate.Key}' more than once.");
                 }
             }
         }

@@ -156,6 +156,8 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
           - name: FindOrdersByCustomer
             params:
               - CustomerId: Guid
+            returns: Order                  # an entity, or a list of fields
+            paged: true                     # or  collection: true ; leave out for a single result
 
         """;
 

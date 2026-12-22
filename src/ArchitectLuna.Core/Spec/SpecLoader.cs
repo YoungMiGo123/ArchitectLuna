@@ -277,8 +277,26 @@ public static partial class SpecLoader
         var name = reader.RequiredIdentifier(map, "name", path);
         var parameters = reader.Items(map, "params", path, (n, p) =>
             ReadField(reader, n, p, allowRules: false) is { } f ? new ParamSpec(f.Name, f.Type) : null);
+        string? returns = null;
+        List<ParamSpec>? resultFields = null;
+        if (reader.Child(map, "returns") is YamlScalarNode)
+        {
+            returns = reader.RequiredIdentifier(map, "returns", path);
+        }
+        else if (reader.Child(map, "returns") is { } listed)
+        {
+            resultFields = reader.Items(map, "returns", path, (n, p) =>
+                ReadField(reader, n, p, allowRules: false) is { } f ? new ParamSpec(f.Name, f.Type) : null);
+            if (listed is YamlSequenceNode { Children.Count: 0 })
+            {
+                reader.Error(listed, $"{path}.returns", SpecErrorCodes.InvalidValue, "name an entity, or list at least one field.");
+            }
+        }
+
+        var collection = reader.Flag(map, "collection", path);
+        var paged = reader.Flag(map, "paged", path);
         var route = reader.OptionalString(map, "route", path);
-        return name is null ? null : new QuerySpec(name, parameters, route);
+        return name is null ? null : new QuerySpec(name, parameters, route, returns, resultFields, collection, paged);
     }
 
     /// <summary>
@@ -417,6 +435,18 @@ public static partial class SpecLoader
 
             Error(node, $"{path}.{key}", SpecErrorCodes.WrongShape, "expected a plain value.");
             return null;
+        }
+
+        public bool Flag(YamlMappingNode map, string key, string path)
+        {
+            var value = OptionalString(map, key, path);
+            if (value is null or "true" or "false")
+            {
+                return value == "true";
+            }
+
+            Error(Child(map, key)!, $"{path}.{key}", SpecErrorCodes.InvalidValue, $"'{value}' should be true or false.");
+            return false;
         }
 
         public string? RequiredString(YamlMappingNode map, string key, string path)

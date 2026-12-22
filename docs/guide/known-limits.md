@@ -43,7 +43,7 @@ fintech-ledger sample does:
 For a list, make it its own entity in the same feature (`OrderLine` with `OrderId`, as in the
 ecommerce sample).
 
-## Bespoke commands and queries are placeholders, with fixed result shapes
+## Bespoke commands and queries are placeholders
 
 Only CRUD handlers get working code. A bespoke handler throws `NotImplementedException` until you
 write its region. That's by design: the tool can't know what "approve" or "transfer" means.
@@ -53,26 +53,9 @@ session for you. For another service, use the handler's `services` region (extra
 Wolverine, the constructor with Mediator). For another namespace, put a `global using` in a file of
 your own. CRUD handlers have no `services` region: move logic that needs one to a bespoke command.
 
-The result types can't be shaped from the spec either:
-
-| Operation | Generated result | Example |
-|---|---|---|
-| bespoke command | the id it acted on | `VoidInvoiceResult(Guid Id)` |
-| bespoke query | a single record that repeats its params | `SearchInvoicesResult(Guid CustomerId)` |
-
-A query that should return a list of invoices therefore can't, and the result files are
-generated files, so editing them is undone by the next `apply`.
-
-**Workarounds:**
-
-- For filtering lists, the entity's own `GetAll` endpoint is already paged; filter in its handler
-  region if the filter is fixed.
-- For a real search or report, write that query yourself in your own files instead of the spec:
-  copy the generated query's folder (query, handler, result, response, endpoint) under a new
-  name such as `SearchInvoicesV2`, change the result to what you need, and leave it out of the
-  spec. The tool never touches files it didn't generate.
-- Return what you can through the existing record in the meantime, and track the gap: declaring
-  result fields in the spec is a natural next feature.
+A bespoke query returns what its `returns` says: an entity, or a list of fields, alone, as a
+`collection` or `paged`. Without `returns` the result repeats the parameters. A bespoke command always
+returns the id it acted on (`VoidInvoiceResult(Guid Id)`).
 
 ## Only handler bodies are protected
 

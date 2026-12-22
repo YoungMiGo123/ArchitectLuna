@@ -114,5 +114,7 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
         $"{command.Kind}|{command.Route}|{string.Join(";", command.Fields.Select(f => $"{f.Name}:{Describe(f)}"))}";
 
     private static string Describe(QueryModel query) =>
-        $"{query.Route}|{string.Join(";", query.Params.Select(p => $"{p.Name}:{p.Type}"))}";
+        $"{query.Route}|{Describe(query.Params)}|{query.Returns ?? Describe(query.ResultFields)}|{query.IsCollection}|{query.IsPaged}";
+
+    private static string Describe(IEnumerable<ParamModel> fields) => string.Join(";", fields.Select(p => $"{p.Name}:{p.Type}"));
 }

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ArchitectLuna.Core.Generation;
 using ArchitectLuna.Core.Model;
 using ArchitectLuna.Core.Naming;
@@ -447,6 +448,19 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             : isZeroParam
                 ? string.Empty
                 : $"[FromQuery] {names.Message} query";
+        var dispatchCall = QueryDispatchCall(names, query, QueryResultType(names, query));
+
+        // [FromQuery] on the whole message never looks in the route, so when part of it is there
+        // every value becomes a parameter of its own (ASP.NET Core then binds each from the right place).
+        var bindsFromRoute = !isSingleRouteParam && query.Params.Any(p => Regex.IsMatch(route, $@"\{{{p.Name}[}}:?=]", RegexOptions.IgnoreCase));
+        if (bindsFromRoute)
+        {
+            var values = query.Params.Select(p => (p.Type, Name: NamingConventions.ToCamelCase(p.Name), Default: string.Empty))
+                .Concat(query.IsPaged ? PagingFields.Select(p => (p.Type, Name: NamingConventions.ToCamelCase(p.Name), Default: $" = {p.DefaultValue}")) : [])
+                .ToList();
+            parameters = string.Join(", ", values.Select(v => $"{v.Type} {v.Name}{v.Default}"));
+            dispatchCall = Dispatch(QueryResultType(names, query), $"new {names.Message}({string.Join(", ", values.Select(v => v.Name))})");
+        }
 
         return new ControllerActionRenderModel
         {
@@ -461,7 +475,8 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             },
             Parameters = parameters,
             Statements = Array.Empty<string>(),
-            DispatchCall = QueryDispatchCall(names, query, QueryResultType(names, query)),
+            HasOptionalParameters = bindsFromRoute && query.IsPaged,
+            DispatchCall = dispatchCall,
             SuccessExpression = QuerySuccessExpression(context, names, query, controllers: true),
         };
     }
