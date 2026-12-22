@@ -226,7 +226,7 @@
 - **DbContext factories, entity behaviours, always-formatted output** (plan:
   `docs/plans/013-db-factory-entity-interfaces-formatting.md`). Handlers open short-lived contexts that
   carry the request context; entities implement `IAudit`/`ICorrelation`/`ISoftDelete` per the spec's
-  `behaviours`; connection strings come from the environment; output is linted by `dotnet format`.
+  `behaviours`; the only connection string in the app is the development one; output is linted by `dotnet format`.
 
 ## Near-term — get to a demoable prototype
 

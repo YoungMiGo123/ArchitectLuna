@@ -101,7 +101,7 @@ public static class SolutionScaffolder
             solutionProjects.Add(TestProjectScaffolder.CreateInfrastructureTests(root, solutionName, Path.Combine("src", $"{solutionName}.Infrastructure", $"{solutionName}.Infrastructure.csproj"), targetFramework));
         }
 
-        solutionProjects.Add(TestProjectScaffolder.CreateApiTests(root, solutionName, apiCsprojRelative, targetFramework, InfrastructureFiles.NeedsConnectionString(persistenceProvider)));
+        solutionProjects.Add(TestProjectScaffolder.CreateApiTests(root, solutionName, apiCsprojRelative, targetFramework));
 
         // One `dotnet sln add` for every project, in the order they were created (the order a
         // classic .sln lists them in), instead of one process per project.
@@ -315,7 +315,7 @@ public static class SolutionScaffolder
         File.WriteAllText(Path.Combine(propertiesDir, "launchSettings.json"), InfrastructureFiles.LaunchSettings());
 
         File.WriteAllText(Path.Combine(apiProjectDir, "appsettings.json"), InfrastructureFiles.AppSettings);
-        File.WriteAllText(Path.Combine(apiProjectDir, "appsettings.Development.json"), InfrastructureFiles.AppSettingsDevelopment);
+        File.WriteAllText(Path.Combine(apiProjectDir, "appsettings.Development.json"), InfrastructureFiles.AppSettingsDevelopment(context.RootNamespace, persistenceProvider));
     }
 
     internal static void RunDotnet(string workingDirectory, params string[] arguments) =>

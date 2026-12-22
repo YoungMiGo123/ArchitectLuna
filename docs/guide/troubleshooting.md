@@ -131,11 +131,17 @@ exist`.** The solution uses a database with `applyMode: manual` (or `on-generate
 migrations), so no tables were created. For local work set `database: { applyMode: on-startup }`
 in the spec and apply again, or add migrations: [workflows](workflows.md#databases-and-migrations).
 
-**The API stops at startup with `No database connection string`.** Set `ConnectionStrings__Default`
-(the solution's README has the value for its `docker compose` database), or run the AppHost, which sets it.
+**The API stops at startup with `No database connection string`.** The API isn't running in
+Development, where `appsettings.Development.json` has one. Set `ConnectionStrings__Default`.
 
 **After changing an entity's behaviours, or upgrading an older solution, saving fails with `column "CorrelationId"
 does not exist`.** The table is older than the entity. Add a migration, or drop and recreate a development database.
+
+**A database client gets `password authentication failed for user "postgres"`.** The AppHost and
+`docker compose` both publish their own database on `localhost:5432`, and the AppHost's wins while both run.
+Both use the password in `appsettings.Development.json`, but a database keeps the password it was first created
+with. For one created by an older version, stop the AppHost, remove its volume (`docker volume ls`, then
+`docker volume rm <solution>.apphost-...-postgres-data`; this deletes its data) and start it again.
 
 **A request returns 500 with `Failed to connect to 127.0.0.1:5432`** (or SQL Server's
 equivalent). The database isn't running. `docker compose up -d` in the solution folder starts

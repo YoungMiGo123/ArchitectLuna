@@ -432,8 +432,8 @@ request context, so saving fills in the audit fields and the `X-Correlation-ID` 
   behaviours: [audit, correlation, softDelete]   # default: [audit, correlation]; [] for none
 ```
 
-Connection strings are never written into the app: the API reads `ConnectionStrings__Default` from the
-environment (the AppHost supplies it) and says so clearly if it is missing.
+The development connection string is in the API's `appsettings.Development.json` (it works for the Docker Compose
+and the AppHost database alike). Everywhere else it comes from `ConnectionStrings__Default`, which overrides it.
 
 **Formatting.** `apply` and `generate` finish with `dotnet format`, using the solution's `.editorconfig`:
 `_camelCase` fields, no `this.`, sorted usings, no unused ones. `--no-format` skips it.

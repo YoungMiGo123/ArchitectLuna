@@ -19,7 +19,7 @@ public static class TestProjectScaffolder
     /// <summary>Packages the Api integration-test project gets (unit-test packages + WebApplicationFactory).</summary>
     public static readonly IReadOnlyList<string> ApiTestPackages = UnitTestPackages.Append("Microsoft.AspNetCore.Mvc.Testing").ToArray();
 
-    public static string CreateApiTests(string root, string solutionName, string apiCsprojRelativePath, string targetFramework = TargetFrameworks.Default, bool needsConnectionString = false)
+    public static string CreateApiTests(string root, string solutionName, string apiCsprojRelativePath, string targetFramework = TargetFrameworks.Default)
     {
         var projectDir = Path.Combine(root, "tests", $"{solutionName}.Api.Tests");
         Directory.CreateDirectory(projectDir);
@@ -28,7 +28,7 @@ public static class TestProjectScaffolder
         var reference = RelativePosix(Path.Combine(root, apiCsprojRelativePath), projectDir);
         File.WriteAllText(csprojPath, ProjectFiles.TestProject(new[] { reference }));
 
-        File.WriteAllText(Path.Combine(projectDir, "HealthCheckTests.cs"), BuildHealthCheckTests(solutionName, needsConnectionString));
+        File.WriteAllText(Path.Combine(projectDir, "HealthCheckTests.cs"), BuildHealthCheckTests(solutionName));
 
         SolutionScaffolder.AddPackages(csprojPath, ApiTestPackages, targetFramework);
         return Path.Combine("tests", $"{solutionName}.Api.Tests", $"{solutionName}.Api.Tests.csproj");
@@ -64,19 +64,9 @@ public static class TestProjectScaffolder
         return Path.Combine("tests", $"{solutionName}.Infrastructure.Tests", $"{solutionName}.Infrastructure.Tests.csproj");
     }
 
-    private static string BuildHealthCheckTests(string solutionName, bool needsConnectionString)
-    {
-        var usings = needsConnectionString ? "\nusing Microsoft.AspNetCore.Hosting;" : string.Empty;
-        // /health doesn't touch the database, so any non-empty value will do when none is set.
-        var factory = needsConnectionString
-            ? """
-              factory.WithWebHostBuilder(host => host.UseSetting(
-                          "ConnectionStrings:Default",
-                          Environment.GetEnvironmentVariable("ConnectionStrings__Default") ?? "Server=localhost;Database=not-configured"))
-              """
-            : "factory";
-        return $$"""
-        using System.Net;{{usings}}
+    private static string BuildHealthCheckTests(string solutionName) =>
+        $$"""
+        using System.Net;
         using Microsoft.AspNetCore.Mvc.Testing;
         using Xunit;
 
@@ -88,7 +78,7 @@ public static class TestProjectScaffolder
 
             public HealthCheckTests(WebApplicationFactory<Program> factory)
             {
-                _factory = {{factory}};
+                _factory = factory;
             }
 
             [Fact]
@@ -100,7 +90,6 @@ public static class TestProjectScaffolder
             }
         }
         """;
-    }
 
     private static string BuildApplicationSmokeTests(string solutionName) =>
         $$"""

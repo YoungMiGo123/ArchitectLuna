@@ -68,7 +68,8 @@ public sealed class AspireAppHostTests
         // ConnectionStrings:Default is what every persistence provider's AddPersistence reads.
         Assert.Contains(".WithReference(database, \"Default\")", appHost);
         Assert.Contains(".WaitFor(database)", appHost);
-        Assert.DoesNotContain("assword\"", AspireFiles.AppHostAppSettings());
+        Assert.Contains("password: databasePassword", appHost);
+        Assert.Contains("\"db-password\"", AspireFiles.AppHostAppSettings(provider));
     }
 
     [Theory]
@@ -87,7 +88,7 @@ public sealed class AspireAppHostTests
     }
 
     [Fact]
-    public void AppHostDatabase_MatchesDockerCompose_AndNoAppFileHoldsAConnectionString()
+    public void AppHostDatabase_MatchesDockerCompose_AndOnlyDevelopmentSettingsHoldAConnectionString()
     {
         foreach (var provider in new[] { PersistenceProvider.EfCorePostgres, PersistenceProvider.Marten, PersistenceProvider.EfCoreSqlServer })
         {
@@ -98,9 +99,16 @@ public sealed class AspireAppHostTests
             Assert.Contains(AspireFiles.DatabaseName("Billing", provider), compose);
 
             var written = AspireFiles.BuildAll("Billing", provider).Select(f => f.Content)
-                .Append(InfrastructureFiles.AppSettings)
-                .Append(InfrastructureFiles.AppSettingsDevelopment);
+                .Append(InfrastructureFiles.AppSettings);
             Assert.All(written, content => Assert.DoesNotContain("Password=", content));
+
+            // One development connection string works for docker-compose.yml's database and the AppHost's.
+            var connection = System.Text.Json.JsonDocument.Parse(InfrastructureFiles.AppSettingsDevelopment("Billing", provider))
+                .RootElement.GetProperty("ConnectionStrings").GetProperty("Default").GetString()!;
+            Assert.Contains(AspireFiles.DatabaseName("Billing", provider), connection);
+            Assert.Contains(System.Text.RegularExpressions.Regex.Match(connection, "Password=([^;]+)").Groups[1].Value, compose);
+            Assert.EndsWith($"Password={AspireFiles.DatabasePassword(provider)}", connection.Replace(";TrustServerCertificate=True", ""));
+            Assert.Contains($"-password\": \"{AspireFiles.DatabasePassword(provider)}\"", AspireFiles.AppHostAppSettings(provider));
         }
     }
 

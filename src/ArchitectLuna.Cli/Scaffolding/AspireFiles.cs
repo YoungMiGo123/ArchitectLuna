@@ -72,7 +72,7 @@ public static class AspireFiles
         {
             new GeneratedFile(AppHostCsproj(solutionName), AppHostProject(solutionName, provider, targetFramework)),
             new GeneratedFile($"{appHost}/AppHost.cs", AppHostProgram(solutionName, provider)),
-            new GeneratedFile($"{appHost}/appsettings.json", AppHostAppSettings()),
+            new GeneratedFile($"{appHost}/appsettings.json", AppHostAppSettings(provider)),
             new GeneratedFile($"{appHost}/appsettings.Development.json", AppHostAppSettingsDevelopment),
             new GeneratedFile($"{appHost}/Properties/launchSettings.json", AppHostLaunchSettings(solutionName)),
         };
@@ -119,10 +119,11 @@ public static class AspireFiles
             var serverResource = isSqlServer ? "sqlserver" : "postgres";
             var addServer = isSqlServer ? "AddSqlServer" : "AddPostgres";
             var engine = isSqlServer ? "SQL Server" : "PostgreSQL";
-            sb.AppendLine($"// {engine} in a container, published on localhost:{DatabasePort(provider)}. Aspire makes up the password and keeps");
-            sb.AppendLine("// it in this project's user secrets, so none is written here; the dashboard shows the connection");
-            sb.AppendLine("// string. Data is kept in a Docker volume.");
-            sb.AppendLine($"var databaseServer = builder.{addServer}(\"{serverResource}\", port: {DatabasePort(provider)})");
+            sb.AppendLine($"// {engine} in a container, published on localhost:{DatabasePort(provider)} with the development password from");
+            sb.AppendLine("// appsettings.json (Parameters section). It is the same one docker-compose.yml and the Api's");
+            sb.AppendLine("// appsettings.Development.json use, so one connection string works for both. Data is kept in a Docker volume.");
+            sb.AppendLine($"var databasePassword = builder.AddParameter(\"db-password\", secret: true);");
+            sb.AppendLine($"var databaseServer = builder.{addServer}(\"{serverResource}\", password: databasePassword, port: {DatabasePort(provider)})");
             sb.AppendLine("    .WithDataVolume();");
             sb.AppendLine($"var database = databaseServer.AddDatabase(\"{DatabaseName(solutionName, provider)}\");");
             sb.AppendLine();
@@ -143,9 +144,31 @@ public static class AspireFiles
         return sb.ToString();
     }
 
-    public static string AppHostAppSettings() =>
-        """
-        {
+    /// <summary>
+    /// Development-only database password, the same as docker-compose.yml's. The AppHost parameter is
+    /// "db-password", not Aspire's default "postgres-password": Aspire saves generated values under that
+    /// name in the user's secrets, and a saved value would win over appsettings.json.
+    /// </summary>
+    public static string? DatabasePassword(PersistenceProvider provider) => provider switch
+    {
+        PersistenceProvider.EfCorePostgres or PersistenceProvider.Marten => "postgres",
+        PersistenceProvider.EfCoreSqlServer => "YourStrong!Passw0rd",
+        _ => null,
+    };
+
+    public static string AppHostAppSettings(PersistenceProvider provider)
+    {
+        var parameters = DatabasePassword(provider) is { } password
+            ? $$"""
+
+                "Parameters": {
+                  "db-password": "{{password}}"
+                },
+              """
+            : string.Empty;
+
+        return $$"""
+        {{{parameters}}
           "Logging": {
             "LogLevel": {
               "Default": "Information",
@@ -155,6 +178,7 @@ public static class AspireFiles
           }
         }
         """;
+    }
 
     public const string AppHostAppSettingsDevelopment =
         """

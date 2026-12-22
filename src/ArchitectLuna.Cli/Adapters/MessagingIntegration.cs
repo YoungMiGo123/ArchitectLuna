@@ -32,7 +32,7 @@ public static class MessagingIntegration
     /// <summary>Usings and lines inside Program.cs's <c>UseWolverine(opts => ...)</c>.</summary>
     public static (IReadOnlyList<string> Usings, IReadOnlyList<string> Lines) WolverineOptions(PersistenceProvider persistence)
     {
-        const string connection = "builder.Configuration.GetConnectionString(\"Default\") ?? throw new InvalidOperationException(\"No database connection string: set the ConnectionStrings__Default environment variable, or start the AppHost.\")";
+        const string connection = "builder.Configuration.GetConnectionString(\"Default\") ?? throw new InvalidOperationException(\"No database connection string: set the ConnectionStrings__Default environment variable. In Development, appsettings.Development.json has one.\")";
         return persistence switch
         {
             PersistenceProvider.EfCorePostgres => (

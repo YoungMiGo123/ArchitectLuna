@@ -175,8 +175,20 @@ public static class InfrastructureFiles
         }
         """;
 
-    /// <summary>No connection string here: it is passed in as <c>ConnectionStrings__Default</c>, or by the AppHost.</summary>
-    public const string AppSettingsDevelopment = "{\n}";
+    /// <summary>
+    /// The development connection string (docker-compose.yml's database). It is the only one in the app's
+    /// files: everywhere else ConnectionStrings__Default supplies it, which also overrides this one.
+    /// </summary>
+    public static string AppSettingsDevelopment(string solutionName, PersistenceProvider provider) =>
+        !NeedsConnectionString(provider)
+            ? "{\n}"
+            : $$"""
+            {
+              "ConnectionStrings": {
+                "Default": "{{LocalConnectionString(solutionName, provider)}}"
+              }
+            }
+            """;
 
     public const string GitIgnoreContent =
         """
@@ -295,7 +307,8 @@ public static class InfrastructureFiles
         {
             sb.AppendLine("It starts the database in a Docker container (Docker must be running), then the API with");
             sb.AppendLine("`ConnectionStrings:Default` supplied by Aspire, then the Aspire dashboard (open the login link the");
-            sb.AppendLine("console prints). Aspire generates the database password; the dashboard shows the connection string.");
+            sb.AppendLine("console prints). To open the database in a client, use the");
+            sb.AppendLine($"connection string in `src/{solutionName}.Api/appsettings.Development.json`.");
         }
         else
         {
@@ -312,7 +325,6 @@ public static class InfrastructureFiles
         if (NeedsConnectionString(provider))
         {
             sb.AppendLine("docker compose up -d db   # start just the database");
-            sb.AppendLine($"export ConnectionStrings__Default='{LocalConnectionString(solutionName, provider)}'");
         }
 
         sb.AppendLine($"dotnet run --project src/{solutionName}.Api");

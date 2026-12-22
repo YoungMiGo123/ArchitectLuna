@@ -144,7 +144,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
                 var connectionString = configuration.GetConnectionString("Default");
                 if (string.IsNullOrWhiteSpace(connectionString))
                 {
-                    throw new InvalidOperationException("No database connection string: set the ConnectionStrings__Default environment variable (README.md shows how), or start the AppHost, which supplies it.");
+                    throw new InvalidOperationException("No database connection string: set the ConnectionStrings__Default environment variable. In Development, appsettings.Development.json has one.");
                 }
 
                 services.AddMarten(options =>

@@ -105,7 +105,6 @@ public static class SolutionReadme
         if (database is not null)
         {
             sb.AppendLine("docker compose up -d db                     # just the database");
-            sb.AppendLine($"export ConnectionStrings__Default='{InfrastructureFiles.LocalConnectionString(name, provider)}'");
         }
 
         sb.AppendLine($"dotnet run --project src/{name}.Api          # the API alone, {ApiUrl}");
@@ -115,10 +114,9 @@ public static class SolutionReadme
         sb.AppendLine();
         if (database is not null)
         {
-            sb.AppendLine("The database connection string is never stored in the code or in `appsettings`: it comes from the");
-            sb.AppendLine("`ConnectionStrings__Default` environment variable. The AppHost sets it for you (Aspire makes up the password");
-            sb.AppendLine("and shows the connection string in the dashboard). `dotnet run`, `dotnet ef` and `dotnet test` on their own use");
-            sb.AppendLine("whatever you export. In Azure Container Apps or any other host, set the same variable from a secret.");
+            sb.AppendLine($"The development connection string is in `src/{name}.Api/appsettings.Development.json` and works for");
+            sb.AppendLine("both the AppHost's and the `docker compose` database. The `ConnectionStrings__Default` environment variable overrides it: the AppHost sets");
+            sb.AppendLine("it for you, and in Azure Container Apps or any other host you set it from a secret.");
             sb.AppendLine();
             sb.AppendLine($"The AppHost and `docker compose` both publish {database.Engine} on `localhost:{AspireFiles.DatabasePort(provider)}`, so stop one before");
             sb.AppendLine("starting the other, or change the port in `AppHost.cs`.");
@@ -170,7 +168,7 @@ public static class SolutionReadme
         {
             case PersistenceProvider.EfCorePostgres or PersistenceProvider.EfCoreSqlServer:
                 sb.AppendLine();
-                sb.AppendLine("EF Core migrations (`database update` needs the database running and `ConnectionStrings__Default` set):");
+                sb.AppendLine("EF Core migrations (`database update` needs the database running, and reads its connection string from `ConnectionStrings__Default` or `--connection`):");
                 sb.AppendLine();
                 sb.AppendLine("```bash");
                 sb.AppendLine($"dotnet ef migrations add Initial --project src/{(isClean ? name + ".Infrastructure" : name + ".Api")} --startup-project src/{name}.Api");

@@ -215,8 +215,9 @@ run `spec export --force` to rewrite the spec from the solution.
 ## Databases and migrations
 
 The `efcore-postgres`, `efcore-sqlserver` and `marten` solutions include the database in
-`docker-compose.yml`, which also hands the API its connection string. The app itself never contains one:
-outside Docker it reads the `ConnectionStrings__Default` environment variable, which the AppHost sets for you.
+`docker-compose.yml`, which also hands the API its connection string. For running the API
+outside Docker, `src/<Solution>.Api/appsettings.Development.json` has one pointing at that database on
+`localhost`; the `ConnectionStrings__Default` environment variable overrides it (the AppHost sets it for you).
 
 **The quickest way to a working API with a database** is `database.applyMode: on-startup` and
 Docker:
