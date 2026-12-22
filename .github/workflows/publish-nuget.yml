@@ -79,7 +79,9 @@ jobs:
           fi
           # Azure Artifacts authenticates via the source credential; the --api-key value is
           # ignored but required by the CLI ("az" by convention, matching `nuget.exe push -ApiKey az`).
+          # Into the repo nuget.config: its <clear/> hides sources added to the user-level config.
           dotnet nuget add source "$FEED_URL" \
+            --configfile nuget.config \
             --name Nuget-Packages \
             --username az \
             --password "$AZURE_ARTIFACTS_PAT" \
