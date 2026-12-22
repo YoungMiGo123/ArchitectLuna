@@ -69,6 +69,12 @@ public sealed record GenerationContext(
     /// </summary>
     public bool MessagingIntegration { get; init; }
 
+    /// <summary>Where the solution's enums are generated (<see cref="EnumTypes"/>).</summary>
+    public string EnumNamespace => $"{Domain.RootNamespace}.Enums";
+
+    /// <summary>The usings a handler needs for the solution's enums: none until it has one. The CLI sets it.</summary>
+    public IReadOnlyList<string> EnumUsings { get; init; } = Array.Empty<string>();
+
     /// <summary>The version in every route (<see cref="Model.ArchitectModel.ApiVersion"/>); 0 for none. The CLI sets it.</summary>
     public int ApiVersion { get; init; }
 

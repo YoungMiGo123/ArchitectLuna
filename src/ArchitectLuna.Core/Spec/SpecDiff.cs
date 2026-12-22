@@ -115,6 +115,7 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
 
     private static string Describe(FieldModel field) =>
         field.Type
+        + (field.Values is null ? string.Empty : $" ({string.Join(", ", field.Values)})")
         + (field.ReadOnly ? " readOnly" : string.Empty)
         + (field.Unique ? " unique" : string.Empty)
         + (field.References is null ? string.Empty : $" references {field.References}")

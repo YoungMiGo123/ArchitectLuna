@@ -156,7 +156,7 @@ public static class GenerationRunner
     }
 
     /// <summary>
-    /// Every file a (valid) model generates, in generation order, without touching disk: entity
+    /// Every file a (valid) model generates, in generation order, without touching disk: enums, entity
     /// persistence, commands and queries per feature, then solution-wide persistence. <see cref="Run"/>
     /// writes these; `plan` compares them with what is on disk.
     /// </summary>
@@ -165,7 +165,13 @@ public static class GenerationRunner
         var persistence = PersistenceRegistry.Resolve(model.Persistence);
         var adapter = AdapterRegistry.Resolve(model.Adapter, persistence);
         var generationContext = ContextFor(model);
-        var files = new List<GeneratedFile>();
+        var files = new List<GeneratedFile>(EnumTypes.Files(generationContext, model));
+        if (files.Count > 0)
+        {
+            model = EnumTypes.Resolve(model, generationContext.EnumNamespace);
+            generationContext = ContextFor(model) with { EnumUsings = new[] { generationContext.EnumNamespace } };
+        }
+
         var allEntities = new List<EntityReference>();
 
         foreach (var feature in model.Features)

@@ -374,7 +374,8 @@ public static partial class SpecLoader
                 var readOnly = keys.Contains("readOnly") && reader.Flag(map, "readOnly", path);
                 var references = keys.Contains("references") && reader.Child(map, "references") is not null ? reader.RequiredIdentifier(map, "references", path) : null;
                 var unique = keys.Contains("unique") && reader.Flag(map, "unique", path);
-                return name is null || type is null ? null : new FieldSpec(name, type, rules, readOnly, references, unique);
+                var values = keys.Contains("values") && reader.Child(map, "values") is not null ? reader.StringList(map, "values", path, "a name such as Available") : null;
+                return name is null || type is null ? null : new FieldSpec(name, type, rules, readOnly, references, unique, values);
             }
 
             default:

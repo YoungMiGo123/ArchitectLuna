@@ -161,10 +161,7 @@ public static class ModelEditor
         {
             if (command.Fields.All(f => f.Name != field.Name))
             {
-                // A fresh instance per command, not the same reference as entity.Fields' entry —
-                // sharing one FieldModel instance across multiple model lists would make the YAML
-                // serializer emit anchors/aliases for what should read as independent field lists.
-                command.Fields.Add(new FieldModel { Name = field.Name, Type = field.Type, Rules = new List<string>(field.Rules) });
+                command.Fields.Add(CrudSynthesizer.ForCommand(field));
             }
         }
 

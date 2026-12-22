@@ -50,7 +50,8 @@ Things the request implies but the spec can't say directly (see the guide's *Wha
   a REST-style `route`, e.g. `/api/v1/appointments/by-practitioner/{practitionerId}`.
 - A calculation that stores nothing ("quote a price"): a command with `kind: action` and `returns`.
 - "No two may have the same" (serial numbers, usernames): `unique: true` on the field; a duplicate answers 409.
-- Links between entities are `Guid` `<Entity>Id` fields with `references: <Entity>` (existence is checked); no enums (use string).
+- Links between entities are `Guid` `<Entity>Id` fields with `references: <Entity>` (existence is checked).
+- A fixed set of values (a status, a type): `{ name: Status, type: enum, values: [Open, Closed] }`; elsewhere use it as `<Entity>Status`.
 
 Ask the person only when a wrong guess would change what gets built in a way that's costly to
 undo (for example, which database, or whether two things are one entity or two). Otherwise pick

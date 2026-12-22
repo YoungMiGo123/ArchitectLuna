@@ -120,6 +120,12 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
             .Select(e => $"            options.RegisterDocumentType<{e.Entity.Name}>();")
             .Concat(entities.SelectMany(e => UniqueIndexes(e.Entity)))
             .ToList();
+        if (context.EnumUsings.Count > 0)
+        {
+            // The enums write themselves as text; this makes queries compare text too.
+            registrations.Insert(0, "            options.UseSystemTextJsonForSerialization(Weasel.Core.EnumStorage.AsString);");
+        }
+
         var registrationBlock = registrations.Count > 0 ? "\n" + string.Join("\n", registrations) : string.Empty;
 
         // Fully qualified: StoreOptions.AutoCreateSchemaObjects is JasperFx.AutoCreate (moved out

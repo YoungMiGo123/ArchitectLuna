@@ -9,7 +9,7 @@ public sealed class ParamModel
 {
     public required string Name { get; init; }
 
-    public required string Type { get; init; }
+    public required string Type { get; set; }
 
     /// <summary>Query parameters only: validation rules, in the same form as <see cref="FieldModel.Rules"/>.</summary>
     [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitEmptyCollections)]

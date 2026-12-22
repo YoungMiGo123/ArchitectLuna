@@ -25,6 +25,10 @@ features:
           - LoyaltyPoints: int?
           # The command line's "Name:Type" form works too.
           - "Notes:string?"
+          # A fixed set of values: generates the enum MemberTier, stored and sent as text.
+          - name: Tier
+            type: enum
+            values: [Bronze, Silver, Gold]
           # Value types.
           - IsActive: bool
           - name: Age
@@ -55,3 +59,8 @@ features:
           - name: Bio
             type: string?
             rules: [MaximumLength(500)]
+    queries:
+      - name: MembersInTier
+        params: [Tier: MemberTier]                     # the enum above, by its name
+        returns: Member
+        collection: true

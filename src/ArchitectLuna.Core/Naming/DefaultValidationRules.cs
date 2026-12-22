@@ -29,6 +29,11 @@ public static class DefaultValidationRules
         var name = field.Name;
 
         var rules = new List<string>();
+        if (field.Values is not null)
+        {
+            // JSON may hold a number, or leave the field out.
+            rules.Add($"IsInEnum().WithMessage(\"Use one of: {string.Join(", ", field.Values)}.\")");
+        }
 
         switch (bareType)
         {

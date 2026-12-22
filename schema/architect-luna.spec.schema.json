@@ -149,6 +149,7 @@
             "DateOnly",
             "TimeOnly",
             "TimeSpan",
+            "enum",
             "string?",
             "int?",
             "long?",
@@ -159,7 +160,8 @@
             "DateTime?",
             "DateTimeOffset?",
             "DateOnly?",
-            "TimeOnly?"
+            "TimeOnly?",
+            "enum?"
           ]
         },
         {
@@ -244,7 +246,7 @@
           "$ref": "#/$defs/identifier"
         },
         "fields": {
-          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, rules, readOnly, references and unique.",
+          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, rules, readOnly, references and unique.",
           "type": [
             "array",
             "null"
@@ -270,7 +272,7 @@
       }
     },
     "entityField": {
-      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, rules, readOnly, references and unique.",
+      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, rules, readOnly, references and unique.",
       "anyOf": [
         {
           "type": "object",
@@ -283,6 +285,7 @@
               "enum": [
                 "name",
                 "type",
+                "values",
                 "rules",
                 "readOnly",
                 "references",
@@ -312,8 +315,15 @@
               "$ref": "#/$defs/identifier"
             },
             "type": {
-              "description": "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?).",
+              "description": "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?). 'enum' (or 'enum?') with 'values' makes a C# enum named <Entity><Field>, such as MachineStatus; other fields and query params can use that name as their type.",
               "$ref": "#/$defs/typeName"
+            },
+            "values": {
+              "description": "The names an enum field can have, e.g. [Available, Rented, Retired]. Stored, sent and accepted as text; anything else answers 400.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/identifier"
+              }
             },
             "rules": {
               "description": "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\".",
@@ -346,7 +356,7 @@
       ]
     },
     "field": {
-      "description": "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules.",
+      "description": "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values and rules.",
       "anyOf": [
         {
           "type": "object",
@@ -359,6 +369,7 @@
               "enum": [
                 "name",
                 "type",
+                "values",
                 "rules"
               ]
             }
@@ -385,8 +396,15 @@
               "$ref": "#/$defs/identifier"
             },
             "type": {
-              "description": "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?).",
+              "description": "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?). 'enum' (or 'enum?') with 'values' makes a C# enum named <Entity><Field>, such as MachineStatus; other fields and query params can use that name as their type.",
               "$ref": "#/$defs/typeName"
+            },
+            "values": {
+              "description": "The names an enum field can have, e.g. [Available, Rented, Retired]. Stored, sent and accepted as text; anything else answers 400.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/identifier"
+              }
             },
             "rules": {
               "description": "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\".",

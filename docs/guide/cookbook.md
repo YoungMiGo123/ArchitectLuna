@@ -11,7 +11,7 @@ a full solution.
 - [Make a field optional](#make-a-field-optional)
 - [Validate a field](#validate-a-field)
 - [Give a rule its own error message](#give-a-rule-its-own-error-message)
-- [Restrict a string to a few values](#restrict-a-string-to-a-few-values-instead-of-an-enum)
+- [Allow only a few values](#allow-only-a-few-values)
 - [Allow a value only once](#allow-a-value-only-once)
 - [Store money](#store-money)
 
@@ -120,15 +120,15 @@ rules:
   - 'Matches("^MBR-[0-9]{6}$").WithMessage("Use the format MBR-123456.")'
 ```
 
-## Restrict a string to a few values (instead of an enum)
+## Allow only a few values
 
 ```yaml
-- name: Type
-  type: string
-  rules: ['Must(t => t is "Asset" or "Liability" or "Equity").WithMessage("Type must be Asset, Liability or Equity.")']
+- { name: Status, type: enum, values: [Available, Rented, Retired] }
 ```
 
-Sample: [fintech-ledger](../../samples/fintech-ledger/).
+This generates a C# enum, `MachineStatus` for the entity Machine, stored and sent as text. Use that name as the
+type elsewhere: `params: [Status: MachineStatus?]`. See [enums](spec-reference.md#enums). Sample:
+[fields-and-rules](../../samples/fields-and-rules/).
 
 ## Allow a value only once
 

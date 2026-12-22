@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ArchitectLuna.Core.Generation;
 using ArchitectLuna.Core.Model;
 using ArchitectLuna.Core.Naming;
 
@@ -95,6 +96,7 @@ public static partial class ModelValidator
         }
 
         ValidateReferences(model, isWholeSolution, errors);
+        ValidateEnums(model, errors);
         ValidateResults(model, isWholeSolution, errors);
         errors.AddRange(RouteInference.FindCollisions(model));
 
@@ -121,6 +123,81 @@ public static partial class ModelValidator
             }
         }
     }
+
+    private static void ValidateEnums(ArchitectModel model, List<string> errors)
+    {
+        foreach (var feature in model.Features)
+        {
+            foreach (var (owner, fields) in feature.Entities.Select(e => ($"entity '{feature.Name}.{e.Name}'", e.Fields))
+                .Concat(feature.Commands.Where(c => c.EntityName is null).Select(c => ($"command '{feature.Name}.{c.Name}'", c.Fields))))
+            {
+                foreach (var field in fields)
+                {
+                    ValidateEnumValues($"{owner}: field '{field.Name}'", field, errors);
+                }
+            }
+
+            foreach (var query in feature.Queries.Where(q => q.EntityName is null))
+            {
+                foreach (var field in query.Params.Concat(query.Returns is null ? query.ResultFields : new List<ParamModel>()).Where(p => EnumTypes.IsEnum(p.Type)))
+                {
+                    errors.Add($"query '{feature.Name}.{query.Name}': '{field.Name}' can't declare an enum; use the name of an enum that an entity's or command's field declares, such as MachineStatus for the Status of Machine.");
+                }
+            }
+        }
+
+        var entities = model.Features.SelectMany(f => f.Entities).Select(e => e.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var enums in EnumTypes.DeclaredIn(model).GroupBy(e => e.Name, StringComparer.Ordinal))
+        {
+            var fields = string.Join(" and ", enums.Select(e => $"{e.Owner}.{e.Field}").Distinct());
+            if (enums.Select(e => (e.Owner, e.Field)).Distinct().Count() > 1)
+            {
+                errors.Add($"two enums would be called '{enums.Key}', from {fields}; rename one of the fields.");
+            }
+
+            if (entities.Contains(enums.Key))
+            {
+                errors.Add($"enum '{enums.Key}' has the same name as an entity (an enum is named after its owner and field, here {fields}); rename the field or the entity.");
+            }
+        }
+    }
+
+    private static void ValidateEnumValues(string field, FieldModel model, List<string> errors)
+    {
+        if (!EnumTypes.IsEnum(model.Type))
+        {
+            if (model.Values is not null)
+            {
+                errors.Add($"{field} has values, but its type is '{model.Type}'; make it 'type: enum'.");
+            }
+
+            return;
+        }
+
+        if (model.Values is not { Count: > 0 })
+        {
+            errors.Add($"{field} has type enum, so list its values, such as 'values: [Available, Rented]'.");
+            return;
+        }
+
+        foreach (var value in model.Values.Where(v => !Identifier().IsMatch(v) || CSharpKeywords.Contains(v)))
+        {
+            errors.Add($"{field}: '{value}' can't be a value; use a C# name (letters, digits and '_', not starting with a digit, not a C# keyword).");
+        }
+
+        // Case is ignored when a value is read.
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var value in model.Values.Where(v => !seen.Add(v)))
+        {
+            errors.Add($"{field}: '{value}' is listed twice (upper and lower case count as the same).");
+        }
+    }
+
+    private static readonly HashSet<string> CSharpKeywords = new((
+        "abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit " +
+        "extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out " +
+        "override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true " +
+        "try typeof uint ulong unchecked unsafe ushort using virtual void volatile while").Split(' '), StringComparer.Ordinal);
 
     private static void ValidateReferences(ArchitectModel model, bool isWholeSolution, List<string> errors)
     {

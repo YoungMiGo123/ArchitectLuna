@@ -27,21 +27,13 @@ deleting a row others still use (409), and adds a foreign key with EF Core. Mart
 foreign key. There are no navigation properties, nested resources or cascades: joins and cascades go in
 handler regions.
 
-## No enums or collections as field types
+## No collections as field types
 
-A field's type is written into C# as given, so `List<string>` or your own enum type would need
-that type to exist and the database provider to store it, and the tool doesn't generate either.
+A field's type is written into C# as given, so `List<string>` or a class of your own would need the
+database provider to store it, and the tool doesn't arrange that. For a fixed set of values, use
+[`type: enum`](spec-reference.md#enums).
 
-**Workaround:** use `string` for a fixed set of values and restrict it with a rule, as the
-fintech-ledger sample does:
-
-```yaml
-- name: Type
-  type: string
-  rules: ['Must(t => t is "Asset" or "Liability").WithMessage("Type must be Asset or Liability.")']
-```
-
-For a list, make it its own entity in the same feature (`OrderLine` with `OrderId`, as in the
+**Workaround:** for a list, make it its own entity in the same feature (`OrderLine` with `OrderId`, as in the
 ecommerce sample).
 
 ## Bespoke commands and queries are placeholders

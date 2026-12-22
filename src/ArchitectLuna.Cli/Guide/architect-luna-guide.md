@@ -214,6 +214,10 @@ an `include:` that points at nothing is an error; then validate `solution.yaml`,
   `DateOnly`, `TimeOnly`, `TimeSpan`, and `?` for optional.
 - An entity's field can also be `readOnly: true`: only your command handlers set it (see
   *A state-changing command* below).
+- `type: enum` (or `enum?`) with `values` is a fixed set: `{ name: Status, type: enum, values: [Available,
+  Rented, Retired] }`. It generates the C# enum `<Entity><Field>` (`MachineStatus`), stored and sent as text; an
+  unknown value answers 400. Use that name as the type of other fields, `params` and `returns`:
+  `params: [Status: MachineStatus?]`. Handlers can use the enum as is.
 - `unique: true` on an entity's field: no two rows may have the same value (`{ name: SerialNumber,
   type: string, unique: true }`). Create and Update answer 409 for a duplicate, and EF Core and Marten get a
   unique index. Empty values and soft-deleted rows don't count.
@@ -263,7 +267,7 @@ Write only the operations CRUD doesn't cover.
   `{ name: CustomerId, type: Guid, references: Customer }`. Create and Update answer 400 when that
   customer doesn't exist (or is soft-deleted), and deleting a row that others still use answers 409.
   EF Core also gets a foreign key. An empty optional link isn't checked, and without `references`
-  nothing is. There are no navigation properties. No enums yet: use `string` or `int` with rules.
+  nothing is. There are no navigation properties.
 - **A state-changing command** (cancel, approve, void): add the nullable fields it sets to the
   entity and set them in the command's handler. Mark them `readOnly`, so that they are stored and
   returned but an ordinary Create or Update can't change them:

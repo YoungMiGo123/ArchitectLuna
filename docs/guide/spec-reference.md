@@ -236,6 +236,7 @@ fields:
 | `rules` | list of strings | no | Validation [rules](#rules). Also on query `params`, but not on `returns`. |
 | `readOnly` | `true` \| `false` | no | Entity fields only. The field is stored and returned, but Create and Update don't accept it: only a handler you write sets it. Use it for state such as `CancelledAt`, so that an ordinary PUT can't undo a cancel. Takes no `rules`. |
 | `references` | entity name | no | Entity fields only, type `Guid` or `Guid?`. See [links between entities](#links-between-entities). |
+| `values` | list of names | with `type: enum` | See [enums](#enums). |
 | `unique` | `true` \| `false` | no | Entity fields only. See [unique fields](#unique-fields). |
 
 ### Links between entities
@@ -272,6 +273,24 @@ fields:
 - With `readOnly`, make the field optional unless your own code fills it in on Create: two rows that both
   have the empty text `""` are duplicates.
 
+### Enums
+
+```yaml
+- name: Status
+  type: enum                                  # or enum? when it may be empty
+  values: [Available, Rented, Retired]
+```
+
+- On an entity called Machine this generates the C# enum `MachineStatus` (owner, then field). Commands declare
+  one the same way. Any other field, `params` or `returns` can use it by that name: `params: [Status: MachineStatus?]`.
+- Stored, sent and accepted as text, also in Swagger. Upper and lower case don't matter in a request; an
+  unknown or missing value answers 400.
+- A `readOnly` enum starts as the first value. So do rows that exist when you add an enum to an EF Core
+  entity: the migration sets it. Older Marten documents read as the first value, but a query for that value
+  doesn't find them until they are saved again.
+- Values are C# names. Renaming or removing one doesn't change stored rows; update those first, or reading
+  them fails.
+
 A short list can also be written inline: `fields: [Reason: string, Notes: string?]`.
 
 ### Field types
@@ -287,11 +306,11 @@ a typo; it never stops `apply`, because it may be your own. These are used in th
 | `Guid`, `Guid?` | Ids of other entities (`CustomerId: Guid`). `NotEmpty()` is added to non-nullable Guids. |
 | `int`, `long`, `decimal` (and their `?` forms) | For money, the samples use whole cents in a `long` (`AmountCents`). |
 | `bool` | |
+| `enum`, `enum?` | A fixed set of `values`, see [enums](#enums). |
 | `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset` (and `?` forms) | Use `DateTimeOffset` for a moment in time: any offset is accepted. EF Core + PostgreSQL stores and returns it in UTC (the same moment); SQL Server and Marten keep the offset. A `DateTime` must be UTC (`2027-01-05T07:00:00Z`) with EF Core + PostgreSQL. |
 
 A `?` at the end makes a field optional: no `NotEmpty()` is added and the JSON value may be
-`null`. There are no enums or collections yet; see
-[known limits](known-limits.md) for the workarounds.
+`null`. There are no collections yet; see [known limits](known-limits.md) for the workaround.
 
 ## rules
 
@@ -317,6 +336,7 @@ Rules are not checked by the tool; a mistake shows up as a compile error in the 
 |---|---|
 | non-nullable `string` | `NotEmpty()` |
 | non-nullable `Guid`, `DateTime`, `DateTimeOffset` or `DateOnly` | `NotEmpty()` |
+| an enum | `IsInEnum()` |
 | a `string` whose name contains `Email` | `EmailAddress()` |
 | a `string` whose name contains `Currency` | `MaximumLength(3)` |
 | an `int`/`long`/`decimal` named `PageSize` or `PageNumber` | `GreaterThan(0)` |

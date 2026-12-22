@@ -9,7 +9,12 @@ public sealed class FieldModel
 {
     public required string Name { get; init; }
 
-    public required string Type { get; init; }
+    /// <summary>A C# type, or <c>enum</c> with <see cref="Values"/>.</summary>
+    public required string Type { get; set; }
+
+    /// <summary>The names an <c>enum</c> field can have. Null for any other type.</summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
+    public List<string>? Values { get; set; }
 
     /// <summary>
     /// FluentValidation rule expressions applied to this field. Each entry is spliced directly

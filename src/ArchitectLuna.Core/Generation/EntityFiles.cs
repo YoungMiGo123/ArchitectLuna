@@ -103,7 +103,7 @@ public static class EntityFiles
         var properties = new[] { ("Guid", "Id") }
             .Concat(entity.Fields.Select(f => (f.Type, f.Name)))
             .Concat(behaviours.SelectMany(b => b.Properties))
-            .Select(p => $"    public {p.Item1} {p.Item2} {{ get; set; }}{(p.Item1 == "string" ? " = string.Empty;" : string.Empty)}");
+            .Select(p => $"    public {p.Item1} {p.Item2} {{ get; set; }}{Initializer(p.Item1, entity.Fields.FirstOrDefault(f => f.Name == p.Item2))}");
 
         var sb = new StringBuilder();
         sb.AppendLine($"using {context.Domain.RootNamespace}.Common;");
@@ -115,5 +115,11 @@ public static class EntityFiles
         sb.AppendLine(string.Join(Environment.NewLine + Environment.NewLine, properties));
         sb.Append('}');
         return sb.ToString();
+    }
+
+    private static string Initializer(string type, FieldModel? field)
+    {
+        var value = (field is null ? null : EnumTypes.InitialValue(field)) ?? (type == "string" ? "string.Empty" : null);
+        return value is null ? string.Empty : $" = {value};";
     }
 }

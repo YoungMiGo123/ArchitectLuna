@@ -1,6 +1,6 @@
 # Fields and rules: every common type, optional fields, validation
 
-All three ways to write a field (`Name: Type`, `"Name:Type"`, and the long form with rules). One entity with every common field type (`string`, `Guid`, `int`, `long`, `decimal`, `bool`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`), optional fields (`?`), the rules added automatically, rules with commas and quotes, a regular expression with a custom message, and a `Must(...)` lambda. Read the spec's comments next to the generated validator.
+All three ways to write a field (`Name: Type`, `"Name:Type"`, and the long form with rules). One entity with every common field type (`string`, `Guid`, `int`, `long`, `decimal`, `bool`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, an enum), optional fields (`?`), the rules added automatically, rules with commas and quotes, a regular expression with a custom message, and a `Must(...)` lambda. Read the spec's comments next to the generated validator.
 
 | Option | Value |
 |---|---|
@@ -37,6 +37,7 @@ GET    /api/v1/members
 POST   /api/v1/members
 DELETE /api/v1/members/{id}
 GET    /api/v1/members/{id}
+GET    /api/v1/members/members-in-tier
 PUT    /api/v1/members/{id}
 ```
 

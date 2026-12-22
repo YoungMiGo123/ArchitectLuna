@@ -46,9 +46,10 @@ public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields, IR
 
 /// <summary>
 /// A field with optional FluentValidation rule expressions (same format as <c>--rule</c>).
+/// <see cref="Values"/> are the names a field of type <c>enum</c> can have.
 /// <see cref="ReadOnly"/>, <see cref="References"/> and <see cref="Unique"/> are for entity fields only.
 /// </summary>
-public sealed record FieldSpec(string Name, string Type, IReadOnlyList<string> Rules, bool ReadOnly = false, string? References = null, bool Unique = false);
+public sealed record FieldSpec(string Name, string Type, IReadOnlyList<string> Rules, bool ReadOnly = false, string? References = null, bool Unique = false, IReadOnlyList<string>? Values = null);
 
 /// <summary>A bespoke command; <see cref="Kind"/> is <c>create</c>, <c>update</c>, <c>delete</c> or <c>action</c>.
 /// Its result is an entity (<see cref="Returns"/>), its own fields (<see cref="ResultFields"/>) or, with neither, its Id.</summary>
