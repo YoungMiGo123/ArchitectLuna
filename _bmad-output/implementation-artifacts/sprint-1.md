@@ -12,8 +12,8 @@
 |---|---|---|
 | 1.1 | Spec file format and loader | done |
 | 1.2 | Spec turned into the Intent Model | done |
-| 1.3 | `apply` builds a new solution from a spec | ready-for-dev |
-| 1.4 | Re-apply a changed spec safely | ready-for-dev |
+| 1.3 | `apply` builds a new solution from a spec | review |
+| 1.4 | Re-apply a changed spec safely | review |
 | 1.5 | Export a spec from an existing project | ready-for-dev |
 | 1.6 | Prove it with two sample solutions, and document it | ready-for-dev |
 

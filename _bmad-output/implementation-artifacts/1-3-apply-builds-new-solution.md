@@ -1,6 +1,6 @@
 # Story 1.3: `apply` builds a new solution from a spec
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 

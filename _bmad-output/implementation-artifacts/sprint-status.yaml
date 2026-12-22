@@ -18,8 +18,8 @@ development_status:
   epic-1: in-progress
   1-1-spec-file-format-and-loader: done
   1-2-spec-to-intent-model: done
-  1-3-apply-builds-new-solution: ready-for-dev
-  1-4-reapply-changed-spec-safely: ready-for-dev
+  1-3-apply-builds-new-solution: review
+  1-4-reapply-changed-spec-safely: review
   1-5-export-spec-from-project: ready-for-dev
   1-6-sample-solutions-and-docs: ready-for-dev
   epic-1-retrospective: optional

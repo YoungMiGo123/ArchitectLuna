@@ -46,6 +46,10 @@ app.Configure(config =>
     });
 
     config.AddCommand<GenerateCommand>("generate");
+
+    config.AddCommand<ApplyCommand>("apply")
+        .WithDescription("Build or update a whole solution from one spec file.")
+        .WithExample("apply", "architect.yaml");
 });
 
 return app.Run(args);

@@ -1,6 +1,6 @@
 # Story 1.4: Re-apply a changed spec safely
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 

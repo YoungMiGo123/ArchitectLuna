@@ -115,6 +115,18 @@ public static partial class ProtectedRegionMerger
         return new TrackedMergeResult(merged, updatedHashes) { StaleRegions = stale };
     }
 
+    /// <summary>
+    /// The regions in <paramref name="content"/> a human has edited: those whose body no longer
+    /// matches the hash the tool recorded when it last wrote them, plus any region the tool has no
+    /// hash for (unknown provenance is treated as an edit, the safe side). Used before deleting a
+    /// generated file that is no longer produced, so hand-written code is backed up first.
+    /// </summary>
+    public static IReadOnlyList<string> EditedRegions(string content, IReadOnlyDictionary<string, string> knownRegionHashes) =>
+        ExtractRegions(content)
+            .Where(r => !knownRegionHashes.TryGetValue(r.Key, out var known) || !Matches(known, r.Value))
+            .Select(r => r.Key)
+            .ToList();
+
     private static Dictionary<string, string> PristineHashesOf(string content) =>
         ExtractRegions(content).ToDictionary(r => r.Key, r => Hash(r.Value), StringComparer.Ordinal);
 
