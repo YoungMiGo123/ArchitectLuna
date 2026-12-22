@@ -122,6 +122,16 @@ registered explicitly anyway). The CLI's dotnet calls and the E2E `ProcessRunner
 `MSBUILDDISABLENODEREUSE=1`: a reusable MSBuild node inherits the redirected output pipes and
 kept them open for ~15 minutes after a build, which stalled the E2E suite between tests.
 
+Also found by CI: Marten 10.6 pulls Microsoft.Extensions.Logging.Abstractions 11.x, so the
+net10.0 pin of Microsoft.Extensions.DependencyInjection/Configuration.Abstractions moved to 11.0.1
+(both ship a net10.0 build) to avoid an NU1605 downgrade in Clean Architecture's Infrastructure.
+
+Final verification (2026-12-22): Core.Tests 93/93, Template.Tests 189/189; the full E2E suite ran
+locally on SDK 10.0.116 with 36/37 passing, the one failure being Wolverine + Marten Clean
+Architecture on the build from before the abstractions fix, which then passed on rerun. GitHub
+CI on SDK 10.0.405 passed fast tests and all 20 adapter × persistence × layout smoke cells; its
+E2E job was cancelled when GitHub Actions were paused (manual-only) at Martin's request.
+
 Found but out of scope (not fixed here): a generated `GET` list endpoint called **without**
 `page`/`pageSize` returns 500 ("Required parameter int PageSize was not provided"), although the
 README says both default (1/20). Pre-existing; separate fix.
