@@ -328,15 +328,11 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         entities.Select(e => EntityNamespace(context, e.Feature)).Distinct().OrderBy(n => n, StringComparer.Ordinal);
 
     /// <summary>
-    /// A module's entities get their own database schema (<c>billing.Invoices</c>), so modules are
-    /// separated in the database too while sharing one DbContext (plan 012: one DbContext per
-    /// module would break EnsureCreated, which skips a database that already has any table).
+    /// No table or schema mapping: every table, whatever its module, goes in the database's default
+    /// schema (public on PostgreSQL). Entity names are unique in a solution, so tables can't clash.
     /// </summary>
     private static string RenderEntityConfiguration(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
-        var table = feature.Module is null
-            ? string.Empty
-            : $"\n        builder.ToTable(\"{NamingConventions.Pluralize(entity.Name)}\", \"{SchemaName(feature.Module)}\");";
         var softDelete = EntityBehaviours.IsSoftDeleted(entity) ? "\n        builder.HasQueryFilter(x => !x.IsDeleted);" : string.Empty;
         return $$"""
         using Microsoft.EntityFrameworkCore;
@@ -349,13 +345,11 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         {
             public void Configure(EntityTypeBuilder<{{entity.Name}}> builder)
             {
-                builder.HasKey(x => x.Id);{{table}}{{softDelete}}
+                builder.HasKey(x => x.Id);{{softDelete}}
             }
         }
         """;
     }
-
-    private static string SchemaName(string module) => NamingConventions.ToKebabCase(module).Replace('-', '_');
 
     private static string RenderDbContextInterface(GenerationContext context, IReadOnlyList<EntityReference> entities)
     {

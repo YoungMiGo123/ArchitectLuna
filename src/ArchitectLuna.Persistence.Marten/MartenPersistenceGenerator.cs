@@ -94,12 +94,9 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         };
         usings.AddRange(entities.Select(e => DocumentNamespace(context, e.Feature)).Distinct().OrderBy(n => n, StringComparer.Ordinal));
 
-        // A module's documents get their own database schema, mirroring EF Core's schema per module.
         var registrations = entities
             .DistinctBy(e => e.Entity.Name)
-            .Select(e => e.Feature.Module is null
-                ? $"            options.RegisterDocumentType<{e.Entity.Name}>();"
-                : $"            options.RegisterDocumentType<{e.Entity.Name}>();\n            options.Schema.For<{e.Entity.Name}>().DatabaseSchemaName(\"{NamingConventions.ToKebabCase(e.Feature.Module).Replace('-', '_')}\");")
+            .Select(e => $"            options.RegisterDocumentType<{e.Entity.Name}>();")
             .ToList();
         var registrationBlock = registrations.Count > 0 ? "\n" + string.Join("\n", registrations) : string.Empty;
 
@@ -116,7 +113,8 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         // Wolverine on Marten (plan 012): Wolverine's durable inbox/outbox lives in this store.
         if (context.MessagingIntegration)
         {
-            applyOnStartupCall += ".IntegrateWithWolverine()";
+            // Documents stay in public; without this Wolverine would put its own tables there too.
+            applyOnStartupCall += ".IntegrateWithWolverine(integration => integration.MessageStorageSchemaName = \"wolverine\")";
             usings.Add("Wolverine.Marten");
         }
 

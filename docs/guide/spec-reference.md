@@ -161,7 +161,7 @@ A list. Each feature is a group of related operations that share a URL prefix an
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `name` | C# name | yes | Folder name and URL segment (`OrderLines` → `/api/order-lines`). The URL segment is the name in kebab-case, not pluralized, so name features the way you want the URL to read (`Orders`, not `Order`). |
-| `module` | C# name | no | Groups features into a bounded context: code under `Features/<Module>/<Feature>/`, routes under `/api/<module>/`, and with EF Core or Marten a database schema per module. |
+| `module` | C# name | no | Groups features into a bounded context: code under `Features/<Module>/<Feature>/` and routes under `/api/<module>/`. Tables stay in the default schema. |
 | `entities` | list | no | Data the feature owns. Each entity gets Create, Update, Delete, GetById and GetAll. |
 | `commands` | list | no | Operations that change data beyond CRUD. |
 | `queries` | list | no | Reads beyond GetById/GetAll. |

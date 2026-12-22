@@ -1,7 +1,9 @@
 # Plan 012: Modules, split specs/models, grouped controllers, Wolverine at the database level
 
 > **Changed since (plan 013):** generated code has no `Modules/` folder; a module's features are grouped under
-> `Features/{Module}/{Feature}/`. Wolverine's `AutoApplyTransactions` is gone: handlers own their context.
+> `Features/{Module}/{Feature}/`. Wolverine's `AutoApplyTransactions` is gone: handlers own their context. There is no schema per
+> module either: every entity's table is in the database's default schema (`public`), and
+> only Wolverine's own message tables have one, `wolverine`.
 
 - **Status:** Done
 - **Complexity:** L (model schema change, `Core/Generation/` change, both adapters, three persistence providers, adapter × persistence integration)

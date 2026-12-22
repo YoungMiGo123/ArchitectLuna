@@ -384,9 +384,9 @@ commands:
 ```
 
 A module's features are grouped under `Features/{Module}/{Feature}/` (`Commerce.Application.Features.Billing.Invoices...`;
-a feature named like its module isn't nested twice), its routes under `/api/{module}/`
-(`/api/billing/invoices`), and with EF Core or Marten its tables in a `{module}` database schema
-(one DbContext/store for the solution, so entity names are unique across modules). Features
+a feature named like its module isn't nested twice), and its routes under `/api/{module}/`
+(`/api/billing/invoices`). Entity tables are in the database's default schema (`public` on PostgreSQL; Wolverine's own are in `wolverine`), with one
+DbContext/store for the solution, so entity names are unique across modules. Features
 without `module:` generate exactly as before. Errors in an included file name that file
 (`features/billing/invoices.yaml (line 4): ...`). The internal model is split the same way:
 `.architect/model.yaml` holds settings, every feature is `.architect/features/[{module}/]{Feature}.yaml`

@@ -180,7 +180,7 @@
       ],
       "properties": {
         "module": {
-          "description": "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/, its routes under /api/<module-in-kebab-case>/ and, with EF Core or Marten, its tables in that database schema. Leave it out for no module.",
+          "description": "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/ and its routes under /api/<module-in-kebab-case>/. Leave it out for no module.",
           "$ref": "#/$defs/identifier"
         },
         "name": {

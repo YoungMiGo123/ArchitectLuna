@@ -215,8 +215,7 @@
 
 - **Modules, split specs/models, grouped controllers, Wolverine at the database level** (plan:
   `docs/plans/012-modules-split-specs-wolverine-db.md`). Features can belong to a module (bounded
-  context): code under `Features/{Module}/{Feature}/`, routes under `/api/{module}/`, a
-  database schema per module. Specs `include:` files/folders (one feature per file) and
+  context): code under `Features/{Module}/{Feature}/`, routes under `/api/{module}/`. Specs `include:` files/folders (one feature per file) and
   `.architect/model.yaml` is split into one file per feature. `apiStyle: controllers` generates one
   controller per route group. Wolverine + EF Core/Marten uses Wolverine's
   durable storage. Controllers use `[Route("api/.../[controller]")]`

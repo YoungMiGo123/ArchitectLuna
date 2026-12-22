@@ -150,8 +150,8 @@ keys are errors, so typos never pass silently.
 ### Modules and multi-file specs
 
 A feature can belong to a **module** (bounded context) with `module: Billing`. Its features are
-grouped under `Features/Billing/`, its routes under `/api/billing/...` and, with EF Core or Marten, its tables in
-the `billing` schema. Entity and feature names stay unique across the whole solution.
+grouped under `Features/Billing/` and its routes under `/api/billing/...`. All tables are in the database's
+default schema (`public`). Entity and feature names stay unique across the whole solution.
 
 A larger spec can be split. `include:` lists files or folders inside the spec's own folder (a folder
 means every `*.yaml`/`*.yml` beneath it); each included file is one feature, with the same keys as an
