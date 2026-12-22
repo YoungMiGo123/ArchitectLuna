@@ -1,4 +1,4 @@
-# 009: One controller per resource, validation in the pipeline, Problem Details by default
+# 010: One controller per resource, validation in the pipeline, Problem Details by default
 
 **Size:** L (adds `IFrameworkAdapter.GenerateController`, a `Core/Generation` change, and touches
 both adapters and both API styles). **Asked for by:** Martin, 2026-12-22.
