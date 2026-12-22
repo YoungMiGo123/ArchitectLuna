@@ -90,6 +90,11 @@ public static class GenerationTestHarness
             files.AddRange(adapter.GenerateQuery(context, feature, query, apiStyle));
         }
 
+        if (apiStyle == ApiStyle.Controllers)
+        {
+            files.AddRange(adapter.GenerateController(context, feature));
+        }
+
         var references = feature.Entities.Select(e => new EntityReference(feature, e)).ToList();
         files.AddRange(persistence.GenerateSolutionPersistence(context, references, applyMode));
         return files;

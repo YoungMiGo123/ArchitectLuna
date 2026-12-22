@@ -29,6 +29,7 @@ public static class TargetFrameworks
         ["Mediator.SourceGenerator"] = "3.0.2",
         ["WolverineFx"] = "7.3.0",
         ["WolverineFx.RuntimeCompilation"] = "7.3.0",
+        ["WolverineFx.FluentValidation"] = "7.3.0",
         ["FluentValidation"] = "12.2.0",
         ["FluentValidation.DependencyInjectionExtensions"] = "12.2.0",
 

@@ -51,7 +51,7 @@ solution: BillingService            # required, a C# name; everything else has a
 adapter: mediator                   # mediator | wolverine
 persistence: in-memory              # in-memory | none | efcore-postgres | efcore-sqlserver | marten
 architecture: clean-architecture    # clean-architecture | vertical-slice
-apiStyle: minimal-api               # minimal-api | controllers
+apiStyle: minimal-api               # minimal-api | controllers (one [ApiController] per feature, /api/<feature>)
 framework: net10.0                  # net10.0 | net11.0
 solutionFormat: slnx                # slnx | sln
 database: { applyMode: manual }     # manual | on-generate | on-startup

@@ -359,26 +359,38 @@ slice per command/query. Where those files land depends on `--architecture`:
 Handlers return `Result<T>` — not-found, conflict, and validation outcomes are values, not
 exceptions — but that internal `Result<T>` is never returned to a client directly. Every endpoint
 maps it through centralized `ResultExtensions` (`src/{Solution}.Api/Results/ResultExtensions.cs`:
-`ToOkResponse`/`ToCreatedResponse`/`ToNoContentResponse`/`ToErrorResponse`/
-`ToValidationErrorResponse`) into the standard external envelope
-(`src/{Solution}.Api/Responses/ApiResponse.cs`/`ApiError.cs`, see
-`docs/requirements/004-standards-return-types.md`):
+`ToOkResponse`/`ToCreatedResponse`/`ToNoContentResponse`/`ToErrorResponse`). Success is wrapped in
+the standard envelope (`src/{Solution}.Api/Responses/ApiResponse.cs`):
 
 ```json
 { "success": true, "payload": { "...": "..." }, "error": null }
 ```
 
-or on failure:
+Every failure is **RFC 7807 Problem Details** (`application/problem+json`, via `AddProblemDetails`),
+with the request's `traceId` and `correlationId`:
 
 ```json
-{ "success": false, "payload": null, "error": { "code": "not_found", "message": "...", "type": "not_found", "validationErrors": null } }
+{ "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1", "title": "One or more validation errors occurred.", "status": 400,
+  "instance": "POST /api/invoices", "errors": { "AmountCents": ["'Amount Cents' must be greater than '0'."] }, "traceId": "...", "correlationId": "..." }
 ```
 
-Failure status codes: Validation→400, NotFound→404, Conflict→409, Unauthorized→401, Forbidden→403,
+**Validation runs in the dispatcher pipeline, never by hand in an endpoint or controller:** Mediator
+solutions register a `ValidationBehavior<,>` once (`AddMediator(options.PipelineBehaviors)`),
+Wolverine solutions turn on its FluentValidation middleware (`opts.UseFluentValidation()` in
+`Program.cs`). A failure throws `ValidationException` before the handler runs, and
+`ProblemDetailsExceptionHandler` (an `IExceptionHandler`) returns it as a 400 with per-field
+`errors`. Unhandled exceptions, unreadable requests and unknown routes come back as Problem Details
+too (`UseExceptionHandler()` + `UseStatusCodePages()`).
+
+**Controllers style** (`apiStyle: controllers`) generates one `[ApiController]` per feature, e.g.
+`InvoicesController` with `[Route("api/[controller]")]` (kebab-cased, so `/api/invoices`), holding
+every command and query of the feature as actions. URLs are identical to the Minimal API style.
+
+Failure status codes (all Problem Details): Validation→400, NotFound→404, Conflict→409, Unauthorized→401, Forbidden→403,
 anything else→500 — the same mapping regardless of adapter, persistence provider, or `--api-style`.
 Endpoints never hand-construct a response envelope; they call one `ResultExtensions` method and
-return its result. OpenAPI metadata documents the envelope (`.Produces<ApiResponse<T>>(...)`), not
-the raw response DTO. Mappings are explicit generated extension methods (`request.ToCommand()`,
+return its result. OpenAPI metadata documents the envelope on success (`.Produces<ApiResponse<T>>(...)`)
+and Problem Details on failure (`.ProducesValidationProblem()`, `.ProducesProblem(...)`). Mappings are explicit generated extension methods (`request.ToCommand()`,
 `result.ToResponse()`) — no mapping library. `GetAll` is paged out of the box: it binds
 `?page=&pageSize=` from the query string (defaults 1/20, capped) and returns a typed
 `PagedResponse<T>` (`src/{Solution}.Contracts/Common/PagedResponse.cs`) carrying `items`, `page`,

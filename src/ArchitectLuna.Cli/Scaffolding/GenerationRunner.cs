@@ -143,6 +143,11 @@ public static class GenerationRunner
             {
                 files.AddRange(adapter.GenerateQuery(generationContext, feature, query, model.ApiStyle));
             }
+
+            if (model.ApiStyle == ApiStyle.Controllers)
+            {
+                files.AddRange(adapter.GenerateController(generationContext, feature));
+            }
         }
 
         files.AddRange(persistence.GenerateSolutionPersistence(generationContext, allEntities, model.Database.ApplyMode));
