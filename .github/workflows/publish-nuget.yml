@@ -52,10 +52,10 @@ jobs:
           echo "Publishing architect-luna $VERSION"
 
       - name: Restore
-        run: dotnet restore ArchitectLuna.sln
+        run: dotnet restore ArchitectLuna.slnx
 
       - name: Build
-        run: dotnet build ArchitectLuna.sln --no-restore --configuration Release
+        run: dotnet build ArchitectLuna.slnx --no-restore --configuration Release
 
       # Fast gate only — the full suite (incl. the slow E2E matrix) already runs on this same
       # push via ci.yml. This keeps a broken build from shipping without doubling CI time.

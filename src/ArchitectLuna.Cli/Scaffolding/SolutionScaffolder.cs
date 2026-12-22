@@ -66,6 +66,8 @@ public static class SolutionScaffolder
         File.WriteAllText(Path.Combine(root, ".gitignore"), InfrastructureFiles.GitIgnoreContent);
         File.WriteAllText(Path.Combine(root, ".editorconfig"), InfrastructureFiles.EditorConfig());
         File.WriteAllText(Path.Combine(root, "README.md"), InfrastructureFiles.ReadMe(solutionName, adapterName, persistenceName, layout, applyMode));
+        File.WriteAllText(Path.Combine(root, "AGENTS.md"), AgentFiles.AgentsMd(solutionName, adapterName, persistenceName, layout, Path.GetFileName(solutionFile)));
+        File.WriteAllText(Path.Combine(root, "CLAUDE.md"), AgentFiles.ClaudeMd);
 
         Directory.CreateDirectory(Path.Combine(root, "docs"));
         File.WriteAllText(Path.Combine(root, "docs", "architecture.md"), InfrastructureFiles.ArchitectureDoc(solutionName, adapterName, persistenceName, layout));

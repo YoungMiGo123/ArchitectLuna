@@ -3,14 +3,14 @@ namespace ArchitectLuna.Ui.Infrastructure;
 /// <summary>
 /// Finds the built architect-luna CLI executable so the "Generate" page can shell out to it,
 /// the same way <c>SolutionScaffolder</c> shells out to <c>dotnet</c>. We locate it relative to
-/// a well-known marker (the repo's <c>ArchitectLuna.sln</c>) instead of hardcoding an absolute
+/// a well-known marker (the repo's <c>ArchitectLuna.slnx</c>) instead of hardcoding an absolute
 /// path, by walking up from this app's own base directory the same way
 /// <c>ArchitectLuna.Core.Workspace.WorkspaceLocator</c> walks up looking for
 /// <c>.architect/model.yaml</c>.
 /// </summary>
 public static class CliLocator
 {
-    private const string SolutionMarker = "ArchitectLuna.sln";
+    private const string SolutionMarker = "ArchitectLuna.slnx";
 
     /// <summary>
     /// Locates the built <c>architect-luna(.dll)</c>. Returns null if the repo root marker or a

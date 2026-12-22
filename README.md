@@ -328,6 +328,23 @@ solution the tool generated from it, so you can see what every line of a spec tu
 [user guide](docs/guide/README.md) covers installation on macOS, Windows and Linux, the full spec
 reference, workflows, a cookbook, troubleshooting and known limits.
 
+**Check and preview before you apply.** `architect-luna validate <spec>` reports every problem
+with its line, column and a did-you-mean hint; `architect-luna plan <spec>` (or `apply --dry-run`)
+shows what `apply` would create, change or delete and the HTTP endpoints, and writes nothing.
+`architect-luna spec init` writes a commented starter spec. The JSON Schema for specs is
+[`schema/architect-luna.spec.schema.json`](schema/architect-luna.spec.schema.json) (also
+`architect-luna schema`): with the YAML extension in VS Code, a spec starting with
+`# yaml-language-server: $schema=./architect-luna.spec.schema.json` gets autocomplete and hover
+help (`spec init` and `spec export` write that line and the schema file for you).
+
+**For AI agents and scripts.** `validate`, `plan` and `apply` take `--json`: stdout is then one
+JSON document (`ok`, `exitCode`, `errors[]` with `code`/`path`/`line`/`column`/`suggestion`, and
+the command's result) and progress goes to stderr. Exit codes: 0 ok, 1 invalid spec, 2 refused
+for safety, 3 failed while running, 64 bad command line. `architect-luna guide` prints the full
+usage guide; `AGENTS.md` (Part 1) is the agent's entry point; in Claude Code, the
+`architect-luna` skill (`.claude/skills/architect-luna/`) turns a plain-language description into
+a spec and a building solution. Every generated solution has its own `AGENTS.md` and `CLAUDE.md`.
+
 ## What `generate` produces
 
 For an `Invoice` entity in an `Invoices` feature, `generate` renders (per adapter) one vertical
@@ -477,16 +494,16 @@ docs/requirements/                   The requirement documents this implementati
                                       cell also runs the generated solution's tests)
 ```
 
-Targets **.NET 10**. Build with `dotnet build ArchitectLuna.sln`, test the fast suites with
+Targets **.NET 10**. Build with `dotnet build ArchitectLuna.slnx`, test the fast suites with
 `dotnet test tests/ArchitectLuna.Core.Tests` and `dotnet test tests/ArchitectLuna.Template.Tests`,
-or everything (including the slow end-to-end suite) with `dotnet test ArchitectLuna.sln`.
+or everything (including the slow end-to-end suite) with `dotnet test ArchitectLuna.slnx`.
 
 ## Contributing / working with AI agents
 
 Every non-trivial change follows the structured workflow in `docs/workflow/feature-workflow.md`:
 classify complexity (S/M/L), auto-plan complex work as a document in `docs/plans/`, implement
-against the plan, and verify across the adapter × persistence matrix. `AGENTS.md` is the entry
-point for any AI coding agent; in Claude Code, the `/feature` skill drives the whole workflow.
+against the plan, and verify across the adapter × persistence matrix. `AGENTS.md` (Part 2) is the
+entry point for any AI coding agent; in Claude Code, the `/feature` skill drives the whole workflow.
 Recurring change types (new adapter, new persistence provider, CLI command, template change) have
 step-by-step checklists in `docs/workflow/checklists/`.
 

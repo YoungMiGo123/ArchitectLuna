@@ -1,6 +1,100 @@
 # Agent Guide — ArchitectLuna
 
-Instructions for any AI coding agent (Claude, Copilot, Cursor, Codex, …) working in this repo.
+Instructions for any AI coding agent (Claude, Copilot, Cursor, Codex, …) and any person new to
+this repo. There are two jobs you might be here for:
+
+- **Using ArchitectLuna** to build or change a .NET API solution from a spec file: read Part 1.
+- **Changing ArchitectLuna itself** (the generator): read Part 2.
+
+---
+
+# Part 1: Using ArchitectLuna
+
+`architect-luna` turns one YAML **spec file** into a complete .NET API solution (projects,
+entities with full CRUD, validation, endpoints, persistence, tests, Docker, docs) and keeps it up
+to date when the spec changes. The full usage guide ships inside the tool:
+**`architect-luna guide`** (source: `src/ArchitectLuna.Cli/Guide/architect-luna-guide.md`). In
+Claude Code, the **`architect-luna` skill** (`.claude/skills/architect-luna/`) turns a
+plain-language description into a spec and a building solution.
+
+## Running the CLI
+
+- Installed tool: `architect-luna <command>` (see README, *Installing*).
+- From this repo, no install: `dotnet run --project src/ArchitectLuna.Cli -- <command>`, or build
+  once (`dotnet build ArchitectLuna.sln`) and run
+  `dotnet src/ArchitectLuna.Cli/bin/Debug/net10.0/architect-luna.dll <command>`.
+- Needs the .NET 10 SDK. Every command has `--help` with examples.
+
+## The workflow
+
+```bash
+architect-luna spec init billing.yaml --solution BillingService   # starter spec + JSON Schema beside it
+architect-luna validate billing.yaml --json      # every error with line, column, path, code, suggestion
+architect-luna plan billing.yaml --json          # what apply would do; writes nothing
+architect-luna apply billing.yaml --json         # create or update the solution
+dotnet build BillingService && dotnet test BillingService
+```
+
+Loop on `validate` until it exits 0, read `plan`, then `apply`. With `--json`, stdout is exactly
+one JSON document (`command`, `ok`, `exitCode`, `errors[]` with `code`/`path`/`line`/`column`/
+`suggestion`, plus command-specific fields); progress goes to stderr.
+
+**Exit codes:** 0 ok · 1 invalid spec (fix it) · 2 refused for safety (removal without
+`--allow-removals`, fixed setting changed, target folder taken) · 3 failed while running (missing
+SDK, `dotnet` failure) · 64 bad command line. `plan` exits with the code `apply` would.
+
+## The spec format in one screen
+
+```yaml
+# yaml-language-server: $schema=./architect-luna.spec.schema.json
+solution: BillingService            # required, a C# name; everything else has a default
+adapter: mediator                   # mediator | wolverine
+persistence: in-memory              # in-memory | none | efcore-postgres | efcore-sqlserver | marten
+architecture: clean-architecture    # clean-architecture | vertical-slice
+apiStyle: minimal-api               # minimal-api | controllers
+framework: net10.0                  # net10.0 | net11.0
+solutionFormat: slnx                # slnx | sln
+database: { applyMode: manual }     # manual | on-generate | on-startup
+features:
+  - name: Invoices                  # plural; routes /api/invoices
+    entities:                       # each gets Create/Update/Delete/GetById/paged GetAll + an Id
+      - name: Invoice
+        fields:
+          - CustomerId: Guid                                       # shorthand
+          - { name: AmountCents, type: long, rules: [GreaterThan(0)] }   # long form for rules
+          - DueDate: DateOnly?                                     # ? = optional
+    commands:                       # bespoke only (CRUD comes from entities)
+      - { name: VoidInvoice, kind: update, fields: [Reason: string] }   # create | update | delete
+    queries:
+      - { name: SearchInvoices, params: [CustomerId: Guid] }
+```
+
+The JSON Schema is `schema/architect-luna.spec.schema.json` (or `architect-luna schema`); it is
+generated from the same definition the loader uses. Samples: `samples/`.
+
+## Guardrails
+
+- **Never pass `--allow-removals`** unless the person asked to remove those features, entities,
+  fields, commands or queries; show them `plan --allow-removals` first. Hand-edited files are
+  backed up to `.architect/removed/`, but generated code is deleted.
+- **Don't hand-edit generated code outside protected regions** (`// <architect:region name="...">`
+  … `// </architect:region>`): it is overwritten on the next `apply`/`generate`. Change the spec
+  instead. Region contents (handler bodies and the like) are kept.
+- **Don't edit `.architect/model.yaml` or `.architect/manifest.json`** in a spec-driven solution.
+- **Fixed settings** (solution, adapter, persistence, architecture, apiStyle, framework,
+  solutionFormat) can't change on an existing solution; a change means a new solution.
+- A rename is a removal plus an addition. Stale-region warnings from `apply` need a manual merge.
+
+## Verifying output
+
+`apply` succeeding is not the finish line: run `dotnet build` and `dotnet test` on the solution
+(`apply --json` lists both under `next`). Optionally `dotnet run --project src/<Name>.Api` and
+open `/swagger` (Development) or `/health`. Every generated solution carries its own `AGENTS.md`
+and `CLAUDE.md` with these rules.
+
+---
+
+# Part 2: Changing ArchitectLuna
 
 ## What this project is
 
@@ -38,12 +132,12 @@ Record, and add the commit to the sprint record. L-sized design still goes in `d
 ## Build & test
 
 ```bash
-dotnet build ArchitectLuna.sln                    # always
+dotnet build ArchitectLuna.slnx                    # always
 dotnet test tests/ArchitectLuna.Core.Tests        # fast suite — Core/naming/model/merge changes
 dotnet test tests/ArchitectLuna.Template.Tests    # fast in-memory snapshot suite — any change to
                                                   # generated-output shape (templates, adapters,
                                                   # foundation files, Program.cs)
-dotnet test ArchitectLuna.sln                     # full incl. slow E2E (scaffolds + builds real
+dotnet test ArchitectLuna.slnx                     # full incl. slow E2E (scaffolds + builds real
                                                   # solutions across adapter × persistence matrix)
                                                   # — required for template/adapter/provider/CLI changes
 ```

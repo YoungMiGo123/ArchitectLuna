@@ -1,0 +1,86 @@
+using System.ComponentModel;
+using ArchitectLuna.Cli.Adapters;
+using ArchitectLuna.Cli.Output;
+using ArchitectLuna.Cli.Scaffolding;
+using ArchitectLuna.Core.Spec;
+using Spectre.Console.Cli;
+
+namespace ArchitectLuna.Cli.Commands;
+
+public sealed class ValidateCommandSettings : SpecCommandSettings
+{
+    [CommandOption("--endpoints")]
+    [Description("Also list the HTTP endpoints the spec produces.")]
+    [DefaultValue(false)]
+    public bool Endpoints { get; init; }
+}
+
+/// <summary>
+/// Checks a spec without writing anything and without needing a solution: the file format (every
+/// problem with line, column, path, code and a did-you-mean where one exists) and the model it
+/// describes (duplicates, route clashes). A missing .NET SDK for the spec's framework is a warning.
+/// </summary>
+public sealed class ValidateCommand : Command<ValidateCommandSettings>
+{
+    protected override int Execute(CommandContext context, ValidateCommandSettings settings, CancellationToken cancellationToken)
+    {
+        if (settings.Json)
+        {
+            CliOutput.UseJson();
+        }
+
+        var result = Validate(settings.Spec);
+        if (settings.Json)
+        {
+            CliOutput.WriteJson(SpecReports.ValidateJson(result));
+        }
+        else
+        {
+            SpecReports.PrintValidate(result, settings.Endpoints);
+        }
+
+        return result.ExitCode;
+    }
+
+    public static SpecReports.ValidateResult Validate(string specPath)
+    {
+        var fullPath = Path.GetFullPath(specPath);
+        SpecReports.ValidateResult Failed(IReadOnlyList<SpecDiagnostic> errors, SolutionSpec? spec = null) =>
+            new(fullPath, ExitCodes.InvalidSpec, spec, errors, Array.Empty<SpecDiagnostic>(), Array.Empty<EndpointInfo>(), 0, 0, 0);
+
+        if (!File.Exists(fullPath))
+        {
+            return Failed(new[] { new SpecDiagnostic(CliErrorCodes.SpecNotFound, $"Spec file '{specPath}' was not found.") });
+        }
+
+        var loaded = SpecLoader.LoadFile(fullPath, SpecApplier.Vocabulary);
+        if (!loaded.Success)
+        {
+            return Failed(loaded.Diagnostics);
+        }
+
+        var spec = loaded.Spec!;
+        var built = SpecModelBuilder.Build(spec, PersistenceRegistry.ParseProvider(spec.Persistence));
+        if (!built.Success)
+        {
+            return Failed(SpecApplier.ModelErrors(built.Errors, spec), spec);
+        }
+
+        var warnings = new List<SpecDiagnostic>();
+        if (TargetFrameworks.MissingSdkError(spec.Framework) is { } missingSdk)
+        {
+            warnings.Add(new SpecDiagnostic(CliErrorCodes.SdkMissing, missingSdk, "spec.framework"));
+        }
+
+        return new SpecReports.ValidateResult(
+            fullPath,
+            ExitCodes.Ok,
+            spec,
+            Array.Empty<SpecDiagnostic>(),
+            warnings,
+            EndpointList.From(built.Model!),
+            spec.Features.Sum(f => f.Entities.Count),
+            spec.Features.Sum(f => f.Commands.Count),
+            spec.Features.Sum(f => f.Queries.Count));
+    }
+}

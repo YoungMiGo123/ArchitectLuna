@@ -26,6 +26,10 @@ spec file (apply) ─▶ SpecLoader → SpecModelBuilder (via ModelEditor) ─�
    first run, refuse scaffold-fixed setting changes and (unless `--allow-removals`) removals, then
    run the normal `GenerationRunner`, which can prune files the model no longer produces
    (`Core/Manifest/ManifestPruner`, backing up hand-edited ones to `.architect/removed/`).
+   `Core/Spec/SpecDefinition` is the one list of spec keys (with descriptions): the loader takes its
+   allowed keys from it and `SpecSchema` builds the JSON Schema (`schema/`) from it, so they can't
+   drift; loader errors are `SpecDiagnostic`s (code, path, line, column, suggestion) that
+   `validate`/`plan`/`apply --json` report as is (plan 008).
 2. **Entity → CRUD synthesis** — `add entity` is the primary way commands/queries get created.
    `CrudSynthesizer` (`ArchitectLuna.Core/Model/CrudSynthesizer.cs`) expands one `EntityModel`
    into the standard Create/Update/Delete commands and GetById/GetAll queries, so the model is
@@ -189,7 +193,7 @@ endpoint, and every provider's GetAll binding does `Skip`/`Take` + a total `Coun
 | `ArchitectLuna.Adapters.Mediator` / `ArchitectLuna.Adapters.Wolverine` | Implement `IFrameworkAdapter`; each depends only on `Core` and `Templates`, not on each other, so a third-party adapter can be added the same way without touching existing ones. |
 | `ArchitectLuna.Persistence.InMemory` / `ArchitectLuna.Persistence.EfCore` / `ArchitectLuna.Persistence.Marten` | Implement `IPersistenceGenerator`; same independence property as the messaging adapters — a provider only ever adds new files, it never needs to modify another provider or adapter. InMemory is the `new api` default: zero NuGet packages, zero external process, real CRUD backed by a generated in-process store. |
 | `ArchitectLuna.Ui` | Razor Pages app built directly on `Core` (no CLI dependency for model reads/writes, confirming Core's zero-console-I/O boundary is real) plus a runtime-only shell-out to the built CLI for `generate`. |
-| `ArchitectLuna.Cli` | Spectre.Console.Cli entry point (`new`, `add feature/entity/crud/command/query`, `generate`, `apply`, `spec export`) plus `Scaffolding/` (`SpecApplier`, `GenerationRunner`, `SolutionScaffolder` + `ProjectFiles`/`ProgramCsBuilder`/`FoundationFiles`/`InfrastructureFiles`/`TestProjectScaffolder`), which shells out to the real `dotnet` CLI for `.sln`/project creation and package references so version resolution always comes from the live NuGet feed. `AdapterRegistry`/`PersistenceRegistry` resolve `--adapter`/`--persistence` strings to concrete implementations — this is the one place that knows about every adapter and provider by name. |
+| `ArchitectLuna.Cli` | Spectre.Console.Cli entry point (`new`, `add feature/entity/crud/command/query`, `generate`, `validate`, `plan`, `apply`, `spec init/export`, `schema`, `guide`; `Output/` holds the `--json` envelope and exit codes, `Guide/` the embedded usage guide — plan 008) plus `Scaffolding/` (`SpecApplier` with `Assess` for dry runs, `SpecPlanner`, `GenerationRunner` (`Produce` renders in memory), `SolutionScaffolder` + `ProjectFiles`/`ProgramCsBuilder`/`FoundationFiles`/`InfrastructureFiles`/`TestProjectScaffolder`), which shells out to the real `dotnet` CLI for `.sln`/project creation and package references so version resolution always comes from the live NuGet feed. `AdapterRegistry`/`PersistenceRegistry` resolve `--adapter`/`--persistence` strings to concrete implementations — this is the one place that knows about every adapter and provider by name. |
 
 ## Why Scriban, and a known environment gotcha
 

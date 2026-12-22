@@ -129,7 +129,7 @@ Defaults match `new api`'s, so a minimal spec is `solution:` plus `features:`. T
 3. **Story 1.3 `apply` for a new solution** — files: `Cli/Commands/ApplyCommand.cs`, `Cli/Scaffolding/SpecApplier.cs`, `Cli/Program.cs` — verify: manual apply + build, E2E.
 4. **Story 1.4 Re-apply safely** — files: `Core/Spec/SpecDiff.cs`, `Core/Manifest/ManifestPruner.cs`, `Core/ProtectedRegions/ProtectedRegionMerger.cs`, `Cli/Scaffolding/GenerationRunner.cs`, `SpecApplier` — verify: `SpecDiffTests`, `ManifestPrunerTests`, E2E re-apply.
 5. **Story 1.5 `spec export`** — files: `Core/Spec/SpecExporter.cs`, `Core/Spec/SpecWriter.cs`, `Cli/Commands/SpecExportCommand.cs` — verify: `SpecExportTests` round trip.
-6. **Story 1.6 Samples, E2E, docs** — files: `samples/*.yaml`, `EndToEnd.Tests/SpecApplyTests.cs`, docs — verify: `dotnet test ArchitectLuna.sln`.
+6. **Story 1.6 Samples, E2E, docs** — files: `samples/*.yaml`, `EndToEnd.Tests/SpecApplyTests.cs`, docs — verify: `dotnet test ArchitectLuna.slnx`.
 
 ## Test plan
 
