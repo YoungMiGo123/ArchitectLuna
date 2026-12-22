@@ -130,7 +130,8 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         var dbSetName = NamingConventions.Pluralize(entity.Name);
 
         var links = EntityLinks.TargetChecks(context, feature, entity, resultName, (target, id) =>
-            $"!await dbContext.{NamingConventions.Pluralize(target.Name)}.AnyAsync(x => x.Id == {id}, cancellationToken)");
+            $"!await dbContext.{NamingConventions.Pluralize(target.Name)}.AnyAsync(x => x.Id == {id}, cancellationToken)")
+            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"await dbContext.{dbSetName}.AnyAsync({match}, cancellationToken)");
         var usages = EntityLinks.UsageChecks(context, feature, entity, resultName, (user, field) =>
             $"await dbContext.{NamingConventions.Pluralize(user.Name)}{(EntityBehaviours.IsSoftDeleted(user) ? ".IgnoreQueryFilters()" : string.Empty)}.AnyAsync(x => x.{field.Name} == message.Id, cancellationToken)");
 
@@ -440,11 +441,13 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     /// schema (public on PostgreSQL). Entity names are unique in a solution, so tables can't clash.
     /// The region comes last, so hand-written configuration can override what the spec gives.
     /// </summary>
-    private static string RenderEntityConfiguration(GenerationContext context, FeatureModel feature, EntityModel entity)
+    private string RenderEntityConfiguration(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
         var softDelete = EntityBehaviours.IsSoftDeleted(entity) ? "\n        builder.HasQueryFilter(x => !x.IsDeleted);" : string.Empty;
         var foreignKeys = string.Concat(entity.Fields.Where(f => f.References is not null).Select(f =>
             $"\n        builder.HasOne<{f.References}>().WithMany().HasForeignKey(x => x.{f.Name}).OnDelete(DeleteBehavior.Restrict);"));
+        var uniqueIndexes = string.Concat(entity.Fields.Where(f => f.Unique).Select(f =>
+            $"\n        builder.HasIndex(x => x.{f.Name}).IsUnique(){UniqueIndexFilter(entity, f)};"));
         return $$"""
         using Microsoft.EntityFrameworkCore;
         using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -456,7 +459,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         {
             public void Configure(EntityTypeBuilder<{{entity.Name}}> builder)
             {
-                builder.HasKey(x => x.Id);{{softDelete}}{{foreignKeys}}
+                builder.HasKey(x => x.Id);{{softDelete}}{{foreignKeys}}{{uniqueIndexes}}
 
                 // Your own indexes and constraints. Kept when the solution is regenerated:
                 // <architect:region name="configuration">
@@ -464,6 +467,22 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
             }
         }
         """;
+    }
+
+    /// <summary>
+    /// Leaves soft-deleted rows out of a unique index. SQL Server allows only one NULL in one; EF Core
+    /// filters those out by itself, but not when there is a filter already.
+    /// </summary>
+    private string UniqueIndexFilter(EntityModel entity, FieldModel field)
+    {
+        if (!EntityBehaviours.IsSoftDeleted(entity))
+        {
+            return string.Empty;
+        }
+
+        return _kind == EfCoreProviderKind.Postgres
+            ? ".HasFilter(\"NOT \\\"IsDeleted\\\"\")"
+            : $".HasFilter(\"[IsDeleted] = 0{(field.Type.EndsWith('?') ? $" AND [{field.Name}] IS NOT NULL" : string.Empty)}\")";
     }
 
     private static string RenderDbContextInterface(GenerationContext context, IReadOnlyList<EntityReference> entities)

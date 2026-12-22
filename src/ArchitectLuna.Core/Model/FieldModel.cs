@@ -33,4 +33,8 @@ public sealed class FieldModel
     /// </summary>
     [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
     public string? References { get; init; }
+
+    /// <summary>Entity fields only: no two rows may have the same value. Empty values don't count.</summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
+    public bool Unique { get; init; }
 }

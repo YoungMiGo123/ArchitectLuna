@@ -244,7 +244,7 @@
           "$ref": "#/$defs/identifier"
         },
         "fields": {
-          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, rules, readOnly and references.",
+          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, rules, readOnly, references and unique.",
           "type": [
             "array",
             "null"
@@ -270,7 +270,7 @@
       }
     },
     "entityField": {
-      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, rules, readOnly and references.",
+      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, rules, readOnly, references and unique.",
       "anyOf": [
         {
           "type": "object",
@@ -285,7 +285,8 @@
                 "type",
                 "rules",
                 "readOnly",
-                "references"
+                "references",
+                "unique"
               ]
             }
           },
@@ -335,6 +336,10 @@
             "references": {
               "description": "The entity this Guid is the id of, such as Customer. Create and Update answer 400 when it doesn't exist, and EF Core gets a foreign key.",
               "$ref": "#/$defs/identifier"
+            },
+            "unique": {
+              "description": "true when no two rows may have the same value, such as a serial number. Create and Update answer 409 for a duplicate, and the database gets a unique index. Empty values and soft-deleted rows don't count. Default: false.",
+              "type": "boolean"
             }
           }
         }

@@ -75,7 +75,8 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         var resultName = $"{command.Name}Result";
 
         var links = EntityLinks.TargetChecks(context, feature, entity, resultName, (target, id) =>
-            $"await session.LoadAsync<{target.Name}>({id}, cancellationToken) {(EntityBehaviours.IsSoftDeleted(target) ? "is not { IsDeleted: false }" : "is null")}");
+            $"await session.LoadAsync<{target.Name}>({id}, cancellationToken) {(EntityBehaviours.IsSoftDeleted(target) ? "is not { IsDeleted: false }" : "is null")}")
+            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"await session.Query<{entity.Name}>(){Filter(entity)}.AnyAsync({match}, cancellationToken)");
         var usages = EntityLinks.UsageChecks(context, feature, entity, resultName, (user, field) =>
             $"await session.Query<{user.Name}>().AnyAsync(x => x.{field.Name} == message.Id, cancellationToken)");
 
@@ -117,6 +118,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         var registrations = entities
             .DistinctBy(e => e.Entity.Name)
             .Select(e => $"            options.RegisterDocumentType<{e.Entity.Name}>();")
+            .Concat(entities.SelectMany(e => UniqueIndexes(e.Entity)))
             .ToList();
         var registrationBlock = registrations.Count > 0 ? "\n" + string.Join("\n", registrations) : string.Empty;
 
@@ -234,6 +236,16 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
             public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         }
         """;
+
+    /// <summary>Marten's soft-deleted documents here are ordinary ones with IsDeleted set, so the index leaves them out itself.</summary>
+    private static IEnumerable<string> UniqueIndexes(EntityModel entity) =>
+        entity.Fields.Where(f => f.Unique).Select(f =>
+        {
+            var index = $"            options.Schema.For<{entity.Name}>().Index(x => x.{f.Name}, index =>";
+            return EntityBehaviours.IsSoftDeleted(entity)
+                ? $"{index}\n            {{\n                index.IsUnique = true;\n                index.Predicate = \"(data ->> 'IsDeleted') = 'false'\";\n            }});"
+                : $"{index} index.IsUnique = true);";
+        });
 
     private static string RenderMartenHealthCheck(GenerationContext context) =>
         $$"""

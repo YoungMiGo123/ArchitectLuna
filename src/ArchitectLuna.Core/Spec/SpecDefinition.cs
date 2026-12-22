@@ -43,7 +43,7 @@ public static class SpecDefinition
     public static readonly IReadOnlyList<SpecKey> Entity = new SpecKey[]
     {
         new("name", "Entity name, a singular C# name such as Invoice. An Id (Guid) is added automatically.", Required: true),
-        new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, rules, readOnly and references."),
+        new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, rules, readOnly, references and unique."),
         new("behaviours", "Common behaviour the entity implements: 'audit' (IAudit: created/updated at and by), 'correlation' (ICorrelation: the request that last wrote the row), 'softDelete' (ISoftDelete: DELETE marks the row and reads leave it out). Default: [audit, correlation]. Use [] for none."),
     };
 
@@ -59,6 +59,7 @@ public static class SpecDefinition
     {
         new("readOnly", "true for a field only your own command handlers set, such as CancelledAt. It is stored and returned by GetById and GetAll, but Create and Update don't accept it. Default: false."),
         new("references", "The entity this Guid is the id of, such as Customer. Create and Update answer 400 when it doesn't exist, and EF Core gets a foreign key."),
+        new("unique", "true when no two rows may have the same value, such as a serial number. Create and Update answer 409 for a duplicate, and the database gets a unique index. Empty values and soft-deleted rows don't count. Default: false."),
     }).ToList();
 
     public static readonly IReadOnlyList<SpecKey> Command = new SpecKey[]

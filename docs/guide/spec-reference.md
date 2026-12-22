@@ -236,6 +236,7 @@ fields:
 | `rules` | list of strings | no | Validation [rules](#rules). Also on query `params`, but not on `returns`. |
 | `readOnly` | `true` \| `false` | no | Entity fields only. The field is stored and returned, but Create and Update don't accept it: only a handler you write sets it. Use it for state such as `CancelledAt`, so that an ordinary PUT can't undo a cancel. Takes no `rules`. |
 | `references` | entity name | no | Entity fields only, type `Guid` or `Guid?`. See [links between entities](#links-between-entities). |
+| `unique` | `true` \| `false` | no | Entity fields only. See [unique fields](#unique-fields). |
 
 ### Links between entities
 
@@ -252,6 +253,24 @@ fields:
 - EF Core also gets a foreign key. On an existing database that is a new migration, which fails while
   rows with an unknown id are there. Marten gets the checks but no foreign key.
 - `Customer` can be in any feature. Without `references` nothing is checked.
+
+### Unique fields
+
+```yaml
+- name: SerialNumber
+  type: string
+  unique: true
+```
+
+- Create and Update answer 409 (`Another Machine already has this SerialNumber.`) when another row has the value.
+- EF Core and Marten also get a unique index, so two requests at the same moment can't both succeed. The
+  `in-memory` store only has the check.
+- Empty optional values don't count, and neither do soft-deleted rows: their value can be used again.
+- Text is compared the way the database does it: PostgreSQL sees `A-1` and `a-1` as different, SQL Server
+  normally doesn't.
+- On an existing EF Core database the index is a new migration, which fails while there are duplicates.
+- With `readOnly`, make the field optional unless your own code fills it in on Create: two rows that both
+  have the empty text `""` are duplicates.
 
 A short list can also be written inline: `fields: [Reason: string, Notes: string?]`.
 

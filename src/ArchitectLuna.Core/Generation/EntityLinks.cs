@@ -54,7 +54,7 @@ public static class EntityLinks
     private static IEnumerable<EntityModel> All(GenerationContext context, FeatureModel feature) =>
         context.Entities.Count > 0 ? context.Entities.Select(e => e.Entity) : feature.Entities;
 
-    private static void AppendGuard(StringBuilder sb, string condition, string resultName, string error)
+    internal static void AppendGuard(StringBuilder sb, string condition, string resultName, string error)
     {
         sb.AppendLine($"if ({condition})");
         sb.AppendLine("{");

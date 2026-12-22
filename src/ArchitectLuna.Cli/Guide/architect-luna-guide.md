@@ -214,6 +214,9 @@ an `include:` that points at nothing is an error; then validate `solution.yaml`,
   `DateOnly`, `TimeOnly`, `TimeSpan`, and `?` for optional.
 - An entity's field can also be `readOnly: true`: only your command handlers set it (see
   *A state-changing command* below).
+- `unique: true` on an entity's field: no two rows may have the same value (`{ name: SerialNumber,
+  type: string, unique: true }`). Create and Update answer 409 for a duplicate, and EF Core and Marten get a
+  unique index. Empty values and soft-deleted rows don't count.
 - **rules** are FluentValidation expressions: `NotEmpty()`, `GreaterThan(0)`,
   `MaximumLength(200)`, `EmailAddress()`, `Matches("^[A-Z]{3}$")`. Quote a rule with a comma inside
   `[ ]`: `rules: ["InclusiveBetween(1, 10)"]`. Sensible defaults are added for you (for example

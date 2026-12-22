@@ -99,7 +99,8 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         var resultName = $"{command.Name}Result";
 
         var links = EntityLinks.TargetChecks(context, feature, entity, resultName, (target, id) =>
-            $"store.Find<{target.Name}>({id}) is null");
+            $"store.Find<{target.Name}>({id}) is null")
+            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"store.GetAll<{entity.Name}>().Any({match})");
         var usages = EntityLinks.UsageChecks(context, feature, entity, resultName, (user, field) =>
             $"store.GetAll<{user.Name}>().Any(x => x.{field.Name} == message.Id)");
 

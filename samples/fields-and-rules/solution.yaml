@@ -44,6 +44,7 @@ features:
           # Long form with several rules, a regex and a custom message (rules can be chained).
           - name: MembershipNumber
             type: string
+            unique: true                               # a second member with the same number gets 409
             rules:
               - 'Matches("^MBR-[0-9]{6}$").WithMessage("Use the format MBR-123456.")'
           - name: CountryCode

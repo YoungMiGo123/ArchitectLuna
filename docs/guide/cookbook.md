@@ -12,6 +12,7 @@ a full solution.
 - [Validate a field](#validate-a-field)
 - [Give a rule its own error message](#give-a-rule-its-own-error-message)
 - [Restrict a string to a few values](#restrict-a-string-to-a-few-values-instead-of-an-enum)
+- [Allow a value only once](#allow-a-value-only-once)
 - [Store money](#store-money)
 
 **Shape of the API**
@@ -128,6 +129,16 @@ rules:
 ```
 
 Sample: [fintech-ledger](../../samples/fintech-ledger/).
+
+## Allow a value only once
+
+```yaml
+- { name: SerialNumber, type: string, unique: true }
+```
+
+A duplicate gets 409 Conflict on Create and Update, and the database has a unique index. For a combination
+of fields, [write the index yourself](#add-a-database-constraint-of-your-own). Sample:
+[fields-and-rules](../../samples/fields-and-rules/).
 
 ## Store money
 

@@ -76,6 +76,11 @@ public static partial class ModelValidator
                     errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' is readOnly, so its rules are never checked; remove them.");
                 }
 
+                foreach (var field in entity.Fields.Where(f => f.Unique && (f.Type.Contains('[') || f.Type.Contains('<'))))
+                {
+                    errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' can't be unique, because '{field.Type}' holds several values.");
+                }
+
                 foreach (var behaviour in EntityBehaviours.Of(entity))
                 {
                     foreach (var field in entity.Fields.Where(f => behaviour.Properties.Any(p => p.Name == f.Name)))
