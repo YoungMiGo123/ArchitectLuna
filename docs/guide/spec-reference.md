@@ -260,12 +260,12 @@ Rules are not checked by the tool; a mistake shows up as a compile error in the 
 | Field | Rule added automatically |
 |---|---|
 | non-nullable `string` | `NotEmpty()` |
-| non-nullable `Guid` | `NotEmpty()` |
+| non-nullable `Guid`, `DateTime`, `DateTimeOffset` or `DateOnly` | `NotEmpty()` |
 | a `string` whose name contains `Email` | `EmailAddress()` |
 | a `string` whose name contains `Currency` | `MaximumLength(3)` |
 | an `int`/`long`/`decimal` named `PageSize` or `PageNumber` | `GreaterThan(0)` |
 
-A rule you write that is identical to an automatic one appears once. Validators run in the
+An automatic rule you also write yourself appears once. Validators run in the
 request pipeline before the handler, in both adapters and both API styles. A failed rule gives a
 400 Problem Details response listing every problem per field:
 

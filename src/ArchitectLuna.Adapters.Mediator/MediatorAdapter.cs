@@ -172,7 +172,7 @@ public sealed class MediatorAdapter : IFrameworkAdapter
                 Fields = command.Fields.Select(f => new ValidatorFieldRenderModel
                 {
                     Name = f.Name,
-                    Rules = DefaultValidationRules.DefaultsFor(f).Concat(f.Rules).Distinct().ToList(),
+                    Rules = DefaultValidationRules.RulesFor(f),
                 }).ToList(),
             };
             files.Add(new GeneratedFile($"{slice.ApplicationPath}/{names.Validator}.cs", RenderShared("Validator.cs.sbn", validatorModel)));

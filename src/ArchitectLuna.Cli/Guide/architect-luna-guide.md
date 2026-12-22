@@ -195,7 +195,7 @@ an `include:` that points at nothing is an error; then validate `solution.yaml`,
 - **rules** are FluentValidation expressions: `NotEmpty()`, `GreaterThan(0)`,
   `MaximumLength(200)`, `EmailAddress()`, `Matches("^[A-Z]{3}$")`. Quote a rule with a comma inside
   `[ ]`: `rules: ["InclusiveBetween(1, 10)"]`. Sensible defaults are added for you (for example
-  `NotEmpty()` on required strings and Guids).
+  `NotEmpty()` on required strings, Guids and dates).
 
 ### Commands and queries
 

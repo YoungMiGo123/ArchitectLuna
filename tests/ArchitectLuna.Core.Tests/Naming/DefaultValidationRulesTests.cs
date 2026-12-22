@@ -80,4 +80,24 @@ public sealed class DefaultValidationRulesTests
 
         Assert.Equal(new[] { "NotEmpty()", "MaximumLength(3)" }, DefaultValidationRules.DefaultsFor(field));
     }
+
+    [Theory]
+    [InlineData("DateTime", true)]
+    [InlineData("DateTimeOffset", true)]
+    [InlineData("DateOnly", true)]
+    [InlineData("DateTime?", false)]
+    [InlineData("DateTimeOffset?", false)]
+    [InlineData("DateOnly?", false)]
+    [InlineData("TimeOnly", false)] // midnight, zero and false are real values
+    [InlineData("TimeSpan", false)]
+    [InlineData("decimal", false)]
+    [InlineData("bool", false)]
+    public void RequiredDates_MustBeGiven(string type, bool required) =>
+        Assert.Equal(required ? new[] { "NotEmpty()" } : [], DefaultValidationRules.RulesFor(new FieldModel { Name = "Start", Type = type }));
+
+    [Theory]
+    [InlineData("NotEmpty()")]
+    [InlineData("NotEmpty().WithMessage(\"When?\")")]
+    public void AnExplicitRule_ReplacesTheSameDefault(string rule) =>
+        Assert.Equal(new[] { rule }, DefaultValidationRules.RulesFor(new FieldModel { Name = "Start", Type = "DateTimeOffset", Rules = { rule } }));
 }
