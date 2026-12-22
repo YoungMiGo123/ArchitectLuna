@@ -124,4 +124,65 @@ public sealed class ProtectedRegionMergerTests
 
         Assert.Contains("var y = 2;", secondRun.Content);
     }
+
+    [Fact]
+    public void MergeTracked_HandEditedRegion_IsFlaggedStaleWhenTheGeneratorOutputChanges_OnlyOnce()
+    {
+        const string original = "// <architect:region name=\"handler-body\">\nvar x = 1;\n// </architect:region>";
+        var first = ProtectedRegionMerger.MergeTracked(original, existingContent: null, NoKnownHashes);
+        Assert.Empty(first.StaleRegions);
+
+        const string handEdited = "// <architect:region name=\"handler-body\">\nvar x = 1; // custom\n// </architect:region>";
+        const string regenerated = "// <architect:region name=\"handler-body\">\nvar x = 1;\nvar dueDate = 2;\n// </architect:region>";
+        var second = ProtectedRegionMerger.MergeTracked(regenerated, handEdited, first.RegionHashes);
+
+        Assert.Contains("// custom", second.Content);
+        Assert.Equal(new[] { "handler-body" }, second.StaleRegions);
+
+        // Same model again: the edit is still kept, but nothing new to warn about.
+        var third = ProtectedRegionMerger.MergeTracked(regenerated, handEdited, second.RegionHashes);
+        Assert.Contains("// custom", third.Content);
+        Assert.Empty(third.StaleRegions);
+    }
+
+    [Fact]
+    public void MergeTracked_HandEditedRegion_IsNotStaleWhenTheGeneratorOutputIsUnchanged()
+    {
+        const string original = "// <architect:region name=\"handler-body\">\nvar x = 1;\n// </architect:region>";
+        var first = ProtectedRegionMerger.MergeTracked(original, existingContent: null, NoKnownHashes);
+        const string handEdited = "// <architect:region name=\"handler-body\">\nvar x = 42;\n// </architect:region>";
+
+        var second = ProtectedRegionMerger.MergeTracked(original, handEdited, first.RegionHashes);
+
+        Assert.Contains("var x = 42;", second.Content);
+        Assert.Empty(second.StaleRegions);
+    }
+
+    [Fact]
+    public void MergeTracked_WhitespaceOnlyChanges_StillCountAsPristine()
+    {
+        // `dotnet format` re-indents generated code; that must not make every region look hand-edited.
+        const string original = "// <architect:region name=\"handler-body\">\nvar x = 1;\n// </architect:region>";
+        var first = ProtectedRegionMerger.MergeTracked(original, existingContent: null, NoKnownHashes);
+        const string reformatted = "// <architect:region name=\"handler-body\">\n        var x =  1;\n        // </architect:region>";
+        const string regenerated = "// <architect:region name=\"handler-body\">\nvar x = 1;\nvar y = 2;\n// </architect:region>";
+
+        var second = ProtectedRegionMerger.MergeTracked(regenerated, reformatted, first.RegionHashes);
+
+        Assert.Contains("var y = 2;", second.Content);
+        Assert.Empty(second.StaleRegions);
+    }
+
+    [Fact]
+    public void MergeTracked_RecognisesExactHashesFromOlderManifests()
+    {
+        const string body = "\nvar x = 1;\n";
+        const string existing = "// <architect:region name=\"handler-body\">" + body + "// </architect:region>";
+        var legacyHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body)));
+        const string regenerated = "// <architect:region name=\"handler-body\">\nvar x = 1;\nvar y = 2;\n// </architect:region>";
+
+        var result = ProtectedRegionMerger.MergeTracked(regenerated, existing, new Dictionary<string, string> { ["handler-body"] = legacyHash });
+
+        Assert.Contains("var y = 2;", result.Content);
+    }
 }

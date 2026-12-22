@@ -48,7 +48,18 @@ public static class GenerationRunner
         var manifest = ManifestStore.Load(manifestPath);
 
         var fileCount = 0;
+        var staleRegions = new List<string>();
         var allEntities = new List<EntityReference>();
+
+        void Write(GeneratedFile file)
+        {
+            foreach (var region in FileWriter.Write(root, file, manifest))
+            {
+                staleRegions.Add($"{file.RelativePath} (region '{region}')");
+            }
+
+            fileCount++;
+        }
 
         foreach (var feature in model.Features)
         {
@@ -57,8 +68,7 @@ public static class GenerationRunner
                 allEntities.Add(new EntityReference(feature, entity));
                 foreach (var file in persistence.GenerateEntityPersistence(generationContext, feature, entity))
                 {
-                    FileWriter.Write(root, file, manifest);
-                    fileCount++;
+                    Write(file);
                 }
             }
 
@@ -66,8 +76,7 @@ public static class GenerationRunner
             {
                 foreach (var file in adapter.GenerateCommand(generationContext, feature, command, model.ApiStyle))
                 {
-                    FileWriter.Write(root, file, manifest);
-                    fileCount++;
+                    Write(file);
                 }
             }
 
@@ -75,19 +84,26 @@ public static class GenerationRunner
             {
                 foreach (var file in adapter.GenerateQuery(generationContext, feature, query, model.ApiStyle))
                 {
-                    FileWriter.Write(root, file, manifest);
-                    fileCount++;
+                    Write(file);
                 }
             }
         }
 
         foreach (var file in persistence.GenerateSolutionPersistence(generationContext, allEntities, model.Database.ApplyMode))
         {
-            FileWriter.Write(root, file, manifest);
-            fileCount++;
+            Write(file);
         }
 
         ManifestStore.Save(manifestPath, manifest);
+
+        if (staleRegions.Count > 0)
+        {
+            AnsiConsole.MarkupLine("[yellow]Warning: these hand-edited regions were kept, but the generator's own code for them has changed since you edited them (for example a new field that your custom code doesn't handle yet). Review and merge by hand:[/]");
+            foreach (var region in staleRegions)
+            {
+                AnsiConsole.MarkupLineInterpolated($"  [yellow]- {region}[/]");
+            }
+        }
 
         if (format)
         {
