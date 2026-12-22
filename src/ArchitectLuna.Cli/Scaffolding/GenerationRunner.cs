@@ -25,6 +25,9 @@ public static class GenerationRunner
     /// </param>
     public sealed record Options(bool Format, bool PruneStaleFiles = false);
 
+    /// <summary>How many generated files are merged and written at once.</summary>
+    internal static readonly int WriteParallelism = Math.Clamp(Environment.ProcessorCount, 2, 8);
+
     /// <summary>What a run did. <see cref="Success"/> is false when the model was invalid (nothing written).</summary>
     public sealed record Outcome(bool Success, int FileCount, IReadOnlyList<PrunedFile> Pruned);
 
@@ -71,9 +74,35 @@ public static class GenerationRunner
         var staleRegions = new List<string>();
         var allEntities = new List<EntityReference>();
 
-        void Write(GeneratedFile file)
+        // Render everything first (pure, in memory), then write it all in one parallel pass.
+        var renderTimer = System.Diagnostics.Stopwatch.StartNew();
+        var files = new List<GeneratedFile>();
+        foreach (var feature in model.Features)
         {
-            foreach (var region in FileWriter.Write(root, file, manifest))
+            foreach (var entity in feature.Entities)
+            {
+                allEntities.Add(new EntityReference(feature, entity));
+                files.AddRange(persistence.GenerateEntityPersistence(generationContext, feature, entity));
+            }
+
+            foreach (var command in feature.Commands)
+            {
+                files.AddRange(adapter.GenerateCommand(generationContext, feature, command, model.ApiStyle));
+            }
+
+            foreach (var query in feature.Queries)
+            {
+                files.AddRange(adapter.GenerateQuery(generationContext, feature, query, model.ApiStyle));
+            }
+        }
+
+        files.AddRange(persistence.GenerateSolutionPersistence(generationContext, allEntities, model.Database.ApplyMode));
+        Timings.Report($"render {files.Count} file(s)", renderTimer.Elapsed);
+
+        var writeTimer = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var (file, stale) in FileWriter.WriteAll(root, files, manifest, WriteParallelism))
+        {
+            foreach (var region in stale)
             {
                 staleRegions.Add($"{file.RelativePath} (region '{region}')");
             }
@@ -82,38 +111,7 @@ public static class GenerationRunner
             produced.Add(file.RelativePath);
         }
 
-        foreach (var feature in model.Features)
-        {
-            foreach (var entity in feature.Entities)
-            {
-                allEntities.Add(new EntityReference(feature, entity));
-                foreach (var file in persistence.GenerateEntityPersistence(generationContext, feature, entity))
-                {
-                    Write(file);
-                }
-            }
-
-            foreach (var command in feature.Commands)
-            {
-                foreach (var file in adapter.GenerateCommand(generationContext, feature, command, model.ApiStyle))
-                {
-                    Write(file);
-                }
-            }
-
-            foreach (var query in feature.Queries)
-            {
-                foreach (var file in adapter.GenerateQuery(generationContext, feature, query, model.ApiStyle))
-                {
-                    Write(file);
-                }
-            }
-        }
-
-        foreach (var file in persistence.GenerateSolutionPersistence(generationContext, allEntities, model.Database.ApplyMode))
-        {
-            Write(file);
-        }
+        Timings.Report($"write {files.Count} file(s), up to {WriteParallelism} at a time", writeTimer.Elapsed);
 
         IReadOnlyList<PrunedFile> pruned = options.PruneStaleFiles
             ? ManifestPruner.Prune(root, manifest, produced)

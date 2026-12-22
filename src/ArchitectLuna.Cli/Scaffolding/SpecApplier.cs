@@ -87,17 +87,18 @@ public static partial class SpecApplier
             return 1;
         }
 
-        SolutionScaffolder.Scaffold(
-            Path.GetDirectoryName(root)!,
-            spec.Solution,
-            spec.Adapter,
-            spec.Persistence,
-            built.Model!.Layout!.Value,
-            built.Model.ApiStyle,
-            format: false,
-            applyMode: built.Model.Database.ApplyMode,
-            targetFramework: spec.Framework,
-            solutionFormat: SolutionFiles.Parse(spec.SolutionFormat));
+        Timings.Step("scaffold (new solution, projects, packages)", () =>
+            SolutionScaffolder.Scaffold(
+                Path.GetDirectoryName(root)!,
+                spec.Solution,
+                spec.Adapter,
+                spec.Persistence,
+                built.Model!.Layout!.Value,
+                built.Model.ApiStyle,
+                format: false,
+                applyMode: built.Model.Database.ApplyMode,
+                targetFramework: spec.Framework,
+                solutionFormat: SolutionFiles.Parse(spec.SolutionFormat)));
 
         ModelSerializer.Save(modelPath, built.Model);
         var outcome = GenerationRunner.Run(root, modelPath, new GenerationRunner.Options(options.Format));
