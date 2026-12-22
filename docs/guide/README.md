@@ -5,9 +5,9 @@ projects, endpoints, handlers, validation, storage, Docker, tests. Edit the spec
 again, and the solution follows, keeping the code you wrote by hand.
 
 This guide is for people using the tool and for AI agents driving it. Agents can also run
-`architect-luna guide`, which prints a compact version written for them, and every generated
-solution carries its own `AGENTS.md`. If you're changing the
-tool itself, read [`AGENTS.md`](../../AGENTS.md) and [`ARCHITECTURE.md`](../ARCHITECTURE.md) instead.
+`architect-luna guide`, which prints a compact version written for them; every generated solution
+carries its own `AGENTS.md`; and [`docs/mcp.md`](../mcp.md) sets up the MCP server. If you're
+changing the tool itself, read [`AGENTS.md`](../../AGENTS.md) and [`ARCHITECTURE.md`](../ARCHITECTURE.md) instead.
 
 ## Reading order
 

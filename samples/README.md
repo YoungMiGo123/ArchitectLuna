@@ -66,8 +66,8 @@ samples/regenerate.sh --list           # sample names
 The script builds the CLI from this checkout (or uses `ARCHITECTLUNA_CLI_PATH`), then for each
 sample runs `recipe.sh` if there is one, or else `architect-luna apply <name>.yaml`, in an empty
 temp folder, and copies the resulting solution back without `bin/` and `obj/`. It needs bash, so
-on Windows run it from Git Bash or WSL. A full run takes about fifteen minutes with `--build`, two
-samples at a time by default (`--jobs 4` on a bigger machine).
+on Windows run it from Git Bash or WSL. A full run takes about five minutes with `--build --jobs 4`
+on a 4-core machine (two samples at a time by default).
 
 The `SampleGalleryTests` end-to-end tests run `regenerate.sh --check --build` for each sample, so
 a change to the tool that changes generated code fails them until the samples are regenerated and

@@ -101,7 +101,7 @@ architect-luna validate todo.yaml --endpoints   # lists any mistakes, and the ro
 architect-luna apply todo.yaml
 ```
 
-This takes a minute or two the first time (it creates projects, restores NuGet packages and runs
+This takes about a minute the first time (it creates projects, restores NuGet packages and runs
 `dotnet format`). It ends with:
 
 ```

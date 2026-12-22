@@ -325,5 +325,7 @@ A safe loop for a person, a CI job or an agent:
    the placeholder handlers still to fill in.
 
 `architect-luna guide` prints the agent-oriented usage guide, and every generated solution has
-its own `AGENTS.md` and `CLAUDE.md`. Use `--no-format` while iterating (formatting adds about a
+its own `AGENTS.md` and `CLAUDE.md`. Agents that speak the Model Context Protocol (Claude Code,
+Claude Desktop and others) can use the `architect-luna-mcp` server instead of the command line:
+see [`docs/mcp.md`](../mcp.md). Use `--no-format` while iterating (formatting adds about a
 minute) and drop it for the final run, and never edit generated files outside a region.
