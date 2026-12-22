@@ -44,6 +44,12 @@ public sealed class MessageRenderModel
     public required IReadOnlyList<string> HandlerUsings { get; init; }
 
     /// <summary>
+    /// Aliases for entities whose name is also a namespace around the handler ("Equipment = global::...").
+    /// Empty for almost every solution.
+    /// </summary>
+    public IReadOnlyList<string> EntityAliases { get; init; } = Array.Empty<string>();
+
+    /// <summary>
     /// True when the handler needs one dependency injected (a DbContext factory, a session
     /// factory, etc.) — Mediator gets it via constructor injection, Wolverine via an extra static-method
     /// parameter (Wolverine's own convention). Null/false means a parameterless handler.
@@ -54,7 +60,7 @@ public sealed class MessageRenderModel
 
     public string? HandlerDependencyParam { get; init; }
 
-    /// <summary>Statement that opens the short-lived context, rendered above the protected region.</summary>
+    /// <summary>CRUD only: the statement that opens the short-lived context, rendered above the protected region.</summary>
     public string? HandlerOpen { get; init; }
 
     /// <summary>
@@ -62,4 +68,10 @@ public sealed class MessageRenderModel
     /// middleware to leave it alone (it refuses to start on a DbContext factory otherwise).
     /// </summary>
     public bool ManagesOwnTransaction { get; init; }
+
+    /// <summary>
+    /// A handler someone writes by hand: it also gets a protected region for its own services, and
+    /// keeps usings the stub doesn't need yet.
+    /// </summary>
+    public bool IsBespoke { get; init; }
 }

@@ -23,7 +23,7 @@ public static class EndpointList
             {
                 endpoints.Add(new EndpointInfo(
                     RouteInference.HttpMethod(command.Kind),
-                    RouteInference.CommandRoute(feature, command),
+                    RouteInference.CommandRoute(feature, command, model.ApiVersion),
                     feature.Name,
                     command.Name,
                     "command",
@@ -32,7 +32,7 @@ public static class EndpointList
 
             foreach (var query in feature.Queries)
             {
-                endpoints.Add(new EndpointInfo("GET", RouteInference.QueryRoute(feature, query), feature.Name, query.Name, "query", query.EntityName));
+                endpoints.Add(new EndpointInfo("GET", RouteInference.QueryRoute(feature, query, model.ApiVersion), feature.Name, query.Name, "query", query.EntityName));
             }
         }
 

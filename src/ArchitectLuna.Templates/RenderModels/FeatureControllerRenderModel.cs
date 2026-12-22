@@ -53,6 +53,9 @@ public sealed class ControllerActionRenderModel
     /// <summary>The action's parameter list without the trailing CancellationToken, e.g. "Guid id, UpdateInvoiceRequest request".</summary>
     public required string Parameters { get; init; }
 
+    /// <summary>Some parameters have defaults, so the CancellationToken after them needs one too.</summary>
+    public bool HasOptionalParameters { get; init; }
+
     /// <summary>Statements before the dispatch, e.g. "var command = request.ToCommand(id);".</summary>
     public required IReadOnlyList<string> Statements { get; init; }
 

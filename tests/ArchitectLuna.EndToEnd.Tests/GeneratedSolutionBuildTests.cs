@@ -111,7 +111,7 @@ public sealed class GeneratedSolutionBuildTests
             Assert.True(File.Exists(controllerPath), $"Expected the feature's one generated controller at {controllerPath}");
             var controller = File.ReadAllText(controllerPath);
             Assert.Contains("[ApiController]", controller);
-            Assert.Contains("[Route(\"api/[controller]\")]", controller);
+            Assert.Contains("[Route(\"api/v1/[controller]\")]", controller);
             Assert.Contains("public async Task<IActionResult> CreateWidget(", controller);
             Assert.Contains("public async Task<IActionResult> GetAllWidgets(", controller);
 
@@ -152,7 +152,7 @@ public sealed class GeneratedSolutionBuildTests
         Assert.True(File.Exists(endpointPath), $"Expected generated endpoint at {endpointPath}");
 
         var endpointContent = File.ReadAllText(endpointPath);
-        Assert.Contains("/api/widgets/{id}", endpointContent);
-        Assert.DoesNotContain("/api/widgets/get-widget-by-id", endpointContent);
+        Assert.Contains("/api/v1/widgets/{id}", endpointContent);
+        Assert.DoesNotContain("/api/v1/widgets/get-widget-by-id", endpointContent);
     }
 }

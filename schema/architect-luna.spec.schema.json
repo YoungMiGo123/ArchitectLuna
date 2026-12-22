@@ -48,6 +48,19 @@
       ],
       "default": "minimal-api"
     },
+    "apiVersion": {
+      "description": "The version in every route: 1 gives /api/v1/... . 'none' leaves it out. Default: 1 for a new solution; an existing one keeps what it has. Changing it moves every route.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "const": "none"
+        }
+      ],
+      "default": 1
+    },
     "framework": {
       "description": "Target framework of the generated projects. The matching .NET SDK must be installed. Fixed once the solution is created. Default: net10.0.",
       "enum": [
@@ -136,6 +149,7 @@
             "DateOnly",
             "TimeOnly",
             "TimeSpan",
+            "enum",
             "string?",
             "int?",
             "long?",
@@ -146,7 +160,8 @@
             "DateTime?",
             "DateTimeOffset?",
             "DateOnly?",
-            "TimeOnly?"
+            "TimeOnly?",
+            "enum?"
           ]
         },
         {
@@ -180,11 +195,11 @@
       ],
       "properties": {
         "module": {
-          "description": "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/ and its routes under /api/<module-in-kebab-case>/. Leave it out for no module.",
+          "description": "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/ and its routes under /api/v1/<module-in-kebab-case>/. Leave it out for no module.",
           "$ref": "#/$defs/identifier"
         },
         "name": {
-          "description": "Feature name, a plural C# name such as Invoices. The first entity's routes are /api/<feature-in-kebab-case>.",
+          "description": "Feature name, a plural C# name such as Invoices. The first entity's routes are /api/v1/<feature-in-kebab-case>.",
           "$ref": "#/$defs/identifier"
         },
         "entities": {
@@ -231,13 +246,13 @@
           "$ref": "#/$defs/identifier"
         },
         "fields": {
-          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type and rules.",
+          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, default, rules, readOnly, references and unique.",
           "type": [
             "array",
             "null"
           ],
           "items": {
-            "$ref": "#/$defs/field"
+            "$ref": "#/$defs/entityField"
           }
         },
         "behaviours": {
@@ -256,8 +271,179 @@
         }
       }
     },
+    "entityField": {
+      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default, rules, readOnly, references and unique.",
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "Shorthand: 'Name: Type'.",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "not": {
+              "enum": [
+                "name",
+                "type",
+                "values",
+                "default",
+                "rules",
+                "readOnly",
+                "references",
+                "unique"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/typeName"
+          }
+        },
+        {
+          "type": "string",
+          "description": "Shorthand: \"Name:Type\".",
+          "pattern": "^\\s*[A-Za-z_][A-Za-z0-9_]*\\s*:\\s*\\S"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "type"
+          ],
+          "properties": {
+            "name": {
+              "description": "Field name, a C# name such as AmountCents.",
+              "$ref": "#/$defs/identifier"
+            },
+            "type": {
+              "description": "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?). 'enum' (or 'enum?') with 'values' makes a C# enum named <Entity><Field>, such as MachineStatus; other fields and query params can use that name as their type.",
+              "$ref": "#/$defs/typeName"
+            },
+            "values": {
+              "description": "The names an enum field can have, e.g. [Available, Rented, Retired]. Stored, sent and accepted as text; anything else answers 400.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/identifier"
+              }
+            },
+            "default": {
+              "description": "The value when a create or bespoke request leaves the field out; a readOnly field starts with it. For string, bool, int, long, decimal, double and enum. A CRUD update must still send the field (400).",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "rules": {
+              "description": "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\".",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/rule"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/rule"
+                  }
+                }
+              ]
+            },
+            "readOnly": {
+              "description": "true for a field only your own command handlers set, such as CancelledAt. It is stored and returned by GetById and GetAll, but Create and Update don't accept it. Default: false.",
+              "type": "boolean"
+            },
+            "references": {
+              "description": "The entity this Guid is the id of, such as Customer. Create and Update answer 400 when it doesn't exist, and EF Core gets a foreign key.",
+              "$ref": "#/$defs/identifier"
+            },
+            "unique": {
+              "description": "true when no two rows may have the same value, such as a serial number. Create and Update answer 409 for a duplicate, and the database gets a unique index. Empty values and soft-deleted rows don't count. Default: false.",
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
     "field": {
-      "description": "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules.",
+      "description": "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default and rules.",
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "Shorthand: 'Name: Type'.",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "not": {
+              "enum": [
+                "name",
+                "type",
+                "values",
+                "default",
+                "rules"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/typeName"
+          }
+        },
+        {
+          "type": "string",
+          "description": "Shorthand: \"Name:Type\".",
+          "pattern": "^\\s*[A-Za-z_][A-Za-z0-9_]*\\s*:\\s*\\S"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "type"
+          ],
+          "properties": {
+            "name": {
+              "description": "Field name, a C# name such as AmountCents.",
+              "$ref": "#/$defs/identifier"
+            },
+            "type": {
+              "description": "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?). 'enum' (or 'enum?') with 'values' makes a C# enum named <Entity><Field>, such as MachineStatus; other fields and query params can use that name as their type.",
+              "$ref": "#/$defs/typeName"
+            },
+            "values": {
+              "description": "The names an enum field can have, e.g. [Available, Rented, Retired]. Stored, sent and accepted as text; anything else answers 400.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/identifier"
+              }
+            },
+            "default": {
+              "description": "The value when a create or bespoke request leaves the field out; a readOnly field starts with it. For string, bool, int, long, decimal, double and enum. A CRUD update must still send the field (400).",
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "rules": {
+              "description": "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\".",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/rule"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/rule"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "param": {
+      "description": "A parameter: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules.",
       "anyOf": [
         {
           "type": "object",
@@ -292,15 +478,15 @@
           ],
           "properties": {
             "name": {
-              "description": "Field name, a C# name such as AmountCents.",
+              "description": "Parameter name, a C# name such as CustomerId.",
               "$ref": "#/$defs/identifier"
             },
             "type": {
-              "description": "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?).",
+              "description": "C# type of the parameter, e.g. Guid, string, int.",
               "$ref": "#/$defs/typeName"
             },
             "rules": {
-              "description": "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\".",
+              "description": "FluentValidation rules, as on a field. A rule can compare parameters: GreaterThan(x => x.StartDate). A broken one answers 400.",
               "anyOf": [
                 {
                   "$ref": "#/$defs/rule"
@@ -317,8 +503,8 @@
         }
       ]
     },
-    "param": {
-      "description": "A parameter: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name and type.",
+    "resultField": {
+      "description": "A returned field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name and type.",
       "anyOf": [
         {
           "type": "object",
@@ -352,11 +538,11 @@
           ],
           "properties": {
             "name": {
-              "description": "Parameter name, a C# name such as CustomerId.",
+              "description": "Name of the returned field, a C# name such as TotalCents.",
               "$ref": "#/$defs/identifier"
             },
             "type": {
-              "description": "C# type of the parameter, e.g. Guid, string, int.",
+              "description": "C# type of the returned field, e.g. Guid, string, int.",
               "$ref": "#/$defs/typeName"
             }
           }
@@ -375,11 +561,12 @@
           "$ref": "#/$defs/identifier"
         },
         "kind": {
-          "description": "'create' (POST), 'update' (PUT, gets an Id) or 'delete' (DELETE, gets an Id, takes no fields). Default: create. Default: create.",
+          "description": "'create' (POST), 'update' (PUT, gets an Id) 'delete' (DELETE, gets an Id, takes no fields) or 'action' (POST for something that stores nothing, such as a price quote: answers 200 with 'returns', and no Location). Default: create. Default: create.",
           "enum": [
             "create",
             "update",
-            "delete"
+            "delete",
+            "action"
           ],
           "default": "create"
         },
@@ -393,8 +580,29 @@
             "$ref": "#/$defs/field"
           }
         },
+        "returns": {
+          "description": "What the command returns: an entity's name (its Id and fields), or a list of fields ('Name: Type'). Leave it out and it returns the Id. A create's result needs an Id, for its Location; a delete returns nothing.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identifier"
+            },
+            {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/resultField"
+              }
+            }
+          ]
+        },
+        "collection": {
+          "description": "true when the command returns a list of 'returns'. Not for a create. Default: false.",
+          "type": "boolean"
+        },
         "route": {
-          "description": "Explicit route, e.g. /api/invoices/{id}/void. Leave it out to have one inferred.",
+          "description": "Explicit route, e.g. /api/invoices/{id}/void. Under /api it gets the apiVersion too, unless it has one. Leave it out to have one inferred.",
           "type": "string",
           "pattern": "^/"
         }
@@ -412,7 +620,7 @@
           "$ref": "#/$defs/identifier"
         },
         "params": {
-          "description": "Query parameters ('Name: Type'). Bound from the query string, or the route for an inferred {id}.",
+          "description": "Query parameters ('Name: Type', or the long form with name, type and rules). Bound from the query string, or the route for an inferred {id}.",
           "type": [
             "array",
             "null"
@@ -421,8 +629,33 @@
             "$ref": "#/$defs/param"
           }
         },
+        "returns": {
+          "description": "What the query returns: an entity's name (its Id and fields), or a list of fields ('Name: Type'). Leave it out and the result repeats the parameters.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identifier"
+            },
+            {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/resultField"
+              }
+            }
+          ]
+        },
+        "collection": {
+          "description": "true when the query returns a list of 'returns'. Default: false.",
+          "type": "boolean"
+        },
+        "paged": {
+          "description": "true when it returns one page of a list. Adds page and pageSize to the query string, like GetAll. Default: false.",
+          "type": "boolean"
+        },
         "route": {
-          "description": "Explicit route, e.g. /api/invoices/search. Leave it out to have one inferred.",
+          "description": "Explicit route, e.g. /api/invoices/search. Under /api it gets the apiVersion too, unless it has one. Leave it out to have one inferred.",
           "type": "string",
           "pattern": "^/"
         }

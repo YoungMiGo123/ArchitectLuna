@@ -1,3 +1,5 @@
+using ArchitectLuna.Cli.Output;
+using ArchitectLuna.Cli.Scaffolding;
 using Xunit;
 using static ArchitectLuna.Mcp.Tests.McpTestSupport;
 
@@ -33,7 +35,7 @@ public sealed class ServiceTests
         Assert.Null(feature["solution"]);
         var whole = await service.ValidateSpecAsync("shop.yaml", null, default);
         AssertOk(whole);
-        Assert.Contains(whole["endpoints"]!.AsArray(), e => e!["route"]!.GetValue<string>() == "/api/orders");
+        Assert.Contains(whole["endpoints"]!.AsArray(), e => e!["route"]!.GetValue<string>() == "/api/v1/orders");
 
         var again = await service.InitSpecAsync("shop.yaml", null, null, null, null, null, overwrite: false, writeSchema: true, default);
         Assert.Equal(2, again["exitCode"]!.GetValue<int>());
@@ -166,6 +168,31 @@ public sealed class ServiceTests
         Assert.True(json["files"]!["scaffold"]!.GetValue<bool>());
         Assert.Contains(json["files"]!["create"]!.AsArray(), f => f!.GetValue<string>().EndsWith("CreateInvoiceHandler.cs", StringComparison.Ordinal));
         Assert.False(Directory.Exists(temp.Combine("out")));
+    }
+
+    [Fact]
+    public async Task UnknownTypeInAnIncludedFile_IsAWarningEverywhere_AndStopsNothing()
+    {
+        using var temp = new TempFolder();
+        var service = ServiceFor(temp);
+        await service.WriteSpecAsync("features/orders.yaml", "name: Orders\nentities:\n  - name: Order\n    fields: [Total: decimel]\n", default);
+        await service.WriteSpecAsync("shop.yaml", "solution: Shop\ninclude: [features]\n", default);
+
+        var assessment = SpecApplier.Assess(temp.Combine("shop.yaml"), null, allowRemovals: false);
+        foreach (var json in new[]
+        {
+            await service.ValidateSpecAsync("shop.yaml", null, default),
+            await service.PlanAsync("shop.yaml", null, false, default),
+            SpecReports.ApplyJson(new SpecApplier.ApplyResult(assessment, 0, assessment.Errors, null)),
+        })
+        {
+            AssertOk(json);
+            var warning = Assert.Single(json["warnings"]!.AsArray())!;
+            Assert.Equal("unknown-type", warning["code"]!.GetValue<string>());
+            Assert.Equal("features/orders.yaml.entities[0].fields[0]", warning["path"]!.GetValue<string>());
+            Assert.Equal((4, 21), (warning["line"]!.GetValue<int>(), warning["column"]!.GetValue<int>()));
+            Assert.Equal("decimal", warning["suggestion"]!.GetValue<string>());
+        }
     }
 
     [Fact]

@@ -108,7 +108,11 @@ feed once makes updates a one-liner:
 
 ```bash
 dotnet tool update --global architect-luna
+dotnet tool update --global architect-luna-mcp   # the MCP server, if you use it
 ```
+
+**Update both together.** The CLI and the MCP server are published as one version, and `--version` on each
+prints it. If the two differ, the docs and an agent's MCP tools describe commands the other doesn't have.
 
 The steps below are the local, feed-free path — useful offline or when testing unmerged changes.
 
@@ -116,11 +120,13 @@ The steps below are the local, feed-free path — useful offline or when testing
 
 ```bash
 # From the repo root
-dotnet pack src/ArchitectLuna.Cli/ArchitectLuna.Cli.csproj -c Release -o ./nupkg
+dotnet pack src/ArchitectLuna.Cli -c Release -o ./nupkg
+dotnet pack src/ArchitectLuna.Mcp -c Release -o ./nupkg
 ```
 
-This produces `./nupkg/architect-luna.<version>.nupkg` — a self-contained .NET tool package (the
-version comes from `<Version>` in `ArchitectLuna.Cli.csproj`, currently `0.1.0`). Nothing here
+This produces `./nupkg/architect-luna.<version>.nupkg` and `architect-luna-mcp.<version>.nupkg`,
+self-contained .NET tool packages (both take their version from `<Version>` in
+`src/Directory.Build.props`). Nothing here
 needs network access beyond restoring the CLI's own build-time dependencies (Spectre.Console.Cli);
 no separate publish step is required to produce the package.
 
@@ -131,6 +137,7 @@ no separate publish step is required to produce the package.
 
 ```bash
 dotnet tool install --global --add-source ./nupkg architect-luna
+dotnet tool install --global --add-source ./nupkg architect-luna-mcp
 ```
 
 **From a published feed** — the team feed (step 0 above) is published automatically on every merge
@@ -171,15 +178,14 @@ CRUD API immediately — no database to stand up first (see "The core idea" abov
 > Run them from the repo's Actions tab with "Run workflow". To restore automatic runs, put back the
 > `push`/`pull_request` triggers noted in the comment at the top of each workflow file.
 
-`.github/workflows/publish-nuget.yml` packs the tool and pushes it to the Azure Artifacts feed
+`.github/workflows/publish-nuget.yml` packs the CLI and the MCP server and pushes both to the Azure Artifacts feed
 (`Nuget-Packages` in the `LoadshednomoConsulting` org) on every push to `master`. Nobody runs
 `dotnet nuget push` by hand:
 
-- **Versioning is automatic**: each publish is `<VERSION_PREFIX>.<run number>` (e.g. `0.1.42`) —
+- **Versioning is automatic**: each publish is `<major.minor>.<run number>` (e.g. `0.2.42`) —
   the workflow's run number is the build number, so versions increase monotonically and
   `dotnet tool update` always sees new merges as newer. Bump major/minor by editing
-  `VERSION_PREFIX` at the top of the workflow; the `<Version>` in `ArchitectLuna.Cli.csproj` only
-  applies to local `dotnet pack` runs.
+  `<Version>` in `src/Directory.Build.props`; local `dotnet pack` runs use that version as it is.
 - **Gated**: the publish job builds the solution and runs the fast test suite first (the full
   E2E matrix runs on the same push via `ci.yml`), and pushes with `--skip-duplicate` so re-runs
   are harmless.
@@ -189,13 +195,16 @@ CRUD API immediately — no database to stand up first (see "The core idea" abov
 ### Updating / uninstalling
 
 - **Pick up code changes after pulling a newer version of this repo:**
-  `dotnet tool update --global --add-source ./nupkg architect-luna` after re-running `dotnet pack`
-  (bump `<Version>` in `ArchitectLuna.Cli.csproj` first if you want `dotnet tool update` to see it
+  re-run both `dotnet pack` commands, then
+  `dotnet tool update --global --add-source ./nupkg architect-luna` and the same for `architect-luna-mcp`
+  (bump `<Version>` in `src/Directory.Build.props` first if you want `dotnet tool update` to see it
   as newer — otherwise `dotnet tool uninstall --global architect-luna` then re-install is the
   reliable path for a same-version rebuild).
-- **From a published feed:** `dotnet tool update --global architect-luna`.
+- **From a published feed:** `dotnet tool update --global architect-luna` and
+  `dotnet tool update --global architect-luna-mcp`, always both.
 - **Uninstall entirely:** `dotnet tool uninstall --global architect-luna`.
-- **Check what's installed and where:** `dotnet tool list --global`.
+- **Check what's installed and where:** `dotnet tool list --global`; `architect-luna --version` and
+  `architect-luna-mcp --version` should print the same.
 
 ## Quick start
 
@@ -222,7 +231,7 @@ architect-luna add entity Invoices Invoice \
 architect-luna generate
 
 dotnet build
-dotnet run --project src/BillingService.Api   # POST/GET/PUT/DELETE /api/invoices work immediately
+dotnet run --project src/BillingService.Api   # POST/GET/PUT/DELETE /api/v1/invoices work immediately
 ```
 
 `--adapter` is `mediator` or `wolverine` (default `mediator`). `mediator` is the MIT-licensed
@@ -259,7 +268,7 @@ for that solution, with its projects and URLs:
 
 ```bash
 dotnet run --project src/BillingService.AppHost   # database + API + Aspire dashboard
-dotnet run --project src/BillingService.Api       # just the API: http://localhost:5080, Swagger at /swagger, health at /health
+dotnet run --project src/BillingService.Api       # just the API: http://localhost:23627, Swagger at /swagger, health at /health
 docker compose up --build                         # API (+ database) as containers
 ```
 
@@ -273,9 +282,9 @@ architect-luna add query Invoices SearchInvoices --param CustomerId:Guid --param
 
 A feature can hold several entities. The first keeps the feature's route; each later one nests
 under it with its plural, so `add entity Invoices LineItem ...` serves
-`/api/invoices/line-items` and `/api/invoices/line-items/{id}` next to `/api/invoices`. A bespoke
+`/api/v1/invoices/line-items` and `/api/v1/invoices/line-items/{id}` next to `/api/v1/invoices`. A bespoke
 command/query in a feature that has entities gets its own name in the route
-(`PUT /api/invoices/{id}/void-invoice`) so it can't shadow CRUD. If two operations would still
+(`PUT /api/v1/invoices/{id}/void-invoice`) so it can't shadow CRUD. If two operations would still
 claim the same method and route (for example two explicit routes), `generate` stops with a
 "route clash" error naming both, instead of producing an API that crashes at runtime.
 
@@ -297,6 +306,7 @@ adapter: mediator                  # mediator | wolverine
 persistence: in-memory             # none | in-memory | efcore-postgres | efcore-sqlserver | marten
 architecture: clean-architecture   # clean-architecture | vertical-slice
 apiStyle: minimal-api              # minimal-api | controllers
+apiVersion: 1                      # in every route: /api/v1/... (or none)
 framework: net10.0                 # net10.0 | net11.0
 solutionFormat: slnx               # slnx | sln
 database:
@@ -337,11 +347,14 @@ fields, rules, commands and queries are generated; your hand-written code inside
 region you edited has changed, as `generate` does). `apply` prints what was added, changed and
 removed. Settings fixed at scaffold time (solution name, adapter, persistence, architecture, API
 style, framework, solution format) can't change on an existing solution, and `apply` says so
-instead of half-converting it; `database.applyMode` can change.
+instead of half-converting it; `apiVersion` and `database.applyMode` can change.
 
 **Removing things.** If the spec drops a feature, entity, field, command or query, `apply` stops
 and lists what would go. Re-run with `--allow-removals` to delete the generated files that are no
 longer produced; any of them with hand-edited code is copied to `.architect/removed/` first.
+
+**Edits outside protected regions.** `apply` overwrites them, but not silently: `plan` lists the files, and
+`apply` copies each one to `.architect/overwritten/` first.
 
 **Existing projects.** `architect-luna spec export` writes `architect.yaml` into the solution root
 from the current model (CRUD operations left out, since they come from the entities); from then on,
@@ -384,8 +397,8 @@ commands:
 ```
 
 A module's features are grouped under `Features/{Module}/{Feature}/` (`Commerce.Application.Features.Billing.Invoices...`;
-a feature named like its module isn't nested twice), and its routes under `/api/{module}/`
-(`/api/billing/invoices`). Entity tables are in the database's default schema (`public` on PostgreSQL; Wolverine's own are in `wolverine`), with one
+a feature named like its module isn't nested twice), and its routes under `/api/v1/{module}/`
+(`/api/v1/billing/invoices`). Entity tables are in the database's default schema (`public` on PostgreSQL; Wolverine's own are in `wolverine`), with one
 DbContext/store for the solution, so entity names are unique across modules. Features
 without `module:` generate exactly as before. Errors in an included file name that file
 (`features/billing/invoices.yaml (line 4): ...`). The internal model is split the same way:
@@ -397,7 +410,7 @@ ASP.NET way:
 
 ```csharp
 [ApiController]
-[Route("api/billing/[controller]")]                      // InvoicesController → /api/billing/invoices
+[Route("api/v1/billing/[controller]")]                      // InvoicesController → /api/v1/billing/invoices
 public sealed class InvoicesController : ControllerBase { ... }
 
 [HttpPut("{id}/void-invoice")]                           // the action carries only its own part
@@ -406,7 +419,7 @@ public async Task<IActionResult> VoidInvoice(Guid id, VoidInvoiceRequest request
 
 A later entity in the feature gets its own controller nested under it
 (`[Route("api/billing/invoices/[controller]")]` on `LineItemsController` →
-`/api/billing/invoices/line-items`). `[controller]` is kebab-cased by a generated route-token
+`/api/v1/billing/invoices/line-items`). `[controller]` is kebab-cased by a generated route-token
 transformer, so URLs are identical to the Minimal API style. The dispatcher is constructor-injected
 once per controller, which is one file: `Features/{Feature}/{Group}Controller.cs`.
 An explicit `route:` that leaves the controller's prefix stays absolute on its action. Minimal API
@@ -488,11 +501,11 @@ slice per command/query. Where those files land depends on `--architecture`:
 
 | Operation | Route | Success | Files |
 |---|---|---|---|
-| Create | `POST /api/invoices` | `201 Created` + Location | Request, Command, Result, Response, Validator, Handler, Mappings, Endpoint |
-| Update | `PUT /api/invoices/{id}` | `200 OK` | Request, Command, Result, Response, Validator, Handler, Mappings, Endpoint |
-| Delete | `DELETE /api/invoices/{id}` | `204 No Content` | Command, Result, Handler, Endpoint |
-| GetById | `GET /api/invoices/{id}` | `200 OK` | Query, Result, Response, Handler, Mappings, Endpoint |
-| GetAll | `GET /api/invoices?page=&pageSize=` | `200 OK` (paged) | Query, Result (wrapped as `PagedResult<T>`), Response, Handler, Mappings, Endpoint |
+| Create | `POST /api/v1/invoices` | `201 Created` + Location | Request, Command, Result, Response, Validator, Handler, Mappings, Endpoint |
+| Update | `PUT /api/v1/invoices/{id}` | `200 OK` | Request, Command, Result, Response, Validator, Handler, Mappings, Endpoint |
+| Delete | `DELETE /api/v1/invoices/{id}` | `204 No Content` | Command, Result, Handler, Endpoint |
+| GetById | `GET /api/v1/invoices/{id}` | `200 OK` | Query, Result, Response, Handler, Mappings, Endpoint |
+| GetAll | `GET /api/v1/invoices?page=&pageSize=` | `200 OK` (paged) | Query, Result (wrapped as `PagedResult<T>`), Response, Handler, Mappings, Endpoint |
 
 Handlers return `Result<T>` — not-found, conflict, and validation outcomes are values, not
 exceptions — but that internal `Result<T>` is never returned to a client directly. Every endpoint
@@ -509,7 +522,7 @@ with the request's `traceId` and `correlationId`:
 
 ```json
 { "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1", "title": "One or more validation errors occurred.", "status": 400,
-  "instance": "POST /api/invoices", "errors": { "AmountCents": ["'Amount Cents' must be greater than '0'."] }, "traceId": "...", "correlationId": "..." }
+  "instance": "POST /api/v1/invoices", "errors": { "AmountCents": ["'Amount Cents' must be greater than '0'."] }, "traceId": "...", "correlationId": "..." }
 ```
 
 **Validation runs in the dispatcher pipeline, never by hand in an endpoint or controller:** Mediator
@@ -521,7 +534,7 @@ Wolverine solutions turn on its FluentValidation middleware (`opts.UseFluentVali
 too (`UseExceptionHandler()` + `UseStatusCodePages()`).
 
 **Controllers style** (`apiStyle: controllers`) generates one `[ApiController]` per route group, e.g.
-`InvoicesController` with `[Route("api/[controller]")]` (kebab-cased, so `/api/invoices`), holding
+`InvoicesController` with `[Route("api/v1/[controller]")]` (kebab-cased, so `/api/v1/invoices`), holding
 that group's commands and queries as actions; a feature's later entities get their own controller. URLs are identical to the Minimal API style.
 
 Failure status codes (all Problem Details): Validation→400, NotFound→404, Conflict→409, Unauthorized→401, Forbidden→403,
@@ -538,18 +551,19 @@ same `ApiResponse<T>` envelope.
 ### Runnable against a real database, immediately
 
 Persistence isn't just "compiles" — a generated `efcore-postgres`, `efcore-sqlserver`, or `marten`
-solution **creates its own schema at startup and serves real CRUD against a live database with no
-manual migration step**. Each provider generates an `AddPersistence` extension (regenerated on
+solution has a runnable **`src/<Solution>.Migrations`** project that creates and updates its schema; the
+AppHost and `docker compose` run it before the API, so there is no manual step. The API itself never
+changes the schema, and stops at startup if it is behind. Each provider generates an `AddPersistence` extension (regenerated on
 every `generate` so it knows every entity) that wires:
 
-- **EF Core**: the `DbContext` (with `EnableRetryOnFailure` resilience), a `DatabaseInitializer`
-  hosted service that applies migrations when any exist and otherwise `EnsureCreated`, and a
-  `DatabaseHealthCheck`. Migrations are an opt-in production step — add
-  `Microsoft.EntityFrameworkCore.Design` and `dotnet ef migrations add`, and the initializer
-  applies them instead of `EnsureCreated`.
-- **Marten**: every generated document registered with the store plus
-  `ApplyAllDatabaseChangesOnStartup()`, so document tables are created at boot, and a Marten health
-  check.
+- **EF Core**: the `DbContext` (with `EnableRetryOnFailure` resilience), the schema check and a
+  `DatabaseHealthCheck`. `apply` adds an EF Core migration whenever an entity changes, and the
+  Migrations project applies them.
+- **Marten**: every generated document registered with the store, the schema check and a Marten health
+  check. The Migrations project applies Marten's own table changes, then runs your SQL files with
+  [grate](https://grate-devs.github.io/grate/).
+
+Solutions created by an earlier version keep changing the schema the way they did.
 
 Two health probes are exposed: `/health` (liveness — the process is up) and `/health/ready`
 (readiness — the database is reachable), so an orchestrator can tell "started" from "can serve

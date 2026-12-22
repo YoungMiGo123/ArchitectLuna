@@ -45,10 +45,14 @@ Settings, if the request doesn't say:
 
 Things the request implies but the spec can't say directly (see the guide's *What you get*):
 - A state change ("cancel with a reason"): add the nullable fields it sets to the entity
-  (`CancelledAt: DateTimeOffset?`, `CancellationReason: string?`) plus an `update` command.
+  marked `readOnly: true` (`CancelledAt: DateTimeOffset?`), so a normal PUT can't undo them, plus an `update` command.
 - "X's Ys" ("a practitioner's appointments"): a query in the Ys feature with an `<X>Id` param and
-  a REST-style `route`, e.g. `/api/appointments/by-practitioner/{practitionerId}`.
-- Links between entities are `Guid` `<Entity>Id` fields (no foreign keys); no enums (use string).
+  a REST-style `route`, e.g. `/api/v1/appointments/by-practitioner/{practitionerId}`.
+- A calculation that stores nothing ("quote a price"): a command with `kind: action` and `returns`.
+- "No two may have the same" (serial numbers, usernames): `unique: true` on the field; a duplicate answers 409.
+- Links between entities are `Guid` `<Entity>Id` fields with `references: <Entity>` (existence is checked).
+- "Starts as / unless stated otherwise": `default: Open` on the field; add `readOnly: true` when clients may not set it.
+- A fixed set of values (a status, a type): `{ name: Status, type: enum, values: [Open, Closed] }`; elsewhere use it as `<Entity>Status`.
 
 Ask the person only when a wrong guess would change what gets built in a way that's costly to
 undo (for example, which database, or whether two things are one entity or two). Otherwise pick
@@ -77,7 +81,8 @@ $AL validate <spec> --json
 
 Exit 0: go on. Exit 1: read `errors[]`. Each has `code`, `path` (e.g.
 `features[0].entities[1].fields[2]`), `line`, `column`, `message` and often `suggestion` (the
-key or value you probably meant). Fix every error in one pass, then validate again. Stop after
+key or value you probably meant). Fix every error in one pass, then validate again. `warnings` has the
+same shape: fix an `unknown-type` or `unknown-rule` that is a typo, and leave the person's own types. Stop after
 three rounds that don't converge and show the person the remaining errors.
 
 `warnings[]` with `sdk-missing` means the target framework's SDK isn't installed: `apply` would
@@ -111,7 +116,9 @@ dotnet test <root>
 
 `root` and the exact build/test commands are in the apply result (`root`, `next`). Generation
 can take a few minutes on a first run (it restores NuGet packages). If `files.staleRegions` is not
-empty, tell the person which hand-edited regions need a manual merge.
+empty, tell the person which hand-edited regions need a manual merge. If `plan` lists
+`files.overwrittenEdits`, somebody edited generated code outside a region: tell the person before you
+apply. `apply` keeps copies in `.architect/overwritten/`.
 
 If the build or tests fail, read the errors. Fix the spec and re-apply when the cause is in the
 spec (a type that doesn't exist, a bad rule). Don't patch generated files outside

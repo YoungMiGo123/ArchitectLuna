@@ -29,7 +29,7 @@ public sealed class {{ controller_name }} : ControllerBase
     {{~ for p in action.produces ~}}
     [ProducesResponseType({{ p }})]
     {{~ end ~}}
-    public async Task<IActionResult> {{ action.method_name }}({{ if action.parameters != "" }}{{ action.parameters }}, {{ end }}CancellationToken cancellationToken)
+    public async Task<IActionResult> {{ action.method_name }}({{ if action.parameters != "" }}{{ action.parameters }}, {{ end }}CancellationToken cancellationToken{{ if action.has_optional_parameters }} = default{{ end }})
     {
         {{~ for statement in action.statements ~}}
         {{ statement }}

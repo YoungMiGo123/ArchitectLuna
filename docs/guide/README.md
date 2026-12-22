@@ -33,7 +33,7 @@ any extra commands and queries. It's the source of truth. Usually `something.yam
 solution, or `architect.yaml` inside it.
 
 **Feature.** A group of related operations sharing a URL prefix and a folder: `Invoices` →
-`/api/invoices` and `Features/Invoices/`.
+`/api/v1/invoices` and `Features/Invoices/`.
 
 **Entity.** Data a feature owns (`Invoice` with its fields). Each entity gets five operations,
 Create, Update, Delete, GetById and a paged GetAll, with working storage code. Everything is
@@ -83,5 +83,5 @@ dotnet tool install --global --add-source ./nupkg architect-luna
 architect-luna validate samples/minimal/solution.yaml --endpoints
 architect-luna apply samples/minimal/solution.yaml -o /tmp/demo
 cd /tmp/demo/TodoApi && dotnet build && dotnet run --project src/TodoApi.Api
-# open http://localhost:5080/swagger
+# open http://localhost:23134/swagger
 ```

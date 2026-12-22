@@ -80,7 +80,7 @@ generated validator with `'IRuleBuilderInitial<...>' does not contain a definiti
 |---|---|
 | `features[0].entities[0]: entity 'Orders.Order': Entity 'Order' already exists in feature 'Orders'.` | two entities with one name in a feature; rename one |
 | `duplicate feature name 'Orders'.` | merge the two features or rename one |
-| `route clash: Orders.A (POST /api/x) and Orders.B (POST /api/x) map to the same HTTP route. Rename one, move it to another feature, or give it an explicit route.` | change one `route`, or move one operation to another feature |
+| `route clash: Orders.A (POST /api/v1/x) and Orders.B (POST /api/v1/x) map to the same HTTP route. Rename one, move it to another feature, or give it an explicit route.` | change one `route`, or move one operation to another feature |
 
 ## Applying to an existing solution
 
@@ -99,9 +99,10 @@ new solution):`** (exit code 2)
 Put the old values back in the spec. To really switch, see
 [known limits](known-limits.md#switching-adapter-persistence-or-layout).
 
-**`The spec removes these, which deletes their generated code. Nothing was changed. Re-run with
---allow-removals to go ahead (files with hand-edited code are copied to .architect/removed/ first):`**
-(exit code 2) The spec no longer lists something the solution has. If that's intended, run again with
+**`The spec removes these, which deletes their generated code. Nothing was changed. If you
+go ahead, files with hand-edited code are copied to .architect/removed/ first:`**
+(exit code 2) The spec no longer lists something the solution has. Each line says what would go and what
+happens to its data. If that's intended, run again with
 `--allow-removals`; edited files are backed up to `.architect/removed/` first. If not, put it
 back in the spec. A renamed item shows up as a removal plus an addition.
 
@@ -110,6 +111,23 @@ changed since you edited them (for example a new field that your custom code doe
 yet). Review and merge by hand:`** followed by files. Not an error: your code inside the named region was kept,
 but the tool's version of that region changed (usually because a field was added). Open each
 file and update your code, e.g. to set the new field.
+
+**`Overwrote hand edits outside protected regions in 2 file(s). A copy of each was kept:`** Somebody
+changed generated code outside the region markers, and `apply` wrote it again. Your version is in
+`.architect/overwritten/<same path>`: move what you need into a region, the spec or a file of your own,
+then delete the copy. `plan` lists these files beforehand as `edits will be lost`. A solution made with an
+older version starts being checked after its next `apply`.
+
+## The installed tool is older than the docs
+
+**`Unknown command 'plan'`** (or `validate`, `apply`), or a tool that doesn't know `--version`. Update the CLI
+and the MCP server together; they share one version:
+
+```bash
+dotnet tool update --global architect-luna
+dotnet tool update --global architect-luna-mcp
+architect-luna --version && architect-luna-mcp --version   # the same number twice
+```
 
 ## Commands outside a solution
 
@@ -127,9 +145,10 @@ minutes; a warning doesn't fail the run. Use `--no-format` to skip it.
 *this repository* (not a generated solution). Known; it's a warning only.
 
 **A request returns 500 and the log mentions a missing table or `relation "..." does not
-exist`.** The solution uses a database with `applyMode: manual` (or `on-generate` without
-migrations), so no tables were created. For local work set `database: { applyMode: on-startup }`
-in the spec and apply again, or add migrations: [workflows](workflows.md#databases-and-migrations).
+exist`, or the API stops with `The database is out of date`.** The tables are missing or older than
+the code. Run `dotnet run --project src/<Solution>.Migrations`. A solution without that project (made by
+an earlier version) needs an EF Core migration, or `applyMode: on-startup` for a new database:
+[workflows](workflows.md#databases-and-migrations).
 
 **The API stops at startup with `No database connection string`.** The API isn't running in
 Development, where `appsettings.Development.json` has one. Set `ConnectionStrings__Default`.
@@ -138,12 +157,16 @@ Development, where `appsettings.Development.json` has one. Set `ConnectionString
 does not exist`.** The table is older than the entity. Add a migration, or drop and recreate a development database.
 
 **A database client gets `password authentication failed for user "postgres"`.** The AppHost and
-`docker compose` both publish their own database on `localhost:5432`, and the AppHost's wins while both run.
+`docker compose` both publish their own database on the same port, and the AppHost's wins while both run.
 Both use the password in `appsettings.Development.json`, but a database keeps the password it was first created
 with. For one created by an older version, stop the AppHost, remove its volume (`docker volume ls`, then
 `docker volume rm <solution>.apphost-...-postgres-data`; this deletes its data) and start it again.
 
-**A request returns 500 with `Failed to connect to 127.0.0.1:5432`** (or SQL Server's
+**"Address already in use" when starting a solution.** A solution's ports come from its name, so two
+solutions rarely share one, but one created by an older version always uses 5432, 5080 and 5443. Change the
+port in `AppHost.cs`, `docker-compose.yml`, `launchSettings.json` and `appsettings.Development.json`.
+
+**A request returns 500 with `Failed to connect to 127.0.0.1:<port>`** (or SQL Server's
 equivalent). The database isn't running. `docker compose up -d` in the solution folder starts
 the one the solution expects, or point `ConnectionStrings__Default` at yours. `/health/ready`
 reports this too.
@@ -153,16 +176,49 @@ log shows `NotImplementedException`.** Expected: bespoke handlers (and every han
 `persistence: none`) are placeholders. Write the logic inside
 the handler's `// <architect:region name="handler-body">` block.
 
-**A request with a date and time fails with a 500, and the log says `Cannot write
-DateTimeOffset with Offset=02:00:00 to PostgreSQL type 'timestamp with time zone', only offset 0
-(UTC) is supported`** (or the same for a `DateTime` with `Kind=Unspecified`). Npgsql stores only
-UTC instants. Send UTC values from the client (`2027-01-05T07:00:00Z`), or convert in the handler
-region with `.ToUniversalTime()`.
+**A request with a date and time fails with a 500, and the log says `Cannot write DateTime with
+Kind=Unspecified to PostgreSQL type 'timestamp with time zone'`** (or `Kind=Local`). Use `DateTimeOffset` for
+the field, which takes any offset, or send UTC (`2027-01-05T07:00:00Z`). For the same message about
+`DateTimeOffset with Offset=02:00:00`, apply the spec again: current versions convert it.
+
+**A broken unique, foreign key, check or exclusion constraint returns 500 (`"title":"A database error
+occurred."`) instead of 409.** The solution was created by an older version, and `ProblemDetailsExceptionHandler.cs`
+(in the Api project's `Common` folder) is written only once. Add `using System.Data.Common;`, this case above
+`_ => new ProblemDetails`:
+
+```csharp
+_ when IsConstraintViolation(exception) => new ProblemDetails
+{
+    Status = StatusCodes.Status409Conflict,
+    Title = "The request conflicts with the current state of the resource.",
+    Detail = "It breaks a rule about data that is already stored, such as a value that must be unique.",
+    Extensions = { ["code"] = "conflict" },
+},
+```
+
+and this method:
+
+```csharp
+private static bool IsConstraintViolation(Exception exception)
+{
+    for (Exception? current = exception; current is not null; current = current.InnerException)
+    {
+        if (current is DbException database
+            && (database.SqlState is "23001" or "23503" or "23505" or "23514" or "23P01"
+                || database.GetType().GetProperty("Number")?.GetValue(database) is 547 or 2601 or 2627))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+```
 
 **A Marten solution stops at startup with `3D000: database "ledger" does not exist`.** Marten
 creates its tables but not the database itself. `docker compose up` creates it for you (the
 `POSTGRES_DB` setting); with your own PostgreSQL run `createdb ledger` (or `CREATE DATABASE`) first.
-EF Core with `applyMode: on-startup` creates the database itself.
+The EF Core Migrations project creates the database itself.
 
 **`docker compose up` fails with `Cannot connect to the Docker daemon`.** Docker Desktop (or the
 Docker service) isn't running. Start it and try again.

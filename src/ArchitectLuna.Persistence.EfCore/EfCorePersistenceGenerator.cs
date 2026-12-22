@@ -87,11 +87,17 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         var files = new List<GeneratedFile>(EntityFiles.Common(context))
         {
             new($"{context.Infrastructure.ProjectRoot}/{DbContextName(context)}.cs", RenderDbContext(context, entities)),
-            new($"{context.Infrastructure.ProjectRoot}/Persistence/{DbContextName(context)}Factory.cs", RenderDbContextFactory(context)),
-            new($"{context.Infrastructure.ProjectRoot}/DatabaseInitializer.cs", RenderDatabaseInitializer(context)),
+            new($"{context.Infrastructure.ProjectRoot}/DatabaseSchemaCheck.cs", RenderDatabaseSchemaCheck(context)),
             new($"{context.Infrastructure.ProjectRoot}/DatabaseHealthCheck.cs", RenderDatabaseHealthCheck(context)),
             new($"{context.Infrastructure.ProjectRoot}/PersistenceRegistration.cs", RenderAddPersistence(context, applyMode)),
         };
+
+        // With a Migrations project, that project has both.
+        if (context.MigrationsProjectRoot is null)
+        {
+            files.Add(new($"{context.Infrastructure.ProjectRoot}/Persistence/{DbContextName(context)}Factory.cs", RenderDbContextFactory(context)));
+            files.Add(new($"{context.Infrastructure.ProjectRoot}/DatabaseInitializer.cs", RenderDatabaseInitializer(context)));
+        }
 
         if (context.HasSeparateInfrastructure)
         {
@@ -109,21 +115,35 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         return files;
     }
 
+    public HandlerBinding BindBespokeHandler(GenerationContext context, FeatureModel feature) =>
+        Bind(context, feature, HandlerBinding.Stub);
+
+    private static HandlerBinding Bind(GenerationContext context, FeatureModel feature, string body) =>
+        new(body, FactoryTypeName(context), "dbContextFactory", HandlerUsings(context, feature), factory => $"await using var dbContext = await {factory}.CreateDbContextAsync(cancellationToken);")
+        {
+            EntityAliases = EntityAliases.For(context, feature, EntityNamespace(context, feature), body),
+        };
+
     public HandlerBinding BindCommandHandler(GenerationContext context, FeatureModel feature, EntityModel entity, CommandModel command)
     {
         var resultName = $"{command.Name}Result";
         var dbSetName = NamingConventions.Pluralize(entity.Name);
 
+        var links = EntityLinks.TargetChecks(context, feature, entity, resultName, (target, id) =>
+            $"!await dbContext.{NamingConventions.Pluralize(target.Name)}.AnyAsync(x => x.Id == {id}, cancellationToken)")
+            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"await dbContext.{dbSetName}.AnyAsync({match}, cancellationToken)");
+        var usages = EntityLinks.UsageChecks(context, feature, entity, resultName, (user, field) =>
+            $"await dbContext.{NamingConventions.Pluralize(user.Name)}{(EntityBehaviours.IsSoftDeleted(user) ? ".IgnoreQueryFilters()" : string.Empty)}.AnyAsync(x => x.{field.Name} == message.Id, cancellationToken)");
+
         var body = command.Kind switch
         {
-            CommandKind.Create => RenderCreateBody(entity, resultName, dbSetName),
-            CommandKind.Update => RenderUpdateBody(entity, resultName, dbSetName),
-            CommandKind.Delete => RenderDeleteBody(entity, resultName, dbSetName),
+            CommandKind.Create => RenderCreateBody(entity, resultName, dbSetName, links),
+            CommandKind.Update => RenderUpdateBody(entity, resultName, dbSetName, links),
+            CommandKind.Delete => RenderDeleteBody(entity, resultName, dbSetName, usages),
             _ => "throw new NotImplementedException();",
         };
 
-        return new HandlerBinding(body, FactoryTypeName(context), "dbContextFactory", HandlerUsings(context, feature),
-            factory => $"await using var dbContext = await {factory}.CreateDbContextAsync(cancellationToken);");
+        return Bind(context, feature, body);
     }
 
     public HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query)
@@ -137,8 +157,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
                 ? RenderGetAllBody(entity, resultName, dbSetName)
                 : RenderGetByIdBody(entity, resultName, dbSetName);
 
-        return new HandlerBinding(body, FactoryTypeName(context), "dbContextFactory", HandlerUsings(context, feature),
-            factory => $"await using var dbContext = await {factory}.CreateDbContextAsync(cancellationToken);");
+        return Bind(context, feature, body);
     }
 
     private string RenderAddPersistence(GenerationContext context, DatabaseApplyMode applyMode)
@@ -182,7 +201,12 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         // "on-generate" apply schema changes explicitly instead (a developer running migrations by
         // hand, or `generate` itself shelling out to `dotnet ef database update`), so a stray
         // deploy never mutates a shared database without the operator asking for it.
-        if (applyMode == DatabaseApplyMode.OnStartup)
+        // With a Migrations project, only that one applies them, and the app checks that it has.
+        if (context.MigrationsProjectRoot is not null)
+        {
+            lines.Add("        services.AddHostedService<DatabaseSchemaCheck>();");
+        }
+        else if (applyMode == DatabaseApplyMode.OnStartup)
         {
             lines.Add("        services.AddHostedService<DatabaseInitializer>();");
         }
@@ -200,8 +224,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
 
         /// <summary>
         /// Everything EF Core persistence registers: the DbContext factory (with connection resilience),
-        /// the Application-owned factory interface (Clean Architecture), a startup schema
-        /// initializer (only when database.applyMode is "on-startup"), and a database readiness
+        /// the Application-owned factory interface (Clean Architecture), {{(context.MigrationsProjectRoot is null ? "a startup schema\n        /// initializer (only when database.applyMode is \"on-startup\"), and" : "a check at startup that the\n        /// Migrations project has run, and")}} a database readiness
         /// health check. Regenerated on every `generate`.
         /// </summary>
         public static class PersistenceRegistration
@@ -266,14 +289,90 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
                     }
                     catch (DbException)
                     {
-                        // The tables exist from an earlier start. To evolve the schema, add migrations.
+                        // The tables exist from an earlier start; the check below says if they are out of date.
                     }
                 }
+
+                await DatabaseSchemaCheck.EnsureUpToDateAsync(dbContext, cancellationToken);
             }
 
             public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         }
         """;
+
+    private static string RenderDatabaseSchemaCheck(GenerationContext context)
+    {
+        var remedy = context.MigrationsProjectRoot is { } migrations
+            ? $"Run: dotnet run --project {migrations}"
+            : "Update it with an EF Core migration (dotnet ef migrations add).";
+        return $$"""
+        using System.Data.Common;
+        using Microsoft.EntityFrameworkCore;
+        using Microsoft.EntityFrameworkCore.Infrastructure;
+        using Microsoft.EntityFrameworkCore.Storage;
+        using Microsoft.Extensions.DependencyInjection;
+        using Microsoft.Extensions.Hosting;
+
+        namespace {{context.Infrastructure.RootNamespace}};
+
+        /// <summary>
+        /// Stops the app from starting on a database without the tables and columns it needs, instead of
+        /// failing on the first request. Changes nothing. A database that can't be reached doesn't stop
+        /// it: the readiness health check reports that.
+        /// </summary>
+        public sealed class DatabaseSchemaCheck : IHostedLifecycleService
+        {
+            private readonly IServiceProvider _services;
+
+            public DatabaseSchemaCheck(IServiceProvider services)
+            {
+                _services = services;
+            }
+
+            public async Task StartingAsync(CancellationToken cancellationToken)
+            {
+                using var scope = _services.CreateScope();
+                var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<{{DbContextName(context)}}>>();
+                await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
+                await EnsureUpToDateAsync(dbContext, cancellationToken);
+            }
+
+            public static async Task EnsureUpToDateAsync(DbContext dbContext, CancellationToken cancellationToken)
+            {
+                if (!await dbContext.Database.CanConnectAsync(cancellationToken))
+                {
+                    return;
+                }
+
+                var sql = dbContext.GetService<ISqlGenerationHelper>();
+                await dbContext.Database.OpenConnectionAsync(cancellationToken);
+                foreach (var table in dbContext.Model.GetRelationalModel().Tables)
+                {
+                    await using var command = dbContext.Database.GetDbConnection().CreateCommand();
+                    command.CommandText = $"SELECT {string.Join(", ", table.Columns.Select(column => sql.DelimitIdentifier(column.Name)))} FROM {sql.DelimitIdentifier(table.Name, table.Schema)} WHERE 1 = 0";
+                    try
+                    {
+                        await command.ExecuteNonQueryAsync(cancellationToken);
+                    }
+                    catch (DbException exception)
+                    {
+                        throw new InvalidOperationException($"The database is out of date. {{remedy}} ({exception.Message})", exception);
+                    }
+                }
+            }
+
+            public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        }
+        """;
+    }
 
     private static string RenderDatabaseHealthCheck(GenerationContext context) =>
         $$"""
@@ -311,13 +410,23 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     private static string FactoryTypeName(GenerationContext context) =>
         context.HasSeparateInfrastructure ? $"{DbContextInterfaceName(context)}Factory" : $"IDbContextFactory<{DbContextName(context)}>";
 
-    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature) => new()
+    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature)
     {
-        context.HasSeparateInfrastructure ? $"{context.Application.RootNamespace}.Persistence" : context.Infrastructure.RootNamespace,
-        $"{context.Application.RootNamespace}.Common.Results",
-        EntityNamespace(context, feature),
-        "Microsoft.EntityFrameworkCore",
-    };
+        var usings = new List<string>
+        {
+            context.HasSeparateInfrastructure ? $"{context.Application.RootNamespace}.Persistence" : context.Infrastructure.RootNamespace,
+            $"{context.Application.RootNamespace}.Common.Results",
+            "Microsoft.EntityFrameworkCore",
+        };
+
+        // Nothing declares the entity namespace until the solution has an entity.
+        if (feature.Entities.Count > 0 || context.Entities.Count > 0)
+        {
+            usings.Add(EntityNamespace(context, feature));
+        }
+
+        return usings;
+    }
 
     /// <summary>Where a feature's entity classes live: Entities under the feature's module, if any.</summary>
     private static string EntityNamespace(GenerationContext context, FeatureModel feature) =>
@@ -330,10 +439,19 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     /// <summary>
     /// No table or schema mapping: every table, whatever its module, goes in the database's default
     /// schema (public on PostgreSQL). Entity names are unique in a solution, so tables can't clash.
+    /// The region comes last, so hand-written configuration can override what the spec gives.
     /// </summary>
-    private static string RenderEntityConfiguration(GenerationContext context, FeatureModel feature, EntityModel entity)
+    private string RenderEntityConfiguration(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
         var softDelete = EntityBehaviours.IsSoftDeleted(entity) ? "\n        builder.HasQueryFilter(x => !x.IsDeleted);" : string.Empty;
+        // The column default is only for rows from before the field was added: without it a migration would
+        // give a required enum '', which can't be read. New rows always send their own value.
+        var columns = string.Concat(entity.Fields.Where(f => f.Values is not null || f.Default is not null).Select(f =>
+            $"\n        builder.Property(x => x.{f.Name}){(f.Values is null ? string.Empty : ".HasConversion<string>()")}{(FieldDefaults.InitialValue(f) is { } initial ? $".HasDefaultValue({initial}).ValueGeneratedNever()" : string.Empty)};"));
+        var foreignKeys = string.Concat(entity.Fields.Where(f => f.References is not null).Select(f =>
+            $"\n        builder.HasOne<{f.References}>().WithMany().HasForeignKey(x => x.{f.Name}).OnDelete(DeleteBehavior.Restrict);"));
+        var uniqueIndexes = string.Concat(entity.Fields.Where(f => f.Unique).Select(f =>
+            $"\n        builder.HasIndex(x => x.{f.Name}).IsUnique(){UniqueIndexFilter(entity, f)};"));
         return $$"""
         using Microsoft.EntityFrameworkCore;
         using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -345,10 +463,30 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         {
             public void Configure(EntityTypeBuilder<{{entity.Name}}> builder)
             {
-                builder.HasKey(x => x.Id);{{softDelete}}
+                builder.HasKey(x => x.Id);{{softDelete}}{{columns}}{{foreignKeys}}{{uniqueIndexes}}
+
+                // Your own indexes and constraints. Kept when the solution is regenerated:
+                // <architect:region name="configuration">
+                // </architect:region>
             }
         }
         """;
+    }
+
+    /// <summary>
+    /// Leaves soft-deleted rows out of a unique index. SQL Server allows only one NULL in one; EF Core
+    /// filters those out by itself, but not when there is a filter already.
+    /// </summary>
+    private string UniqueIndexFilter(EntityModel entity, FieldModel field)
+    {
+        if (!EntityBehaviours.IsSoftDeleted(entity))
+        {
+            return string.Empty;
+        }
+
+        return _kind == EfCoreProviderKind.Postgres
+            ? ".HasFilter(\"NOT \\\"IsDeleted\\\"\")"
+            : $".HasFilter(\"[IsDeleted] = 0{(field.Type.EndsWith('?') ? $" AND [{field.Name}] IS NOT NULL" : string.Empty)}\")";
     }
 
     private static string RenderDbContextInterface(GenerationContext context, IReadOnlyList<EntityReference> entities)
@@ -417,11 +555,16 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         }
         """;
 
-    private static string RenderDbContext(GenerationContext context, IReadOnlyList<EntityReference> entities)
+    private string RenderDbContext(GenerationContext context, IReadOnlyList<EntityReference> entities)
     {
         var dbContextName = DbContextName(context);
         var sb = new StringBuilder();
         sb.AppendLine("using Microsoft.EntityFrameworkCore;");
+        if (_kind == EfCoreProviderKind.Postgres)
+        {
+            sb.AppendLine("using Microsoft.EntityFrameworkCore.Storage.ValueConversion;");
+        }
+
         sb.AppendLine($"using {context.Application.RootNamespace}.Common.Abstractions;");
         sb.AppendLine($"using {context.Domain.RootNamespace}.Common;");
         foreach (var entityNamespace in EntityNamespaces(context, entities))
@@ -466,6 +609,26 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         sb.AppendLine($"        modelBuilder.ApplyConfigurationsFromAssembly(typeof({dbContextName}).Assembly);");
         sb.AppendLine("    }");
         sb.AppendLine();
+        if (_kind == EfCoreProviderKind.Postgres)
+        {
+            sb.AppendLine("""
+                    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+                    {
+                        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcConverter>();
+                    }
+
+                    /// <summary>PostgreSQL stores a moment, not an offset, and Npgsql refuses any offset but UTC. The moment stays the same.</summary>
+                    private sealed class UtcConverter : ValueConverter<DateTimeOffset, DateTimeOffset>
+                    {
+                        public UtcConverter()
+                            : base(value => value.ToUniversalTime(), value => value)
+                        {
+                        }
+                    }
+                """);
+            sb.AppendLine();
+        }
+
         sb.AppendLine("""
                 public override int SaveChanges(bool acceptAllChangesOnSuccess)
                 {
@@ -538,13 +701,14 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         """;
     }
 
-    private static string RenderCreateBody(EntityModel entity, string resultName, string dbSetName)
+    private static string RenderCreateBody(EntityModel entity, string resultName, string dbSetName, string links)
     {
         var sb = new StringBuilder();
+        sb.Append(links);
         sb.AppendLine($"var entity = new {entity.Name}");
         sb.AppendLine("{");
         sb.AppendLine("    Id = Guid.NewGuid(),");
-        foreach (var field in entity.Fields)
+        foreach (var field in entity.Fields.Where(f => !f.ReadOnly))
         {
             sb.AppendLine($"    {field.Name} = message.{field.Name},");
         }
@@ -556,7 +720,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         return sb.ToString();
     }
 
-    private static string RenderUpdateBody(EntityModel entity, string resultName, string dbSetName)
+    private static string RenderUpdateBody(EntityModel entity, string resultName, string dbSetName, string links)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"var entity = await dbContext.{dbSetName}.FindAsync(new object[] {{ message.Id }}, cancellationToken);");
@@ -565,7 +729,8 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         sb.AppendLine($"    return Result<{resultName}>.Failure(Error.NotFound($\"{entity.Name} '{{message.Id}}' was not found.\"));");
         sb.AppendLine("}");
         sb.AppendLine();
-        foreach (var field in entity.Fields)
+        sb.Append(links);
+        foreach (var field in entity.Fields.Where(f => !f.ReadOnly))
         {
             sb.AppendLine($"entity.{field.Name} = message.{field.Name};");
         }
@@ -575,7 +740,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         return sb.ToString();
     }
 
-    private static string RenderDeleteBody(EntityModel entity, string resultName, string dbSetName)
+    private static string RenderDeleteBody(EntityModel entity, string resultName, string dbSetName, string usages)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"var entity = await dbContext.{dbSetName}.FindAsync(new object[] {{ message.Id }}, cancellationToken);");
@@ -584,6 +749,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         sb.AppendLine($"    return Result<{resultName}>.Failure(Error.NotFound($\"{entity.Name} '{{message.Id}}' was not found.\"));");
         sb.AppendLine("}");
         sb.AppendLine();
+        sb.Append(usages);
         sb.AppendLine($"dbContext.{dbSetName}.Remove(entity);");
         sb.AppendLine("await dbContext.SaveChangesAsync(cancellationToken);");
         sb.Append($"return Result<{resultName}>.Success(new {resultName}(message.Id));");

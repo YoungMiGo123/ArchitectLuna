@@ -1,6 +1,6 @@
 # Fields and rules: every common type, optional fields, validation
 
-All three ways to write a field (`Name: Type`, `"Name:Type"`, and the long form with rules). One entity with every common field type (`string`, `Guid`, `int`, `long`, `decimal`, `bool`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`), optional fields (`?`), the rules added automatically, rules with commas and quotes, a regular expression with a custom message, and a `Must(...)` lambda. Read the spec's comments next to the generated validator.
+All three ways to write a field (`Name: Type`, `"Name:Type"`, and the long form with rules). One entity with every common field type (`string`, `Guid`, `int`, `long`, `decimal`, `bool`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, an enum), optional fields (`?`), the rules added automatically, rules with commas and quotes, a regular expression with a custom message, and a `Must(...)` lambda. Read the spec's comments next to the generated validator.
 
 | Option | Value |
 |---|---|
@@ -22,7 +22,7 @@ was written by hand.
 cd generated-samples/MembershipService
 dotnet build
 dotnet test
-dotnet run --project src/MembershipService.AppHost    # PostgreSQL (needs Docker) and the API on http://localhost:5080/swagger
+dotnet run --project src/MembershipService.AppHost    # PostgreSQL (needs Docker) and the API on http://localhost:23150/swagger
 ```
 
 ## What to look at
@@ -33,11 +33,12 @@ dotnet run --project src/MembershipService.AppHost    # PostgreSQL (needs Docker
 ## Routes
 
 ```
-GET    /api/members
-POST   /api/members
-DELETE /api/members/{id}
-GET    /api/members/{id}
-PUT    /api/members/{id}
+GET    /api/v1/members
+POST   /api/v1/members
+DELETE /api/v1/members/{id}
+GET    /api/v1/members/{id}
+GET    /api/v1/members/members-in-tier
+PUT    /api/v1/members/{id}
 ```
 
 ## Make it yours

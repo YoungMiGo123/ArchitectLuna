@@ -41,6 +41,11 @@ public static class SpecSchema
             {
                 "solution" => Described(Ref("identifier"), key),
                 "database" => Described(MappingOf(SpecDefinition.Database, k => Option(SpecVocabulary.DatabaseApplyMode, k), nullable: true), key),
+                "apiVersion" => Described(new JsonObject
+                {
+                    ["anyOf"] = new JsonArray(new JsonObject { ["type"] = "integer", ["minimum"] = 1 }, new JsonObject { ["const"] = "none" }),
+                    ["default"] = SolutionSpec.DefaultApiVersion,
+                }, key),
                 "include" => Described(new JsonObject { ["anyOf"] = new JsonArray(NonEmptyString(), ListOf(NonEmptyString())) }, key),
                 "features" => Described(ListOf(Ref("feature")), key),
                 _ => Option(options[key.Name], key),
@@ -90,21 +95,27 @@ public static class SpecSchema
                 {
                     "name" => Described(Ref("identifier"), k),
                     "behaviours" => Described(ListOf(new JsonObject { ["enum"] = Strings(Model.EntityBehaviours.Names) }), k),
-                    _ => Described(ListOf(Ref("field")), k),
+                    _ => Described(ListOf(Ref("entityField")), k),
                 }),
-                ["field"] = Field(SpecDefinition.Field, "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules."),
-                ["param"] = Field(SpecDefinition.Param, "A parameter: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name and type."),
+                ["entityField"] = Field(SpecDefinition.EntityField, "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default, rules, readOnly, references and unique."),
+                ["field"] = Field(SpecDefinition.Field, "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default and rules."),
+                ["param"] = Field(SpecDefinition.Param, "A parameter: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules."),
+                ["resultField"] = Field(SpecDefinition.ResultField, "A returned field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name and type."),
                 ["command"] = MappingOf(SpecDefinition.Command, k => k.Name switch
                 {
                     "name" => Described(Ref("identifier"), k),
                     "kind" => Option(new SpecOption(SpecVocabulary.CommandKinds, "create"), k),
                     "fields" => Described(ListOf(Ref("field")), k),
+                    "returns" => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("identifier"), ListOf(Ref("resultField"))) }, k),
+                    "collection" => Described(new JsonObject { ["type"] = "boolean" }, k),
                     _ => Described(new JsonObject { ["type"] = "string", ["pattern"] = "^/" }, k),
                 }),
                 ["query"] = MappingOf(SpecDefinition.Query, k => k.Name switch
                 {
                     "name" => Described(Ref("identifier"), k),
                     "params" => Described(ListOf(Ref("param")), k),
+                    "returns" => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("identifier"), ListOf(Ref("resultField"))) }, k),
+                    "collection" or "paged" => Described(new JsonObject { ["type"] = "boolean" }, k),
                     _ => Described(new JsonObject { ["type"] = "string", ["pattern"] = "^/" }, k),
                 }),
             },
@@ -125,6 +136,10 @@ public static class SpecSchema
         {
             "name" => Described(Ref("identifier"), k),
             "type" => Described(Ref("typeName"), k),
+            "values" => Described(ListOf(Ref("identifier"), nullable: false), k),
+            "default" => Described(new JsonObject { ["type"] = Strings(new[] { "string", "number", "boolean" }) }, k),
+            "references" => Described(Ref("identifier"), k),
+            "readOnly" or "unique" => Described(new JsonObject { ["type"] = "boolean" }, k),
             _ => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("rule"), ListOf(Ref("rule"), nullable: false)) }, k),
         });
 

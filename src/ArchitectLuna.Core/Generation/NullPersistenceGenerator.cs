@@ -43,4 +43,7 @@ public sealed class NullPersistenceGenerator : IPersistenceGenerator
 
     public HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query) =>
         HandlerBinding.NotImplemented();
+
+    public HandlerBinding BindBespokeHandler(GenerationContext context, FeatureModel feature) =>
+        HandlerBinding.NotImplemented();
 }

@@ -19,6 +19,7 @@ adapter: mediator                   # mediator | wolverine
 persistence: in-memory              # none | in-memory | efcore-postgres | efcore-sqlserver | marten
 architecture: clean-architecture    # clean-architecture | vertical-slice
 apiStyle: minimal-api               # minimal-api | controllers
+apiVersion: 1                       # in every route: /api/v1/... (or none)
 framework: net10.0                  # net10.0 | net11.0
 solutionFormat: slnx                # slnx | sln
 database:
@@ -33,14 +34,18 @@ features:                           # list of features
           - name: AmountCents       # long form: needed for rules
             type: long
             rules: [GreaterThan(0)]
+          - { name: VoidedAt, type: "DateTime?", readOnly: true }   # only your own command sets it
     commands:                       # optional: operations beyond CRUD
       - name: VoidInvoice           # required
-        kind: update                # create | update | delete
+        kind: update                # create | update | delete | action
         fields: [Reason: string]
+        returns: Invoice            # optional: an entity or a list of fields; the Id when left out
         route: /api/invoices/{id}/void   # optional
     queries:                        # optional
       - name: SearchInvoices        # required
         params: [CustomerId: Guid]
+        returns: Invoice            # an entity, or a list of fields
+        paged: true                 # or collection: true
         route: /api/invoices/search      # optional
 ```
 
@@ -60,7 +65,7 @@ Values are written in lower kebab-case (`efcore-postgres`), as on the command li
 
 These are fixed when the solution is first created. Changing one of them in the spec of an
 existing solution stops `apply` with an error, because converting a solution in place isn't
-supported; `database.applyMode` is the exception and can change at any time.
+supported; `apiVersion` and `database.applyMode` are the exceptions and can change at any time.
 
 ### `solution` (required)
 
@@ -114,9 +119,21 @@ How endpoints are hosted. Default: `minimal-api`.
 | Value | What you get |
 |---|---|
 | `minimal-api` | One endpoint class per operation, each implementing `IEndpointDefinition`, found and mapped at startup. |
-| `controllers` | One `[ApiController]` per route group (`InvoicesController`, and `LineItemsController` for a second entity, both in `Features/Invoices/`) with one action per operation, routed at `/api/<feature>[/<entity>]` (`[Route("api/[controller]")]`, with the controller name turned into kebab-case: `PurchaseOrdersController` → `/api/purchase-orders`). |
+| `controllers` | One `[ApiController]` per route group (`InvoicesController`, and `LineItemsController` for a second entity, both in `Features/Invoices/`) with one action per operation, routed at `/api/v1/<feature>[/<entity>]` (`[Route("api/v1/[controller]")]`, with the controller name turned into kebab-case: `PurchaseOrdersController` → `/api/v1/purchase-orders`). |
 
 Same routes and responses either way.
+
+### `apiVersion`
+
+The version in every route. Default for a new solution: `1`, which gives `/api/v1/invoices`. Allowed: a
+whole number from 1, or `none` for `/api/invoices`.
+
+- A `route:` under `/api` gets the version too: `/api/invoices/{id}/void` becomes
+  `/api/v1/invoices/{id}/void`. One that names a version (`/api/v2/...`) or isn't under `/api` stays as written.
+- An existing solution created without a version keeps its routes until its spec sets `apiVersion`.
+- It can change at any time, but every route moves and clients have to follow. `plan` shows it.
+- Only one version of an operation is generated. To serve the old and new side by side, add a command or
+  query with a `route:` under the other version.
 
 ### `framework`
 
@@ -137,9 +154,9 @@ Only matters for `efcore-postgres`, `efcore-sqlserver` and `marten`.
 
 | Value | Behaviour |
 |---|---|
-| `manual` | Nothing automatic: the tool generates the database code and you create and change tables yourself, usually with EF Core migrations (see [workflows](workflows.md#databases-and-migrations)). Until you do, a fresh database has no tables and requests fail. The safe choice for shared and production databases. |
-| `on-generate` | Each `apply`/`generate` also runs `dotnet ef database update`. This is best effort: if `dotnet-ef` isn't installed, there are no migrations yet, or the database isn't reachable, it prints a warning and carries on. Marten has no command-line step, so for Marten this behaves like `manual`. |
-| `on-startup` | The API applies changes when it starts: EF Core applies migrations if the project has any, otherwise creates the tables from the entities (`EnsureCreated`); Marten creates its document tables. Easiest for local development, demos and the samples; think twice before using it against a shared database. |
+| `manual` | The tool never touches a database. The AppHost and `docker compose` run the solution's Migrations project before the API; anywhere else you run it ([workflows](workflows.md#databases-and-migrations)). |
+| `on-generate` | Each `apply`/`generate` also runs the Migrations project. Best effort: if the database isn't reachable, it prints a warning and carries on. |
+| `on-startup` | The same as `manual` for a solution with a Migrations project, because its API never changes the schema. In a solution made before that project existed, the API applies changes when it starts. |
 
 `database` must be a mapping with only `applyMode` in it.
 
@@ -160,8 +177,8 @@ A list. Each feature is a group of related operations that share a URL prefix an
 
 | Key | Type | Required | Meaning |
 |---|---|---|---|
-| `name` | C# name | yes | Folder name and URL segment (`OrderLines` → `/api/order-lines`). The URL segment is the name in kebab-case, not pluralized, so name features the way you want the URL to read (`Orders`, not `Order`). |
-| `module` | C# name | no | Groups features into a bounded context: code under `Features/<Module>/<Feature>/` and routes under `/api/<module>/`. Tables stay in the default schema. |
+| `name` | C# name | yes | Folder name and URL segment (`OrderLines` → `/api/v1/order-lines`). The URL segment is the name in kebab-case, not pluralized, so name features the way you want the URL to read (`Orders`, not `Order`). |
+| `module` | C# name | no | Groups features into a bounded context: code under `Features/<Module>/<Feature>/` and routes under `/api/v1/<module>/`. Tables stay in the default schema. |
 | `entities` | list | no | Data the feature owns. Each entity gets Create, Update, Delete, GetById and GetAll. |
 | `commands` | list | no | Operations that change data beyond CRUD. |
 | `queries` | list | no | Reads beyond GetById/GetAll. |
@@ -189,11 +206,11 @@ For each entity you get:
 
 | Operation | HTTP | Success |
 |---|---|---|
-| `Create<Entity>` | `POST /api/<feature>` | 201 Created, `Location` header, body has the new id |
-| `Update<Entity>` | `PUT /api/<feature>/{id}` | 200 OK |
-| `Delete<Entity>` | `DELETE /api/<feature>/{id}` | 204 No Content |
-| `Get<Entity>ById` | `GET /api/<feature>/{id}` | 200 OK |
-| `GetAll<Entities>` | `GET /api/<feature>?page=1&pageSize=20` | 200 OK, paged |
+| `Create<Entity>` | `POST /api/v1/<feature>` | 201 Created, `Location` header, body has the new id |
+| `Update<Entity>` | `PUT /api/v1/<feature>/{id}` | 200 OK |
+| `Delete<Entity>` | `DELETE /api/v1/<feature>/{id}` | 204 No Content |
+| `Get<Entity>ById` | `GET /api/v1/<feature>/{id}` | 200 OK |
+| `GetAll<Entities>` | `GET /api/v1/<feature>?page=1&pageSize=20` | 200 OK, paged |
 
 Those URLs are for the feature's first entity. Later entities in the same feature nest under it:
 see [Routes](#routes).
@@ -216,14 +233,90 @@ fields:
 |---|---|---|---|
 | `name` | C# name | yes | Property name, PascalCase by convention (`DueDate`). JSON uses camelCase (`dueDate`). |
 | `type` | C# type | yes | See [field types](#field-types). |
-| `rules` | list of strings | no | Validation rules. Not allowed on query `params`. |
+| `rules` | list of strings | no | Validation [rules](#rules). Also on query `params`, but not on `returns`. |
+| `readOnly` | `true` \| `false` | no | Entity fields only. The field is stored and returned, but Create and Update don't accept it: only a handler you write sets it. Use it for state such as `CancelledAt`, so that an ordinary PUT can't undo a cancel. Takes no `rules`. |
+| `references` | entity name | no | Entity fields only, type `Guid` or `Guid?`. See [links between entities](#links-between-entities). |
+| `values` | list of names | with `type: enum` | See [enums](#enums). |
+| `default` | a value of the field's type | no | See [default values](#default-values). |
+| `unique` | `true` \| `false` | no | Entity fields only. See [unique fields](#unique-fields). |
+
+### Links between entities
+
+```yaml
+- name: CustomerId
+  type: Guid
+  references: Customer
+```
+
+- Create and Update answer 400 (`Customer '...' was not found.`) when the customer doesn't exist or is
+  soft-deleted. An empty optional link (`Guid?`) isn't checked.
+- Deleting a row another entity still points to answers 409. A soft-deleted entity's row stays, so it
+  can always be deleted.
+- EF Core also gets a foreign key. On an existing database that is a new migration, which fails while
+  rows with an unknown id are there. Marten gets the checks but no foreign key.
+- `Customer` can be in any feature. Without `references` nothing is checked.
+
+### Unique fields
+
+```yaml
+- name: SerialNumber
+  type: string
+  unique: true
+```
+
+- Create and Update answer 409 (`Another Machine already has this SerialNumber.`) when another row has the value.
+- EF Core and Marten also get a unique index, so two requests at the same moment can't both succeed. The
+  `in-memory` store only has the check.
+- Empty optional values don't count, and neither do soft-deleted rows: their value can be used again.
+- Text is compared the way the database does it: PostgreSQL sees `A-1` and `a-1` as different, SQL Server
+  normally doesn't.
+- On an existing EF Core database the index is a new migration, which fails while there are duplicates.
+- With `readOnly`, make the field optional unless your own code fills it in on Create: two rows that both
+  have the empty text `""` are duplicates.
+
+### Enums
+
+```yaml
+- name: Status
+  type: enum                                  # or enum? when it may be empty
+  values: [Available, Rented, Retired]
+```
+
+- On an entity called Machine this generates the C# enum `MachineStatus` (owner, then field). Commands declare
+  one the same way. Any other field, `params` or `returns` can use it by that name: `params: [Status: MachineStatus?]`.
+- Stored, sent and accepted as text, also in Swagger. Upper and lower case don't matter in a request; an
+  unknown or missing value answers 400.
+- A `readOnly` enum starts as its [default](#default-values), or else as the first value. A required enum added
+  to an entity gives its existing rows that value too.
+- Values are C# names. Renaming or removing one doesn't change stored rows; update those first, or reading
+  them fails.
+
+### Default values
+
+```yaml
+- { name: Currency, type: string, default: USD }
+- { name: IsActive, type: bool, default: true }
+- { name: RentalCount, type: int, default: 0, readOnly: true }
+```
+
+- For `string`, `bool`, `int`, `long`, `decimal`, `double` and enums, optional or not.
+- **Create and bespoke commands:** a request that leaves the field out gets the default. An explicit `null` is
+  not the same as leaving it out.
+- **Update (PUT):** the field has to be sent, or the answer is 400. PUT replaces the whole row, so filling in the
+  default would silently undo a stored value.
+- **`readOnly`:** a new row starts with it.
+- **Existing rows:** adding a field with a default to an EF Core entity gives existing rows the value in the
+  migration. Older Marten documents read as the default, but a query for that value doesn't find them until
+  they are saved again.
+- Not together with `unique`. Rules still run, so a default has to pass them.
 
 A short list can also be written inline: `fields: [Reason: string, Notes: string?]`.
 
 ### Field types
 
 The type is written into the generated C# as you write it, so any C# type the chosen persistence
-can store works. These are used in the samples and build with every persistence option:
+can store works. A type or rule the tool doesn't know gives a warning, with a suggestion when it looks like
+a typo; it never stops `apply`, because it may be your own. These are used in the samples and build with every persistence option:
 
 | Type | Notes |
 |---|---|
@@ -232,11 +325,11 @@ can store works. These are used in the samples and build with every persistence 
 | `Guid`, `Guid?` | Ids of other entities (`CustomerId: Guid`). `NotEmpty()` is added to non-nullable Guids. |
 | `int`, `long`, `decimal` (and their `?` forms) | For money, the samples use whole cents in a `long` (`AmountCents`). |
 | `bool` | |
-| `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset` (and `?` forms) | With EF Core + PostgreSQL, send instants in UTC (`2027-01-05T07:00:00Z`): Npgsql refuses other offsets for both `DateTime` and `DateTimeOffset`. |
+| `enum`, `enum?` | A fixed set of `values`, see [enums](#enums). |
+| `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset` (and `?` forms) | Use `DateTimeOffset` for a moment in time: any offset is accepted. EF Core + PostgreSQL stores and returns it in UTC (the same moment); SQL Server and Marten keep the offset. A `DateTime` must be UTC (`2027-01-05T07:00:00Z`) with EF Core + PostgreSQL. |
 
 A `?` at the end makes a field optional: no `NotEmpty()` is added and the JSON value may be
-`null`. There are no enums, collections or relationships between entities yet; see
-[known limits](known-limits.md) for the workarounds.
+`null`. There are no collections yet; see [known limits](known-limits.md) for the workaround.
 
 ## rules
 
@@ -252,6 +345,7 @@ rules:
   - 'Matches(@"^\+?[0-9 ]{7,15}$")'              # backslash: make it a C# verbatim string with @
   - 'NotEmpty().WithMessage("Say why.")'          # rules can be chained
   - Must(code => code == code.ToUpperInvariant()) # any expression FluentValidation accepts
+  - GreaterThan(x => x.StartDate)                 # compares with another field or query parameter
 ```
 
 Rules are not checked by the tool; a mistake shows up as a compile error in the generated
@@ -260,18 +354,19 @@ Rules are not checked by the tool; a mistake shows up as a compile error in the 
 | Field | Rule added automatically |
 |---|---|
 | non-nullable `string` | `NotEmpty()` |
-| non-nullable `Guid` | `NotEmpty()` |
+| non-nullable `Guid`, `DateTime`, `DateTimeOffset` or `DateOnly` | `NotEmpty()` |
+| an enum | `IsInEnum()` |
 | a `string` whose name contains `Email` | `EmailAddress()` |
 | a `string` whose name contains `Currency` | `MaximumLength(3)` |
 | an `int`/`long`/`decimal` named `PageSize` or `PageNumber` | `GreaterThan(0)` |
 
-A rule you write that is identical to an automatic one appears once. Validators run in the
+An automatic rule you also write yourself appears once. Validators run in the
 request pipeline before the handler, in both adapters and both API styles. A failed rule gives a
 400 Problem Details response listing every problem per field:
 
 ```json
 {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,
- "instance":"POST /api/todos","errors":{"Title":["'Title' must not be empty."]},
+ "instance":"POST /api/v1/todos","errors":{"Title":["'Title' must not be empty."]},
  "traceId":"00-9ceb...-00","correlationId":"feb2a501-..."}
 ```
 
@@ -282,14 +377,29 @@ rules and the build fails. Quote it, or use a block list with one rule per line.
 
 Bespoke commands: operations that change data and aren't plain CRUD (approve, cancel, transfer).
 Their handlers are generated as placeholders that throw `NotImplementedException` inside a
-protected region, where you write the logic. Your code there is kept on every later `apply`.
+protected region, where you write the logic. Your code there is kept on every later `apply`. The
+database is ready to use in it; see [the cookbook](cookbook.md#write-the-logic-of-a-bespoke-operation).
 
 | Key | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `name` | C# name | yes | | Operation name, verb first (`CancelOrder`). |
-| `kind` | `create` \| `update` \| `delete` | no | `create` | `create` → POST; `update` → PUT with `{id}` in the URL; `delete` → DELETE with `{id}`. |
-| `fields` | list of [fields](#fields) | no | | The request body. Rules allowed. For `update` and `delete`, the `{id}` from the URL is added for you; don't list `Id`. |
-| `route` | string | no | inferred | Explicit URL, e.g. `/api/requests/{id}/reject`. |
+| `kind` | `create` \| `update` \| `delete` \| `action` | no | `create` | `create` → POST, 201 with a `Location`; `update` → PUT with `{id}` in the URL; `delete` → DELETE with `{id}`; `action` → POST, 200 without a `Location`, for something that stores nothing (a price quote). |
+| `fields` | list of [fields](#fields) | no | | The request body. Rules allowed. For `update` and `delete`, the `{id}` from the URL is added for you; don't list `Id`. Without fields the endpoint takes no body. |
+| `returns` | entity name, or list of [fields](#fields) without rules | no | the `Id` | What comes back, as for a [query](#queries): an entity (its `Id` and fields) or fields of its own. A `create`'s result needs an `Id`, because its `Location` header is made from it. An `action` must have one. A `delete` answers 204 without a body, so it takes no `returns`. |
+| `collection` | `true` \| `false` | no | `false` | Returns a list of `returns`. Not for a `create`. |
+| `route` | string | no | inferred | Explicit URL, e.g. `/api/requests/{id}/reject`. Under `/api` it gets the [version](#apiversion) too. |
+
+```yaml
+commands:
+  - name: ExtendBooking
+    kind: update
+    fields: [Days: int]
+    returns: [EndsOn: DateOnly, TotalCents: long]
+  - name: QuoteBooking              # POST, answers 200 with the price
+    kind: action
+    fields: [Days: int]
+    returns: [TotalCents: long]
+```
 
 ## queries
 
@@ -298,22 +408,46 @@ Bespoke reads beyond GetById and GetAll. Handlers are placeholders, like bespoke
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `name` | C# name | yes | Operation name (`SearchInvoices`). |
-| `params` | list of [fields](#fields) without rules | no | Bound from the query string, or from the URL when the route has a matching `{param}`. |
+| `params` | list of [fields](#fields) | no | Bound from the query string, or from the URL when the route has a matching `{param}`. Once one of them has `rules`, the query gets a validator, which also adds the automatic rules to the others. Removing the last rule deletes that validator, so it needs `--allow-removals`; without it the old rules stay in force. |
+| `returns` | entity name, or list of [fields](#fields) without rules | no | What comes back: an entity (its `Id` and fields) or fields of its own. Without it, the result repeats the parameters. |
+| `collection` | `true` \| `false` | no | Returns a list of `returns`. |
+| `paged` | `true` \| `false` | no | Returns one page of a list, with `page` and `pageSize` in the query string, like GetAll. |
 | `route` | string | no | Explicit URL. |
+
+```yaml
+queries:
+  - name: ListCustomerInvoices
+    params: [CustomerId: Guid]
+    returns: Invoice
+    paged: true
+  - name: GetMonthlyTotals
+    params: [Year: int]
+    returns: [Month: int, TotalCents: long]
+    collection: true
+  - name: SearchAvailableEquipment
+    params:
+      - StartDate: DateOnly
+      - { name: EndDate, type: DateOnly, rules: [GreaterThan(x => x.StartDate)] }
+    returns: Equipment
+    collection: true
+```
+
+The result, response, mapping, endpoint and OpenAPI types follow from this; only the handler body is
+left to write. A result that names an entity follows it when its fields change.
 
 ## Routes
 
-All routes start with `/api/` followed by the feature name in kebab-case. An explicit `route`
-always wins; otherwise:
+All routes start with `/api/v1/` followed by the feature name in kebab-case. An explicit `route`
+always wins, apart from the version ([`apiVersion`](#apiversion)); otherwise:
 
 | What | Route |
 |---|---|
-| CRUD of a feature's first entity | `/api/invoices`, `/api/invoices/{id}` |
-| CRUD of a later entity in the same feature | `/api/invoices/line-items`, `/api/invoices/line-items/{id}` (entity name, plural, kebab-case) |
-| bespoke command in a feature with entities | `POST /api/invoices/issue-invoice`; `update`/`delete`: `PUT /api/invoices/{id}/void-invoice` |
-| bespoke query in a feature with entities | `GET /api/invoices/search-invoices?customerId=…`; with exactly one param ending in `Id`: `GET /api/invoices/list-for-customer/{customerId}` |
-| bespoke command in a feature without entities | the plain feature route: `POST /api/reports`; `update`/`delete`: `PUT /api/reports/{id}` |
-| bespoke query in a feature without entities | no params: `GET /api/reports`; one param ending in `Id`: `GET /api/reports/{reportId}`; otherwise `GET /api/reports/get-statistics?from=…` |
+| CRUD of a feature's first entity | `/api/v1/invoices`, `/api/v1/invoices/{id}` |
+| CRUD of a later entity in the same feature | `/api/v1/invoices/line-items`, `/api/v1/invoices/line-items/{id}` (entity name, plural, kebab-case) |
+| bespoke command in a feature with entities | `POST /api/v1/invoices/issue-invoice`; `update`/`delete`: `PUT /api/v1/invoices/{id}/void-invoice` |
+| bespoke query in a feature with entities | `GET /api/v1/invoices/search-invoices?customerId=…`; with exactly one param ending in `Id`: `GET /api/v1/invoices/list-for-customer/{customerId}` |
+| bespoke command in a feature without entities | the plain feature route: `POST /api/v1/reports`; `update`/`delete`: `PUT /api/v1/reports/{id}` |
+| bespoke query in a feature without entities | no params: `GET /api/v1/reports`; one param ending in `Id`: `GET /api/v1/reports/{reportId}`; otherwise `GET /api/v1/reports/get-statistics?from=…` |
 
 Adding a second entity never changes the first entity's routes. If two operations would end up
 with the same method and route (for example two explicit routes, or two `create` commands in a

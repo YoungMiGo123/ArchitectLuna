@@ -20,7 +20,8 @@ features:
             rules: [GreaterThan(0)]
           - Status: string
     commands:
-      # kind: create -> POST, update -> PUT .../{id}, delete -> DELETE .../{id}
+      # kind: create -> POST, update -> PUT .../{id}, delete -> DELETE .../{id},
+      # action -> POST that stores nothing: 200 with what it returns, no Location
       - name: SubmitRequest
         kind: create
         fields:
@@ -32,6 +33,7 @@ features:
         fields:
           - ApprovedBy: Guid
           - Comment: string?
+        returns: ApprovalRequest              # an entity or a list of fields; the Id when left out
       - name: RejectRequest
         kind: update
         route: /api/requests/{id}/reject      # explicit route instead of the inferred one
@@ -40,6 +42,13 @@ features:
           - name: Reason
             type: string
             rules: [NotEmpty(), MaximumLength(500)]
+      - name: PreviewApproval
+        kind: action
+        fields:
+          - AmountCents: long
+        returns:
+          - ApproversNeeded: int
+          - AutoApproved: bool
       - name: WithdrawRequest
         kind: delete
     queries:
@@ -63,4 +72,6 @@ features:
       - name: GetApprovalStatistics
         params:
           - From: DateOnly
-          - To: DateOnly
+          - name: To
+            type: DateOnly
+            rules: [GreaterThanOrEqualTo(x => x.From)]   # 400 when To is before From

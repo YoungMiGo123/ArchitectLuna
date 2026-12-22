@@ -46,6 +46,9 @@ public static partial class SpecApplier
 
         public IReadOnlyList<SpecDiagnostic> Errors { get; init; } = Array.Empty<SpecDiagnostic>();
 
+        /// <summary>Types and rules that may not compile (<see cref="SpecWarnings"/>). They never stop anything.</summary>
+        public IReadOnlyList<SpecDiagnostic> Warnings { get; init; } = Array.Empty<SpecDiagnostic>();
+
         public string? Root { get; init; }
 
         public SolutionSpec? Spec { get; init; }
@@ -55,6 +58,8 @@ public static partial class SpecApplier
         public ArchitectModel? Desired { get; init; }
 
         public SpecDiff? Diff { get; init; }
+
+        public bool AllowRemovals { get; init; }
 
         public bool CanProceed => ExitCode == ExitCodes.Ok;
 
@@ -69,6 +74,12 @@ public static partial class SpecApplier
         public IReadOnlyList<PrunedFile> Pruned { get; init; } = Array.Empty<PrunedFile>();
 
         public IReadOnlyList<string> StaleRegions { get; init; } = Array.Empty<string>();
+
+        public IReadOnlyList<BackedUpFile> OverwrittenEdits { get; init; } = Array.Empty<BackedUpFile>();
+
+        public IReadOnlyList<string> Leftovers { get; init; } = Array.Empty<string>();
+
+        public MigrationResult? Migration { get; init; }
     }
 
     /// <summary>
@@ -79,7 +90,7 @@ public static partial class SpecApplier
     public static Assessment Assess(string specPath, string? outputDirectory, bool allowRemovals)
     {
         var fullPath = Path.GetFullPath(specPath);
-        var assessment = new Assessment { SpecPath = fullPath };
+        var assessment = new Assessment { SpecPath = fullPath, AllowRemovals = allowRemovals };
         if (!File.Exists(fullPath))
         {
             return assessment with
@@ -105,14 +116,15 @@ public static partial class SpecApplier
         var persistence = PersistenceRegistry.ParseProvider(spec.Persistence);
         var root = ResolveRoot(fullPath, spec, outputDirectory);
         var modelPath = Path.Combine(root, ".architect", "model.yaml");
-        assessment = assessment with { Spec = spec, Root = root };
+        spec = WithApiVersion(spec, root);
+        assessment = assessment with { Spec = spec, Root = root, Warnings = SpecWarnings.Check(spec, loaded.Source) };
 
         return File.Exists(modelPath)
-            ? AssessUpdate(assessment, modelPath, spec, persistence, allowRemovals)
-            : AssessCreate(assessment, spec, persistence);
+            ? AssessUpdate(assessment, modelPath, spec, loaded.Source, persistence, allowRemovals)
+            : AssessCreate(assessment, spec, loaded.Source, persistence);
     }
 
-    private static Assessment AssessCreate(Assessment assessment, SolutionSpec spec, PersistenceProvider persistence)
+    private static Assessment AssessCreate(Assessment assessment, SolutionSpec spec, SpecSource source, PersistenceProvider persistence)
     {
         assessment = assessment with { Action = "create" };
         if (Directory.Exists(assessment.Root))
@@ -133,7 +145,7 @@ public static partial class SpecApplier
             {
                 ExitCode = ExitCodes.InvalidSpec,
                 Heading = "The spec describes a model that isn't valid:",
-                Errors = ModelErrors(built.Errors, spec),
+                Errors = SpecModelErrors.Locate(built.Errors, spec, source),
             };
         }
 
@@ -143,8 +155,10 @@ public static partial class SpecApplier
             Namespace = built.Model.Namespace,
             Adapter = built.Model.Adapter,
             Database = built.Model.Database,
+            ApiVersion = built.Model.ApiVersion,
             Features = new List<FeatureModel>(),
         };
+        built.Model.Database.MigrationsProject = InfrastructureFiles.NeedsConnectionString(persistence);
         assessment = assessment with { Desired = built.Model, Diff = SpecDiff.Compare(empty, built.Model) };
 
         if (TargetFrameworks.MissingSdkError(spec.Framework) is { } missingSdk)
@@ -160,7 +174,7 @@ public static partial class SpecApplier
         return assessment;
     }
 
-    private static Assessment AssessUpdate(Assessment assessment, string modelPath, SolutionSpec spec, PersistenceProvider persistence, bool allowRemovals)
+    private static Assessment AssessUpdate(Assessment assessment, string modelPath, SolutionSpec spec, SpecSource source, PersistenceProvider persistence, bool allowRemovals)
     {
         var root = assessment.Root!;
         var current = ModelSerializer.Load(modelPath);
@@ -193,23 +207,70 @@ public static partial class SpecApplier
             {
                 ExitCode = ExitCodes.InvalidSpec,
                 Heading = "The spec describes a model that isn't valid:",
-                Errors = ModelErrors(built.Errors, spec),
+                Errors = SpecModelErrors.Locate(built.Errors, spec, source),
             };
         }
 
-        var diff = SpecDiff.Compare(current, built.Model!);
+        built.Model!.Database.MigrationsProject = current.Database.MigrationsProject;
+        var diff = SpecDiff.Compare(current, built.Model);
         assessment = assessment with { Desired = built.Model, Diff = diff };
+        if (MigrationsFiles.IsEfCore(persistence) && !built.Model.Database.MigrationsProject && Tables(current) != Tables(built.Model))
+        {
+            assessment = assessment with
+            {
+                Warnings = assessment.Warnings.Append(new SpecDiagnostic(
+                    CliErrorCodes.DatabaseNeedsUpdate,
+                    "the entities change, but this solution has no Migrations project, so nothing updates its existing tables, and the API won't start on outdated ones. Add an EF Core migration of your own, or drop a development database so that it is created again.")).ToList(),
+            };
+        }
+
         if (diff.Removed.Count > 0 && !allowRemovals)
         {
             return assessment with
             {
                 ExitCode = ExitCodes.Refused,
-                Heading = "The spec removes these, which deletes their generated code. Nothing was changed. Re-run with --allow-removals to go ahead (files with hand-edited code are copied to .architect/removed/ first):",
-                Errors = diff.Removed.Select(r => new SpecDiagnostic(CliErrorCodes.RemovalNeedsFlag, r)).ToList(),
+                Heading = "The spec removes these, which deletes their generated code. Nothing was changed. If you go ahead, files with hand-edited code are copied to .architect/removed/ first:",
+                Errors = diff.Removed.Select(r => new SpecDiagnostic(CliErrorCodes.RemovalNeedsFlag, RemovalMessage(r, current))).ToList(),
             };
         }
 
         return assessment;
+    }
+
+    /// <summary>What decides the database's tables, as text to compare: entities, their behaviours and columns, but not validation rules.</summary>
+    private static string Tables(ArchitectModel model) =>
+        string.Join('\n', model.Features.SelectMany(f => f.Entities).OrderBy(e => e.Name, StringComparer.Ordinal).Select(e =>
+            $"{e.Name} {string.Join(',', EntityBehaviours.Of(e).Select(b => b.Name))} {string.Join(',', e.Fields.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"{f.Name}:{f.Type}:{f.Unique}:{f.References}"))}"));
+
+    /// <summary>What goes with one <see cref="SpecDiff.Removed"/> entry (<c>field Orders.Order.Total</c>), what happens to its data, and how to allow it.</summary>
+    private static string RemovalMessage(string removed, ArchitectModel current)
+    {
+        var kind = removed[..removed.IndexOf(' ')];
+        var code = kind switch
+        {
+            "field" => "takes it out of the entity, its requests, responses and validation",
+            "entity" => "deletes its class, create/read/update/delete operations and endpoints",
+            "feature" => "deletes all its entities, commands, queries and endpoints",
+            _ => "deletes its handler and endpoint",
+        };
+        var storesData = kind switch
+        {
+            "field" or "entity" => true,
+            "feature" => current.Features.Any(f => f.Entities.Count > 0 && removed.EndsWith(f.Module is null ? $" {f.Name}" : $" {f.Module}/{f.Name}", StringComparison.Ordinal)),
+            _ => false,
+        };
+        var data = (storesData, current.Persistence, kind) switch
+        {
+            (false, _, _) or (_, PersistenceProvider.None, _) => "No stored data is affected.",
+            (_, PersistenceProvider.InMemory, _) => "Its data is only in memory, so it is gone when the app restarts.",
+            (_, PersistenceProvider.Marten, "field") => "Stored documents keep the old value until each is next saved, and then lose it.",
+            (_, PersistenceProvider.Marten, _) => "Its documents stay in the database, unused, until you drop their table.",
+            (_, _, "field") when current.Database.MigrationsProject => "apply adds a migration that drops its column WITH ITS DATA; the database changes when you run the Migrations project.",
+            _ when current.Database.MigrationsProject => "apply adds a migration that drops its table WITH ITS ROWS; the database changes when you run the Migrations project.",
+            (_, _, "field") => "Its column and data stay in the database until a migration drops them; until then, a column that can't be null makes new rows fail.",
+            _ => "Its table and rows stay in the database until a migration drops them.",
+        };
+        return $"{removed} is no longer in the spec. Removing it {code}. {data} To allow it: --allow-removals (CLI) or allowRemovals: true (MCP).";
     }
 
     /// <summary>Assesses, then (if nothing stops it) scaffolds/saves/generates.</summary>
@@ -247,7 +308,7 @@ public static partial class SpecApplier
             var outcome = GenerationRunner.Run(
                 root,
                 modelPath,
-                new GenerationRunner.Options(options.Format, PruneStaleFiles: assessment.Action == "update" && options.AllowRemovals));
+                new GenerationRunner.Options(options.Format, PruneStaleFiles: assessment.Action == "update" && options.AllowRemovals, PruneUneditedFiles: assessment.Action == "update"));
             if (!outcome.Success)
             {
                 var message = "Generation failed; see the messages above.";
@@ -259,6 +320,9 @@ public static partial class SpecApplier
                 FileCount = outcome.FileCount,
                 Pruned = outcome.Pruned,
                 StaleRegions = outcome.StaleRegions,
+                OverwrittenEdits = outcome.OverwrittenEdits,
+                Leftovers = outcome.Leftovers,
+                Migration = outcome.Migration,
             };
         }
         catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or IOException)
@@ -266,6 +330,18 @@ public static partial class SpecApplier
             var message = $"apply stopped while building the solution: {ex.Message}";
             return new ApplyResult(assessment, ExitCodes.Failed, new[] { new SpecDiagnostic(CliErrorCodes.DotnetFailed, message) }, "apply failed:");
         }
+    }
+
+    /// <summary>
+    /// Fills in the API version when the spec doesn't set one: an existing solution keeps its own, so
+    /// upgrading the tool never moves its routes; a new one gets the default.
+    /// </summary>
+    public static SolutionSpec WithApiVersion(SolutionSpec spec, string root)
+    {
+        var modelPath = Path.Combine(root, ".architect", "model.yaml");
+        return spec.ApiVersion is not null
+            ? spec
+            : spec with { ApiVersion = File.Exists(modelPath) ? ModelSerializer.Load(modelPath).ApiVersion : SolutionSpec.DefaultApiVersion };
     }
 
     /// <summary>
@@ -282,44 +358,6 @@ public static partial class SpecApplier
         }
 
         return Path.Combine(Path.GetFullPath(outputDirectory ?? specDirectory), spec.Solution);
-    }
-
-    /// <summary>
-    /// Turns the model builder's messages (<c>entity 'Orders.Order': ...</c>) into diagnostics with
-    /// the spec path of the element they name (<c>features[0].entities[0]</c>) where it can be found.
-    /// </summary>
-    public static IReadOnlyList<SpecDiagnostic> ModelErrors(IEnumerable<string> errors, SolutionSpec spec) =>
-        errors.Select(error => new SpecDiagnostic(SpecErrorCodes.ModelInvalid, error, PathOf(error, spec))).ToList();
-
-    private static string? PathOf(string error, SolutionSpec spec)
-    {
-        var match = ElementPattern().Match(error);
-        if (!match.Success)
-        {
-            return null;
-        }
-
-        var parts = match.Groups[2].Value.Split('.', 2);
-        var featureIndex = spec.Features.ToList().FindIndex(f => f.Name == parts[0]);
-        if (featureIndex < 0)
-        {
-            return null;
-        }
-
-        var feature = spec.Features[featureIndex];
-        var path = $"features[{featureIndex}]";
-        if (parts.Length == 1 || match.Groups[1].Value == "feature")
-        {
-            return path;
-        }
-
-        var index = match.Groups[1].Value switch
-        {
-            "entity" => (Name: "entities", Index: feature.Entities.ToList().FindIndex(e => e.Name == parts[1])),
-            "command" => (Name: "commands", Index: feature.Commands.ToList().FindIndex(c => c.Name == parts[1])),
-            _ => (Name: "queries", Index: feature.Queries.ToList().FindIndex(q => q.Name == parts[1])),
-        };
-        return index.Index < 0 ? path : $"{path}.{index.Name}[{index.Index}]";
     }
 
     /// <summary>
@@ -380,7 +418,4 @@ public static partial class SpecApplier
 
     [GeneratedRegex("<TargetFramework>([^<]+)</TargetFramework>")]
     private static partial Regex TargetFrameworkPattern();
-
-    [GeneratedRegex(@"^(feature|entity|command|query) '([^']+)'")]
-    private static partial Regex ElementPattern();
 }

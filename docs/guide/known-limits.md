@@ -20,67 +20,45 @@ Region bodies written for one persistence option usually need small changes for 
 example `store.Save(...)` becomes `dbContext.Add(...)` plus `SaveChangesAsync`): compare with the
 generated CRUD handlers in the new solution.
 
-## No relationships between entities
+## Links between entities are checked, not navigable
 
-There are no navigation properties, foreign keys or nested resources. Reference other entities
-by id (`CustomerId: Guid`) as every sample does. Joins, "does this customer exist" checks and
-cascades go in handler regions.
+`references: Customer` on a `Guid` field makes Create and Update check that the customer exists, blocks
+deleting a row others still use (409), and adds a foreign key with EF Core. Marten gets the checks but no
+foreign key. There are no navigation properties, nested resources or cascades: joins and cascades go in
+handler regions.
 
-## No enums or collections as field types
+## No collections as field types
 
-A field's type is written into C# as given, so `List<string>` or your own enum type would need
-that type to exist and the database provider to store it, and the tool doesn't generate either.
+A field's type is written into C# as given, so `List<string>` or a class of your own would need the
+database provider to store it, and the tool doesn't arrange that. For a fixed set of values, use
+[`type: enum`](spec-reference.md#enums).
 
-**Workaround:** use `string` for a fixed set of values and restrict it with a rule, as the
-fintech-ledger sample does:
-
-```yaml
-- name: Type
-  type: string
-  rules: ['Must(t => t is "Asset" or "Liability").WithMessage("Type must be Asset or Liability.")']
-```
-
-For a list, make it its own entity in the same feature (`OrderLine` with `OrderId`, as in the
+**Workaround:** for a list, make it its own entity in the same feature (`OrderLine` with `OrderId`, as in the
 ecommerce sample).
 
-## Bespoke commands and queries are placeholders, with fixed result shapes
+## Bespoke commands and queries are placeholders
 
 Only CRUD handlers get working code. A bespoke handler throws `NotImplementedException` until you
 write its region. That's by design: the tool can't know what "approve" or "transfer" means.
 
-Bespoke handlers also get **no dependencies**: CRUD handlers receive the storage object (the
-factory for the in-memory store, the `DbContext` or Marten's session), bespoke ones receive nothing, and their
-constructor (Mediator) or parameter list (Wolverine) is outside the protected region. So code in
-a bespoke region can't read or write data or call your services.
+They do get the same storage as CRUD handlers: the stub opens the store, `DbContext` or Marten
+session for you. For another service, use the handler's `services` region (extra parameters with
+Wolverine, the constructor with Mediator). For another namespace, put a `global using` in a file of
+your own. CRUD handlers have no `services` region: move logic that needs one to a bespoke command.
 
-The result types can't be shaped from the spec either:
+A bespoke query returns what its `returns` says: an entity, or a list of fields, alone, as a
+`collection` or `paged`. Without `returns` the result repeats the parameters. A bespoke command takes
+`returns` and `collection` too; without it, it returns the id it acted on (`VoidInvoiceResult(Guid Id)`).
 
-| Operation | Generated result | Example |
-|---|---|---|
-| bespoke command | the id it acted on | `VoidInvoiceResult(Guid Id)` |
-| bespoke query | a single record that repeats its params | `SearchInvoicesResult(Guid CustomerId)` |
+## Only handler bodies and EF Core configurations are protected
 
-A query that should return a list of invoices therefore can't, and the result files are
-generated files, so editing them is undone by the next `apply`.
-
-**Workarounds:**
-
-- For anything that reads or writes data, write that operation yourself in your own files (next
-  bullet but one) rather than in the spec.
-- For filtering lists, the entity's own `GetAll` endpoint is already paged; filter in its handler
-  region if the filter is fixed.
-- For a real search or report, write that query yourself in your own files instead of the spec:
-  copy the generated query's folder (query, handler, result, response, endpoint) under a new
-  name such as `SearchInvoicesV2`, change the result to what you need, and leave it out of the
-  spec. The tool never touches files it didn't generate.
-- Return what you can through the existing record in the meantime, and track the gap: declaring
-  result fields in the spec is a natural next feature.
-
-## Only handler bodies are protected
-
-Edits anywhere else in a generated file are overwritten by the next `apply`. You can't, through
+Edits anywhere else in a generated file are overwritten by the next `apply` (`plan` names the files, and
+`apply` keeps a copy in `.architect/overwritten/`). You can't, through
 the spec, add an attribute to one endpoint, a property to a response, or a method to an entity
 class.
+
+Indexes and constraints are the exception: each EF Core entity configuration has a region for them (see
+[the cookbook](cookbook.md#add-a-database-constraint-of-your-own)).
 
 **Workarounds:** put extra code in your own files (new classes, `partial` classes you declare
 yourself, extension methods); put response shaping in the handler region; if every file needs a
@@ -109,16 +87,20 @@ services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder
 solutions from one spec differ in those lines. Applying to an existing solution doesn't touch
 them. `.slnx` (the default) has no ids. `samples/regenerate.sh` ignores the ids when it compares.
 
-## `on-generate` needs migrations and `dotnet-ef`
+## `on-generate` needs a reachable database
 
-`database.applyMode: on-generate` runs `dotnet ef database update`, which needs the `dotnet-ef`
-tool, at least one migration, and a reachable database. Missing any of these is a warning, not an
-error, and leaves the database as it was. For local work, `on-startup` is simpler.
+`database.applyMode: on-generate` runs the Migrations project after each `apply`. If the database
+can't be reached that is a warning, not an error, and the database stays as it was.
+
+## A renamed field loses its data
+
+A rename is a removal plus an addition to the tool, so the EF Core migration drops the old column.
+`apply` says so. Edit the migration to use `RenameColumn` before you run it.
 
 ## Things you can only check by building
 
-Field types and rules are copied into C# without being checked, so a typo in either shows up as
-a compile error in the generated code rather than an `apply` error. Run `dotnet build` after each
+Field types and rules are copied into C# as written. `validate`, `plan` and `apply` warn about a type or
+rule name they don't know, but they can't check a rule's arguments, or whether a type of your own exists. Run `dotnet build` after each
 apply (or let your agent do it).
 
 ## `.NET 11`

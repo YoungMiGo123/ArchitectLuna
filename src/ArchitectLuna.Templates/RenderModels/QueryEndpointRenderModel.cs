@@ -31,6 +31,9 @@ public sealed class QueryEndpointRenderModel
 
     public required bool IsSingleRouteParam { get; init; }
 
+    /// <summary>True when a parameter has rules, so a 400 can be a ValidationProblemDetails.</summary>
+    public required bool HasValidator { get; init; }
+
     /// <summary>True for a zero-param query (e.g. GetAll): no message parameter is bound at all.</summary>
     public required bool IsZeroParam { get; init; }
 

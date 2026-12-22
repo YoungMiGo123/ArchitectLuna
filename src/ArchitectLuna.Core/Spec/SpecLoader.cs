@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
@@ -7,6 +8,9 @@ namespace ArchitectLuna.Core.Spec;
 /// <summary>Outcome of <see cref="SpecLoader.Load"/>: the spec, or every problem found (never both).</summary>
 public sealed record SpecLoadResult(SolutionSpec? Spec, IReadOnlyList<SpecDiagnostic> Diagnostics)
 {
+    /// <summary>Where the spec's elements were written, for checks made after loading.</summary>
+    public SpecSource Source { get; init; } = new();
+
     public bool Success => Spec is not null && Diagnostics.Count == 0;
 
     /// <summary>The diagnostics as the one-line messages `apply` prints.</summary>
@@ -28,9 +32,11 @@ public static partial class SpecLoader
     private static readonly string[] FeatureKeys = SpecDefinition.Names(SpecDefinition.Feature);
     private static readonly string[] EntityKeys = SpecDefinition.Names(SpecDefinition.Entity);
     private static readonly string[] FieldKeys = SpecDefinition.Names(SpecDefinition.Field);
+    private static readonly string[] EntityFieldKeys = SpecDefinition.Names(SpecDefinition.EntityField);
     private static readonly string[] CommandKeys = SpecDefinition.Names(SpecDefinition.Command);
     private static readonly string[] QueryKeys = SpecDefinition.Names(SpecDefinition.Query);
     private static readonly string[] ParamKeys = SpecDefinition.Names(SpecDefinition.Param);
+    private static readonly string[] ResultFieldKeys = SpecDefinition.Names(SpecDefinition.ResultField);
 
     public static SpecLoadResult LoadFile(string path, SpecVocabulary vocabulary) =>
         Load(File.ReadAllText(path), vocabulary, Path.GetDirectoryName(Path.GetFullPath(path)));
@@ -39,7 +45,7 @@ public static partial class SpecLoader
     /// Reads one feature file (what <c>include:</c> points at) on its own. Null when the text isn't one:
     /// a feature file has a <c>name</c> and no <c>solution</c>.
     /// </summary>
-    public static (FeatureSpec? Feature, IReadOnlyList<SpecDiagnostic> Diagnostics)? LoadFeature(string yaml, string fileName)
+    public static (FeatureSpec? Feature, IReadOnlyList<SpecDiagnostic> Diagnostics, SpecSource Source)? LoadFeature(string yaml, string fileName)
     {
         var errors = new List<SpecDiagnostic>();
         if (Parse(yaml, fileName, errors) is not YamlMappingNode map
@@ -49,8 +55,9 @@ public static partial class SpecLoader
             return null;
         }
 
-        var feature = ReadFeature(new Reader(errors), map, fileName);
-        return (errors.Count == 0 ? feature : null, errors);
+        var source = new SpecSource();
+        var feature = ReadFeature(new Reader(errors, source), map, fileName);
+        return (errors.Count == 0 ? feature : null, errors, source);
     }
 
     /// <param name="baseDirectory">
@@ -71,7 +78,8 @@ public static partial class SpecLoader
             return new SpecLoadResult(null, new[] { new SpecDiagnostic(SpecErrorCodes.NotAMapping, "the spec must be a YAML mapping with at least a 'solution' key.") });
         }
 
-        var reader = new Reader(errors);
+        var source = new SpecSource();
+        var reader = new Reader(errors, source);
         reader.CheckKeys(root, "spec", RootKeys);
 
         var solution = reader.RequiredIdentifier(root, "solution", "spec") ?? string.Empty;
@@ -79,6 +87,7 @@ public static partial class SpecLoader
         var persistence = reader.Option(root, "persistence", "spec", vocabulary.Persistence);
         var architecture = reader.Option(root, "architecture", "spec", SpecVocabulary.Architecture);
         var apiStyle = reader.Option(root, "apiStyle", "spec", SpecVocabulary.ApiStyle);
+        var apiVersion = reader.ApiVersion(root);
         var framework = reader.Option(root, "framework", "spec", vocabulary.Framework);
         var solutionFormat = reader.Option(root, "solutionFormat", "spec", vocabulary.SolutionFormat);
 
@@ -115,7 +124,7 @@ public static partial class SpecLoader
             {
                 foreach (var file in ResolveIncludes(entries, baseDirectory, includeNode, reader))
                 {
-                    if (ReadIncludedFeature(file, baseDirectory, errors) is { } feature)
+                    if (ReadIncludedFeature(file, baseDirectory, errors, source) is { } feature)
                     {
                         features.Add(feature);
                     }
@@ -129,8 +138,11 @@ public static partial class SpecLoader
         }
 
         return new SpecLoadResult(
-            new SolutionSpec(solution, adapter, persistence, architecture, apiStyle, framework, solutionFormat, applyMode, features),
-            Array.Empty<SpecDiagnostic>());
+            new SolutionSpec(solution, adapter, persistence, architecture, apiStyle, framework, solutionFormat, applyMode, features) { ApiVersion = apiVersion },
+            Array.Empty<SpecDiagnostic>())
+        {
+            Source = source,
+        };
     }
 
     /// <summary>The document's root node; null when it is empty or not YAML (the latter adds an error).</summary>
@@ -194,7 +206,7 @@ public static partial class SpecLoader
     }
 
     /// <summary>An included file holds one feature: the same keys as an entry under <c>features:</c>.</summary>
-    private static FeatureSpec? ReadIncludedFeature(string file, string baseDirectory, List<SpecDiagnostic> errors)
+    private static FeatureSpec? ReadIncludedFeature(string file, string baseDirectory, List<SpecDiagnostic> errors, SpecSource source)
     {
         var relative = Path.GetRelativePath(baseDirectory, file).Replace('\\', '/');
         var before = errors.Count;
@@ -209,7 +221,7 @@ public static partial class SpecLoader
             return null;
         }
 
-        return ReadFeature(new Reader(errors), node, relative);
+        return ReadFeature(new Reader(errors, source), node, relative);
     }
 
     private static FeatureSpec? ReadFeature(Reader reader, YamlNode node, string path)
@@ -225,7 +237,14 @@ public static partial class SpecLoader
         var entities = reader.Items(map, "entities", path, (n, p) => ReadEntity(reader, n, p));
         var commands = reader.Items(map, "commands", path, (n, p) => ReadCommand(reader, n, p));
         var queries = reader.Items(map, "queries", path, (n, p) => ReadQuery(reader, n, p));
-        return name is null ? null : new FeatureSpec(name, entities, commands, queries, module);
+        if (name is null)
+        {
+            return null;
+        }
+
+        var feature = new FeatureSpec(name, entities, commands, queries, module);
+        reader.Source.Add(feature, path, node);
+        return feature;
     }
 
     private static EntitySpec? ReadEntity(Reader reader, YamlNode node, string path)
@@ -237,7 +256,7 @@ public static partial class SpecLoader
 
         reader.CheckKeys(map, path, EntityKeys);
         var name = reader.RequiredIdentifier(map, "name", path);
-        var fields = reader.Items(map, "fields", path, (n, p) => ReadField(reader, n, p, allowRules: true));
+        var fields = reader.Items(map, "fields", path, (n, p) => ReadField(reader, n, p, EntityFieldKeys));
         List<string>? behaviours = null;
         if (reader.Child(map, "behaviours") is { } listed)
         {
@@ -261,9 +280,33 @@ public static partial class SpecLoader
         reader.CheckKeys(map, path, CommandKeys);
         var name = reader.RequiredIdentifier(map, "name", path);
         var kind = reader.Option(map, "kind", path, new SpecOption(SpecVocabulary.CommandKinds, "create"));
-        var fields = reader.Items(map, "fields", path, (n, p) => ReadField(reader, n, p, allowRules: true));
+        var fields = reader.Items(map, "fields", path, (n, p) => ReadField(reader, n, p, FieldKeys));
+        var (returns, resultFields) = ReadReturns(reader, map, path);
+        var collection = reader.Flag(map, "collection", path);
         var route = reader.OptionalString(map, "route", path);
-        return name is null ? null : new CommandSpec(name, kind, fields, route);
+        return name is null ? null : new CommandSpec(name, kind, fields, route, returns, resultFields, collection);
+    }
+
+    /// <summary>What an operation returns: an entity's name, or a list of fields. Both null when it doesn't say.</summary>
+    private static (string? Entity, List<ParamSpec>? Fields) ReadReturns(Reader reader, YamlMappingNode map, string path)
+    {
+        if (reader.Child(map, "returns") is not { } node)
+        {
+            return (null, null);
+        }
+
+        if (node is YamlScalarNode)
+        {
+            return (reader.RequiredIdentifier(map, "returns", path), null);
+        }
+
+        if (node is YamlSequenceNode { Children.Count: 0 })
+        {
+            reader.Error(node, $"{path}.returns", SpecErrorCodes.InvalidValue, "name an entity, or list at least one field.");
+        }
+
+        return (null, reader.Items(map, "returns", path, (n, p) =>
+            ReadField(reader, n, p, ResultFieldKeys) is { } f ? new ParamSpec(f.Name, f.Type) : null));
     }
 
     private static QuerySpec? ReadQuery(Reader reader, YamlNode node, string path)
@@ -276,9 +319,12 @@ public static partial class SpecLoader
         reader.CheckKeys(map, path, QueryKeys);
         var name = reader.RequiredIdentifier(map, "name", path);
         var parameters = reader.Items(map, "params", path, (n, p) =>
-            ReadField(reader, n, p, allowRules: false) is { } f ? new ParamSpec(f.Name, f.Type) : null);
+            ReadField(reader, n, p, ParamKeys) is { } f ? new ParamSpec(f.Name, f.Type, f.Rules) : null);
+        var (returns, resultFields) = ReadReturns(reader, map, path);
+        var collection = reader.Flag(map, "collection", path);
+        var paged = reader.Flag(map, "paged", path);
         var route = reader.OptionalString(map, "route", path);
-        return name is null ? null : new QuerySpec(name, parameters, route);
+        return name is null ? null : new QuerySpec(name, parameters, route, returns, resultFields, collection, paged);
     }
 
     /// <summary>
@@ -286,7 +332,7 @@ public static partial class SpecLoader
     /// <c>- "Name:Type"</c> (the CLI's <c>--field</c> syntax), or the long form
     /// <c>- { name: Name, type: Type, rules: [...] }</c>.
     /// </summary>
-    private static FieldSpec? ReadField(Reader reader, YamlNode node, string path, bool allowRules)
+    private static FieldSpec? ReadField(Reader reader, YamlNode node, string path, string[] keys)
     {
         switch (node)
         {
@@ -306,7 +352,7 @@ public static partial class SpecLoader
 
             case YamlMappingNode map when map.Children.Count == 1
                 && map.Children.Keys.Single() is YamlScalarNode key
-                && !FieldKeys.Contains(key.Value):
+                && !EntityFieldKeys.Contains(key.Value):
             {
                 // Shorthand: "- CustomerId: Guid".
                 var name = key.Value ?? string.Empty;
@@ -321,11 +367,21 @@ public static partial class SpecLoader
 
             case YamlMappingNode map:
             {
-                reader.CheckKeys(map, path, allowRules ? FieldKeys : ParamKeys);
+                reader.CheckKeys(map, path, keys);
                 var name = reader.RequiredIdentifier(map, "name", path);
                 var type = reader.RequiredString(map, "type", path);
-                var rules = allowRules ? reader.StringList(map, "rules", path) : Array.Empty<string>();
-                return name is null || type is null ? null : new FieldSpec(name, type, rules);
+                var rules = keys.Contains("rules") ? reader.StringList(map, "rules", path) : Array.Empty<string>();
+                var readOnly = keys.Contains("readOnly") && reader.Flag(map, "readOnly", path);
+                var references = keys.Contains("references") && reader.Child(map, "references") is not null ? reader.RequiredIdentifier(map, "references", path) : null;
+                var unique = keys.Contains("unique") && reader.Flag(map, "unique", path);
+                var values = keys.Contains("values") && reader.Child(map, "values") is not null ? reader.StringList(map, "values", path, "a name such as Available") : null;
+                var defaultValue = keys.Contains("default") ? reader.OptionalString(map, "default", path) : null;
+                if (string.IsNullOrEmpty(defaultValue) && map.Children.FirstOrDefault(kv => (kv.Key as YamlScalarNode)?.Value == "default").Value is YamlScalarNode empty)
+                {
+                    reader.Error(empty, $"{path}.default", SpecErrorCodes.InvalidValue, "default is empty; give it a value or leave it out.");
+                }
+
+                return name is null || type is null ? null : new FieldSpec(name, type, rules, readOnly, references, unique, values, defaultValue);
             }
 
             default:
@@ -338,8 +394,10 @@ public static partial class SpecLoader
     private static partial Regex IdentifierPattern();
 
     /// <summary>Small helper that turns node lookups into values plus path-and-line errors.</summary>
-    private sealed class Reader(List<SpecDiagnostic> errors)
+    private sealed class Reader(List<SpecDiagnostic> errors, SpecSource source)
     {
+        public SpecSource Source => source;
+
         public void Error(YamlNode node, string path, string code, string message, string? suggestion = null) =>
             errors.Add(new SpecDiagnostic(code, message, path, (int)node.Start.Line, (int)node.Start.Column, suggestion));
 
@@ -396,6 +454,7 @@ public static partial class SpecLoader
             {
                 if (read(sequence.Children[i], $"{path}.{key}[{i}]") is { } item)
                 {
+                    source.Add(item, $"{path}.{key}[{i}]", sequence.Children[i]);
                     result.Add(item);
                 }
             }
@@ -416,6 +475,36 @@ public static partial class SpecLoader
             }
 
             Error(node, $"{path}.{key}", SpecErrorCodes.WrongShape, "expected a plain value.");
+            return null;
+        }
+
+        public bool Flag(YamlMappingNode map, string key, string path)
+        {
+            var value = OptionalString(map, key, path);
+            if (value is null or "true" or "false")
+            {
+                return value == "true";
+            }
+
+            Error(Child(map, key)!, $"{path}.{key}", SpecErrorCodes.InvalidValue, $"'{value}' should be true or false.");
+            return false;
+        }
+
+        /// <summary><c>apiVersion</c>: a whole number from 1, 0 for <c>none</c>, null when it isn't there.</summary>
+        public int? ApiVersion(YamlMappingNode root)
+        {
+            var value = OptionalString(root, "apiVersion", "spec");
+            if (value is null or "none")
+            {
+                return value is null ? null : 0;
+            }
+
+            if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var version) && version > 0)
+            {
+                return version;
+            }
+
+            Error(Child(root, "apiVersion")!, "spec.apiVersion", SpecErrorCodes.InvalidValue, $"'{value}' should be a whole number such as 1, or none.");
             return null;
         }
 

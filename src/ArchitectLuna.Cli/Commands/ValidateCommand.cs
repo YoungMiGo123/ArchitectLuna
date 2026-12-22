@@ -54,6 +54,7 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
         }
 
         SolutionSpec spec;
+        SpecSource source;
         var featureFile = SpecLoader.LoadFeature(File.ReadAllText(fullPath), Path.GetFileName(fullPath));
         if (featureFile is { } single)
         {
@@ -64,6 +65,7 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
 
             // Checked as the only feature of a solution with default settings; clashes with other
             // features show up when the spec that includes it is validated.
+            source = single.Source;
             spec = SpecLoader.Load("solution: FeatureFile", SpecApplier.Vocabulary).Spec! with { Features = new[] { single.Feature } };
         }
         else
@@ -74,16 +76,17 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
                 return Failed(loaded.Diagnostics);
             }
 
-            spec = loaded.Spec!;
+            source = loaded.Source;
+            spec = SpecApplier.WithApiVersion(loaded.Spec!, SpecApplier.ResolveRoot(fullPath, loaded.Spec!, null));
         }
 
-        var built = SpecModelBuilder.Build(spec, PersistenceRegistry.ParseProvider(spec.Persistence));
+        var warnings = SpecWarnings.Check(spec, source).ToList();
+        var built = SpecModelBuilder.Build(spec, PersistenceRegistry.ParseProvider(spec.Persistence), isWholeSolution: featureFile is null);
         if (!built.Success)
         {
-            return Failed(SpecApplier.ModelErrors(built.Errors, spec), spec) with { IsFeatureFile = featureFile is not null };
+            return Failed(SpecModelErrors.Locate(built.Errors, spec, source), spec) with { IsFeatureFile = featureFile is not null, Warnings = warnings };
         }
 
-        var warnings = new List<SpecDiagnostic>();
         if (TargetFrameworks.MissingSdkError(spec.Framework) is { } missingSdk)
         {
             warnings.Add(new SpecDiagnostic(CliErrorCodes.SdkMissing, missingSdk, "spec.framework"));
@@ -101,6 +104,8 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
             spec.Features.Sum(f => f.Queries.Count))
         {
             IsFeatureFile = featureFile is not null,
+            // A feature file doesn't say which solution it belongs to, so all of its handlers are listed.
+            HandlersToWrite = SpecPlanner.HandlersToWrite(built.Model, featureFile is null ? SpecApplier.ResolveRoot(fullPath, spec, null) : null),
         };
     }
 }

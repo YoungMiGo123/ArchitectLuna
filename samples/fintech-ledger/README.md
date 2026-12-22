@@ -21,11 +21,11 @@ was written by hand.
 ```bash
 cd generated-samples/LedgerService
 dotnet build
-docker compose up --build        # PostgreSQL plus the API on http://localhost:8080/swagger
+docker compose up --build        # PostgreSQL plus the API on http://localhost:26835/swagger
 ```
 
 Without Docker, start PostgreSQL yourself, set `ConnectionStrings__Default` to point at it, and run
-`dotnet run --project src/LedgerService.Api`. The API creates its tables when it starts. Marten doesn't create the database itself, so create it first (`createdb ledgerservice`); Docker does that for you.
+`dotnet run --project src/LedgerService.Migrations` (creates the tables), then `dotnet run --project src/LedgerService.Api`. Marten doesn't create the database itself, so create it first (`createdb ledgerservice`); Docker does that for you.
 
 With the database running, `dotnet test` runs the generated tests.
 
@@ -35,31 +35,31 @@ Run against PostgreSQL 16: create, paged list and the `Type` rule work; `post-tr
 
 - `LedgerService/src/LedgerService.Domain/Documents/`: Marten documents instead of EF entities
 - `LedgerService/src/LedgerService.Infrastructure/PersistenceRegistration.cs`: Marten registration and schema creation at startup
-- `LedgerService/src/LedgerService.Application/Features/Journal/PostTransfer/PostTransferHandler.cs`: where transfer logic would go; bespoke handlers get no dependencies yet (see [known limits](../../docs/guide/known-limits.md))
+- `LedgerService/src/LedgerService.Application/Features/Journal/PostTransfer/PostTransferHandler.cs`: where transfer logic goes; the Marten session is already open there
 
 ## Routes
 
 ```
-GET    /api/accounts
-POST   /api/accounts
-GET    /api/accounts/get-account-balance
-DELETE /api/accounts/{id}
-GET    /api/accounts/{id}
-PUT    /api/accounts/{id}
-PUT    /api/accounts/{id}/close-account
-GET    /api/journal
-POST   /api/journal
-GET    /api/journal/get-trial-balance
-POST   /api/journal/post-transfer
-GET    /api/journal/postings
-POST   /api/journal/postings
-DELETE /api/journal/postings/{id}
-GET    /api/journal/postings/{id}
-PUT    /api/journal/postings/{id}
-DELETE /api/journal/{id}
-GET    /api/journal/{id}
-PUT    /api/journal/{id}
-PUT    /api/journal/{id}/reverse-entry
+GET    /api/v1/accounts
+POST   /api/v1/accounts
+GET    /api/v1/accounts/get-account-balance
+DELETE /api/v1/accounts/{id}
+GET    /api/v1/accounts/{id}
+PUT    /api/v1/accounts/{id}
+PUT    /api/v1/accounts/{id}/close-account
+GET    /api/v1/journal
+POST   /api/v1/journal
+GET    /api/v1/journal/get-trial-balance
+POST   /api/v1/journal/post-transfer
+GET    /api/v1/journal/postings
+POST   /api/v1/journal/postings
+DELETE /api/v1/journal/postings/{id}
+GET    /api/v1/journal/postings/{id}
+PUT    /api/v1/journal/postings/{id}
+DELETE /api/v1/journal/{id}
+GET    /api/v1/journal/{id}
+PUT    /api/v1/journal/{id}
+PUT    /api/v1/journal/{id}/reverse-entry
 ```
 
 ## Make it yours

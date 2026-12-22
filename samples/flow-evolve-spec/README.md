@@ -59,10 +59,14 @@ their 'handler-body' region: Events.ListUpcomingEvents.
 Next: dotnet build "<folder>/EventsApi" && dotnet test "<folder>/EventsApi"
 
 === Step 3: the spec drops Speakers; apply refuses without --allow-removals
-The spec removes these, which deletes their generated code. Nothing was changed. Re-run with --allow-removals to go 
-ahead (files with hand-edited code are copied to .architect/removed/ first):
-  - field Events.Session.SpeakerId
-  - feature Speakers
+The spec removes these, which deletes their generated code. Nothing was changed. If you go ahead, files with
+hand-edited code are copied to .architect/removed/ first:
+  - field Events.Session.SpeakerId is no longer in the spec. Removing it takes it out of the entity, its requests,
+responses and validation. Its data is only in memory, so it is gone when the app restarts. To allow it: --allow-removals
+(CLI) or allowRemovals: true (MCP).
+  - feature Speakers is no longer in the spec. Removing it deletes all its entities, commands, queries and endpoints. Its
+data is only in memory, so it is gone when the app restarts. To allow it: --allow-removals (CLI) or allowRemovals: true
+(MCP).
 
 === Step 3 again with --allow-removals: files go, the edited handler is backed up first
 Removed 33 generated file(s) that are no longer in the model.
@@ -80,17 +84,17 @@ Next: dotnet build "<folder>/EventsApi" && dotnet test "<folder>/EventsApi"
 ## Routes after step 3
 
 ```
-GET    /api/events
-POST   /api/events
-GET    /api/events/list-upcoming-events
-GET    /api/events/sessions
-POST   /api/events/sessions
-DELETE /api/events/sessions/{id}
-GET    /api/events/sessions/{id}
-PUT    /api/events/sessions/{id}
-DELETE /api/events/{id}
-GET    /api/events/{id}
-PUT    /api/events/{id}
+GET    /api/v1/events
+POST   /api/v1/events
+GET    /api/v1/events/list-upcoming-events
+GET    /api/v1/events/sessions
+POST   /api/v1/events/sessions
+DELETE /api/v1/events/sessions/{id}
+GET    /api/v1/events/sessions/{id}
+PUT    /api/v1/events/sessions/{id}
+DELETE /api/v1/events/{id}
+GET    /api/v1/events/{id}
+PUT    /api/v1/events/{id}
 ```
 
 ## Try it yourself

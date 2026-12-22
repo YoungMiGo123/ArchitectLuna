@@ -13,7 +13,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
 
     <PackageId>architect-luna</PackageId>
-    <Version>0.1.0</Version>
     <Authors>ArchitectLuna contributors</Authors>
     <Description>CLI code generator for .NET APIs — entity-driven CRUD scaffolding with pluggable messaging (Mediator/Wolverine) and persistence (in-memory/EF Core/Marten) backends.</Description>
     <PackageTags>codegen;scaffolding;cli;dotnet-tool;mediator;wolverine;efcore;marten</PackageTags>

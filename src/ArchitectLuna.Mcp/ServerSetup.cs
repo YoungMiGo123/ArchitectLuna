@@ -1,3 +1,4 @@
+using ArchitectLuna.Cli.Output;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 
@@ -7,9 +8,6 @@ namespace ArchitectLuna.Mcp;
 public sealed record ServerOptions(IReadOnlyList<string> Roots, bool Http, string Url, bool Help, bool Version)
 {
     public const string DefaultUrl = "http://127.0.0.1:5199";
-
-    public static string ServerVersion { get; } =
-        typeof(ServerOptions).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
     public const string Usage = """
         Usage: architect-luna-mcp [--root <folder>]... [--http [--url <url>]]
@@ -69,7 +67,7 @@ public static class ServerSetup
         Workflow: get_guide (once) -> init_spec or write_spec -> validate_spec until ok ->
         plan (writes nothing) -> apply -> build_solution. Every result is JSON with ok, exitCode
         (0 ok, 1 invalid spec, 2 refused for safety, 3 failed while running, 64 bad input) and
-        errors[] (code, message, path, line, column, suggestion).
+        errors[] (code, message, path, line, column, suggestion), and warnings[] in the same shape.
 
         Guardrails: never pass allowRemovals unless the person asked to remove those things (show
         them plan with allowRemovals first). Don't hand-edit generated code outside protected
@@ -84,7 +82,7 @@ public static class ServerSetup
         return services
             .AddMcpServer(o =>
             {
-                o.ServerInfo = new Implementation { Name = "architect-luna", Title = "ArchitectLuna", Version = ServerOptions.ServerVersion };
+                o.ServerInfo = new Implementation { Name = "architect-luna", Title = "ArchitectLuna", Version = ToolVersion.Current };
                 o.ServerInstructions = Instructions;
             })
             .WithTools<ArchitectLunaTools>()

@@ -24,7 +24,7 @@ public sealed class ReadMeContentTests
         Assert.True(quickStart > 0);
         Assert.True(readme.IndexOf("dotnet run --project src/BillingService.AppHost", StringComparison.Ordinal) > quickStart);
         Assert.True(quickStart < readme.IndexOf("## Projects", StringComparison.Ordinal), "the quick start comes before everything else");
-        Assert.Contains("http://localhost:5080/swagger", readme);
+        Assert.Contains($"http://localhost:{LocalPorts.For("BillingService").ApiHttp}/swagger", readme);
         Assert.Contains($"http://localhost:{AspireFiles.DashboardPorts("BillingService").Http}", readme);
         Assert.Contains("dotnet run --project src/BillingService.Api", readme);
         Assert.Contains("docker compose up --build", readme);
@@ -71,16 +71,16 @@ public sealed class ReadMeContentTests
     }
 
     [Theory]
-    [InlineData("efcore-postgres", "PostgreSQL", "5432")]
-    [InlineData("marten", "PostgreSQL", "5432")]
-    [InlineData("efcore-sqlserver", "SQL Server", "1433")]
-    public void ReadMe_DatabaseSolution_SaysDockerIsNeededAndWhichPort(string persistence, string engine, string port)
+    [InlineData("efcore-postgres", "PostgreSQL")]
+    [InlineData("marten", "PostgreSQL")]
+    [InlineData("efcore-sqlserver", "SQL Server")]
+    public void ReadMe_DatabaseSolution_SaysDockerIsNeededAndWhichPort(string persistence, string engine)
     {
         var readme = ReadMe(persistence);
 
         Assert.Contains($"starts {engine} in a Docker container", readme);
         Assert.Contains("Docker (Docker Desktop", readme);
-        Assert.Contains($"localhost:{port}", readme);
+        Assert.Contains($"localhost:{LocalPorts.For("BillingService").Database}", readme);
         Assert.Contains("docker compose up -d db", readme);
     }
 
@@ -96,23 +96,24 @@ public sealed class ReadMeContentTests
     }
 
     [Theory]
-    [InlineData(SolutionLayout.CleanArchitecture, "src/BillingService.Infrastructure")]
-    [InlineData(SolutionLayout.VerticalSlice, "src/BillingService.Api")]
-    public void ReadMe_EfCoreSolution_IncludesMigrationCommandsForTheProjectHoldingTheDbContext(SolutionLayout layout, string project)
+    [InlineData(SolutionLayout.CleanArchitecture)]
+    [InlineData(SolutionLayout.VerticalSlice)]
+    public void ReadMe_EfCoreSolution_SaysHowToAddAndRunAMigration(SolutionLayout layout)
     {
         var readme = ReadMe("efcore-postgres", layout);
 
-        Assert.Contains($"dotnet ef migrations add Initial --project {project} --startup-project src/BillingService.Api", readme);
-        Assert.Contains("dotnet ef database update", readme);
-        Assert.DoesNotContain("Marten has no migrations step", readme);
+        Assert.Contains("dotnet ef migrations add AddMyIndex --project src/BillingService.Migrations", readme);
+        Assert.Contains("dotnet run --project src/BillingService.Migrations", readme);
+        Assert.DoesNotContain("grate", readme);
     }
 
     [Fact]
-    public void ReadMe_MartenSolution_IncludesSchemaHandlingNote_NotEfCommands()
+    public void ReadMe_MartenSolution_SaysWhereSqlFilesGo_NotEfCommands()
     {
         var readme = ReadMe("marten");
 
-        Assert.Contains("Marten has no migrations step", readme);
+        Assert.Contains("src/BillingService.Migrations/Scripts", readme);
+        Assert.Contains("grate", readme);
         Assert.DoesNotContain("dotnet ef migrations add", readme);
     }
 
@@ -122,6 +123,6 @@ public sealed class ReadMeContentTests
         var readme = ReadMe("in-memory");
 
         Assert.DoesNotContain("dotnet ef migrations add", readme);
-        Assert.DoesNotContain("Marten has no migrations step", readme);
+        Assert.DoesNotContain("BillingService.Migrations", readme);
     }
 }

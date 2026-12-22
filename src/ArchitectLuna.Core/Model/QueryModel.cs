@@ -1,3 +1,5 @@
+using YamlDotNet.Serialization;
+
 namespace ArchitectLuna.Core.Model;
 
 public sealed class QueryModel
@@ -15,13 +17,21 @@ public sealed class QueryModel
     public List<ParamModel> ResultFields { get; init; } = new();
 
     /// <summary>
+    /// The entity a bespoke query returns (<c>returns: Invoice</c>); <see cref="ResultFields"/> then
+    /// holds its fields, kept up to date by <c>ModelEditor.RefreshReturns</c>. Null for a query that
+    /// lists its own result fields, or none.
+    /// </summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
+    public string? Returns { get; init; }
+
+    /// <summary>
     /// True for a "list" query (e.g. GetAll): the result type is wrapped as
     /// IReadOnlyList&lt;TResult&gt; instead of a single TResult.
     /// </summary>
     public bool IsCollection { get; init; }
 
     /// <summary>
-    /// True for a CRUD-synthesized GetAll query: the result is wrapped as
+    /// True for a CRUD-synthesized GetAll query, or a bespoke one declared <c>paged</c>: the result is wrapped as
     /// PagedResult&lt;TResult&gt; instead of a raw list, and the generated handler pages
     /// (Skip/Take or provider equivalent) instead of loading every row. Page/PageSize never join
     /// <see cref="Params"/> — they're query-string-only and must not affect route inference.

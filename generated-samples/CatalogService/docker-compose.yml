@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "8080:8080"
+      - "26992:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: "Host=db;Database=catalogservice;Username=postgres;Password=postgres"
@@ -14,6 +14,18 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+
+  # Updates the database, then exits; the API starts after it.
+  migrations:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrations
+    environment:
+      ConnectionStrings__Default: "Host=db;Database=catalogservice;Username=postgres;Password=postgres"
     depends_on:
       db:
         condition: service_healthy
@@ -25,7 +37,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - "25992:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:

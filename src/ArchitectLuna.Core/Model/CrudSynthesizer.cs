@@ -66,6 +66,14 @@ public static class CrudSynthesizer
             new List<QueryModel> { getByIdQuery, getAllQuery });
     }
 
+    /// <summary>What Create and Update accept: every field but the read-only ones.</summary>
     private static List<FieldModel> CloneFields(IEnumerable<FieldModel> fields) =>
-        fields.Select(f => new FieldModel { Name = f.Name, Type = f.Type, Rules = new List<string>(f.Rules) }).ToList();
+        fields.Where(f => !f.ReadOnly).Select(ForCommand).ToList();
+
+    /// <summary>
+    /// The part of an entity's field that its Create and Update commands need. Always a fresh instance: the
+    /// YAML serializer writes a shared one as an alias.
+    /// </summary>
+    internal static FieldModel ForCommand(FieldModel field) =>
+        new() { Name = field.Name, Type = field.Type, Values = field.Values?.ToList(), Default = field.Default, Rules = new List<string>(field.Rules) };
 }

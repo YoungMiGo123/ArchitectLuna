@@ -64,4 +64,10 @@ public interface IPersistenceGenerator
 
     /// <summary>Same as <see cref="BindCommandHandler"/> but for a query handler.</summary>
     HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query);
+
+    /// <summary>
+    /// The binding for a bespoke command or query, which has no entity: the same storage a CRUD
+    /// handler gets, with a stub for a body.
+    /// </summary>
+    HandlerBinding BindBespokeHandler(GenerationContext context, FeatureModel feature);
 }

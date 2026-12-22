@@ -1,3 +1,5 @@
+using YamlDotNet.Serialization;
+
 namespace ArchitectLuna.Core.Model;
 
 /// <summary>
@@ -40,6 +42,13 @@ public sealed class ArchitectModel
     /// didn't ask for.
     /// </summary>
     public DatabaseSettings Database { get; init; } = new();
+
+    /// <summary>
+    /// The version in every route: 1 gives <c>/api/v1/...</c>. 0 means none, which is what a
+    /// model.yaml from before this setting gets, so its routes don't move.
+    /// </summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
+    public int ApiVersion { get; init; }
 
     public List<FeatureModel> Features { get; init; } = new();
 }

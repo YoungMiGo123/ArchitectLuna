@@ -22,7 +22,7 @@ was written by hand.
 cd generated-samples/PricingGateway
 dotnet build
 dotnet test
-dotnet run --project src/PricingGateway.Api    # http://localhost:5080/swagger
+dotnet run --project src/PricingGateway.Api    # http://localhost:23961/swagger
 ```
 
 ## What to look at
@@ -33,12 +33,12 @@ dotnet run --project src/PricingGateway.Api    # http://localhost:5080/swagger
 ## Routes
 
 ```
-GET    /api/quotes
-POST   /api/quotes
-GET    /api/quotes/price-product
-DELETE /api/quotes/{id}
-GET    /api/quotes/{id}
-PUT    /api/quotes/{id}
+GET    /api/v1/quotes
+POST   /api/v1/quotes
+GET    /api/v1/quotes/price-product
+DELETE /api/v1/quotes/{id}
+GET    /api/v1/quotes/{id}
+PUT    /api/v1/quotes/{id}
 ```
 
 ## Make it yours

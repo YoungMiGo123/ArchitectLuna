@@ -23,7 +23,7 @@ public static class GenerationRunner
     /// Delete generated files this run no longer produces (see <see cref="ManifestPruner"/>),
     /// backing up hand-edited ones first. Only `apply --allow-removals` asks for this.
     /// </param>
-    public sealed record Options(bool Format, bool PruneStaleFiles = false);
+    public sealed record Options(bool Format, bool PruneStaleFiles = false, bool PruneUneditedFiles = false);
 
     /// <summary>How many generated files are merged and written at once.</summary>
     internal static readonly int WriteParallelism = Math.Clamp(Environment.ProcessorCount, 2, 8);
@@ -33,6 +33,15 @@ public static class GenerationRunner
     {
         /// <summary>Hand-edited regions kept although the generator's code for them changed (<c>path (region 'name')</c>).</summary>
         public IReadOnlyList<string> StaleRegions { get; init; } = Array.Empty<string>();
+
+        /// <summary>Files no longer generated that were kept because they may be hand-edited.</summary>
+        public IReadOnlyList<string> Leftovers { get; init; } = Array.Empty<string>();
+
+        /// <summary>The EF Core migration this run added, or why it couldn't; null when none was needed.</summary>
+        public MigrationResult? Migration { get; init; }
+
+        /// <summary>Files that were edited outside a protected region, and where each was copied before it was overwritten.</summary>
+        public IReadOnlyList<BackedUpFile> OverwrittenEdits { get; init; } = Array.Empty<BackedUpFile>();
     }
 
     public static bool Run(string root, string modelPath, bool format) =>
@@ -72,6 +81,11 @@ public static class GenerationRunner
         var files = Produce(model);
         Timings.Report($"render {files.Count} file(s)", renderTimer.Elapsed);
 
+        var schemaBefore = EfMigrations.ReadSchemaFiles(root, model);
+        var overwritten = HandEdits.FindOverwritten(root, files, manifest)
+            .Select(path => new BackedUpFile(path, HandEdits.BackUp(root, HandEdits.OverwrittenFolder, path)))
+            .ToList();
+
         var writeTimer = System.Diagnostics.Stopwatch.StartNew();
         foreach (var (file, stale) in FileWriter.WriteAll(root, files, manifest, WriteParallelism))
         {
@@ -86,11 +100,22 @@ public static class GenerationRunner
 
         Timings.Report($"write {files.Count} file(s), up to {WriteParallelism} at a time", writeTimer.Elapsed);
 
-        IReadOnlyList<PrunedFile> pruned = options.PruneStaleFiles
-            ? ManifestPruner.Prune(root, manifest, produced)
+        IReadOnlyList<PrunedFile> pruned = options.PruneStaleFiles || options.PruneUneditedFiles
+            ? ManifestPruner.Prune(root, manifest, produced, onlyUnedited: !options.PruneStaleFiles)
             : Array.Empty<PrunedFile>();
+        var leftovers = options.PruneUneditedFiles ? ManifestPruner.FindStale(manifest, produced) : Array.Empty<string>();
 
+        HandEdits.RecordFiles(root, produced, manifest);
         ManifestStore.Save(manifestPath, manifest);
+
+        if (overwritten.Count > 0)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[yellow]Overwrote hand edits outside protected regions in {overwritten.Count} file(s). A copy of each was kept:[/]");
+            foreach (var file in overwritten)
+            {
+                AnsiConsole.MarkupLineInterpolated($"  [yellow]- {file.RelativePath} -> {file.BackupPath}[/]");
+            }
+        }
 
         if (pruned.Count > 0)
         {
@@ -99,6 +124,11 @@ public static class GenerationRunner
             {
                 AnsiConsole.MarkupLineInterpolated($"  [yellow]- {file.RelativePath} had hand-edited code; a copy was kept at {file.BackupPath}.[/]");
             }
+        }
+
+        foreach (var path in leftovers)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[yellow]Warning: {path} is no longer generated, but may hold code of yours, so it was kept and is still in use. Delete it if you don't need it.[/]");
         }
 
         if (staleRegions.Count > 0)
@@ -113,6 +143,16 @@ public static class GenerationRunner
         if (options.Format)
         {
             SolutionScaffolder.TryRunDotnetFormat(root, model.SolutionName);
+            HandEdits.RecordFiles(root, produced, manifest);
+            ManifestStore.Save(manifestPath, manifest);
+        }
+
+        var migration = EfMigrations.AddIfNeeded(root, model, schemaBefore);
+        if (migration is not null)
+        {
+            AnsiConsole.MarkupLineInterpolated(migration.Problem is null
+                ? (FormattableString)$"[{(migration.LosesData ? "yellow" : "green")}]{migration.Message}[/]"
+                : $"[yellow]Warning: {migration.Message}[/]");
         }
 
         if (model.Database.ApplyMode == DatabaseApplyMode.OnGenerate)
@@ -121,11 +161,11 @@ public static class GenerationRunner
         }
 
         AnsiConsole.MarkupLineInterpolated($"[green]Generated {fileCount} file(s) using the '{model.Adapter}' adapter (persistence: {model.Persistence}).[/]");
-        return new Outcome(true, fileCount, pruned) { StaleRegions = staleRegions };
+        return new Outcome(true, fileCount, pruned) { StaleRegions = staleRegions, OverwrittenEdits = overwritten, Leftovers = leftovers, Migration = migration };
     }
 
     /// <summary>
-    /// Every file a (valid) model generates, in generation order, without touching disk: entity
+    /// Every file a (valid) model generates, in generation order, without touching disk: enums, entity
     /// persistence, commands and queries per feature, then solution-wide persistence. <see cref="Run"/>
     /// writes these; `plan` compares them with what is on disk.
     /// </summary>
@@ -134,7 +174,13 @@ public static class GenerationRunner
         var persistence = PersistenceRegistry.Resolve(model.Persistence);
         var adapter = AdapterRegistry.Resolve(model.Adapter, persistence);
         var generationContext = ContextFor(model);
-        var files = new List<GeneratedFile>();
+        var files = new List<GeneratedFile>(EnumTypes.Files(generationContext, model));
+        if (files.Count > 0)
+        {
+            model = EnumTypes.Resolve(model, generationContext.EnumNamespace);
+            generationContext = ContextFor(model) with { EnumUsings = new[] { generationContext.EnumNamespace } };
+        }
+
         var allEntities = new List<EntityReference>();
 
         foreach (var feature in model.Features)
@@ -165,7 +211,7 @@ public static class GenerationRunner
         return files;
     }
 
-    private static GenerationContext ContextFor(ArchitectModel model) =>
+    internal static GenerationContext ContextFor(ArchitectModel model) =>
         (model.Layout == SolutionLayout.CleanArchitecture
             ? GenerationContext.ForCleanArchitecture(
                 model.Namespace,
@@ -174,7 +220,14 @@ public static class GenerationRunner
                 $"src/{model.SolutionName}.Domain",
                 $"src/{model.SolutionName}.Infrastructure")
             : GenerationContext.ForVerticalSlice(model.Namespace, $"src/{model.SolutionName}.Api"))
-        with { MessagingIntegration = MessagingIntegration.Applies(model.Adapter, model.Persistence) };
+        with
+        {
+            MessagingIntegration = MessagingIntegration.Applies(model.Adapter, model.Persistence),
+            ApiVersion = model.ApiVersion,
+            MigrationsProjectRoot = model.Database.MigrationsProject ? MigrationsFiles.ProjectRoot(model.SolutionName) : null,
+            Entities = model.Features.SelectMany(f => f.Entities.Select(e => new EntityReference(f, e))).ToList(),
+            Features = model.Features,
+        };
 
     /// <summary>
     /// docs/requirements/003-improvements.md §9.1: `on-generate` applies database changes as part
@@ -187,6 +240,21 @@ public static class GenerationRunner
     /// </summary>
     private static void TryApplyOnGenerate(string root, ArchitectModel model, GenerationContext generationContext)
     {
+        if (generationContext.MigrationsProjectRoot is { } migrations)
+        {
+            try
+            {
+                SolutionScaffolder.RunDotnet(root, "run", "--project", migrations);
+                AnsiConsole.MarkupLineInterpolated($"[green]Applied database changes ({migrations}).[/]");
+            }
+            catch (Exception ex)
+            {
+                AnsiConsole.MarkupLineInterpolated($"[yellow]Warning: could not apply database changes automatically: {ex.Message}[/]");
+            }
+
+            return;
+        }
+
         if (model.Persistence is not (PersistenceProvider.EfCorePostgres or PersistenceProvider.EfCoreSqlServer))
         {
             return;

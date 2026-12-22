@@ -26,6 +26,10 @@ dotnet build BillingService && dotnet test BillingService           # 5. verify
 - `plan` (or `apply --dry-run`) prints exactly what `apply` would do and exits with the code `apply`
   would exit with, so `plan` exiting 0 means it is safe to apply.
 
+If a command in this guide is unknown, the tool is out of date. `architect-luna --version` and
+`architect-luna-mcp --version` (the MCP server) should print the same version; update both together with
+`dotnet tool update --global <name>`.
+
 ## For agents: machine-readable output
 
 Add `--json` to `validate`, `plan` or `apply`. stdout then holds exactly one JSON document and
@@ -40,16 +44,22 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 (1-based), and `suggestion` (the closest valid key or value for a typo).
 
 - `validate --json` adds `solution`, `settings`, `summary` (counts), `endpoints`,
-  `handlersToWrite`, `warnings`.
+  `handlersToWrite`.
 - `plan --json` adds `action` (`create`, `update` or `none`), `wouldApply`, `root`, `settings`,
   `changes` (`added`/`changed`/`removed`), `endpoints` (`method`, `route`, `feature`, `operation`,
   `kind`, `entity`) and `files` (`scaffold`, `create`, `regenerate`, `delete` with `handEdited`,
-  `keptRegions`, `staleRegions`).
+  `keptRegions`, `staleRegions`, `overwrittenEdits`: files whose edits outside a region would be lost,
+  `leftovers`: files no longer generated that stay because they may hold hand-written code).
 - `apply --json` adds `action`, `root`, `settings`, `changes`, `files` (`generated`: a count;
-  `removed`: a list of `path`/`backup`; `staleRegions`: a list) and `next` (the build and test
-  commands to run).
-- All three list `handlersToWrite`: bespoke commands and queries whose handler bodies are stubs
-  until written (see *What you get*).
+  `removed`: a list of `path`/`backup`; `staleRegions`: a list; `overwrittenEdits`:
+  a list of `path`/`backup`; `leftovers`), `migration` (the EF Core migration it added: `name`,
+  `losesData`, `message`; `name` is null when it couldn't be added, and `message` says what to do) and
+  `next` (the build and test commands to run).
+- All three list `warnings`, in the same shape as `errors`: things that don't stop anything (exit code
+  stays 0) but probably need fixing, such as `unknown-type`.
+- All three list `handlersToWrite`: bespoke commands and queries whose handler body is still the
+  generated stub (see *What you get*). One you have written is no longer listed. `validate` looks for
+  the solution next to the spec; without one, and for a feature file on its own, it lists them all.
 
 ### Exit codes
 
@@ -75,11 +85,14 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 | `wrong-shape` | A list where a mapping was expected, or the other way round. |
 | `invalid-field` | A field that isn't `Name: Type`, `"Name:Type"` or a name/type mapping. |
 | `invalid-include` | An `include:` entry that doesn't exist or is outside the spec's folder, or a spec passed as text that uses `include:`. |
-| `model-invalid` | The spec is well formed but describes an invalid model: duplicates, a delete command with fields, two operations on one route. |
+| `model-invalid` | The spec is well formed but describes an invalid model: duplicates, a delete command with fields, two operations on one route. For a duplicate or clash, the line is the last one written. |
+| `unknown-type` | Warning: a field or param type the tool doesn't know. Fix the typo (`suggestion`), or ignore it if the type is your own. |
+| `unknown-rule` | Warning: not a FluentValidation rule. Fix the typo (`suggestion`), or ignore it if it is your own extension method. |
+| `database-needs-update` | Warning: the entities change in an EF Core solution from before the Migrations project existed, so nothing updates its tables. |
 | `spec-not-found` | The spec file doesn't exist. |
 | `target-exists` | The target folder exists but isn't an ArchitectLuna solution. |
 | `fixed-setting-changed` | The spec changes a setting fixed at scaffold time (see below). |
-| `removal-needs-flag` | The spec removes something; re-run with `--allow-removals` if that is intended. |
+| `removal-needs-flag` | The spec removes something. The message says what goes and what happens to its data; re-run with `--allow-removals` (MCP: `allowRemovals: true`) if that is intended. |
 | `retired-adapter` | The existing solution uses a retired adapter. |
 | `sdk-missing` | The .NET SDK for the spec's `framework` isn't installed (a warning in `validate`). |
 | `dotnet-failed` | A `dotnet` command failed while scaffolding. |
@@ -94,13 +107,14 @@ adapter: mediator                   # mediator | wolverine
 persistence: in-memory              # in-memory | none | efcore-postgres | efcore-sqlserver | marten
 architecture: clean-architecture    # clean-architecture | vertical-slice
 apiStyle: minimal-api               # minimal-api | controllers
+apiVersion: 1                       # the version in every route (/api/v1/...), or none
 framework: net10.0                  # net10.0 | net11.0
 solutionFormat: slnx                # slnx | sln
 database:
   applyMode: manual                 # manual | on-generate | on-startup
 
 features:
-  - name: Invoices                  # plural; routes start at /api/invoices
+  - name: Invoices                  # plural; routes start at /api/v1/invoices
     entities:
       - name: Invoice               # singular; gets Create, Update, Delete, GetById, paged GetAll
         fields:
@@ -112,12 +126,15 @@ features:
           - DueDate: DateOnly?      # ? = optional
     commands:                       # bespoke only: CRUD comes from the entities
       - name: VoidInvoice
-        kind: update                # create (POST) | update (PUT, gets {id}) | delete (DELETE, no fields)
+        kind: update                # create (POST) | update (PUT, gets {id}) | delete (DELETE, no fields) | action (POST, stores nothing)
         fields: [Reason: string]
+        returns: Invoice                 # optional: an entity or a list of fields; the Id when left out
         route: /api/invoices/{id}/void   # optional; inferred when left out
     queries:
       - name: SearchInvoices
         params: [CustomerId: Guid]
+        returns: Invoice                 # an entity, or fields: [Number: string, Total: decimal]
+        paged: true                      # or  collection: true  for a plain list; leave out for one item
         route: /api/invoices/search      # optional
 ```
 
@@ -144,14 +161,18 @@ keys are errors, so typos never pass silently.
   handlers without storage.
 - **architecture**: `clean-architecture` makes Api, Application, Domain and Infrastructure
   projects; `vertical-slice` makes one Api project with a folder per feature.
-- **database.applyMode**: `manual` applies nothing for you; `on-generate` runs
-  `dotnet ef database update` after generating (EF Core, best effort); `on-startup` makes the app
-  apply schema changes when it starts.
+- **database.applyMode**: only the solution's runnable `src/<Solution>.Migrations` project changes the
+  schema; the AppHost and `docker compose` run it before the API, and the API stops at startup if the
+  database is behind. `on-generate` also runs it after each `apply` (best effort); `manual` and
+  `on-startup` don't. (In solutions made before that project, `on-startup` makes the app apply changes.)
+- **After an entity change** with EF Core, `apply` adds the migration itself and names it in its output.
+  Read it before running it, above all when `apply` says it drops data. With Marten, extra SQL
+  (views, functions, indexes) goes in `src/<Solution>.Migrations/Scripts`, run by grate.
 
 ### Modules and multi-file specs
 
 A feature can belong to a **module** (bounded context) with `module: Billing`. Its features are
-grouped under `Features/Billing/` and its routes under `/api/billing/...`. All tables are in the database's
+grouped under `Features/Billing/` and its routes under `/api/v1/billing/...`. All tables are in the database's
 default schema (`public`). Entity and feature names stay unique across the whole solution.
 
 **Write one file per feature**, whatever the size of the spec: settings in `solution.yaml`, each feature in
@@ -180,30 +201,52 @@ an `include:` that points at nothing is an error; then validate `solution.yaml`,
 ### Features, entities, fields
 
 - A **feature** groups entities, commands and queries. Its first entity's routes are
-  `/api/<feature-in-kebab-case>`; later entities nest: `/api/invoices/line-items`.
+  `/api/v1/<feature-in-kebab-case>`; later entities nest: `/api/v1/invoices/line-items`.
+- **Versioning:** every route starts with `/api/v1`. Set `apiVersion: 2` for another, or `none` to leave
+  it out. A `route:` under `/api` gets the version too, so write it without one; write
+  `/api/v2/...` to serve one operation under another version. An existing solution without a version
+  keeps its routes until its spec sets `apiVersion`; changing it moves every route, so tell the person.
 - An entity's `behaviours` pick the interfaces it implements: `audit` (created/updated at and by),
   `correlation` (the request that last wrote the row) and `softDelete` (DELETE marks the row, reads leave
   it out). Default: `[audit, correlation]`. Their fields are added and filled in for you; don't list them.
-- An **entity** gets an `Id` (Guid) automatically and full CRUD: `POST /api/invoices`,
-  `GET /api/invoices/{id}`, `GET /api/invoices?page=1&pageSize=20`, `PUT /api/invoices/{id}`,
-  `DELETE /api/invoices/{id}`.
+- An **entity** gets an `Id` (Guid) automatically and full CRUD: `POST /api/v1/invoices`,
+  `GET /api/v1/invoices/{id}`, `GET /api/v1/invoices?page=1&pageSize=20`, `PUT /api/v1/invoices/{id}`,
+  `DELETE /api/v1/invoices/{id}`.
 - A **field** is `Name: Type`, `"Name:Type"` or `{ name, type, rules }`. Types are C# types:
   `string`, `int`, `long`, `decimal`, `double`, `bool`, `Guid`, `DateTime`, `DateTimeOffset`,
   `DateOnly`, `TimeOnly`, `TimeSpan`, and `?` for optional.
+- An entity's field can also be `readOnly: true`: only your command handlers set it (see
+  *A state-changing command* below).
+- `type: enum` (or `enum?`) with `values` is a fixed set: `{ name: Status, type: enum, values: [Available,
+  Rented, Retired] }`. It generates the C# enum `<Entity><Field>` (`MachineStatus`), stored and sent as text; an
+  unknown value answers 400. Use that name as the type of other fields, `params` and `returns`:
+  `params: [Status: MachineStatus?]`. Handlers can use the enum as is.
+- `default` (string, bool, number or enum) is used when a create or bespoke request leaves the field out:
+  `{ name: Currency, type: string, default: USD }`. A `readOnly` field starts with it. The CRUD Update must
+  still send the field (400 otherwise), because PUT replaces the whole row.
+- `unique: true` on an entity's field: no two rows may have the same value (`{ name: SerialNumber,
+  type: string, unique: true }`). Create and Update answer 409 for a duplicate, and EF Core and Marten get a
+  unique index. Empty values and soft-deleted rows don't count.
 - **rules** are FluentValidation expressions: `NotEmpty()`, `GreaterThan(0)`,
   `MaximumLength(200)`, `EmailAddress()`, `Matches("^[A-Z]{3}$")`. Quote a rule with a comma inside
   `[ ]`: `rules: ["InclusiveBetween(1, 10)"]`. Sensible defaults are added for you (for example
-  `NotEmpty()` on required strings and Guids).
+  `NotEmpty()` on required strings, Guids and dates). They work on command fields and query `params` too, and
+  can compare two of them: `{ name: EndDate, type: DateOnly, rules: [GreaterThan(x => x.StartDate)] }`.
 
 ### Commands and queries
 
 Write only the operations CRUD doesn't cover.
 
-- **commands**: `kind` is `create` (POST), `update` (PUT, an `Id` is added) or `delete` (DELETE,
-  takes no fields). Without `route`, a bespoke command in a feature that has entities gets
-  `/api/<feature>/{id}/<command-in-kebab-case>` (update/delete) or `/api/<feature>/<command>`.
+- **commands**: `kind` is `create` (POST, 201), `update` (PUT, an `Id` is added), `delete` (DELETE,
+  takes no fields) or `action`: a POST that stores nothing, such as a price quote. It answers 200 with its
+  `returns`, which it must have, and no `Location`. Without `route`, a bespoke command in a feature that has entities gets
+  `/api/v1/<feature>/{id}/<command-in-kebab-case>` (update/delete) or `/api/v1/<feature>/<command>`.
+  `returns` and `collection` work as for a query; without `returns` a command returns the `Id`. A create's
+  result needs an `Id` (its `Location` is made from it), and a delete takes no `returns`.
 - **queries**: always GET. `params` are bound from the query string, or from the route when the
-  only parameter ends in `Id`.
+  only parameter ends in `Id`. `returns` is an entity's name (its Id and fields) or a list of fields;
+  `collection: true` makes it a list, `paged: true` a page of one (adds `page` and `pageSize`, like
+  `GetAll`).
 - Two operations on the same method and route are rejected (`model-invalid`); give one a `route`.
 
 ## What you get, and what is yours to write
@@ -211,29 +254,41 @@ Write only the operations CRUD doesn't cover.
 - **Works out of the box:** every entity's CRUD (create, get by id, paged list, update, delete)
   with validation (run in the dispatcher pipeline), persistence, endpoints, the standard success
   envelope and RFC 7807 Problem Details for every error. `apiStyle: controllers` gives one
-  `[ApiController]` per route group: `/api/<feature>`, and one for each later entity.
+  `[ApiController]` per route group: `/api/v1/<feature>`, and one for each later entity.
 - **Stubs to fill in:** every bespoke command and query. Its handler body is a protected region
   that throws `NotImplementedException` (the endpoint answers 500) until you write it. `validate`,
-  `plan` and `apply` list them as `handlersToWrite`.
-- **Query results:** a bespoke query's result record starts with its parameters; there is no
-  spec key for the result shape yet. Shape it in the handler region, or use the entity's paged
-  `GetAll` when a filter isn't needed.
-- **No relationships:** a link to another entity is a `Guid` field named `<Entity>Id`, with no
-  foreign key or existence check. No enums yet: use `string` or `int` with rules.
+  `plan` and `apply` list them as `handlersToWrite`. The stub already opens storage: keep that first
+  line and use `session` (Marten), `dbContext` (EF Core) or `store` (in-memory). Marten sessions don't
+  track changes, so call `session.Store(entity)` before `SaveChangesAsync`.
+- **Services in a bespoke handler:** add them in its `services` region, which survives `apply` too: a
+  parameter such as `IEmailSender email,` (Wolverine), or a field and constructor parameter
+  (Mediator). For an extra namespace, add a `global using` to a file of your own in that project.
+- **Results:** say what a bespoke query or command returns with `returns`; only its handler body is then left
+  to write. Without it a query repeats its parameters and a command returns the `Id`.
+- **Indexes and constraints of your own** (EF Core): write them in the `configuration` region of
+  `Configurations/<Entity>Configuration.cs`, then add a migration. A request that breaks a unique, foreign
+  key, check or exclusion constraint answers 409, with every database. (A solution created by an older
+  version answers 500; `docs/guide/troubleshooting.md` has the change for its exception handler.)
+- **Links between entities:** a `Guid` field named `<Entity>Id` with `references`, for example
+  `{ name: CustomerId, type: Guid, references: Customer }`. Create and Update answer 400 when that
+  customer doesn't exist (or is soft-deleted), and deleting a row that others still use answers 409.
+  EF Core also gets a foreign key. An empty optional link isn't checked, and without `references`
+  nothing is. There are no navigation properties.
 - **A state-changing command** (cancel, approve, void): add the nullable fields it sets to the
-  entity (`CancelledAt: DateTimeOffset?`, `CancellationReason: string?`) and set them in the
-  command's handler. Entity fields are also settable through Create/Update; enforce the rest in
-  handlers.
+  entity and set them in the command's handler. Mark them `readOnly`, so that they are stored and
+  returned but an ordinary Create or Update can't change them:
+  `{ name: CancelledAt, type: "DateTimeOffset?", readOnly: true }`.
 - **Tests:** a new solution's test projects hold smoke tests (the app starts, health checks
   answer). Passing tests mean it builds and runs, not that business logic is covered.
-- **Routes:** inferred routes for bespoke operations are `/api/<feature>/<operation>`; give a
+- **Routes:** inferred routes for bespoke operations are `/api/v1/<feature>/<operation>`; give a
   `route` for a REST-style one, such as `route: /api/appointments/by-practitioner/{practitionerId}`.
 
 ## Working in a generated solution
 
 - **Protected regions** (`// <architect:region name="...">` … `// </architect:region>`) hold
-  hand-written code, such as handler bodies. They survive every `apply`/`generate`. Everything
-  else in a generated file is overwritten. Files the generator doesn't list in
+  hand-written code, such as handler bodies and EF Core constraints. They survive every `apply`/`generate`. Everything
+  else in a generated file is overwritten. `plan` lists the files whose edits would go
+  (`files.overwrittenEdits`), and `apply` first copies each one to `.architect/overwritten/`. Files the generator doesn't list in
   `.architect/manifest.json` (such as `Program.cs`) are written once and are yours.
 - **Don't edit** `.architect/model.yaml` (rebuilt from the spec by `apply`) or
   `.architect/manifest.json`.
@@ -247,6 +302,9 @@ Write only the operations CRUD doesn't cover.
   exit code 2 until you pass `--allow-removals`. Then generated files no longer produced are
   deleted; hand-edited ones are first copied to `.architect/removed/`. Agents: only pass it when
   the person asked for the removal, and show them `plan --allow-removals` first.
+- **Files that aren't needed any more** though nothing was removed, such as the validator of a query that
+  lost its last rule, are deleted without the flag if nobody edited them. An edited one stays, still
+  works, and is listed in `files.leftovers`: check whether it should go.
 - **Fixed settings** (`solution`, `adapter`, `persistence`, `architecture`, `apiStyle`,
   `framework`, `solutionFormat`) can't change on an existing solution; `apply` refuses (exit 2).
   Changing one means a new solution.
@@ -266,6 +324,7 @@ dotnet run --project <solution>/src/<Solution>.Api      # API alone: Swagger UI 
 ```
 
 Every solution's own `README.md` lists its projects, what each is for, and how to run it.
+Ports come from the solution's name, so several solutions can run at once; the `README.md` has them.
 
 ## Other commands
 

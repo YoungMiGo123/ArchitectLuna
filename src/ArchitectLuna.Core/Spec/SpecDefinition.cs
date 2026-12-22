@@ -18,6 +18,7 @@ public static class SpecDefinition
         new("persistence", "Where entities are stored: 'in-memory' (no database), 'efcore-postgres', 'efcore-sqlserver', 'marten' (PostgreSQL documents) or 'none' (handlers only). Fixed once the solution is created."),
         new("architecture", "'clean-architecture' (Api, Application, Domain and Infrastructure projects) or 'vertical-slice' (one Api project with a folder per feature). Fixed once the solution is created."),
         new("apiStyle", "'minimal-api' (endpoint mapping) or 'controllers' (ASP.NET Core controllers). Both expose the same routes. Fixed once the solution is created."),
+        new("apiVersion", "The version in every route: 1 gives /api/v1/... . 'none' leaves it out. Default: 1 for a new solution; an existing one keeps what it has. Changing it moves every route."),
         new("framework", "Target framework of the generated projects. The matching .NET SDK must be installed. Fixed once the solution is created."),
         new("solutionFormat", "Solution file format: 'slnx' (new XML format) or 'sln' (classic). Fixed once the solution is created."),
         new("database", "Database settings. Can change on an existing solution."),
@@ -32,8 +33,8 @@ public static class SpecDefinition
 
     public static readonly IReadOnlyList<SpecKey> Feature = new SpecKey[]
     {
-        new("module", "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/ and its routes under /api/<module-in-kebab-case>/. Leave it out for no module."),
-        new("name", "Feature name, a plural C# name such as Invoices. The first entity's routes are /api/<feature-in-kebab-case>.", Required: true),
+        new("module", "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Features/<module>/ and its routes under /api/v1/<module-in-kebab-case>/. Leave it out for no module."),
+        new("name", "Feature name, a plural C# name such as Invoices. The first entity's routes are /api/v1/<feature-in-kebab-case>.", Required: true),
         new("entities", "Entities in this feature. Each one gets full CRUD: Create, Update, Delete, GetById and a paged GetAll, with validators, endpoints and persistence."),
         new("commands", "Bespoke commands beyond CRUD (CRUD comes from the entities). Each gets a handler, validator and endpoint."),
         new("queries", "Bespoke queries beyond CRUD. Each gets a handler and a GET endpoint."),
@@ -42,43 +43,85 @@ public static class SpecDefinition
     public static readonly IReadOnlyList<SpecKey> Entity = new SpecKey[]
     {
         new("name", "Entity name, a singular C# name such as Invoice. An Id (Guid) is added automatically.", Required: true),
-        new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type and rules."),
+        new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, default, rules, readOnly, references and unique."),
         new("behaviours", "Common behaviour the entity implements: 'audit' (IAudit: created/updated at and by), 'correlation' (ICorrelation: the request that last wrote the row), 'softDelete' (ISoftDelete: DELETE marks the row and reads leave it out). Default: [audit, correlation]. Use [] for none."),
     };
 
     public static readonly IReadOnlyList<SpecKey> Field = new SpecKey[]
     {
         new("name", "Field name, a C# name such as AmountCents.", Required: true),
-        new("type", "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?).", Required: true),
+        new("type", "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?). 'enum' (or 'enum?') with 'values' makes a C# enum named <Entity><Field>, such as MachineStatus; other fields and query params can use that name as their type.", Required: true),
+        new("values", "The names an enum field can have, e.g. [Available, Rented, Retired]. Stored, sent and accepted as text; anything else answers 400."),
+        new("default", "The value when a create or bespoke request leaves the field out; a readOnly field starts with it. For string, bool, int, long, decimal, double and enum. A CRUD update must still send the field (400)."),
         new("rules", "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\"."),
     };
+
+    /// <summary>An entity's field: what any field has, plus what only makes sense on stored data.</summary>
+    public static readonly IReadOnlyList<SpecKey> EntityField = Field.Concat(new SpecKey[]
+    {
+        new("readOnly", "true for a field only your own command handlers set, such as CancelledAt. It is stored and returned by GetById and GetAll, but Create and Update don't accept it. Default: false."),
+        new("references", "The entity this Guid is the id of, such as Customer. Create and Update answer 400 when it doesn't exist, and EF Core gets a foreign key."),
+        new("unique", "true when no two rows may have the same value, such as a serial number. Create and Update answer 409 for a duplicate, and the database gets a unique index. Empty values and soft-deleted rows don't count. Default: false."),
+    }).ToList();
 
     public static readonly IReadOnlyList<SpecKey> Command = new SpecKey[]
     {
         new("name", "Command name, a C# verb phrase such as VoidInvoice.", Required: true),
-        new("kind", "'create' (POST), 'update' (PUT, gets an Id) or 'delete' (DELETE, gets an Id, takes no fields). Default: create."),
+        new("kind", "'create' (POST), 'update' (PUT, gets an Id) 'delete' (DELETE, gets an Id, takes no fields) or 'action' (POST for something that stores nothing, such as a price quote: answers 200 with 'returns', and no Location). Default: create."),
         new("fields", "The command's input fields, in the same forms as entity fields."),
-        new("route", "Explicit route, e.g. /api/invoices/{id}/void. Leave it out to have one inferred."),
+        new("returns", "What the command returns: an entity's name (its Id and fields), or a list of fields ('Name: Type'). Leave it out and it returns the Id. A create's result needs an Id, for its Location; a delete returns nothing."),
+        new("collection", "true when the command returns a list of 'returns'. Not for a create. Default: false."),
+        new("route", "Explicit route, e.g. /api/invoices/{id}/void. Under /api it gets the apiVersion too, unless it has one. Leave it out to have one inferred."),
     };
 
     public static readonly IReadOnlyList<SpecKey> Query = new SpecKey[]
     {
         new("name", "Query name, such as SearchInvoices.", Required: true),
-        new("params", "Query parameters ('Name: Type'). Bound from the query string, or the route for an inferred {id}."),
-        new("route", "Explicit route, e.g. /api/invoices/search. Leave it out to have one inferred."),
+        new("params", "Query parameters ('Name: Type', or the long form with name, type and rules). Bound from the query string, or the route for an inferred {id}."),
+        new("returns", "What the query returns: an entity's name (its Id and fields), or a list of fields ('Name: Type'). Leave it out and the result repeats the parameters."),
+        new("collection", "true when the query returns a list of 'returns'. Default: false."),
+        new("paged", "true when it returns one page of a list. Adds page and pageSize to the query string, like GetAll. Default: false."),
+        new("route", "Explicit route, e.g. /api/invoices/search. Under /api it gets the apiVersion too, unless it has one. Leave it out to have one inferred."),
     };
 
     public static readonly IReadOnlyList<SpecKey> Param = new SpecKey[]
     {
         new("name", "Parameter name, a C# name such as CustomerId.", Required: true),
         new("type", "C# type of the parameter, e.g. Guid, string, int.", Required: true),
+        new("rules", "FluentValidation rules, as on a field. A rule can compare parameters: GreaterThan(x => x.StartDate). A broken one answers 400."),
+    };
+
+    public static readonly IReadOnlyList<SpecKey> ResultField = new SpecKey[]
+    {
+        new("name", "Name of the returned field, a C# name such as TotalCents.", Required: true),
+        new("type", "C# type of the returned field, e.g. Guid, string, int.", Required: true),
     };
 
     /// <summary>Common C# types offered for autocomplete. Any C# type is accepted.</summary>
     public static readonly IReadOnlyList<string> CommonTypes = new[]
     {
-        "string", "int", "long", "decimal", "double", "bool", "Guid", "DateTime", "DateTimeOffset", "DateOnly", "TimeOnly", "TimeSpan",
-        "string?", "int?", "long?", "decimal?", "double?", "bool?", "Guid?", "DateTime?", "DateTimeOffset?", "DateOnly?", "TimeOnly?",
+        "string", "int", "long", "decimal", "double", "bool", "Guid", "DateTime", "DateTimeOffset", "DateOnly", "TimeOnly", "TimeSpan", "enum",
+        "string?", "int?", "long?", "decimal?", "double?", "bool?", "Guid?", "DateTime?", "DateTimeOffset?", "DateOnly?", "TimeOnly?", "enum?",
+    };
+
+    /// <summary>
+    /// Every type name that compiles in a generated solution without anybody adding code. The one list to
+    /// extend when the tool learns a new type; anything else gets an <c>unknown-type</c> warning.
+    /// </summary>
+    public static readonly IReadOnlySet<string> KnownTypes = CommonTypes.Select(t => t.TrimEnd('?')).Concat(new[]
+    {
+        "byte", "sbyte", "short", "ushort", "uint", "ulong", "float", "char", "object", "Uri", "Version", "Half", "Int128", "UInt128",
+        "List", "IList", "IReadOnlyList", "ICollection", "IReadOnlyCollection", "IEnumerable", "HashSet", "Dictionary", "IDictionary", "IReadOnlyDictionary",
+    }).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>FluentValidation's own rules and options; anything else gets an <c>unknown-rule</c> warning.</summary>
+    public static readonly IReadOnlySet<string> KnownRules = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "NotEmpty", "NotNull", "Empty", "Null", "Equal", "NotEqual", "Length", "MinimumLength", "MaximumLength", "Matches", "EmailAddress", "CreditCard",
+        "GreaterThan", "GreaterThanOrEqualTo", "LessThan", "LessThanOrEqualTo", "InclusiveBetween", "ExclusiveBetween", "PrecisionScale",
+        "IsInEnum", "IsEnumName", "Must", "MustAsync", "Custom", "CustomAsync", "ChildRules", "SetValidator", "SetAsyncValidator", "SetInheritanceValidator", "ForEach",
+        "When", "WhenAsync", "Unless", "UnlessAsync", "DependentRules", "Cascade", "Configure",
+        "WithMessage", "WithName", "WithErrorCode", "WithSeverity", "WithState", "OverridePropertyName",
     };
 
     /// <summary>FluentValidation rule examples offered for autocomplete. Any rule expression is accepted.</summary>

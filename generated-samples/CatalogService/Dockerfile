@@ -3,6 +3,14 @@ WORKDIR /src
 COPY . .
 RUN dotnet restore "CatalogService.slnx"
 RUN dotnet publish "src/CatalogService.Api/CatalogService.Api.csproj" -c Release -o /app/publish --no-restore
+RUN dotnet publish "src/CatalogService.Migrations/CatalogService.Migrations.csproj" -c Release -o /app/migrations --no-restore
+
+# Updates the database, then exits: docker build --target migrations .
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS migrations
+WORKDIR /app
+COPY --from=build /app/migrations .
+USER $APP_UID
+ENTRYPOINT ["dotnet", "CatalogService.Migrations.dll"]
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app

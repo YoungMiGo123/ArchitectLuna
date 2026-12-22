@@ -85,20 +85,34 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         return files;
     }
 
+    public HandlerBinding BindBespokeHandler(GenerationContext context, FeatureModel feature) =>
+        Bind(context, feature, HandlerBinding.Stub);
+
+    private static HandlerBinding Bind(GenerationContext context, FeatureModel feature, string body) =>
+        new(body, FactoryTypeName(context), "storeFactory", HandlerUsings(context, feature), factory => $"var store = {factory}.CreateStore();")
+        {
+            EntityAliases = EntityAliases.For(context, feature, EntityNamespace(context, feature), body),
+        };
+
     public HandlerBinding BindCommandHandler(GenerationContext context, FeatureModel feature, EntityModel entity, CommandModel command)
     {
         var resultName = $"{command.Name}Result";
 
+        var links = EntityLinks.TargetChecks(context, feature, entity, resultName, (target, id) =>
+            $"store.Find<{target.Name}>({id}) is null")
+            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"store.GetAll<{entity.Name}>().Any({match})");
+        var usages = EntityLinks.UsageChecks(context, feature, entity, resultName, (user, field) =>
+            $"store.GetAll<{user.Name}>().Any(x => x.{field.Name} == message.Id)");
+
         var body = command.Kind switch
         {
-            CommandKind.Create => RenderCreateBody(entity, resultName),
-            CommandKind.Update => RenderUpdateBody(entity, resultName),
-            CommandKind.Delete => RenderDeleteBody(entity, resultName),
+            CommandKind.Create => RenderCreateBody(entity, resultName, links),
+            CommandKind.Update => RenderUpdateBody(entity, resultName, links),
+            CommandKind.Delete => RenderDeleteBody(entity, resultName, usages),
             _ => "throw new NotImplementedException();",
         };
 
-        return new HandlerBinding(body, FactoryTypeName(context), "storeFactory", HandlerUsings(context, feature),
-            factory => $"var store = {factory}.CreateStore();");
+        return Bind(context, feature, body);
     }
 
     public HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query)
@@ -111,8 +125,7 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
                 ? RenderGetAllBody(entity, resultName)
                 : RenderGetByIdBody(entity, resultName);
 
-        return new HandlerBinding(body, FactoryTypeName(context), "storeFactory", HandlerUsings(context, feature),
-            factory => $"var store = {factory}.CreateStore();");
+        return Bind(context, feature, body);
     }
 
     private string RenderAddPersistence(GenerationContext context)
@@ -156,12 +169,22 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
     private static string FactoryTypeName(GenerationContext context) =>
         context.HasSeparateInfrastructure ? $"{StoreInterfaceName}Factory" : $"{StoreClassName}Factory";
 
-    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature) => new()
+    private static List<string> HandlerUsings(GenerationContext context, FeatureModel feature)
     {
-        context.HasSeparateInfrastructure ? $"{context.Application.RootNamespace}.Persistence" : context.Infrastructure.RootNamespace,
-        $"{context.Application.RootNamespace}.Common.Results",
-        EntityNamespace(context, feature),
-    };
+        var usings = new List<string>
+        {
+            context.HasSeparateInfrastructure ? $"{context.Application.RootNamespace}.Persistence" : context.Infrastructure.RootNamespace,
+            $"{context.Application.RootNamespace}.Common.Results",
+        };
+
+        // Nothing declares the entity namespace until the solution has an entity.
+        if (feature.Entities.Count > 0 || context.Entities.Count > 0)
+        {
+            usings.Add(EntityNamespace(context, feature));
+        }
+
+        return usings;
+    }
 
     /// <summary>Where a feature's entity classes live: Entities under the feature's module, if any.</summary>
     private static string EntityNamespace(GenerationContext context, FeatureModel feature) =>
@@ -277,13 +300,14 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         """;
     }
 
-    private static string RenderCreateBody(EntityModel entity, string resultName)
+    private static string RenderCreateBody(EntityModel entity, string resultName, string links)
     {
         var sb = new StringBuilder();
+        sb.Append(links);
         sb.AppendLine($"var entity = new {entity.Name}");
         sb.AppendLine("{");
         sb.AppendLine("    Id = Guid.NewGuid(),");
-        foreach (var field in entity.Fields)
+        foreach (var field in entity.Fields.Where(f => !f.ReadOnly))
         {
             sb.AppendLine($"    {field.Name} = message.{field.Name},");
         }
@@ -294,7 +318,7 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         return sb.ToString();
     }
 
-    private static string RenderUpdateBody(EntityModel entity, string resultName)
+    private static string RenderUpdateBody(EntityModel entity, string resultName, string links)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"var entity = store.Find<{entity.Name}>(message.Id);");
@@ -303,7 +327,8 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         sb.AppendLine($"    return Result<{resultName}>.Failure(Error.NotFound($\"{entity.Name} '{{message.Id}}' was not found.\"));");
         sb.AppendLine("}");
         sb.AppendLine();
-        foreach (var field in entity.Fields)
+        sb.Append(links);
+        foreach (var field in entity.Fields.Where(f => !f.ReadOnly))
         {
             sb.AppendLine($"entity.{field.Name} = message.{field.Name};");
         }
@@ -313,7 +338,7 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         return sb.ToString();
     }
 
-    private static string RenderDeleteBody(EntityModel entity, string resultName)
+    private static string RenderDeleteBody(EntityModel entity, string resultName, string usages)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"var entity = store.Find<{entity.Name}>(message.Id);");
@@ -322,6 +347,7 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         sb.AppendLine($"    return Result<{resultName}>.Failure(Error.NotFound($\"{entity.Name} '{{message.Id}}' was not found.\"));");
         sb.AppendLine("}");
         sb.AppendLine();
+        sb.Append(usages);
         sb.AppendLine($"store.Remove<{entity.Name}>(message.Id);");
         sb.Append($"return Result<{resultName}>.Success(new {resultName}(message.Id));");
         return sb.ToString();

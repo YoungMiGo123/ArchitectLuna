@@ -1,3 +1,5 @@
+using ArchitectLuna.Core.Model;
+
 namespace ArchitectLuna.Core.Generation;
 
 /// <summary>
@@ -66,4 +68,25 @@ public sealed record GenerationContext(
     /// has to opt in (Marten's IntegrateWithWolverine) reads it. Core stays name-free.
     /// </summary>
     public bool MessagingIntegration { get; init; }
+
+    /// <summary>Where the solution's enums are generated (<see cref="EnumTypes"/>).</summary>
+    public string EnumNamespace => $"{Domain.RootNamespace}.Enums";
+
+    /// <summary>The usings a handler needs for the solution's enums: none until it has one. The CLI sets it.</summary>
+    public IReadOnlyList<string> EnumUsings { get; init; } = Array.Empty<string>();
+
+    /// <summary>The version in every route (<see cref="Model.ArchitectModel.ApiVersion"/>); 0 for none. The CLI sets it.</summary>
+    public int ApiVersion { get; init; }
+
+    /// <summary>The project that alone changes the schema (<see cref="Model.DatabaseSettings.MigrationsProject"/>); null without one. The CLI sets it.</summary>
+    public string? MigrationsProjectRoot { get; init; }
+
+    /// <summary>
+    /// Every entity in the solution. A feature on its own doesn't show whether the entity namespace
+    /// exists, or how an entity in another feature behaves. The CLI sets it.
+    /// </summary>
+    public IReadOnlyList<EntityReference> Entities { get; init; } = Array.Empty<EntityReference>();
+
+    /// <summary>Every feature in the solution: each is a namespace an entity's name can clash with (<see cref="EntityAliases"/>). The CLI sets it.</summary>
+    public IReadOnlyList<FeatureModel> Features { get; init; } = Array.Empty<FeatureModel>();
 }

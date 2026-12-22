@@ -227,6 +227,18 @@
   carry the request context; entities implement `IAudit`/`ICorrelation`/`ISoftDelete` per the spec's
   `behaviours`; the only connection string in the app is the development one; output is linted by `dotnet format`.
 
+- **Engine gaps from a real solution (plan 014).** Bespoke handlers get their storage and a `services`
+  region; queries say what they return (`returns`, `collection`, `paged`); `readOnly` fields and
+  `references` between entities; required dates are validated; each solution has its own local ports;
+  the health test skips without a database; `handlersToWrite` lists only what is left; commands without
+  fields take no body; routes are versioned (`/api/v1`, `apiVersion`).
+- **Migrations project and the gaps of a rental service (plan 015).** New solutions have a runnable
+  `{Solution}.Migrations` project, the only thing that changes the schema: EF Core migrations, added by `apply`
+  when an entity changes, or Marten's changes and SQL files run by grate. Commands declare `returns` and
+  `kind: action`; fields can be an `enum`, `unique` or have a `default`; query parameters take `rules`;
+  a broken database constraint answers 409; `apply` backs up edits outside regions; unknown types and rules
+  give a warning; the CLI and the MCP server share one version.
+
 ## Near-term — get to a demoable prototype
 
 - **Language-neutral Core (before the first non-C# language).** Core still carries C# in its
@@ -248,9 +260,6 @@
 - **CI cell for .NET 11.** `--framework net11.0` pins are in place but unverified by a build;
   add a .NET 11 SDK smoke cell.
 
-- **Spec gaps found by the Sprint 2 agent run.** A spec key for a bespoke query's result shape
-  (today its result record starts as its parameters), relationships/foreign keys between entities,
-  enums, and read-only/server-set fields (a field set only by a command such as `CancelledAt`).
 - **MCP server for the CLI.** With `--json` and stable exit codes (plan 008) an MCP wrapper is
   thin: tools for validate/plan/apply/schema so any MCP client can drive ArchitectLuna directly.
 - **`invero doctor` / `--verify`.** Run `dotnet build` after `generate` and map errors back to the
@@ -261,15 +270,6 @@
 - **Grouped/split operation-layout mode** (docs/requirements/003-improvements.md §3.3). Command +
   handler + result in one file is now the (already-shipped) default; the `split` alternative that
   breaks them into separate files was descoped from plan 005.
-- **Marten `on-generate` apply mode.** Currently behaves like `manual` — there's no CLI-side
-  equivalent to `dotnet ef database update` for Marten without the generator itself connecting to
-  a live database, which plan 005 deliberately didn't take on.
-- **EF Core migrations, first-class.** *(Largely done as of plan 005: the `Microsoft.
-  EntityFrameworkCore.Design` package and a design-time `DbContext` factory ship with every
-  `efcore-*` scaffold, so `dotnet ef migrations add`/`database update` work out of the box, and
-  `database.applyMode: on-generate` runs `dotnet ef database update` automatically after
-  `generate`.)* Remaining: scaffold an initial migration automatically on first `add entity`/
-  `generate` rather than leaving that as a manual step.
 - **UI: `--rule` support in the add-entity form.** The CLI's `add entity --rule Field:RuleExpr`
   has no UI equivalent yet (self-disclosed gap from the UI build) — only Name/Type field rows.
 - **UI: `add field`, `config set`, and compound-command support.** New in plan 005; the UI's
@@ -290,6 +290,14 @@
 
 ## Longer-term
 
+- **Reusable modules and more languages.** Import a team's own modules from a core repo by version, and
+  generate them in any language a pack exists for. How it will work, the order of work and the open
+  decisions: [plan 016](plans/016-reusable-modules-and-languages.md). The language half is the
+  "Language-neutral Core" item above (Epic 3); modules are Epic 5.
+- **Versions and upgrades.** Record the Luna version in each solution, rules for version numbers, and an
+  `upgrade` command that also changes files written once: Epic 7 in `_bmad-output/planning-artifacts/epics.md`.
+- **Markers for generated code.** A header on every generated file, tracing a file to its spec, and a check
+  for pipelines: Epic 6 in `_bmad-output/planning-artifacts/epics.md`.
 - **FastEndpoints adapter**, then a non-.NET adapter (NestJS or Spring) as the real test of
   whether `IFrameworkAdapter`'s language-agnostic parts of the design (route inference, CRUD
   synthesis) hold up outside .NET.

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +14,8 @@ namespace CatalogService.Common;
 /// middleware) throws FluentValidation's ValidationException before a handler runs; it becomes
 /// a 400 with the per-field <c>errors</c>. A bad request the framework rejects (unreadable
 /// JSON, a route or query value of the wrong type) becomes 400, KeyNotFoundException 404,
-/// UnauthorizedAccessException 403, a concurrency conflict 409, and anything else is logged
+/// UnauthorizedAccessException 403, a concurrency conflict or a broken database constraint 409
+/// (the constraint's name goes to the log, never to the client), and anything else is logged
 /// and returned as a safe 500 with no exception details.
 ///
 /// EF Core's DbUpdateException/DbUpdateConcurrencyException are matched by type name, so the
@@ -65,6 +67,13 @@ public sealed class ProblemDetailsExceptionHandler : IExceptionHandler
                 Status = StatusCodes.Status409Conflict,
                 Title = "The record was modified or deleted by another process.",
             },
+            _ when IsConstraintViolation(exception) => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "The request conflicts with the current state of the resource.",
+                Detail = "It breaks a rule about data that is already stored, such as a value that must be unique.",
+                Extensions = { ["code"] = "conflict" },
+            },
             _ => new ProblemDetails
             {
                 Status = StatusCodes.Status500InternalServerError,
@@ -77,6 +86,10 @@ public sealed class ProblemDetailsExceptionHandler : IExceptionHandler
         if (problem.Status >= StatusCodes.Status500InternalServerError)
         {
             _logger.LogError(exception, "Unhandled exception for {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+        }
+        else if (IsConstraintViolation(exception))
+        {
+            _logger.LogWarning(exception, "Database constraint broken by {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
         }
 
         httpContext.Response.StatusCode = problem.Status ?? StatusCodes.Status500InternalServerError;
@@ -93,5 +106,24 @@ public sealed class ProblemDetailsExceptionHandler : IExceptionHandler
             ProblemDetails = problem,
             Exception = exception,
         });
+    }
+
+    /// <summary>
+    /// True when the database refused a write because of a unique, foreign key, check or exclusion
+    /// constraint: PostgreSQL by SQLSTATE, SQL Server by error number.
+    /// </summary>
+    private static bool IsConstraintViolation(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is DbException database
+                && (database.SqlState is "23001" or "23503" or "23505" or "23514" or "23P01"
+                    || database.GetType().GetProperty("Number")?.GetValue(database) is 547 or 2601 or 2627))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

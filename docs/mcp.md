@@ -19,6 +19,9 @@ dotnet tool install -g architect-luna-mcp --add-source ./nupkg
 architect-luna-mcp --version
 ```
 
+It has the same version as the `architect-luna` CLI. Update both together (README, *Updating*), and check
+that `architect-luna --version` prints the same.
+
 Without installing, build once and run the dll:
 `dotnet build ArchitectLuna.slnx`, then `dotnet <repo>/src/ArchitectLuna.Mcp/bin/Debug/net10.0/architect-luna-mcp.dll`.
 Don't launch it with `dotnet run`: `dotnet run` prints build output on stdout, which stdio
@@ -110,9 +113,9 @@ can't run commands, so it uses `write_spec` to save specs and `build_solution` t
 | `list_samples` / `get_sample` | The sample specs that ship with the tool, with their settings. `get_sample` returns the real files: `solution.yaml` and one per feature. | no |
 | `init_spec` | A commented starter spec that includes `features/` (+ schema beside it), and an example feature file in the result. `path`, `solution`, `adapter`, `persistence`, `architecture`, `apiStyle`, `overwrite`. | spec |
 | `write_spec` | Saves a solution spec or one feature file (`path`, `text`) and validates it. For clients that can't write files. | spec |
-| `validate_spec` | Checks a spec (`specPath` or `specText`): every error with line, column, path, code and a suggestion; the endpoints; the bespoke handlers to write. | no |
-| `plan` | Dry run of `apply`: create/update, model changes, endpoints, every file it would create or delete, kept and stale hand-edited regions, and whether it would stop. | no |
-| `apply` | Generates the solution, or updates it when the spec changed. `outputDirectory`, `allowRemovals` (only when the person asked for removals), `format` (run `dotnet format`, default true). | solution |
+| `validate_spec` | Checks a spec (`specPath` or `specText`): every error with line, column, path, code and a suggestion; `warnings` for types and rules it doesn't know; the endpoints; the bespoke handlers to write. | no |
+| `plan` | Dry run of `apply`: create/update, model changes, endpoints, every file it would create or delete, kept and stale hand-edited regions, files whose edits outside a region would be lost (`files.overwrittenEdits`), and whether it would stop. | no |
+| `apply` | Generates the solution, or updates it when the spec changed. `outputDirectory`, `allowRemovals` (only when the person asked for removals), `format` (run `dotnet format`, default true). Files edited outside a region are copied to `.architect/overwritten/` before they are overwritten. | solution |
 | `export_spec` | Writes a spec describing an existing solution (`solutionDirectory`, `path`, `overwrite`). | spec |
 | `build_solution` | `dotnet build` (and `dotnet test` with `runTests`) in a solution folder; errors and the end of the output. | build output |
 

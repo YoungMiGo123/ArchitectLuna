@@ -13,7 +13,6 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>architect-luna-mcp</ToolCommandName>
     <PackageId>architect-luna-mcp</PackageId>
-    <Version>0.1.0</Version>
     <Authors>ArchitectLuna contributors</Authors>
     <Description>MCP server for ArchitectLuna: lets any AI agent turn a YAML spec into a complete .NET API solution (validate, plan, apply, export) over the Model Context Protocol.</Description>
     <PackageTags>mcp;modelcontextprotocol;codegen;scaffolding;dotnet-tool;ai-agents</PackageTags>

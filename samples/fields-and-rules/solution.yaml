@@ -25,6 +25,11 @@ features:
           - LoyaltyPoints: int?
           # The command line's "Name:Type" form works too.
           - "Notes:string?"
+          # A fixed set of values: generates the enum MemberTier, stored and sent as text.
+          - name: Tier
+            type: enum
+            values: [Bronze, Silver, Gold]
+            default: Bronze                            # Create may leave it out; Update has to send it
           # Value types.
           - IsActive: bool
           - name: Age
@@ -44,6 +49,7 @@ features:
           # Long form with several rules, a regex and a custom message (rules can be chained).
           - name: MembershipNumber
             type: string
+            unique: true                               # a second member with the same number gets 409
             rules:
               - 'Matches("^MBR-[0-9]{6}$").WithMessage("Use the format MBR-123456.")'
           - name: CountryCode
@@ -54,3 +60,8 @@ features:
           - name: Bio
             type: string?
             rules: [MaximumLength(500)]
+    queries:
+      - name: MembersInTier
+        params: [Tier: MemberTier]                     # the enum above, by its name
+        returns: Member
+        collection: true

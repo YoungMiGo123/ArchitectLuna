@@ -59,7 +59,7 @@ public sealed class AgentSurfaceTests
             var planJson = Json(plan);
             Assert.Equal("create", planJson["action"]!.GetValue<string>());
             Assert.True(planJson["wouldApply"]!.GetValue<bool>());
-            Assert.Contains(planJson["endpoints"]!.AsArray(), e => e!["method"]!.GetValue<string>() == "POST" && e["route"]!.GetValue<string>() == "/api/orders");
+            Assert.Contains(planJson["endpoints"]!.AsArray(), e => e!["method"]!.GetValue<string>() == "POST" && e["route"]!.GetValue<string>() == "/api/v1/orders");
             Assert.NotEmpty(planJson["files"]!["create"]!.AsArray());
             Assert.False(Directory.Exists(Path.Combine(workDir, "Shop")), "plan must not write anything");
 

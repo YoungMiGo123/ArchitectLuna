@@ -45,6 +45,7 @@ persistence parity) is identical regardless of layout.
   tests/{Solution}.Api.Tests/
     {Solution}.Api.Tests.csproj
     HealthCheckTests.cs      # WebApplicationFactory<Program> smoke test against /health
+    DatabaseFactAttribute.cs # only when the app needs its database to start: skips the test, with the reason, if there is none
 ```
 
 ## Solution shape (`new api --architecture clean-architecture`)
@@ -97,14 +98,14 @@ those live in a different project than `Program.cs` itself.
 `add entity <Feature> <Entity> --field Name:Type [--rule Field:Rule]` is the primary way to
 populate a feature. It expands one entity definition into:
 
-- `Create{Entity}` — `POST /api/{feature}`, body = entity fields, validated, returns `{ Id }`.
-- `Update{Entity}` — `PUT /api/{feature}/{id}`, body = entity fields (+ `Id`), the route `id`
+- `Create{Entity}` — `POST /api/v1/{feature}`, body = entity fields, validated, returns `{ Id }`.
+- `Update{Entity}` — `PUT /api/v1/{feature}/{id}`, body = entity fields (+ `Id`), the route `id`
   overrides whatever `Id` was in the body (`command with { Id = id }`), validated.
-- `Delete{Entity}` — `DELETE /api/{feature}/{id}`, no body, no validator.
-- `Get{Entity}ById` — `GET /api/{feature}/{id}`, returns the entity's full field set (not just the
-  id — a plain `add query ... --param Id:Guid` still defaults to echoing the id back, since it has
-  no entity to draw a result shape from).
-- `GetAll{Entities}` — `GET /api/{feature}`, same per-item shape as GetById, wrapped as
+- `Delete{Entity}` — `DELETE /api/v1/{feature}/{id}`, no body, no validator.
+- `Get{Entity}ById` — `GET /api/v1/{feature}/{id}`, returns the entity's full field set (not just the
+  id — a plain `add query ... --param Id:Guid` echoes its parameters back; in a spec, `returns` says
+  what a query or bespoke command really returns).
+- `GetAll{Entities}` — `GET /api/v1/{feature}`, same per-item shape as GetById, wrapped as
   `IReadOnlyList<T>`.
 
 This is deliberately the *only* place CRUD gets scaffolded automatically. `add command`/`add
@@ -154,6 +155,19 @@ public async Task<CreateInvoiceResult> Handle(CreateInvoiceCommand message, Canc
     // </architect:region>
 }
 ```
+
+### Entities named like a namespace
+
+Every feature, module and operation is a namespace, and inside it C# reads the bare name as that
+namespace. So when an entity shares its name with one a handler can see (an `Equipment` entity in an
+`Equipment` feature), the handler gets an alias after its `namespace` line:
+
+```csharp
+using Equipment = global::Depot.Domain.Entities.Equipment;
+```
+
+Both generated and hand-written bodies can then say `Equipment`. Handlers without a clash get no alias, so
+nothing changes for them.
 
 ## Adapter parity
 

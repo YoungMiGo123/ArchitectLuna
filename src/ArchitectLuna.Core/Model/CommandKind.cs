@@ -10,4 +10,7 @@ public enum CommandKind
     Create,
     Update,
     Delete,
+
+    /// <summary>POST that stores nothing: 200 with its result, and no Location.</summary>
+    Action,
 }

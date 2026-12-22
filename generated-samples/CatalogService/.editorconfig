@@ -10,6 +10,10 @@ trim_trailing_whitespace = true
 [*.{json,yml,yaml}]
 indent_size = 2
 
+# `dotnet ef` writes these.
+[**/Migrations/*.cs]
+generated_code = true
+
 [*.cs]
 dotnet_sort_system_directives_first = true
 csharp_style_namespace_declarations = file_scoped:warning

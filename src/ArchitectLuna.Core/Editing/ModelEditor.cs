@@ -91,7 +91,11 @@ public static class ModelEditor
     /// operation is entity-backed. Delete commands take no caller-supplied fields (the id binds
     /// from the route); update commands get an Id field injected when the caller didn't supply one.
     /// </summary>
-    public static EditResult AddCommand(ArchitectModel model, string featureName, string name, CommandKind kind, List<FieldModel> fields, string? route = null)
+    public static EditResult AddCommand(ArchitectModel model, string featureName, string name, CommandKind kind, List<FieldModel> fields, string? route = null) =>
+        AddCommand(model, featureName, new CommandModel { Name = name, Kind = kind, Fields = new List<FieldModel>(fields), Route = route });
+
+    /// <inheritdoc cref="AddCommand(ArchitectModel, string, string, CommandKind, List{FieldModel}, string?)"/>
+    public static EditResult AddCommand(ArchitectModel model, string featureName, CommandModel command)
     {
         var feature = model.Features.FirstOrDefault(f => f.Name == featureName);
         if (feature is null)
@@ -99,27 +103,22 @@ public static class ModelEditor
             return EditResult.Fail($"Feature '{featureName}' does not exist. Run 'architect-luna add feature {featureName}' first.");
         }
 
-        if (feature.Commands.Any(c => c.Name == name))
+        if (feature.Commands.Any(c => c.Name == command.Name))
         {
-            return EditResult.Fail($"Command '{name}' already exists in feature '{featureName}'.");
+            return EditResult.Fail($"Command '{command.Name}' already exists in feature '{featureName}'.");
         }
 
-        if (kind == CommandKind.Delete && fields.Count > 0)
+        if (command.Kind == CommandKind.Delete && command.Fields.Count > 0)
         {
             return EditResult.Fail("A delete command takes no --field values — it only binds the id from the route.");
         }
 
-        var resolvedFields = new List<FieldModel>(fields);
-        if (kind == CommandKind.Delete)
+        if (command.Kind is CommandKind.Update or CommandKind.Delete && command.Fields.All(f => f.Name != "Id"))
         {
-            resolvedFields.Add(new FieldModel { Name = "Id", Type = "Guid" });
-        }
-        else if (kind == CommandKind.Update && resolvedFields.All(f => f.Name != "Id"))
-        {
-            resolvedFields.Insert(0, new FieldModel { Name = "Id", Type = "Guid" });
+            command.Fields.Insert(0, new FieldModel { Name = "Id", Type = "Guid" });
         }
 
-        feature.Commands.Add(new CommandModel { Name = name, Kind = kind, Fields = resolvedFields, Route = route });
+        feature.Commands.Add(command);
         return EditResult.Ok();
     }
 
@@ -158,14 +157,11 @@ public static class ModelEditor
         // new field too, so the standard `generate` pipeline (re-rendering from the model) keeps
         // every dependent artifact in sync once this edit is saved — see CrudSynthesizer for how
         // those command/query field lists are derived from EntityModel.Fields.
-        foreach (var command in feature.Commands.Where(c => c.EntityName == entityName && c.Kind != CommandKind.Delete))
+        foreach (var command in feature.Commands.Where(c => !field.ReadOnly && c.EntityName == entityName && c.Kind != CommandKind.Delete))
         {
             if (command.Fields.All(f => f.Name != field.Name))
             {
-                // A fresh instance per command, not the same reference as entity.Fields' entry —
-                // sharing one FieldModel instance across multiple model lists would make the YAML
-                // serializer emit anchors/aliases for what should read as independent field lists.
-                command.Fields.Add(new FieldModel { Name = field.Name, Type = field.Type, Rules = new List<string>(field.Rules) });
+                command.Fields.Add(CrudSynthesizer.ForCommand(field));
             }
         }
 
@@ -179,11 +175,35 @@ public static class ModelEditor
             }
         }
 
+        RefreshReturns(model);
         return EditResult.Ok();
     }
 
+    /// <summary>
+    /// Fills in the result fields of every command and query that returns an entity (<see cref="QueryModel.Returns"/>)
+    /// from that entity's current fields. An unknown entity is left for <c>ModelValidator</c> to report.
+    /// </summary>
+    public static void RefreshReturns(ArchitectModel model)
+    {
+        var entities = model.Features.SelectMany(f => f.Entities).ToLookup(e => e.Name, StringComparer.Ordinal);
+        var results = model.Features.SelectMany(f => f.Queries).Select(q => (q.Returns, q.ResultFields))
+            .Concat(model.Features.SelectMany(f => f.Commands).Select(c => (c.Returns, c.ResultFields)));
+        foreach (var (returns, resultFields) in results.Where(r => r.Returns is not null))
+        {
+            resultFields.Clear();
+            if (entities[returns!].FirstOrDefault() is { } entity)
+            {
+                resultFields.Add(new ParamModel { Name = "Id", Type = "Guid" });
+                resultFields.AddRange(entity.Fields.Select(f => new ParamModel { Name = f.Name, Type = f.Type }));
+            }
+        }
+    }
+
     /// <summary>Bespoke queries are deliberately allowed without an entity (Ordering Rule 4).</summary>
-    public static EditResult AddQuery(ArchitectModel model, string featureName, string name, List<ParamModel> parameters, string? route = null)
+    public static EditResult AddQuery(ArchitectModel model, string featureName, string name, List<ParamModel> parameters, string? route = null) =>
+        AddQuery(model, featureName, new QueryModel { Name = name, Params = parameters, Route = route });
+
+    public static EditResult AddQuery(ArchitectModel model, string featureName, QueryModel query)
     {
         var feature = model.Features.FirstOrDefault(f => f.Name == featureName);
         if (feature is null)
@@ -191,12 +211,12 @@ public static class ModelEditor
             return EditResult.Fail($"Feature '{featureName}' does not exist. Run 'architect-luna add feature {featureName}' first.");
         }
 
-        if (feature.Queries.Any(q => q.Name == name))
+        if (feature.Queries.Any(q => q.Name == query.Name))
         {
-            return EditResult.Fail($"Query '{name}' already exists in feature '{featureName}'.");
+            return EditResult.Fail($"Query '{query.Name}' already exists in feature '{featureName}'.");
         }
 
-        feature.Queries.Add(new QueryModel { Name = name, Params = parameters, Route = route });
+        feature.Queries.Add(query);
         return EditResult.Ok();
     }
 }

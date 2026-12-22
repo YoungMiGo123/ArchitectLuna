@@ -15,9 +15,9 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
     /// Compares the features of <paramref name="current"/> (the solution's model) with
     /// <paramref name="desired"/> (built from the spec). Entities and their fields, and bespoke
     /// (non-CRUD) commands and queries, are compared by name; a changed field type, rule list,
-    /// command kind/fields/route or query params/route counts as a change. CRUD operations aren't
+    /// command kind/fields/result/route or query params/route counts as a change. CRUD operations aren't
     /// listed separately because they follow their entity. Scaffold settings are not compared
-    /// here (see <c>SpecApplier</c>), except the database apply mode.
+    /// here (see <c>SpecApplier</c>), except the database apply mode and the API version.
     /// </summary>
     public static SpecDiff Compare(ArchitectModel current, ArchitectModel desired)
     {
@@ -28,6 +28,12 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
         if (current.Database.ApplyMode != desired.Database.ApplyMode)
         {
             changed.Add($"database.applyMode {DatabaseApplyModeParser.ToKebabCase(current.Database.ApplyMode)} -> {DatabaseApplyModeParser.ToKebabCase(desired.Database.ApplyMode)}");
+        }
+
+        if (current.ApiVersion != desired.ApiVersion)
+        {
+            static string Text(int version) => version == 0 ? "none" : $"{version}";
+            changed.Add($"apiVersion {Text(current.ApiVersion)} -> {Text(desired.ApiVersion)} (every route changes)");
         }
 
         // Keyed on module + name: moving a feature to another module moves all of its files, so it is
@@ -108,11 +114,19 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
         $"[{string.Join(", ", EntityBehaviours.Of(entity).Select(b => b.Name))}]";
 
     private static string Describe(FieldModel field) =>
-        field.Rules.Count == 0 ? field.Type : $"{field.Type} [{string.Join(", ", field.Rules)}]";
+        field.Type
+        + (field.Values is null ? string.Empty : $" ({string.Join(", ", field.Values)})")
+        + (field.Default is null ? string.Empty : $" default '{field.Default}'")
+        + (field.ReadOnly ? " readOnly" : string.Empty)
+        + (field.Unique ? " unique" : string.Empty)
+        + (field.References is null ? string.Empty : $" references {field.References}")
+        + (field.Rules.Count == 0 ? string.Empty : $" [{string.Join(", ", field.Rules)}]");
 
     private static string Describe(CommandModel command) =>
-        $"{command.Kind}|{command.Route}|{string.Join(";", command.Fields.Select(f => $"{f.Name}:{Describe(f)}"))}";
+        $"{command.Kind}|{command.Route}|{string.Join(";", command.Fields.Select(f => $"{f.Name}:{Describe(f)}"))}|{command.Returns ?? Describe(command.ResultFields)}|{command.IsCollection}";
 
     private static string Describe(QueryModel query) =>
-        $"{query.Route}|{string.Join(";", query.Params.Select(p => $"{p.Name}:{p.Type}"))}";
+        $"{query.Route}|{Describe(query.Params)}|{query.Returns ?? Describe(query.ResultFields)}|{query.IsCollection}|{query.IsPaged}";
+
+    private static string Describe(IEnumerable<ParamModel> fields) => string.Join(";", fields.Select(p => $"{p.Name}:{p.Type}[{string.Join(", ", p.Rules)}]"));
 }

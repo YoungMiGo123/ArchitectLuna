@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using ArchitectLuna.Cli.Scaffolding;
+using ArchitectLuna.Core.Manifest;
 using ArchitectLuna.Core.Spec;
 using Spectre.Console;
 
@@ -21,13 +22,14 @@ public static class SpecReports
         ["persistence"] = spec.Persistence,
         ["architecture"] = spec.Architecture,
         ["apiStyle"] = spec.ApiStyle,
+        ["apiVersion"] = spec.ApiVersion is 0 ? "none" : spec.ApiVersion ?? SolutionSpec.DefaultApiVersion,
         ["framework"] = spec.Framework,
         ["solutionFormat"] = spec.SolutionFormat,
         ["databaseApplyMode"] = spec.DatabaseApplyMode,
     };
 
     public static string SettingsLine(SolutionSpec spec) =>
-        $"adapter {spec.Adapter}, persistence {spec.Persistence}, {spec.Architecture}, {spec.ApiStyle}, {spec.Framework}, {spec.SolutionFormat}, database applyMode {spec.DatabaseApplyMode}";
+        $"adapter {spec.Adapter}, persistence {spec.Persistence}, {spec.Architecture}, {spec.ApiStyle}, API version {(spec.ApiVersion is 0 ? "none" : spec.ApiVersion ?? SolutionSpec.DefaultApiVersion)}, {spec.Framework}, {spec.SolutionFormat}, database applyMode {spec.DatabaseApplyMode}";
 
     public static JsonArray Endpoints(IEnumerable<EndpointInfo> endpoints) => new(endpoints.Select(e => (JsonNode)new JsonObject
     {
@@ -39,15 +41,8 @@ public static class SpecReports
         ["entity"] = e.Entity,
     }).ToArray());
 
-    /// <summary>
-    /// Bespoke (non-CRUD) operations: their handler bodies are generated as stubs that throw
-    /// NotImplementedException until someone writes them inside the protected region.
-    /// </summary>
-    public static IReadOnlyList<EndpointInfo> HandlersToWrite(IEnumerable<EndpointInfo> endpoints) =>
-        endpoints.Where(e => e.Entity is null).ToList();
-
-    public static JsonArray HandlersToWriteJson(IEnumerable<EndpointInfo> endpoints) =>
-        new(HandlersToWrite(endpoints).Select(e => (JsonNode)new JsonObject
+    public static JsonArray HandlersToWriteJson(IEnumerable<EndpointInfo> stubs) =>
+        new(stubs.Select(e => (JsonNode)new JsonObject
         {
             ["feature"] = e.Feature,
             ["operation"] = e.Operation,
@@ -55,15 +50,14 @@ public static class SpecReports
             ["route"] = e.Route,
         }).ToArray());
 
-    public static void PrintHandlersToWrite(IEnumerable<EndpointInfo> endpoints)
+    public static void PrintHandlersToWrite(IReadOnlyList<EndpointInfo> stubs)
     {
-        var stubs = HandlersToWrite(endpoints);
         if (stubs.Count == 0)
         {
             return;
         }
 
-        AnsiConsole.MarkupLineInterpolated($"[yellow]To write by hand:[/] {stubs.Count} bespoke handler(s) start as stubs that throw NotImplementedException (answer 500) until you fill their 'handler-body' region: {string.Join(", ", stubs.Select(e => $"{e.Feature}.{e.Operation}"))}.");
+        AnsiConsole.MarkupLineInterpolated($"[yellow]To write by hand:[/] {stubs.Count} bespoke handler(s) are stubs that throw NotImplementedException (answer 500) until you fill their 'handler-body' region: {string.Join(", ", stubs.Select(e => $"{e.Feature}.{e.Operation}"))}.");
     }
 
     public static void PrintEndpoints(IReadOnlyList<EndpointInfo> endpoints)
@@ -106,6 +100,9 @@ public static class SpecReports
     {
         /// <summary>The file was one feature (an <c>include:</c>d file), so it has no solution or settings of its own.</summary>
         public bool IsFeatureFile { get; init; }
+
+        /// <summary>Bespoke handlers still to write (<see cref="SpecPlanner.HandlersToWrite"/>).</summary>
+        public IReadOnlyList<EndpointInfo> HandlersToWrite { get; init; } = Array.Empty<EndpointInfo>();
     }
 
     public static JsonObject ValidateJson(ValidateResult r)
@@ -124,7 +121,7 @@ public static class SpecReports
             ["endpoints"] = r.Endpoints.Count,
         };
         json["endpoints"] = Endpoints(r.Endpoints);
-        json["handlersToWrite"] = HandlersToWriteJson(r.Endpoints);
+        json["handlersToWrite"] = HandlersToWriteJson(r.HandlersToWrite);
         json["errors"] = CliOutput.Diagnostics(r.Errors);
         json["warnings"] = CliOutput.Diagnostics(r.Warnings);
         return json;
@@ -136,6 +133,7 @@ public static class SpecReports
         if (r.ExitCode != ExitCodes.Ok)
         {
             CliOutput.PrintErrors($"{file} is not valid ({r.Errors.Count} problem(s)):", r.Errors, file);
+            CliOutput.PrintWarnings(r.Warnings, file);
             AnsiConsole.MarkupLine("Fix these and run validate again. 'architect-luna guide' explains every key; 'architect-luna schema' prints the JSON Schema.");
             return;
         }
@@ -144,28 +142,26 @@ public static class SpecReports
         if (r.IsFeatureFile)
         {
             AnsiConsole.MarkupLineInterpolated($"[green]{file} is a valid feature file:[/] {spec.Features[0].Name}, {r.Endpoints.Count} endpoint(s). Validate the spec that includes it to check the whole solution.");
+            CliOutput.PrintWarnings(r.Warnings, file);
             if (verbose)
             {
                 PrintEndpoints(r.Endpoints);
             }
 
-            PrintHandlersToWrite(r.Endpoints);
+            PrintHandlersToWrite(r.HandlersToWrite);
             return;
         }
 
         AnsiConsole.MarkupLineInterpolated($"[green]{file} is valid:[/] {spec.Solution}, {spec.Features.Count} feature(s), {r.Entities} entity(s), {r.Commands} bespoke command(s), {r.Queries} bespoke query(s), {r.Endpoints.Count} endpoint(s).");
         AnsiConsole.MarkupLineInterpolated($"  {SettingsLine(spec)}");
-        foreach (var w in r.Warnings)
-        {
-            AnsiConsole.MarkupLineInterpolated($"  [yellow]warning: {w}[/]");
-        }
+        CliOutput.PrintWarnings(r.Warnings, file);
 
         if (verbose)
         {
             PrintEndpoints(r.Endpoints);
         }
 
-        PrintHandlersToWrite(r.Endpoints);
+        PrintHandlersToWrite(r.HandlersToWrite);
 
         AnsiConsole.MarkupLineInterpolated($"Next: architect-luna plan {file}   (shows what apply would do, writes nothing)");
     }
@@ -180,7 +176,7 @@ public static class SpecReports
         Base(json, a);
         json["changes"] = Changes(a.Diff);
         json["endpoints"] = Endpoints(endpoints);
-        json["handlersToWrite"] = HandlersToWriteJson(endpoints);
+        json["handlersToWrite"] = HandlersToWriteJson(SpecPlanner.HandlersToWrite(a.Desired, a.Root));
         json["files"] = files is null ? null : new JsonObject
         {
             ["scaffold"] = files.Scaffold,
@@ -189,8 +185,11 @@ public static class SpecReports
             ["delete"] = new JsonArray(files.Delete.Select(d => (JsonNode)new JsonObject { ["path"] = d.Path, ["handEdited"] = d.HandEdited }).ToArray()),
             ["keptRegions"] = CliOutput.Strings(files.KeptRegions),
             ["staleRegions"] = CliOutput.Strings(files.StaleRegions),
+            ["overwrittenEdits"] = CliOutput.Strings(files.OverwrittenEdits),
+            ["leftovers"] = CliOutput.Strings(files.Leftovers),
         };
         json["errors"] = CliOutput.Diagnostics(a.Errors);
+        json["warnings"] = CliOutput.Diagnostics(a.Warnings);
         return json;
     }
 
@@ -207,6 +206,7 @@ public static class SpecReports
         var verb = a.Action == "create" ? "create" : "update";
         AnsiConsole.MarkupLineInterpolated($"[bold]Plan for {file}:[/] {verb} {a.Spec.Solution} at {a.Root}");
         AnsiConsole.MarkupLineInterpolated($"  {SettingsLine(a.Spec)}");
+        CliOutput.PrintWarnings(a.Warnings, file);
 
         if (a.Diff is { } diff)
         {
@@ -230,7 +230,7 @@ public static class SpecReports
         if (endpoints.Count > 0)
         {
             PrintEndpoints(endpoints);
-            PrintHandlersToWrite(endpoints);
+            PrintHandlersToWrite(SpecPlanner.HandlersToWrite(a.Desired, a.Root));
         }
 
         if (files is not null)
@@ -241,7 +241,7 @@ public static class SpecReports
             }
             else
             {
-                AnsiConsole.MarkupLineInterpolated($"[bold]Files:[/] {files.Create.Count} new, {files.Regenerate} regenerated (hand-edited regions kept), {files.Delete.Count} to delete{(files.Delete.Count > 0 && !allowRemovals ? " (needs --allow-removals)" : string.Empty)}.");
+                AnsiConsole.MarkupLineInterpolated($"[bold]Files:[/] {files.Create.Count} new, {files.Regenerate} regenerated (hand-edited regions kept), {files.Delete.Count} to delete{(a.ExitCode != ExitCodes.Ok ? " (needs --allow-removals)" : string.Empty)}.");
                 PrintCapped("new", files.Create);
                 foreach (var d in files.Delete.Where(d => d.HandEdited))
                 {
@@ -249,6 +249,16 @@ public static class SpecReports
                 }
 
                 PrintCapped("delete", files.Delete.Where(d => !d.HandEdited).Select(d => d.Path).ToList());
+
+                foreach (var path in files.OverwrittenEdits)
+                {
+                    AnsiConsole.MarkupLineInterpolated($"  [yellow]edits will be lost: {path} (changed outside a protected region; apply keeps a copy in {HandEdits.OverwrittenFolder}/)[/]");
+                }
+
+                foreach (var path in files.Leftovers)
+                {
+                    AnsiConsole.MarkupLineInterpolated($"  [yellow]kept: {path} (no longer generated, but may hold code of yours; delete it if you don't need it)[/]");
+                }
 
                 foreach (var region in files.KeptRegions)
                 {
@@ -294,14 +304,23 @@ public static class SpecReports
         var json = CliOutput.Envelope("apply", r.ExitCode);
         Base(json, a);
         json["changes"] = Changes(a.Diff);
-        json["handlersToWrite"] = a.Desired is null ? new JsonArray() : HandlersToWriteJson(EndpointList.From(a.Desired));
+        json["handlersToWrite"] = HandlersToWriteJson(SpecPlanner.HandlersToWrite(a.Desired, a.Root));
         json["files"] = new JsonObject
         {
             ["generated"] = r.FileCount,
             ["removed"] = new JsonArray(r.Pruned.Select(p => (JsonNode)new JsonObject { ["path"] = p.RelativePath, ["backup"] = p.BackupPath }).ToArray()),
             ["staleRegions"] = CliOutput.Strings(r.StaleRegions),
+            ["overwrittenEdits"] = new JsonArray(r.OverwrittenEdits.Select(f => (JsonNode)new JsonObject { ["path"] = f.RelativePath, ["backup"] = f.BackupPath }).ToArray()),
+            ["leftovers"] = CliOutput.Strings(r.Leftovers),
+        };
+        json["migration"] = r.Migration is null ? null : new JsonObject
+        {
+            ["name"] = r.Migration.Name,
+            ["losesData"] = r.Migration.LosesData,
+            ["message"] = r.Migration.Message,
         };
         json["errors"] = CliOutput.Diagnostics(r.Errors);
+        json["warnings"] = CliOutput.Diagnostics(a.Warnings);
         json["next"] = r.ExitCode == ExitCodes.Ok && a.Root is not null
             ? CliOutput.Strings(new[] { $"dotnet build \"{a.Root}\"", $"dotnet test \"{a.Root}\"" })
             : new JsonArray();
@@ -312,6 +331,7 @@ public static class SpecReports
     {
         var a = r.Assessment;
         var file = a.SpecFileName;
+        CliOutput.PrintWarnings(a.Warnings, file);
         if (r.ExitCode != ExitCodes.Ok)
         {
             CliOutput.PrintErrors(r.Heading, r.Errors, file);
@@ -341,7 +361,7 @@ public static class SpecReports
             }
         }
 
-        PrintHandlersToWrite(EndpointList.From(model));
+        PrintHandlersToWrite(SpecPlanner.HandlersToWrite(model, a.Root));
         AnsiConsole.MarkupLineInterpolated($"Next: dotnet build \"{a.Root}\" && dotnet test \"{a.Root}\"");
     }
 }

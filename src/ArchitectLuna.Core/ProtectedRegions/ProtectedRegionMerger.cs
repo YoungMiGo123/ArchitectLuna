@@ -127,6 +127,12 @@ public static partial class ProtectedRegionMerger
             .Select(r => r.Key)
             .ToList();
 
+    public static IReadOnlyCollection<string> RegionNames(string content) => ExtractRegions(content).Keys;
+
+    /// <summary>The file with its markers but without what is between them.</summary>
+    public static string WithoutRegionBodies(string content) =>
+        RegionPattern().Replace(content, match => $"// <architect:region name=\"{match.Groups["name"].Value}\">// </architect:region>");
+
     private static Dictionary<string, string> PristineHashesOf(string content) =>
         ExtractRegions(content).ToDictionary(r => r.Key, r => Hash(r.Value), StringComparer.Ordinal);
 

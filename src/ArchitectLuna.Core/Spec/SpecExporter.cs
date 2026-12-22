@@ -25,7 +25,8 @@ public static class SpecExporter
             Framework: framework,
             SolutionFormat: solutionFormat,
             DatabaseApplyMode: DatabaseApplyModeParser.ToKebabCase(model.Database.ApplyMode),
-            Features: model.Features.Select(ExportFeature).ToList());
+            Features: model.Features.Select(ExportFeature).ToList())
+        { ApiVersion = model.ApiVersion };
 
     private static FeatureSpec ExportFeature(FeatureModel feature) =>
         new(
@@ -33,9 +34,19 @@ public static class SpecExporter
             feature.Entities.Select(e => new EntitySpec(e.Name, e.Fields.Select(ToFieldSpec).ToList(), e.Behaviours)).ToList(),
             feature.Commands.Where(c => c.EntityName is null).Select(ExportCommand).ToList(),
             feature.Queries.Where(q => q.EntityName is null)
-                .Select(q => new QuerySpec(q.Name, q.Params.Select(p => new ParamSpec(p.Name, p.Type)).ToList(), q.Route))
+                .Select(q => new QuerySpec(
+                    q.Name,
+                    ToParamSpecs(q.Params),
+                    q.Route,
+                    q.Returns,
+                    q.Returns is null && q.ResultFields.Count > 0 ? ToParamSpecs(q.ResultFields) : null,
+                    Collection: q.IsCollection && !q.IsPaged,
+                    Paged: q.IsPaged))
                 .ToList(),
             feature.Module);
+
+    private static List<ParamSpec> ToParamSpecs(IEnumerable<ParamModel> fields) =>
+        fields.Select(p => new ParamSpec(p.Name, p.Type, p.Rules.ToList())).ToList();
 
     private static CommandSpec ExportCommand(CommandModel command)
     {
@@ -50,13 +61,21 @@ public static class SpecExporter
         {
             CommandKind.Update => "update",
             CommandKind.Delete => "delete",
+            CommandKind.Action => "action",
             _ => "create",
         };
 
-        return new CommandSpec(command.Name, kind, fields.Select(ToFieldSpec).ToList(), command.Route);
+        return new CommandSpec(
+            command.Name,
+            kind,
+            fields.Select(ToFieldSpec).ToList(),
+            command.Route,
+            command.Returns,
+            command.Returns is null && command.ResultFields.Count > 0 ? ToParamSpecs(command.ResultFields) : null,
+            command.IsCollection);
     }
 
     private static bool IsInjectedId(FieldModel field) => field is { Name: "Id", Type: "Guid", Rules.Count: 0 };
 
-    private static FieldSpec ToFieldSpec(FieldModel field) => new(field.Name, field.Type, field.Rules.ToList());
+    private static FieldSpec ToFieldSpec(FieldModel field) => new(field.Name, field.Type, field.Rules.ToList(), field.ReadOnly, field.References, field.Unique, field.Values?.ToList(), field.Default);
 }

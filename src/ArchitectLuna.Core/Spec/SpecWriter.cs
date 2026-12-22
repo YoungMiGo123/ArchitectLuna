@@ -26,6 +26,11 @@ public static partial class SpecWriter
         sb.AppendLine($"persistence: {Scalar(spec.Persistence)}");
         sb.AppendLine($"architecture: {Scalar(spec.Architecture)}");
         sb.AppendLine($"apiStyle: {Scalar(spec.ApiStyle)}");
+        if (spec.ApiVersion is { } apiVersion)
+        {
+            sb.AppendLine($"apiVersion: {(apiVersion == 0 ? "none" : apiVersion)}");
+        }
+
         sb.AppendLine($"framework: {Scalar(spec.Framework)}");
         sb.AppendLine($"solutionFormat: {Scalar(spec.SolutionFormat)}");
         sb.AppendLine("database:");
@@ -73,6 +78,12 @@ public static partial class SpecWriter
                     sb.AppendLine($"      - name: {Scalar(command.Name)}");
                     sb.AppendLine($"        kind: {Scalar(command.Kind)}");
                     WriteFields(sb, "        ", "fields", command.Fields);
+                    WriteReturns(sb, command.Returns, command.ResultFields);
+                    if (command.Collection)
+                    {
+                        sb.AppendLine("        collection: true");
+                    }
+
                     if (command.Route is not null)
                     {
                         sb.AppendLine($"        route: {Scalar(command.Route)}");
@@ -86,7 +97,13 @@ public static partial class SpecWriter
                 foreach (var query in feature.Queries)
                 {
                     sb.AppendLine($"      - name: {Scalar(query.Name)}");
-                    WriteFields(sb, "        ", "params", query.Params.Select(p => new FieldSpec(p.Name, p.Type, Array.Empty<string>())).ToList());
+                    WriteFields(sb, "        ", "params", query.Params.Select(p => new FieldSpec(p.Name, p.Type, p.Rules ?? Array.Empty<string>())).ToList());
+                    WriteReturns(sb, query.Returns, query.ResultFields);
+                    if (query.Paged || query.Collection)
+                    {
+                        sb.AppendLine($"        {(query.Paged ? "paged" : "collection")}: true");
+                    }
+
                     if (query.Route is not null)
                     {
                         sb.AppendLine($"        route: {Scalar(query.Route)}");
@@ -96,6 +113,16 @@ public static partial class SpecWriter
         }
 
         return sb.ToString();
+    }
+
+    private static void WriteReturns(StringBuilder sb, string? entity, IReadOnlyList<ParamSpec>? fields)
+    {
+        if (entity is not null)
+        {
+            sb.AppendLine($"        returns: {Scalar(entity)}");
+        }
+
+        WriteFields(sb, "        ", "returns", (fields ?? Array.Empty<ParamSpec>()).Select(p => new FieldSpec(p.Name, p.Type, p.Rules ?? Array.Empty<string>())).ToList());
     }
 
     private static void WriteFields(StringBuilder sb, string indent, string key, IReadOnlyList<FieldSpec> fields)
@@ -108,7 +135,7 @@ public static partial class SpecWriter
         sb.AppendLine($"{indent}{key}:");
         foreach (var field in fields)
         {
-            if (field.Rules.Count == 0)
+            if (field is { Rules.Count: 0, ReadOnly: false, References: null, Unique: false, Values: null, Default: null })
             {
                 sb.AppendLine($"{indent}  - {field.Name}: {Scalar(field.Type)}");
                 continue;
@@ -116,7 +143,36 @@ public static partial class SpecWriter
 
             sb.AppendLine($"{indent}  - name: {Scalar(field.Name)}");
             sb.AppendLine($"{indent}    type: {Scalar(field.Type)}");
-            sb.AppendLine($"{indent}    rules:");
+            if (field.Values is not null)
+            {
+                sb.AppendLine($"{indent}    values: [{string.Join(", ", field.Values.Select(Scalar))}]");
+            }
+
+            if (field.Default is not null)
+            {
+                sb.AppendLine($"{indent}    default: {Scalar(field.Default)}");
+            }
+
+            if (field.ReadOnly)
+            {
+                sb.AppendLine($"{indent}    readOnly: true");
+            }
+
+            if (field.References is not null)
+            {
+                sb.AppendLine($"{indent}    references: {Scalar(field.References)}");
+            }
+
+            if (field.Unique)
+            {
+                sb.AppendLine($"{indent}    unique: true");
+            }
+
+            if (field.Rules.Count > 0)
+            {
+                sb.AppendLine($"{indent}    rules:");
+            }
+
             foreach (var rule in field.Rules)
             {
                 sb.AppendLine($"{indent}      - {Scalar(rule)}");

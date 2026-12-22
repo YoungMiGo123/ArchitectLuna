@@ -1,12 +1,32 @@
+{{~ if is_bespoke ~}}
+// These usings are here for your code below. Need more? Put `global using ...;` in a file of your own.
+#pragma warning disable IDE0005
+{{~ end ~}}
 using Mediator;
 {{~ for u in handler_usings ~}}
 using {{ u }};
 {{~ end ~}}
+{{~ if is_bespoke ~}}
+#pragma warning restore IDE0005
+{{~ end ~}}
 
 namespace {{ namespace }};
+{{~ if entity_aliases.size > 0 ~}}
+
+// Also the name of a namespace around this one; here it means the entity.
+#pragma warning disable IDE0005
+{{~ for alias in entity_aliases ~}}
+using {{ alias }};
+{{~ end ~}}
+#pragma warning restore IDE0005
+{{~ end ~}}
 
 public sealed class {{ handler_name }} : IRequestHandler<{{ message_name }}, {{ result_type }}>
 {
+    {{~ if is_bespoke ~}}
+    // Add your own services here:
+    // <architect:region name="services">
+    {{~ end ~}}
     {{~ if has_handler_dependency ~}}
     private readonly {{ handler_dependency_type }} _{{ handler_dependency_param }};
 
@@ -14,6 +34,12 @@ public sealed class {{ handler_name }} : IRequestHandler<{{ message_name }}, {{ 
     {
         _{{ handler_dependency_param }} = {{ handler_dependency_param }};
     }
+    {{~ if !is_bespoke ~}}
+
+    {{~ end ~}}
+    {{~ end ~}}
+    {{~ if is_bespoke ~}}
+    // </architect:region>
 
     {{~ end ~}}
     public async ValueTask<{{ result_type }}> Handle({{ message_name }} message, CancellationToken cancellationToken)

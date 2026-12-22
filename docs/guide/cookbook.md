@@ -11,7 +11,9 @@ a full solution.
 - [Make a field optional](#make-a-field-optional)
 - [Validate a field](#validate-a-field)
 - [Give a rule its own error message](#give-a-rule-its-own-error-message)
-- [Restrict a string to a few values](#restrict-a-string-to-a-few-values-instead-of-an-enum)
+- [Allow only a few values](#allow-only-a-few-values)
+- [Give a field a default value](#give-a-field-a-default-value)
+- [Allow a value only once](#allow-a-value-only-once)
 - [Store money](#store-money)
 
 **Shape of the API**
@@ -33,6 +35,7 @@ a full solution.
 
 - [Write the logic of a bespoke operation](#write-the-logic-of-a-bespoke-operation)
 - [Add a service a handler needs](#add-a-service-a-handler-needs)
+- [Add a database constraint of your own](#add-a-database-constraint-of-your-own)
 - [Recover code from a removed feature](#recover-code-from-a-removed-feature)
 - [Try a change without touching my solution](#try-a-change-without-touching-my-solution)
 - [Bring an older solution under a spec](#bring-an-older-solution-under-a-spec)
@@ -96,6 +99,16 @@ Use the long form and list FluentValidation calls under `rules`:
     - Must(code => code == code.ToUpperInvariant())
 ```
 
+A rule can compare two fields. The same works on a query's `params`, where a broken rule answers 400 too:
+
+```yaml
+params:
+  - StartDate: DateOnly
+  - name: EndDate
+    type: DateOnly
+    rules: [GreaterThan(x => x.StartDate)]
+```
+
 The [spec reference](spec-reference.md#rules) lists the rules added for you. Sample:
 [fields-and-rules](../../samples/fields-and-rules/).
 
@@ -108,15 +121,34 @@ rules:
   - 'Matches("^MBR-[0-9]{6}$").WithMessage("Use the format MBR-123456.")'
 ```
 
-## Restrict a string to a few values (instead of an enum)
+## Allow only a few values
 
 ```yaml
-- name: Type
-  type: string
-  rules: ['Must(t => t is "Asset" or "Liability" or "Equity").WithMessage("Type must be Asset, Liability or Equity.")']
+- { name: Status, type: enum, values: [Available, Rented, Retired] }
 ```
 
-Sample: [fintech-ledger](../../samples/fintech-ledger/).
+This generates a C# enum, `MachineStatus` for the entity Machine, stored and sent as text. Use that name as the
+type elsewhere: `params: [Status: MachineStatus?]`. See [enums](spec-reference.md#enums). Sample:
+[fields-and-rules](../../samples/fields-and-rules/).
+
+## Give a field a default value
+
+```yaml
+- { name: Currency, type: string, default: USD }
+```
+
+Create may then leave it out; Update may not. With `readOnly: true` the API sets it on Create. See
+[default values](spec-reference.md#default-values). Sample: [fields-and-rules](../../samples/fields-and-rules/).
+
+## Allow a value only once
+
+```yaml
+- { name: SerialNumber, type: string, unique: true }
+```
+
+A duplicate gets 409 Conflict on Create and Update, and the database has a unique index. For a combination
+of fields, [write the index yourself](#add-a-database-constraint-of-your-own). Sample:
+[fields-and-rules](../../samples/fields-and-rules/).
 
 ## Store money
 
@@ -139,9 +171,9 @@ its plural name:
 ```yaml
 - name: Orders
   entities:
-    - name: Order          # /api/orders, /api/orders/{id}
+    - name: Order          # /api/v1/orders, /api/v1/orders/{id}
       fields: [CustomerId: Guid]
-    - name: OrderLine      # /api/orders/order-lines, /api/orders/order-lines/{id}
+    - name: OrderLine      # /api/v1/orders/order-lines, /api/v1/orders/order-lines/{id}
       fields: [OrderId: Guid, Quantity: int]
 ```
 
@@ -156,16 +188,31 @@ Add a command (changes data) or a query (reads):
   entities: [...]
   commands:
     - name: CancelOrder
-      kind: update                 # PUT /api/orders/{id}/cancel-order
+      kind: update                 # PUT /api/v1/orders/{id}/cancel-order
       fields: [Reason: string?]
   queries:
-    - name: ListCustomerOrders     # GET /api/orders/list-customer-orders/{customerId}
+    - name: ListCustomerOrders     # GET /api/v1/orders/list-customer-orders/{customerId}
       params: [CustomerId: Guid]
 ```
 
 Then write what it does inside its handler's region: see
 [write the logic of a bespoke operation](#write-the-logic-of-a-bespoke-operation). Sample:
 [custom-operations](../../samples/custom-operations/).
+
+## Calculate something without storing it
+
+A price quote, a check, a preview: a command with `kind: action`. It is a POST that answers 200 with
+what it `returns`, and no `Location` header, because there is nothing new to look up:
+
+```yaml
+commands:
+  - name: QuoteBooking
+    kind: action
+    fields: [EquipmentId: Guid, Days: int]
+    returns: [TotalCents: long, Currency: string]
+```
+
+Sample: [custom-operations](../../samples/custom-operations/).
 
 ## Choose the URL yourself
 
@@ -187,10 +234,10 @@ Give it only `commands` and/or `queries`. Useful for reports, imports and integr
 ```yaml
 - name: Reports
   commands:
-    - name: ScheduleMonthlyReport     # POST /api/reports
+    - name: ScheduleMonthlyReport     # POST /api/v1/reports
       fields: [Month: int, Year: int]
   queries:
-    - name: GetApprovalStatistics     # GET /api/reports/get-approval-statistics?from=...&to=...
+    - name: GetApprovalStatistics     # GET /api/v1/reports/get-approval-statistics?from=...&to=...
       params: [From: DateOnly, To: DateOnly]
 ```
 
@@ -199,7 +246,7 @@ Sample: [custom-operations](../../samples/custom-operations/).
 ## Use controllers instead of minimal APIs
 
 `apiStyle: controllers` when you create the solution. Same routes and responses; one
-`[ApiController]` per route group (`/api/<feature>`, `/api/<feature>/<entity>`) with an action per operation. Samples: [catalog](../../samples/catalog/), [ecommerce](../../samples/ecommerce/),
+`[ApiController]` per route group (`/api/v1/<feature>`, `/api/v1/<feature>/<entity>`) with an action per operation. Samples: [catalog](../../samples/catalog/), [ecommerce](../../samples/ecommerce/),
 [inventory-sqlserver](../../samples/inventory-sqlserver/), [fintech-ledger](../../samples/fintech-ledger/).
 
 ## Pick a database
@@ -215,8 +262,7 @@ Sample: [custom-operations](../../samples/custom-operations/).
 
 ## Run with a database on my machine
 
-Set `database: { applyMode: on-startup }` (tables are created when the API starts), then from the
-solution folder:
+From the solution folder (this starts the database, creates its tables, then starts the API):
 
 ```bash
 docker compose up --build
@@ -245,40 +291,79 @@ stored procedures. Sample: [no-persistence](../../samples/no-persistence/).
 ## Write the logic of a bespoke operation
 
 Open the handler (`Features/<Feature>/<Operation>/<Operation>Handler.cs`; in Clean Architecture
-it's in the Application project) and replace the `throw` between the region markers. Logic that
-needs only the request works today:
+it's in the Application project) and replace the `throw` between the region markers. The database is
+already open: `dbContext` with EF Core, `session` with Marten, `store` in memory. Keep that first line.
 
 ```csharp
 // <architect:region name="handler-body">
-if (message.Delta == 0)
+await using var session = sessionFactory.CreateSession();
+
+var appointment = await session.LoadAsync<Appointment>(message.Id, cancellationToken);
+if (appointment is null)
 {
-    return Result<AdjustStockResult>.Failure(Error.Validation("Delta must not be 0."));
+    return Result<CancelAppointmentResult>.Failure(Error.NotFound($"Appointment '{message.Id}' was not found."));
 }
-...
+
+appointment.CancelledAt = DateTimeOffset.UtcNow;
+session.Store(appointment);
+await session.SaveChangesAsync(cancellationToken);
+return Result<CancelAppointmentResult>.Success(new CancelAppointmentResult(appointment.Id));
 // </architect:region>
 ```
 
-**Limit:** bespoke handlers are generated with no dependencies, so the region can't reach the
-database or your services (CRUD handlers get the storage object; bespoke ones don't). And the
-constructor (Mediator) or method parameters (Wolverine) are outside the region, so adding one
-there is undone by the next `apply`. Until the tool can inject into bespoke handlers, use one of:
-
-- **Write the operation in your own files.** Leave it out of the spec, copy the generated slice
-  (command or query, handler, result, request/response, endpoint) under a new name, and add the
-  dependencies you need. The tool never touches files it didn't generate. This is the reliable
-  option for anything that reads or writes data.
-- **Extend a CRUD handler instead,** when the operation is really "update with a rule": the
-  `Update<Entity>` handler already has storage, and its region is yours.
-
-See [known limits](known-limits.md#bespoke-commands-and-queries-are-placeholders-with-fixed-result-shapes).
+Everything between the markers is kept on every `apply`. `plan` lists the handlers that are still
+placeholders. Mark a field like `CancelledAt` `readOnly: true` in the spec, so that Create and Update
+can't change it, and say what a query or command returns with [`returns`](spec-reference.md#queries).
 
 ## Add a service a handler needs
 
 Put the service in your own file (e.g. `src/<Solution>.Application/Services/ApprovalPolicy.cs`)
 and register it in the scaffolded `ApplicationDependencyInjection.cs`, which the tool writes only
-once: `services.AddScoped<ApprovalPolicy>();`. Then use it from code you own: an operation you
-wrote yourself as above, or your own endpoint. A generated handler can't receive it, for the
-reason in the previous answer.
+once: `services.AddScoped<ApprovalPolicy>();`. Then take it in the handler's `services` region,
+which is kept on every `apply` too.
+
+Wolverine, a method parameter that ends with a comma:
+
+```csharp
+// <architect:region name="services">
+ApprovalPolicy policy,
+// </architect:region>
+```
+
+Mediator, a field and a constructor parameter: edit the constructor in the region.
+
+If the handler needs another namespace, put `global using MyCompany.Approvals;` in a file of your own
+in that project: usings at the top of a generated file are rewritten.
+
+Only bespoke handlers have a `services` region. Give a CRUD operation extra services by leaving it to
+the generated handler and adding a bespoke command for what is different.
+
+## Add a database constraint of your own
+
+With EF Core, every entity has a configuration class (`Configurations/<Entity>Configuration.cs`, in the
+Infrastructure project or the `Persistence` folder). Its region runs last and is kept on every `apply`:
+
+```csharp
+// <architect:region name="configuration">
+builder.HasIndex(x => new { x.EquipmentId, x.StartDate });
+builder.ToTable(t => t.HasCheckConstraint("CK_Booking_Dates", "\"EndDate\" >= \"StartDate\""));
+// </architect:region>
+```
+
+Add an EF Core migration afterwards. What EF Core can't describe goes in the migration itself, for example a
+PostgreSQL exclusion constraint against overlapping bookings:
+
+```csharp
+migrationBuilder.Sql("""
+    CREATE EXTENSION IF NOT EXISTS btree_gist;
+    ALTER TABLE "Bookings" ADD CONSTRAINT "EX_Bookings_NoOverlap"
+        EXCLUDE USING gist ("EquipmentId" WITH =, daterange("StartDate", "EndDate", '[]') WITH &&);
+    """);
+```
+
+A request that breaks a unique, foreign key, check or exclusion constraint gets 409 Conflict, with every
+database. The response doesn't name the constraint; the log does. A solution created by an older version
+answers 500 until you [change its exception handler](troubleshooting.md#building-and-running-the-generated-solution).
 
 ## Recover code from a removed feature
 

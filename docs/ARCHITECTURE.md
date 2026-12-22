@@ -26,6 +26,10 @@ spec file (apply) ─▶ SpecLoader → SpecModelBuilder (via ModelEditor) ─�
    first run, refuse scaffold-fixed setting changes and (unless `--allow-removals`) removals, then
    run the normal `GenerationRunner`, which can prune files the model no longer produces
    (`Core/Manifest/ManifestPruner`, backing up hand-edited ones to `.architect/removed/`).
+   The manifest also keeps a `FileFingerprint` per generated file, taken after `dotnet format` and blind to
+   region contents and formatting. `Core/Manifest/HandEdits` uses it to spot edits that a run would
+   overwrite, and copies those files to `.architect/overwritten/` first. A file without a fingerprint
+   (older manifest) is never reported; it gets one on the next run.
    `Core/Spec/SpecDefinition` is the one list of spec keys (with descriptions): the loader takes its
    allowed keys from it and `SpecSchema` builds the JSON Schema (`schema/`) from it, so they can't
    drift; loader errors are `SpecDiagnostic`s (code, path, line, column, suggestion) that
@@ -51,11 +55,11 @@ spec file (apply) ─▶ SpecLoader → SpecModelBuilder (via ModelEditor) ─�
    200 (Update/queries), or 204 (Delete).
 5. **Route inference** — `RouteInference` (`ArchitectLuna.Core/Naming/RouteInference.cs`) is
    shared by both adapters so the same model always produces the same route shape regardless of
-   `--adapter`: `POST /api/{feature}` for Create, `PUT`/`DELETE /api/{feature}/{id}` for
-   Update/Delete, `GET /api/{feature}/{id}` for a single-id-param query, `GET /api/{feature}` for
+   `--adapter`: `POST /api/v1/{feature}` for Create, `PUT`/`DELETE /api/v1/{feature}/{id}` for
+   Update/Delete, `GET /api/v1/{feature}/{id}` for a single-id-param query, `GET /api/v1/{feature}` for
    a zero-param (list) query. That's the feature's first entity; later entities in the same
-   feature nest as `/api/{feature}/{entity-plural}[/{id}]`, and bespoke (non-entity) operations in
-   a feature with entities add their own kebab name (`PUT /api/{feature}/{id}/{name}`).
+   feature nest as `/api/v1/{feature}/{entity-plural}[/{id}]`, and bespoke (non-entity) operations in
+   a feature with entities add their own kebab name (`PUT /api/v1/{feature}/{id}/{name}`).
    `RouteInference.FindCollisions` (run by `ModelValidator`) turns any remaining same
    method + route pair into a validation error before generation.
 6. **Templates** — `.sbn` (Scriban) files embedded as resources in `ArchitectLuna.Templates`.
@@ -168,15 +172,12 @@ regenerated on every `generate` with the full entity list (and emitted at scaffo
 entities, like the DbContext). The foundation-owned `AddInfrastructure` just calls
 `services.AddPersistence(configuration)`. Giving the provider whole-model visibility at
 registration time is what lets **Marten** register each generated document type
-(`RegisterDocumentType<T>`) and apply schema at startup (`ApplyAllDatabaseChangesOnStartup()`), and
-lets **EF Core** register a `DatabaseInitializer` hosted service (migrate-if-migrations-exist-else-
-`EnsureCreated`) plus a `DatabaseHealthCheck` — so a generated `efcore-*`/`marten` solution creates
-its own schema and serves real CRUD against a live database with no manual migration step. EF Core
-deliberately does **not** scaffold `Microsoft.EntityFrameworkCore.Design`: as a `PrivateAssets=all`
-dev dependency it pins EF Core's `Relational` assembly to Microsoft's latest patch while the Npgsql
-provider tracks its own, and the private version never reaches the startup project's runtime output
-— an app that compiles but throws a `Relational` `FileNotFoundException` at boot; migrations remain
-an opt-in step (add Design + `dotnet ef migrations add`). Health is split by `EndpointExtensions`
+(`RegisterDocumentType<T>`). The schema belongs to the runnable `{Solution}.Migrations` project
+(`MigrationsFiles`, written once at scaffold time; docs/plans/015-migrations-project-and-rental-gaps.md):
+EF Core migrations, which `EfMigrations` adds after a run that changed an entity, or Marten's own
+changes followed by grate's SQL files. The app only registers a `DatabaseSchemaCheck`.
+`database.migrationsProject` in `model.yaml` says a solution has the project; without it, the
+provider generates the older startup code (`DatabaseInitializer`, `ApplyAllDatabaseChangesOnStartup()`). Health is split by `EndpointExtensions`
 into `/health` (liveness) and `/health/ready` (readiness — the DB-tagged checks).
 
 Synthesized `GetAll` is **paged**: `CrudSynthesizer` gives it `Page`/`PageSize` params
@@ -189,7 +190,7 @@ endpoint, and every provider's GetAll binding does `Skip`/`Take` + a total `Coun
 `FeatureModel.Module` (plan 012) places a feature in a module. Generators never branch on it
 beyond one call: `ProjectTarget.ForFeature(feature)` scopes a project target to
 `Features/{Module}/{Feature}` (`Features/{Feature}` for no module, or when both have the same name), and
-`RouteInference` prefixes `/api/{module}`. Shared foundation code (Common, Results, persistence
+`RouteInference` prefixes `/api/v1/{module}`. Shared foundation code (Common, Results, persistence
 abstractions, the one DbContext/store) stays on the unscoped targets. Every table uses
 the database's default schema, whatever its module. `RouteInference.ControllerName` defines the
 route group (one controller file per group, from `IFrameworkAdapter.GenerateControllers`).

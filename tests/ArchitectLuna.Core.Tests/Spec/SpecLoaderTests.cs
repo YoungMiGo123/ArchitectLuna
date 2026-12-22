@@ -116,26 +116,6 @@ public sealed class SpecLoaderTests
     }
 
     [Fact]
-    public void Load_QueryParamsRejectRules()
-    {
-        const string yaml = """
-            solution: Shop
-            features:
-              - name: Orders
-                queries:
-                  - name: Find
-                    params:
-                      - name: Code
-                        type: string
-                        rules: [NotEmpty()]
-            """;
-
-        var result = SpecLoader.Load(yaml, SpecTestData.Vocabulary);
-
-        Assert.Contains(result.Errors, e => e.Contains("unknown key 'rules'"));
-    }
-
-    [Fact]
     public void Load_InvalidYaml_ReportsLine()
     {
         var result = SpecLoader.Load("solution: Shop\nfeatures: [\n", SpecTestData.Vocabulary);

@@ -47,8 +47,11 @@ The second command puts `architect-luna` in your global tools folder. If your te
 Check it worked:
 
 ```bash
+architect-luna --version
 architect-luna --help
 ```
+
+If you also installed the MCP server ([docs/mcp.md](../mcp.md)), it has the same version: update both together.
 
 **After pulling new changes** to this repository, reinstall so you get them:
 
@@ -121,14 +124,14 @@ dotnet build
 dotnet run --project src/TodoApi.Api
 ```
 
-The API listens on http://localhost:5080. In a second terminal:
+The API listens on http://localhost:23134. In a second terminal:
 
 ```bash
-curl -s -X POST http://localhost:5080/api/todos -H 'Content-Type: application/json' \
+curl -s -X POST http://localhost:23134/api/v1/todos -H 'Content-Type: application/json' \
      -d '{"title":"Write the docs","done":false}'
 # {"success":true,"payload":{"id":"6f1c..."},"error":null}
 
-curl -s http://localhost:5080/api/todos
+curl -s http://localhost:23134/api/v1/todos
 # {"success":true,"payload":{"items":[{"id":"6f1c...","title":"Write the docs","done":false}],"page":1,"pageSize":20,...},"error":null}
 ```
 
@@ -139,8 +142,8 @@ solution's own `README.md` has the address and login details):
 dotnet run --project src/TodoApi.AppHost
 ```
 
-Also try http://localhost:5080/swagger in a browser (every endpoint, with a "Try it out" button)
-and http://localhost:5080/health.
+Also try http://localhost:23134/swagger in a browser (every endpoint, with a "Try it out" button)
+and http://localhost:23134/health.
 
 On Windows PowerShell, `curl` is an alias for a different command; use `curl.exe` with the same
 arguments, or use Swagger.

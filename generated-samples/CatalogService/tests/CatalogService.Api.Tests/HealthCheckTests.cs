@@ -13,7 +13,7 @@ public sealed class HealthCheckTests : IClassFixture<WebApplicationFactory<Progr
         _factory = factory;
     }
 
-    [Fact]
+    [DatabaseFact]
     public async Task HealthEndpoint_ReturnsOk()
     {
         var client = _factory.CreateClient();

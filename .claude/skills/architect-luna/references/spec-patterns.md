@@ -27,7 +27,7 @@ features:
           - DueDate: DateOnly
       - name: LineItem
         fields:
-          - InvoiceId: Guid
+          - { name: InvoiceId, type: Guid, references: Invoice }
           - Description: string
           - name: Quantity
             type: int
@@ -42,7 +42,8 @@ features:
 ```
 
 Notes: "line items" belong to invoices, so they are a second entity in the same feature (routes
-`/api/invoices/line-items`). A link to another entity is a `Guid` field named `<Entity>Id`.
+`/api/v1/invoices/line-items`). A link to another entity is a `Guid` field named `<Entity>Id` with
+`references`, so that an unknown id answers 400.
 
 ## "...and let me void an invoice with a reason, and search invoices by customer"
 
@@ -51,16 +52,26 @@ Add bespoke operations to the feature:
 ```yaml
     commands:
       - name: VoidInvoice
-        kind: update          # PUT /api/invoices/{id}/void-invoice, gets an Id
+        kind: update          # PUT /api/v1/invoices/{id}/void-invoice, gets an Id
         fields:
           - Reason: string
+        returns: Invoice      # optional: an entity or a list of fields; the Id when left out
     queries:
       - name: SearchInvoices
         params:
-          - CustomerId: Guid  # GET /api/invoices/search-invoices/{customerId}
+          - CustomerId: Guid  # GET /api/v1/invoices/search-invoices/{customerId}
+        returns: Invoice      # an entity, or a list of fields
+        paged: true           # or collection: true
 ```
 
-Give a `route` (e.g. `route: /api/invoices/{id}/void`) when the person names one.
+`params` take `rules` like fields, for example
+`{ name: EndDate, type: DateOnly, rules: [GreaterThan(x => x.StartDate)] }`.
+
+For something that stores nothing (a price quote, a check), use `kind: action` with `returns`: a POST that
+answers 200 without a `Location`.
+
+If voiding sets a field, give the entity `{ name: VoidedAt, type: "DateTime?", readOnly: true }`: a normal
+PUT then can't clear it. Give a `route` (e.g. `route: /api/invoices/{id}/void`) when the person names one.
 
 ## "A small task tracker, one project, no database"
 
@@ -89,7 +100,7 @@ adapter: wolverine
 persistence: efcore-sqlserver
 apiStyle: controllers
 database:
-  applyMode: on-startup   # the app applies schema changes when it starts
+  applyMode: on-generate  # apply also runs the Migrations project
 features:
   - name: Orders
     entities:

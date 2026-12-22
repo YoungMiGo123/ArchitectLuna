@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ArchitectLuna.Core.Generation;
 using ArchitectLuna.Core.Model;
 using ArchitectLuna.Core.Naming;
@@ -23,7 +24,7 @@ namespace ArchitectLuna.Adapters.Wolverine;
 /// genuinely separate projects.
 ///
 /// Handlers return Result&lt;T&gt;; endpoints translate failures via ToProblem() and map success
-/// to 201 (Create), 200 (Update/queries), or 204 (Delete). Handler bodies come from the
+/// to 201 (Create), 200 (Update/Action/queries), or 204 (Delete). Handler bodies come from the
 /// configured <see cref="IPersistenceGenerator"/> — defaults to
 /// <see cref="NullPersistenceGenerator"/> (the original NotImplementedException placeholder) when
 /// none is supplied, so existing callers are unaffected.
@@ -77,12 +78,14 @@ public sealed class WolverineAdapter : IFrameworkAdapter
     {
         var names = new SliceNames(command.Name, "Command");
         var slice = new SlicePaths(context, feature, command.Name);
-        var route = RouteInference.CommandRoute(feature, command);
+        var route = RouteInference.CommandRoute(feature, command, context.ApiVersion);
         var resultsNamespace = $"{context.Application.RootNamespace}.Common.Results";
-        var wrappedResultType = $"Result<{names.Result}>";
+        var wrappedResultType = CommandResultType(names, command);
 
         var fields = command.Fields.Select(f => new MessageFieldRenderModel { Name = f.Name, Type = f.Type }).ToList();
-        var resultFields = new List<MessageFieldRenderModel> { new() { Name = "Id", Type = "Guid" } };
+        var resultFields = command.ResultFields.Count > 0
+            ? command.ResultFields.Select(f => new MessageFieldRenderModel { Name = f.Name, Type = f.Type }).ToList()
+            : new List<MessageFieldRenderModel> { new() { Name = "Id", Type = "Guid" } };
 
         var binding = BindCommand(context, feature, command);
 
@@ -97,15 +100,17 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             Fields = fields,
             ResultFields = resultFields,
             HandlerBody = binding.Body,
-            HandlerUsings = binding.Usings.Concat(new[] { resultsNamespace }).Distinct().ToList(),
+            HandlerUsings = binding.Usings.Concat(context.EnumUsings).Concat(new[] { resultsNamespace }).Distinct().ToList(),
+            EntityAliases = binding.EntityAliases,
             HasHandlerDependency = binding.DependencyType is not null,
             HandlerDependencyType = binding.DependencyType,
             HandlerDependencyParam = binding.DependencyParam,
-            ManagesOwnTransaction = context.MessagingIntegration && binding.Open is not null,
+            ManagesOwnTransaction = context.MessagingIntegration && binding.DependencyType is not null,
+            IsBespoke = command.EntityName is null,
             HandlerOpen = binding.Open?.Invoke($"{binding.DependencyParam}"),
         };
 
-        var (hasRouteId, hasBody, hasResponse) = CommandShape(command.Kind);
+        var (hasRouteId, hasBody, hasResponse, hasValidator) = CommandShape(command);
         var httpMapMethod = command.Kind switch
         {
             CommandKind.Update => "MapPut",
@@ -113,8 +118,8 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             _ => "MapPost",
         };
 
-        var dispatchCall = CommandDispatchCall(names, command.Kind, wrappedResultType);
-        var successExpression = CommandSuccessExpression(command.Kind, route, controllers: false);
+        var dispatchCall = CommandDispatchCall(names, command, wrappedResultType);
+        var successExpression = CommandSuccessExpression(command, route, controllers: false);
         var successStatusCode = CommandSuccessStatusCode(command.Kind);
 
         var hasContractsUsing = (hasBody || hasResponse) && slice.ContractsNamespace != slice.ApplicationNamespace;
@@ -132,6 +137,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             HttpMapMethod = httpMapMethod,
             HasRouteId = hasRouteId,
             HasBody = hasBody,
+            HasValidator = hasValidator,
             DispatcherUsing = DispatcherUsing,
             DispatcherType = DispatcherType,
             DispatcherParam = DispatcherParam,
@@ -141,7 +147,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             ContractsNamespace = slice.ContractsNamespace,
             HasContractsUsing = hasContractsUsing,
             SuccessExpression = successExpression,
-            SuccessResponseType = hasResponse ? names.Response : null,
+            SuccessResponseType = hasResponse ? CommandSuccessResponseType(names, command) : null,
             SuccessStatusCode = successStatusCode,
         };
 
@@ -159,28 +165,17 @@ public sealed class WolverineAdapter : IFrameworkAdapter
 
         if (hasBody)
         {
-            var requestFields = command.Kind == CommandKind.Update
-                ? fields.Where(f => f.Name != "Id").ToList()
-                : fields;
             files.Add(new GeneratedFile($"{slice.ContractsPath}/{names.Request}.cs", RenderShared("Record.cs.sbn", new RecordRenderModel
             {
                 Namespace = slice.ContractsNamespace,
                 RecordName = names.Request,
-                Fields = requestFields,
+                Fields = MessageFieldRenderModel.ForRequest(command),
             })));
+        }
 
-            var validatorModel = new ValidatorRenderModel
-            {
-                Namespace = slice.ApplicationNamespace,
-                MessageName = names.Message,
-                ValidatorName = names.Validator,
-                Fields = command.Fields.Select(f => new ValidatorFieldRenderModel
-                {
-                    Name = f.Name,
-                    Rules = DefaultValidationRules.DefaultsFor(f).Concat(f.Rules).Distinct().ToList(),
-                }).ToList(),
-            };
-            files.Add(new GeneratedFile($"{slice.ApplicationPath}/{names.Validator}.cs", RenderShared("Validator.cs.sbn", validatorModel)));
+        if (hasValidator)
+        {
+            files.Add(ValidatorFile(slice, names, command.Fields));
         }
 
         if (hasResponse)
@@ -228,7 +223,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
     {
         var names = new SliceNames(query.Name, "Query");
         var slice = new SlicePaths(context, feature, query.Name);
-        var route = RouteInference.QueryRoute(feature, query);
+        var route = RouteInference.QueryRoute(feature, query, context.ApiVersion);
         var resultsNamespace = $"{context.Application.RootNamespace}.Common.Results";
 
         var parameters = query.Params.Select(p => new MessageFieldRenderModel { Name = p.Name, Type = p.Type }).ToList();
@@ -256,11 +251,13 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             Fields = parameters,
             ResultFields = resultFields,
             HandlerBody = binding.Body,
-            HandlerUsings = binding.Usings.Concat(new[] { resultsNamespace }).Distinct().ToList(),
+            HandlerUsings = binding.Usings.Concat(context.EnumUsings).Concat(new[] { resultsNamespace }).Distinct().ToList(),
+            EntityAliases = binding.EntityAliases,
             HasHandlerDependency = binding.DependencyType is not null,
             HandlerDependencyType = binding.DependencyType,
             HandlerDependencyParam = binding.DependencyParam,
-            ManagesOwnTransaction = context.MessagingIntegration && binding.Open is not null,
+            ManagesOwnTransaction = context.MessagingIntegration && binding.DependencyType is not null,
+            IsBespoke = query.EntityName is null,
             HandlerOpen = binding.Open?.Invoke($"{binding.DependencyParam}"),
         };
 
@@ -295,6 +292,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             HasContractsUsing = hasContractsUsing,
             SuccessExpression = successExpression,
             SuccessResponseType = successResponseType,
+            HasValidator = HasValidator(query),
         };
 
         var files = new List<GeneratedFile>
@@ -326,6 +324,11 @@ public sealed class WolverineAdapter : IFrameworkAdapter
                 ToResponseArgs = string.Join(", ", resultFields.Select(f => $"result.{f.Name}")),
             })),
         };
+
+        if (HasValidator(query))
+        {
+            files.Add(ValidatorFile(slice, names, query.Params.Select(p => new FieldModel { Name = p.Name, Type = p.Type, Rules = p.Rules })));
+        }
 
         if (apiStyle != ApiStyle.Controllers)
         {
@@ -367,8 +370,8 @@ public sealed class WolverineAdapter : IFrameworkAdapter
                     ApiRootNamespace = context.Api.RootNamespace,
                     ResultsNamespace = $"{context.Application.RootNamespace}.Common.Results",
                     ControllerName = group.Key,
-                    RoutePrefix = RouteInference.ControllerBaseRoute(feature, group.First()),
-                    RouteTemplate = RouteInference.ControllerRouteTemplate(feature, group.First()),
+                    RoutePrefix = RouteInference.ControllerBaseRoute(feature, group.First(), context.ApiVersion),
+                    RouteTemplate = RouteInference.ControllerRouteTemplate(feature, group.First(), context.ApiVersion),
                     DispatcherUsing = DispatcherUsing,
                     DispatcherType = DispatcherType,
                     DispatcherParam = DispatcherParam,
@@ -383,8 +386,8 @@ public sealed class WolverineAdapter : IFrameworkAdapter
     {
         var names = new SliceNames(command.Name, "Command");
         var slice = new SlicePaths(context, feature, command.Name);
-        var route = RouteInference.CommandRoute(feature, command);
-        var (hasRouteId, hasBody, hasResponse) = CommandShape(command.Kind);
+        var route = RouteInference.CommandRoute(feature, command, context.ApiVersion);
+        var (hasRouteId, hasBody, hasResponse, hasValidator) = CommandShape(command);
 
         usings.Add(slice.ApplicationNamespace);
         if (hasBody || hasResponse)
@@ -402,8 +405,8 @@ public sealed class WolverineAdapter : IFrameworkAdapter
         var successStatusCode = CommandSuccessStatusCode(command.Kind);
         var produces = new List<string>
         {
-            hasResponse ? $"typeof(ApiResponse<{names.Response}>), {successStatusCode}" : successStatusCode,
-            hasBody ? "typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest" : "typeof(ProblemDetails), StatusCodes.Status400BadRequest",
+            hasResponse ? $"typeof(ApiResponse<{CommandSuccessResponseType(names, command)}>), {successStatusCode}" : successStatusCode,
+            hasValidator ? "typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest" : "typeof(ProblemDetails), StatusCodes.Status400BadRequest",
             "typeof(ProblemDetails), StatusCodes.Status404NotFound",
             "typeof(ProblemDetails), StatusCodes.Status409Conflict",
             "typeof(ProblemDetails), StatusCodes.Status500InternalServerError",
@@ -413,20 +416,21 @@ public sealed class WolverineAdapter : IFrameworkAdapter
         {
             (true, true) => $"Guid id, {names.Request} request",
             (true, false) => "Guid id",
-            _ => $"{names.Request} request",
+            (false, true) => $"{names.Request} request",
+            _ => string.Empty,
         };
 
         return new ControllerActionRenderModel
         {
             MethodName = command.Name,
-            HttpAttribute = HttpAttribute(verb, RouteInference.ActionRoute(feature, command.EntityName, route)),
+            HttpAttribute = HttpAttribute(verb, RouteInference.ActionRoute(feature, command.EntityName, route, context.ApiVersion)),
             Produces = produces,
             Parameters = parameters,
             Statements = hasBody
                 ? new[] { hasRouteId ? "var command = request.ToCommand(id);" : "var command = request.ToCommand();" }
                 : Array.Empty<string>(),
-            DispatchCall = CommandDispatchCall(names, command.Kind, $"Result<{names.Result}>"),
-            SuccessExpression = CommandSuccessExpression(command.Kind, route, controllers: true),
+            DispatchCall = CommandDispatchCall(names, command, CommandResultType(names, command)),
+            SuccessExpression = CommandSuccessExpression(command, route, controllers: true),
         };
     }
 
@@ -434,7 +438,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
     {
         var names = new SliceNames(query.Name, "Query");
         var slice = new SlicePaths(context, feature, query.Name);
-        var route = RouteInference.QueryRoute(feature, query);
+        var route = RouteInference.QueryRoute(feature, query, context.ApiVersion);
         var (isSingleRouteParam, isZeroParam, routeParamName) = QueryShape(query);
 
         usings.Add(slice.ApplicationNamespace);
@@ -445,21 +449,35 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             : isZeroParam
                 ? string.Empty
                 : $"[FromQuery] {names.Message} query";
+        var dispatchCall = QueryDispatchCall(names, query, QueryResultType(names, query));
+
+        // [FromQuery] on the whole message never looks in the route, so when part of it is there
+        // every value becomes a parameter of its own (ASP.NET Core then binds each from the right place).
+        var bindsFromRoute = !isSingleRouteParam && query.Params.Any(p => Regex.IsMatch(route, $@"\{{{p.Name}[}}:?=]", RegexOptions.IgnoreCase));
+        if (bindsFromRoute)
+        {
+            var values = query.Params.Select(p => (p.Type, Name: NamingConventions.ToCamelCase(p.Name), Default: string.Empty))
+                .Concat(query.IsPaged ? PagingFields.Select(p => (p.Type, Name: NamingConventions.ToCamelCase(p.Name), Default: $" = {p.DefaultValue}")) : [])
+                .ToList();
+            parameters = string.Join(", ", values.Select(v => $"{v.Type} {v.Name}{v.Default}"));
+            dispatchCall = Dispatch(QueryResultType(names, query), $"new {names.Message}({string.Join(", ", values.Select(v => v.Name))})");
+        }
 
         return new ControllerActionRenderModel
         {
             MethodName = query.Name,
-            HttpAttribute = HttpAttribute("HttpGet", RouteInference.ActionRoute(feature, query.EntityName, route)),
+            HttpAttribute = HttpAttribute("HttpGet", RouteInference.ActionRoute(feature, query.EntityName, route, context.ApiVersion)),
             Produces = new[]
             {
                 $"typeof(ApiResponse<{QuerySuccessResponseType(context, names, query)}>), StatusCodes.Status200OK",
-                "typeof(ProblemDetails), StatusCodes.Status400BadRequest",
+                HasValidator(query) ? "typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest" : "typeof(ProblemDetails), StatusCodes.Status400BadRequest",
                 "typeof(ProblemDetails), StatusCodes.Status404NotFound",
                 "typeof(ProblemDetails), StatusCodes.Status500InternalServerError",
             },
             Parameters = parameters,
             Statements = Array.Empty<string>(),
-            DispatchCall = QueryDispatchCall(names, query, QueryResultType(names, query)),
+            HasOptionalParameters = bindsFromRoute && query.IsPaged,
+            DispatchCall = dispatchCall,
             SuccessExpression = QuerySuccessExpression(context, names, query, controllers: true),
         };
     }
@@ -467,23 +485,46 @@ public sealed class WolverineAdapter : IFrameworkAdapter
     private static string HttpAttribute(string verb, string template) =>
         template.Length == 0 ? verb : $"{verb}(\"{template}\")";
 
-    private static (bool HasRouteId, bool HasBody, bool HasResponse) CommandShape(CommandKind kind) =>
-        (kind is CommandKind.Update or CommandKind.Delete,
-         kind is CommandKind.Create or CommandKind.Update,
-         kind is not CommandKind.Delete);
+    /// <summary>A command has a request body only when it has a field to put there; an update's Id comes from the route.</summary>
+    private static (bool HasRouteId, bool HasBody, bool HasResponse, bool HasValidator) CommandShape(CommandModel command) =>
+        (command.Kind is CommandKind.Update or CommandKind.Delete,
+         command.Kind is CommandKind.Update ? command.Fields.Any(f => f.Name != "Id") : command.Kind is not CommandKind.Delete && command.Fields.Count > 0,
+         command.Kind is not CommandKind.Delete,
+         command.Kind is not CommandKind.Delete && command.Fields.Count > 0);
 
-    private static string CommandDispatchCall(SliceNames names, CommandKind kind, string wrappedResultType) =>
-        kind == CommandKind.Delete
-            ? Dispatch(wrappedResultType, $"new {names.Message}(id)")
-            : Dispatch(wrappedResultType, "command");
+    /// <summary>Only when a parameter has a rule: a query without rules gets no validator, not even for the default ones.</summary>
+    private static bool HasValidator(QueryModel query) => query.Params.Any(p => p.Rules.Count > 0);
 
-    private static string CommandSuccessExpression(CommandKind kind, string route, bool controllers)
+    private GeneratedFile ValidatorFile(SlicePaths slice, SliceNames names, IEnumerable<FieldModel> fields) =>
+        new($"{slice.ApplicationPath}/{names.Validator}.cs", RenderShared("Validator.cs.sbn", new ValidatorRenderModel
+        {
+            Namespace = slice.ApplicationNamespace,
+            MessageName = names.Message,
+            ValidatorName = names.Validator,
+            Fields = fields.Select(f => new ValidatorFieldRenderModel { Name = f.Name, Rules = DefaultValidationRules.RulesFor(f) }).ToList(),
+        }));
+
+    private static string CommandDispatchCall(SliceNames names, CommandModel command, string wrappedResultType)
+    {
+        var (hasRouteId, hasBody, _, _) = CommandShape(command);
+        return Dispatch(wrappedResultType, hasBody ? "command" : $"new {names.Message}({(hasRouteId ? "id" : string.Empty)})");
+    }
+
+    private static string CommandResultType(SliceNames names, CommandModel command) =>
+        command.IsCollection ? $"Result<IReadOnlyList<{names.Result}>>" : $"Result<{names.Result}>";
+
+    private static string CommandSuccessResponseType(SliceNames names, CommandModel command) =>
+        command.IsCollection ? $"IReadOnlyList<{names.Response}>" : names.Response;
+
+    private static string CommandSuccessExpression(CommandModel command, string route, bool controllers)
     {
         var suffix = controllers ? "ActionResponse" : "Response";
-        return kind switch
+        return command.Kind switch
         {
             CommandKind.Create => $"result.ToCreated{suffix}(value => $\"{route}/{{value.Id}}\", value => value.ToResponse())",
-            CommandKind.Update => $"result.ToOk{suffix}(value => value.ToResponse())",
+            CommandKind.Update or CommandKind.Action => command.IsCollection
+                ? $"result.ToOk{suffix}(value => value.Select(item => item.ToResponse()).ToList())"
+                : $"result.ToOk{suffix}(value => value.ToResponse())",
             _ => $"result.ToNoContent{suffix}()",
         };
     }
@@ -491,7 +532,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
     private static string CommandSuccessStatusCode(CommandKind kind) => kind switch
     {
         CommandKind.Create => "StatusCodes.Status201Created",
-        CommandKind.Update => "StatusCodes.Status200OK",
+        CommandKind.Update or CommandKind.Action => "StatusCodes.Status200OK",
         _ => "StatusCodes.Status204NoContent",
     };
 
@@ -587,13 +628,19 @@ public sealed class WolverineAdapter : IFrameworkAdapter
     private HandlerBinding BindCommand(GenerationContext context, FeatureModel feature, CommandModel command)
     {
         var entity = command.EntityName is null ? null : feature.Entities.FirstOrDefault(e => e.Name == command.EntityName);
-        return entity is null ? HandlerBinding.NotImplemented() : _persistence.BindCommandHandler(context, feature, entity, command);
+        return entity is null ? BindBespoke(context, feature) : _persistence.BindCommandHandler(context, feature, entity, command);
     }
 
     private HandlerBinding BindQuery(GenerationContext context, FeatureModel feature, QueryModel query)
     {
         var entity = query.EntityName is null ? null : feature.Entities.FirstOrDefault(e => e.Name == query.EntityName);
-        return entity is null ? HandlerBinding.NotImplemented() : _persistence.BindQueryHandler(context, feature, entity, query);
+        return entity is null ? BindBespoke(context, feature) : _persistence.BindQueryHandler(context, feature, entity, query);
+    }
+
+    private HandlerBinding BindBespoke(GenerationContext context, FeatureModel feature)
+    {
+        var binding = _persistence.BindBespokeHandler(context, feature);
+        return binding.OpenedInBody($"{binding.DependencyParam}");
     }
 
     private string RenderAdapter(string templateFileName, object model) => Render(AdapterKey, templateFileName, model);

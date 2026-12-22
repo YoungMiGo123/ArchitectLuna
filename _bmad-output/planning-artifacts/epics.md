@@ -228,6 +228,9 @@ transactions on Postgres/SQL Server/Marten; health probes; samples
 
 ## Epic 3: Language-neutral core (multi-language readiness)
 
+> How this joins up with modules imported from a core repo, and the order of work across both:
+> `docs/plans/016-reusable-modules-and-languages.md`.
+
 Make Core language-independent so Java, Python, TypeScript, ... can be added as language packs
 without changing Core. Covers PRD FR19–FR24. Backlog — stories only, implementation scheduled
 separately. Each L-sized story gets its plan in `docs/plans/` before work starts.
@@ -360,3 +363,302 @@ before investing in Java and Python.
   service (framework chosen in the story's plan) is generated, builds, and passes the conformance
   suite with the same route table as the C# output.
 - **Given** the spike, **then** gaps found in the seam are fixed in Core or recorded as stories.
+
+### Story 3.11: Language packs as separate programs
+
+As a developer of another language, I want to write its pack in that language, so that packs can be built and released without changing Luna.
+
+**Acceptance criteria**
+
+- **Given** a pack installed as a program, **when** `apply` runs, **then** Luna sends it the validated model as JSON and receives files; Luna writes them, so protected regions, `plan` and backups work as for a built-in pack.
+- **Given** a pack that isn't installed, **then** the error says how to install it. Neither a spec nor a module can install or start one.
+- **Given** an installed pack, **then** its version and hash are in `architect.lock`, and a changed hash stops `apply`.
+- **Given** the TypeScript pack of 3.10, **then** it passes the conformance suite (3.9) as a separate program.
+
+## Epic 5: Reusable modules from a core repo
+
+Keep business modules (billing, bookings, identity) in one core repo, import them into any solution by
+name and version, and generate them in that solution's language. Covers PRD FR25–FR31. Backlog. Design,
+safety rules and open decisions: `docs/plans/016-reusable-modules-and-languages.md`.
+
+Do stories 3.1 and 3.2 (neutral types and rules) first: every module written with C# names is one to
+convert later. The other Epic 3 stories aren't needed for 5.1–5.7.
+
+### Story 5.1: Module manifest (`module.yaml`)
+
+As a platform developer, I want one file that says what a module is, so that Luna and other teams can use it without reading its code.
+
+**Acceptance criteria**
+
+- **Given** a folder with `module.yaml` (name, version, description, `luna` version range, `requires`, `settings`, `languages`) and `features/`, **when** it is validated, **then** errors carry file, line, column and a suggestion, like a spec's.
+- **Given** `features/`, **then** the format is the normal feature file, unchanged.
+- **Given** a setting with a type and default, **then** a value of the wrong type is an error. A secret setting names an environment variable and never holds a value.
+- **Then** a JSON Schema for `module.yaml` is published next to the spec's.
+
+### Story 5.2: Import a module by source and version, with a lock file
+
+As a developer, I want to list a module in my spec and get exactly that version every time, so that every machine and pipeline builds the same code.
+
+**Acceptance criteria**
+
+- **Given** `modules: [{ source, version, settings }]` with a git address or a local folder, **when** `apply` runs, **then** the module's features are added to the model under its module name and generated like the solution's own.
+- **Given** the first apply, **then** `architect.lock` records source, version, commit and content hash; later applies use it, and work offline once cached.
+- **Given** a tag that now points at another commit, **then** `apply` stops and says so.
+- **Given** modules that require others, **then** those are resolved too; incompatible versions are an error naming who asked for each.
+- **Given** `moduleSources`, **then** any other source is refused.
+- **Given** a module containing scripts or programs, **then** nothing in it is run during `apply`.
+- **Given** a spec without `modules:`, **then** nothing changes.
+
+### Story 5.3: Module commands and MCP tools
+
+As a person or an agent, I want to add, list and update modules with a command, so that I don't edit the spec and lock by hand.
+
+**Acceptance criteria**
+
+- **Given** `module add <source> --version <v>`, **then** the spec and lock are updated, keeping the spec's comments.
+- **Given** `module list`, **then** it shows each module, its version and any newer one.
+- **Given** `module update <name>`, **then** it shows the plan first; removals still need `--allow-removals`.
+- **Then** each command has `--json`, stable exit codes and an MCP tool.
+
+### Story 5.4: Modules bring their own handlers and SQL
+
+As a module author, I want my custom handlers and SQL to come with the module, so that importing it gives working business logic, not stubs.
+
+**Acceptance criteria**
+
+- **Given** a handler body for the solution's language and persistence, **then** it is generated into the handler's protected region; without one, the normal stub is generated and listed in `handlersToWrite`.
+- **Given** a handler the team edited, **when** the module is upgraded, **then** the team's version stays, and `plan` says so if the module's version also changed.
+- **Given** a module's SQL, **then** it goes to the solution's Migrations project: grate's `Scripts` for Marten, an EF Core migration for EF Core (no grate there).
+- **Given** settings, **then** handlers read them from generated configuration, not from text pasted into code.
+
+### Story 5.5: Links between modules and ownership
+
+As a developer, I want my entities to link to a module's, so that a booking can have an invoice.
+
+**Acceptance criteria**
+
+- **Given** `references: Billing.Invoice`, **then** existence checks, foreign key and delete guard work as for a link inside the solution.
+- **Given** a spec that adds a field to a module's entity, **then** it is an error that suggests an entity of one's own.
+- **Given** two modules with an entity or route of the same name, **then** it either works because it is qualified, or is reported with both sources.
+
+### Story 5.6: Create and test a module in the core repo
+
+As a module author, I want to start a module and prove it works in every setup it claims, so that a release doesn't break the solutions that use it.
+
+**Acceptance criteria**
+
+- **Given** `module new <name>`, **then** a valid module folder is created. **Given** `module extract <feature>`, **then** one is made from a feature of an existing solution, handlers included.
+- **Given** `module test`, **then** a throwaway solution per declared language and persistence is generated, built, and checked with the module's HTTP tests, one build at a time by default.
+- **Given** a removed or changed field, route or setting since the last release, **then** `module test` fails unless the major version went up.
+
+### Story 5.7: Pilot: one real module in two solutions
+
+As Martin, I want one real module used by two solutions, so that I know this works before more modules are built.
+
+**Acceptance criteria**
+
+- **Given** the pilot module, **when** two solutions import it, **then** both build, pass its tests, and need no copied code.
+- **Given** one fix in the core repo, **when** both upgrade, **then** both have it, and hand-written code is intact in each.
+- **Then** what was awkward is recorded as stories.
+
+### Story 5.8: Modules used as a package
+
+As a platform developer, I want modules that must be the same everywhere (auth, auditing) used as a package, so that nobody can change them and fixes arrive with a version.
+
+**Acceptance criteria**
+
+- **Given** `mode: package` for a language, **then** the package reference and registration are generated, not the source.
+- **Given** the same module in `source` mode for another language, **then** both expose the same HTTP surface.
+- **Given** the package needs tables, **then** the solution's Migrations project creates them.
+
+## Epic 6: Markers for generated code
+
+Anyone opening a file should see at once whether Luna generated it, which parts are theirs, and where
+to make a change instead. Today a generated file says nothing: only `.architect/manifest.json` knows.
+Covers PRD FR32–FR35. Backlog; can be done before Epics 3 and 5.
+
+### Story 6.1: A header on every generated file
+
+As a developer, I want every file Luna writes to say so at the top, so that I don't put work into code that the next `apply` replaces.
+
+**Acceptance criteria**
+
+- **Given** a file that `apply` rewrites, **then** its first lines say that ArchitectLuna generated it, which feature and operation of the spec it comes from, and that changes are lost.
+- **Given** a file with protected regions, **then** the header says that code between the region markers is kept.
+- **Given** a file written once (`Program.cs`, AppHost, Migrations project), **then** it says that it was created by Luna and is the team's to edit.
+- **Then** the header has no date, tool version or machine path, so an unchanged spec gives an unchanged file.
+- **Then** it doesn't use `<auto-generated>` on files that hold hand-written code: compilers, analysers and `dotnet format` skip those files.
+- **Given** JSON or another format without comments, **then** no header is added; the manifest covers it.
+- **Given** an existing solution, **when** the new version is applied, **then** only headers are added: regions are kept, and the header isn't reported as a lost edit.
+
+### Story 6.2: Record where each file came from
+
+As a developer, I want to trace a file to the part of the spec that made it, so that I know what to change.
+
+**Acceptance criteria**
+
+- **Given** a generated file, **then** the manifest records its kind (generated, has regions, written once), feature, operation, and module with version when it was imported.
+- **Given** `architect-luna explain <file>`, **then** it prints that, with the spec file and line, and whether the file or a region was edited by hand. It has `--json` and an MCP tool.
+- **Given** an older manifest, **then** it still loads, and the next `apply` fills this in.
+
+### Story 6.3: Markers that Git, reviews and coverage understand
+
+As a reviewer, I want pull requests to show what people wrote, so that review time goes there.
+
+**Acceptance criteria**
+
+- **Given** a new solution, **then** `.gitattributes` marks files without hand-written regions `linguist-generated`, so GitHub folds them in a diff.
+- **Given** a file with regions, **then** it isn't folded.
+- **Given** C#, **then** generated types that hold no hand-written code can be left out of code coverage.
+- **Given** `architect-luna changes`, **then** it lists only the hand-written code in the solution.
+
+### Story 6.4: Warn before generated code is edited
+
+As a developer or an agent, I want to be told when I edit generated code, so that I change the spec instead.
+
+**Acceptance criteria**
+
+- **Given** the generated `AGENTS.md`, **then** it explains the header and tells agents to change the spec or a region, never the rest.
+- **Given** `architect-luna check`, **then** it exits with an error when generated code was edited outside a region or is out of date with the spec, and names each file. It suits a pipeline or a pre-commit hook.
+- **Given** no such edits, **then** it passes and writes nothing.
+
+### Story 6.5: The same markers in every language
+
+As a platform developer, I want each language pack to use the same header and region markers in its own comment style, so that the tools above work for all of them.
+
+**Acceptance criteria**
+
+- **Given** a pack's comment syntax (3.6), **then** headers and regions use it.
+- **Given** the conformance suite (3.9), **then** it checks that every generated file has the right header.
+
+## Epic 7: Versions and upgrades
+
+Luna will keep changing after solutions are made with it. Today nothing records which version made a
+solution, `apply` with a newer Luna quietly brings its new output, and files written once (`Program.cs`,
+project files, the exception handler) never get later fixes. This epic gives Luna versions people can rely
+on and a reviewed way to move a solution from one to the next. Covers PRD FR37–FR43. Backlog.
+
+Do 7.1 first, before many more solutions exist: a solution made without a recorded version can only be
+guessed at later. 7.2 costs little and can go with it. 7.3 and 7.4 come next; the rest builds on them.
+
+Not to be confused with `apiVersion`, which is the version of a solution's own API.
+
+### Story 7.1: Record which Luna version a solution uses
+
+As a developer, I want a solution to say which Luna version generated it, so that everyone and every pipeline uses the same one and an upgrade knows where it starts.
+
+**Acceptance criteria**
+
+- **Given** a new solution, **then** `.architect/manifest.json` holds the version, and `.config/dotnet-tools.json` pins the CLI to it, so `dotnet tool restore` gives everyone the same one.
+- **Given** a solution without a recorded version (made before this story), **then** it counts as `before 0.3` and still works.
+- **Given** an older tool on a newer solution, **then** `apply` stops and names the version to install.
+- **Given** a newer tool on an older solution, **then** `plan` and `apply` say so and point to `upgrade` (7.3).
+- **Then** the version is in the manifest only, not in generated files (see 6.1).
+
+### Story 7.2: Rules for version numbers, and a changelog
+
+As a person who owns a solution, I want the version number to tell me what an upgrade can break, so that I know when to plan time for it.
+
+**Acceptance criteria**
+
+- **Then** the rules are written down. Patch: fixes only. Minor: new keys or output, and existing solutions still build with the same routes, data and responses. Major: anything a client, a database or hand-written code could notice.
+- **Given** a change to templates or defaults, **then** its pull request says which of these it is and adds a changelog entry, with what a solution owner has to do.
+- **Given** `architect-luna changelog --from 0.2.0`, **then** it prints only the entries after that version. It has `--json`.
+- **Given** a new default (as versioned routes were), **then** existing solutions keep the old one until their owner changes it.
+- **Then** the publish workflow takes the version from the repo instead of the run number, and tags the commit.
+
+### Story 7.3: An `upgrade` command that shows its plan first
+
+As a developer, I want to upgrade a solution to a newer Luna in one reviewed step, so that it isn't mixed up with changes to my spec.
+
+**Acceptance criteria**
+
+- **Given** `architect-luna upgrade --plan`, **then** it lists the changelog entries, files that change, steps to run (7.4) and what needs a person, and writes nothing.
+- **Given** `upgrade`, **then** it runs the steps in order, regenerates, builds, and records the new version only when that worked.
+- **Given** a spec that also has changes not applied yet, or uncommitted files in Git, **then** it stops and says so.
+- **Given** hand-written regions, **then** they are kept; stale ones and overwritten edits are reported as `apply` does.
+- **Given** a failure, **then** it says which step failed and how to go back. Running it again continues safely.
+- **Then** it has `--json`, stable exit codes and an MCP tool.
+
+### Story 7.4: Upgrade steps for files Luna writes only once
+
+As a developer, I want `Program.cs`, project files and the exception handler to get fixes too, so that an old solution isn't stuck with old behaviour.
+
+**Acceptance criteria**
+
+- **Given** a release that changes a file written once, **then** it comes with a numbered step that makes the change in an existing solution. Steps run once, in order, across several versions.
+- **Given** a file nobody edited (its hash is in the manifest), **then** the step replaces it.
+- **Given** an edited file, **then** the step merges the change when it doesn't touch the edited lines; otherwise it leaves the file alone and shows the change to make by hand.
+- **Given** a solution from before the hashes, **then** these files count as edited.
+- **Then** a step never changes a database. It can add a migration for the Migrations project to run.
+
+### Story 7.5: First steps: Migrations project and 409 handler
+
+As the owner of a solution made with 0.1, I want the Migrations project and the constraint handling that new solutions get, so that I don't have to generate it again.
+
+**Acceptance criteria**
+
+- **Given** an EF Core solution without a Migrations project, **when** its owner chooses this step, **then** the project is added, existing migrations move to it, and the AppHost and Compose run it.
+- **Given** a database that was created without migrations, **then** the first one is recorded as already done, so that nothing is created twice or lost.
+- **Given** Marten, **then** the project is added with grate and an empty `Scripts` folder.
+- **Given** an old `ProblemDetailsExceptionHandler.cs`, **then** a broken constraint answers 409 afterwards.
+- **Then** both are tested on a database with rows.
+
+### Story 7.6: Package and .NET upgrades
+
+As a developer, I want Luna to move a solution to newer packages and a newer .NET, so that security fixes reach every solution.
+
+**Acceptance criteria**
+
+- **Given** a newer Luna, **then** `upgrade` raises the packages Luna added to its tested versions. It never lowers one, and leaves the team's own packages alone.
+- **Given** `framework: net11.0` in the spec of a net10.0 solution, **then** `upgrade` changes the projects, Dockerfile and packages. Today this setting is fixed.
+- **Given** a security advisory for a package Luna pins, **then** a patch release raises it.
+
+### Story 7.7: Versions for the spec and model formats
+
+As a developer, I want old specs to keep working when the format changes, so that upgrading Luna doesn't mean rewriting them.
+
+**Acceptance criteria**
+
+- **Given** a renamed or removed key, **then** the old one works with a warning for at least one minor version, and `upgrade` rewrites it, keeping comments.
+- **Given** an older `model.yaml` or manifest, **then** it is converted when loaded. `schemaVersion` exists today but nothing reads it.
+- **Given** a newer format than the tool knows, **then** it stops and names the version needed.
+- **Then** each release publishes its own JSON Schema.
+
+### Story 7.8: Test upgrades from every released version
+
+As a maintainer, I want each release tested on solutions made by older ones, so that an upgrade that breaks something is found before release.
+
+**Acceptance criteria**
+
+- **Given** a release, **then** a small solution it generated, with hand-written regions and edits, is kept as test input.
+- **Given** a change to Luna, **then** each kept solution is upgraded, built and tested, and its database keeps its rows.
+- **Given** a changed route, response or column that the changelog doesn't mention, **then** the test fails.
+
+### Story 7.9: See which solutions are behind
+
+As the person who runs the factory, I want a list of solutions with their Luna version, so that I know which to upgrade first.
+
+**Acceptance criteria**
+
+- **Given** `architect-luna status <folder>`, **then** it lists each solution below it with its version, the latest version, and whether security fixes or breaking changes lie between.
+- **Given** `--json`, **then** a pipeline can use it to open an upgrade pull request per solution.
+- **Given** imported modules (Epic 5), **then** their versions are listed too.
+
+## Epic 8: Business rules in the spec
+
+Rules about stored data that today need hand-written database code. Covers PRD FR44. Backlog.
+
+### Story 8.1: No overlapping periods (`noOverlap`)
+
+As a developer, I want to say in the spec that two bookings of the same machine can't overlap, so that double bookings are impossible without writing database code.
+
+**Acceptance criteria**
+
+- **Given** an entity with `noOverlap: { from: StartDate, to: EndDate, per: MachineId }`, **when** a create or update overlaps an existing row with the same `MachineId`, **then** it answers 409 and says what overlaps.
+- **Given** many simultaneous requests for the same dates, **then** exactly one succeeds, with every persistence provider that stores data.
+- **Given** EF Core on PostgreSQL, **then** `apply` adds a migration with an exclusion constraint. Marten and SQL Server have no such constraint ready to use, so the plan for this story chooses how they guarantee it.
+- **Given** the spec, **then** it says whether the end counts as taken (a booking until the 5th and one from the 5th).
+- **Given** soft-deleted rows, **then** they don't count. An optional `to` that is empty means no end.
+- **Given** existing rows that already overlap, **then** the migration fails with a clear message and changes nothing.
+- **Given** a field that doesn't exist, or `from` and `to` of different types, **then** the spec is invalid, with line and column.

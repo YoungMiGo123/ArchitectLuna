@@ -1,3 +1,6 @@
+using ArchitectLuna.Cli.Adapters;
+using ArchitectLuna.Core.Model;
+
 namespace ArchitectLuna.Cli.Scaffolding;
 
 /// <summary>
@@ -19,7 +22,7 @@ public static class TestProjectScaffolder
     /// <summary>Packages the Api integration-test project gets (unit-test packages + WebApplicationFactory).</summary>
     public static readonly IReadOnlyList<string> ApiTestPackages = UnitTestPackages.Append("Microsoft.AspNetCore.Mvc.Testing").ToArray();
 
-    public static string CreateApiTests(string root, string solutionName, string apiCsprojRelativePath, string targetFramework = TargetFrameworks.Default)
+    public static string CreateApiTests(string root, string solutionName, string apiCsprojRelativePath, string adapterName, PersistenceProvider provider, string targetFramework = TargetFrameworks.Default)
     {
         var projectDir = Path.Combine(root, "tests", $"{solutionName}.Api.Tests");
         Directory.CreateDirectory(projectDir);
@@ -28,7 +31,10 @@ public static class TestProjectScaffolder
         var reference = RelativePosix(Path.Combine(root, apiCsprojRelativePath), projectDir);
         File.WriteAllText(csprojPath, ProjectFiles.TestProject(new[] { reference }));
 
-        File.WriteAllText(Path.Combine(projectDir, "HealthCheckTests.cs"), BuildHealthCheckTests(solutionName));
+        foreach (var (name, content) in ApiTestFiles(solutionName, adapterName, provider))
+        {
+            File.WriteAllText(Path.Combine(projectDir, name), content);
+        }
 
         SolutionScaffolder.AddPackages(csprojPath, ApiTestPackages, targetFramework);
         return Path.Combine("tests", $"{solutionName}.Api.Tests", $"{solutionName}.Api.Tests.csproj");
@@ -64,7 +70,82 @@ public static class TestProjectScaffolder
         return Path.Combine("tests", $"{solutionName}.Infrastructure.Tests", $"{solutionName}.Infrastructure.Tests.csproj");
     }
 
-    private static string BuildHealthCheckTests(string solutionName) =>
+    /// <summary>
+    /// The Api tests start the whole app. When that takes a running database, they use
+    /// <c>[DatabaseFact]</c>, which reports them as skipped (not passed) if there is none.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ApiTestFiles(string solutionName, string adapterName, PersistenceProvider provider)
+    {
+        var needsDatabase = InfrastructureFiles.NeedsConnectionString(provider)
+            && MessagingIntegration.Applies(adapterName, provider); // Wolverine opens its message store at startup
+        var files = new Dictionary<string, string> { ["HealthCheckTests.cs"] = BuildHealthCheckTests(solutionName, needsDatabase ? "DatabaseFact" : "Fact") };
+        if (needsDatabase)
+        {
+            files["DatabaseFactAttribute.cs"] = BuildDatabaseFactAttribute(solutionName, provider);
+        }
+
+        return files;
+    }
+
+    private static string BuildDatabaseFactAttribute(string solutionName, PersistenceProvider provider)
+    {
+        var address = provider == PersistenceProvider.EfCoreSqlServer
+            ? """
+                        var server = $"{settings["Server"]}".Split(',');
+                        var (host, port) = (server[0], server.Length > 1 ? int.Parse(server[1]) : 1433);
+              """
+            : """
+                        var host = $"{settings["Host"]}";
+                        var port = settings.TryGetValue("Port", out var value) ? int.Parse($"{value}") : 5432;
+              """;
+
+        return $$"""
+        using System.Data.Common;
+        using System.Net.Sockets;
+        using System.Runtime.CompilerServices;
+        using Microsoft.Extensions.Configuration;
+        using Xunit;
+
+        namespace {{solutionName}}.Api.Tests;
+
+        /// <summary>
+        /// A test that starts the app, which needs its database. Without one the test is reported as
+        /// skipped, with the reason. The address is the one the app uses: ConnectionStrings__Default, or
+        /// else the Api's appsettings.Development.json. In CI, start a database so that these tests run.
+        /// </summary>
+        public sealed class DatabaseFactAttribute : FactAttribute
+        {
+            public DatabaseFactAttribute([CallerFilePath] string testFile = "")
+            {
+                var api = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(testFile)!, "..", "..", "src", "{{solutionName}}.Api"));
+                var connectionString = new ConfigurationBuilder()
+                    .AddJsonFile(Path.Combine(api, "appsettings.Development.json"), optional: true)
+                    .AddEnvironmentVariables()
+                    .Build()
+                    .GetConnectionString("Default");
+                var settings = new DbConnectionStringBuilder { ConnectionString = connectionString };
+        {{address}}
+
+                try
+                {
+                    using var client = new TcpClient();
+                    if (client.ConnectAsync(host, port).Wait(TimeSpan.FromSeconds(2)))
+                    {
+                        return;
+                    }
+                }
+                catch (AggregateException)
+                {
+                    // Nothing is listening.
+                }
+
+                Skip = $"No database at {host}:{port}. Start it with 'docker compose up -d db' and run the Migrations project, or set ConnectionStrings__Default.";
+            }
+        }
+        """;
+    }
+
+    private static string BuildHealthCheckTests(string solutionName, string fact) =>
         $$"""
         using System.Net;
         using Microsoft.AspNetCore.Mvc.Testing;
@@ -81,7 +162,7 @@ public static class TestProjectScaffolder
                 _factory = factory;
             }
 
-            [Fact]
+            [{{fact}}]
             public async Task HealthEndpoint_ReturnsOk()
             {
                 var client = _factory.CreateClient();

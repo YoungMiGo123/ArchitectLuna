@@ -8,14 +8,19 @@ namespace ArchitectLuna.Core.Naming;
 /// entry has the same shape <see cref="FieldModel.Rules"/> expects: a full rule-method call
 /// including parentheses (e.g. "NotEmpty()"), ready to splice after "RuleFor(x => x.Field)".
 ///
-/// Defaults are additive, never a substitute for explicit rules: callers should render
-/// <c>DefaultsFor(field).Concat(field.Rules).Distinct()</c> so hand-authored rules always render
-/// after (and alongside, never instead of) the inferred defaults, with an explicit rule that
-/// duplicates a default exactly (e.g. an explicit "MaximumLength(3)" on a field named "Currency")
-/// collapsing to one `RuleFor` clause instead of repeating.
+/// Defaults are additive: <see cref="RulesFor"/> puts hand-authored rules after them, and drops a
+/// default the field already spells out (on its own, or chained like "NotEmpty().WithMessage(...)").
 /// </summary>
 public static class DefaultValidationRules
 {
+    /// <summary>What the generated validator checks for a field: defaults, then its own rules.</summary>
+    public static IReadOnlyList<string> RulesFor(FieldModel field) =>
+        DefaultsFor(field)
+            .Where(d => !field.Rules.Any(r => r.StartsWith(d, StringComparison.Ordinal)))
+            .Concat(field.Rules)
+            .Distinct()
+            .ToList();
+
     public static IReadOnlyList<string> DefaultsFor(FieldModel field)
     {
         var type = field.Type.Trim();
@@ -24,6 +29,11 @@ public static class DefaultValidationRules
         var name = field.Name;
 
         var rules = new List<string>();
+        if (field.Values is not null)
+        {
+            // JSON may hold a number, or leave the field out.
+            rules.Add($"IsInEnum().WithMessage(\"Use one of: {string.Join(", ", field.Values)}.\")");
+        }
 
         switch (bareType)
         {
@@ -45,6 +55,10 @@ public static class DefaultValidationRules
 
                 break;
 
+            // A left-out date arrives as 0001-01-01. (Not TimeOnly or TimeSpan: midnight and zero are real values.)
+            case "DateTime":
+            case "DateTimeOffset":
+            case "DateOnly":
             case "Guid":
                 if (!isNullable)
                 {

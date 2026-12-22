@@ -56,4 +56,44 @@ development_status:
   3-8-neutral-operational-contract: backlog
   3-9-cross-language-conformance-suite: backlog
   3-10-typescript-spike: backlog
+  3-11-packs-as-separate-programs: backlog
   epic-3-retrospective: optional
+
+  # Epic 5: Reusable modules from a core repo — stories only, not scheduled yet.
+  epic-5: backlog
+  5-1-module-manifest: backlog
+  5-2-import-modules-with-a-lock-file: backlog
+  5-3-module-commands-and-mcp-tools: backlog
+  5-4-modules-bring-handlers-and-sql: backlog
+  5-5-references-between-modules: backlog
+  5-6-create-and-test-a-module: backlog
+  5-7-pilot-module-in-two-solutions: backlog
+  5-8-modules-as-packages: backlog
+  epic-5-retrospective: optional
+
+  # Epic 6: Markers for generated code — stories only, not scheduled yet.
+  epic-6: backlog
+  6-1-header-on-generated-files: backlog
+  6-2-record-where-each-file-came-from: backlog
+  6-3-markers-that-tools-understand: backlog
+  6-4-warn-before-editing-generated-code: backlog
+  6-5-markers-in-every-language: backlog
+  epic-6-retrospective: optional
+
+  # Epic 7: Versions and upgrades — stories only, not scheduled yet.
+  epic-7: backlog
+  7-1-record-the-luna-version: backlog
+  7-2-version-rules-and-changelog: backlog
+  7-3-upgrade-command: backlog
+  7-4-upgrade-steps-for-files-written-once: backlog
+  7-5-first-upgrade-steps: backlog
+  7-6-package-and-framework-upgrades: backlog
+  7-7-spec-and-model-format-versions: backlog
+  7-8-test-upgrades-from-every-version: backlog
+  7-9-see-which-solutions-are-behind: backlog
+  epic-7-retrospective: optional
+
+  # Epic 8: Business rules in the spec — stories only, not scheduled yet.
+  epic-8: backlog
+  8-1-no-overlapping-periods: backlog
+  epic-8-retrospective: optional

@@ -1,6 +1,6 @@
 # Inventory: EF Core + SQL Server, controllers, apply on generate
 
-EF Core with SQL Server in Clean Architecture, MVC controllers, and `database.applyMode: on-generate`: each `apply` tries `dotnet ef database update` and only warns when it can't (no `dotnet-ef`, no migrations yet, or no database). A bespoke `update` command with its own rules (`AdjustStock`) and a query whose single `...Id` param goes in the URL (`FindLowStock`).
+EF Core with SQL Server in Clean Architecture, MVC controllers, and `database.applyMode: on-generate`: each `apply` also runs the solution's Migrations project against the database, and only warns when it can't reach one. A bespoke `update` command with its own rules (`AdjustStock`) and a query whose single `...Id` param goes in the URL (`FindLowStock`).
 
 | Option | Value |
 |---|---|
@@ -21,12 +21,12 @@ was written by hand.
 ```bash
 cd generated-samples/InventoryService
 dotnet build
-docker compose up --build        # SQL Server plus the API on http://localhost:8080/swagger
+docker compose up --build        # SQL Server plus the API on http://localhost:26867/swagger
 ```
 
 Without Docker, start SQL Server yourself, set `ConnectionStrings__Default` to point at it, and run
-`dotnet run --project src/InventoryService.Api`. With this sample's apply mode nothing creates the tables for you: add an EF Core
-migration first ([workflows](../../docs/guide/workflows.md#databases-and-migrations)).
+`dotnet run --project src/InventoryService.Migrations` (creates the tables), then
+`dotnet run --project src/InventoryService.Api` ([workflows](../../docs/guide/workflows.md#databases-and-migrations)).
 
 With the database running, `dotnet test` runs the generated tests.
 
@@ -41,18 +41,18 @@ Not run against SQL Server here (no SQL Server was available). Being Clean Archi
 ## Routes
 
 ```
-GET    /api/stock
-POST   /api/stock
-GET    /api/stock/find-low-stock/{warehouseId}
-DELETE /api/stock/{id}
-GET    /api/stock/{id}
-PUT    /api/stock/{id}
-PUT    /api/stock/{id}/adjust-stock
-GET    /api/warehouses
-POST   /api/warehouses
-DELETE /api/warehouses/{id}
-GET    /api/warehouses/{id}
-PUT    /api/warehouses/{id}
+GET    /api/v1/stock
+POST   /api/v1/stock
+GET    /api/v1/stock/find-low-stock/{warehouseId}
+DELETE /api/v1/stock/{id}
+GET    /api/v1/stock/{id}
+PUT    /api/v1/stock/{id}
+PUT    /api/v1/stock/{id}/adjust-stock
+GET    /api/v1/warehouses
+POST   /api/v1/warehouses
+DELETE /api/v1/warehouses/{id}
+GET    /api/v1/warehouses/{id}
+PUT    /api/v1/warehouses/{id}
 ```
 
 ## Make it yours

@@ -21,7 +21,7 @@ var app = new CommandApp();
 app.Configure(config =>
 {
     config.SetApplicationName("architect-luna");
-    config.SetApplicationVersion(typeof(ApplyCommand).Assembly.GetName().Version?.ToString(3) ?? "0.0.0");
+    config.SetApplicationVersion(ToolVersion.Current);
 
     // Root help: the spec workflow first, for people and agents alike (docs/plans/008-ai-native-cli.md).
     config.AddExample("spec", "init", "billing.yaml", "--solution", "BillingService");

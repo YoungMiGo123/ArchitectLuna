@@ -111,12 +111,13 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
         sb.AppendLine($"# Spec for {solution}. Check it:  architect-luna validate <this file>");
         sb.AppendLine("# Preview:  architect-luna plan <this file>     Build/update:  architect-luna apply <this file>");
         sb.AppendLine("# Every key is explained by 'architect-luna guide'. The settings below are fixed once the");
-        sb.AppendLine("# solution exists (database.applyMode can change); features can change any time.");
+        sb.AppendLine("# solution exists (apiVersion and database.applyMode can change); features can change any time.");
         sb.AppendLine($"solution: {solution}");
         sb.AppendLine($"adapter: {adapter ?? v.Adapter.Default,-24}# {Values(v.Adapter)}");
         sb.AppendLine($"persistence: {persistence ?? v.Persistence.Default,-20}# {Values(v.Persistence)}");
         sb.AppendLine($"architecture: {architecture ?? SpecVocabulary.Architecture.Default,-19}# {Values(SpecVocabulary.Architecture)}");
         sb.AppendLine($"apiStyle: {apiStyle ?? SpecVocabulary.ApiStyle.Default,-23}# {Values(SpecVocabulary.ApiStyle)}");
+        sb.AppendLine($"apiVersion: {SolutionSpec.DefaultApiVersion,-21}# in every route: /api/v1/... (or none)");
         sb.AppendLine($"framework: {v.Framework.Default,-22}# {Values(v.Framework)}");
         sb.AppendLine($"solutionFormat: {v.SolutionFormat.Default,-17}# {Values(v.SolutionFormat)}");
         sb.AppendLine("database:");
@@ -135,8 +136,8 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
     /// <summary>The example feature that goes with <see cref="Starter"/>, a file of its own in features/.</summary>
     public const string ExampleFeature =
         """
-        # One feature: entities, commands and queries under /api/orders.
-        # Add  module: Sales  to group it with others (Features/Sales/, /api/sales/orders).
+        # One feature: entities, commands and queries under /api/v1/orders.
+        # Add  module: Sales  to group it with others (Features/Sales/, /api/v1/sales/orders).
         name: Orders
         entities:
           # Each entity gets Create, Update, Delete, GetById and a paged GetAll. An Id is added for you.
@@ -147,15 +148,21 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
                 type: long
                 rules: [GreaterThan(0)]
               - Notes: string?              # ? makes a field optional
+              - name: CancelledAt           # set by CancelOrder below; Create and Update can't change it
+                type: DateTimeOffset?
+                readOnly: true
         commands:                           # bespoke only; CRUD comes from the entity
           - name: CancelOrder
-            kind: update                    # create (POST) | update (PUT, gets an Id) | delete (DELETE)
+            kind: update                    # create (POST) | update (PUT, gets an Id) | delete (DELETE) | action (POST, stores nothing)
             fields:
               - Reason: string
+            returns: Order                  # an entity, or a list of fields; the Id when left out
         queries:
           - name: FindOrdersByCustomer
             params:
               - CustomerId: Guid
+            returns: Order                  # an entity, or a list of fields
+            paged: true                     # or  collection: true ; leave out for a single result
 
         """;
 

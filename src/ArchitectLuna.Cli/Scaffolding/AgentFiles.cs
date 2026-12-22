@@ -33,7 +33,7 @@ public static class AgentFiles
         sb.AppendLine("  with `architect-luna spec export` (run in this folder).");
         sb.AppendLine("- **`.architect/model.yaml`** is the model `apply` builds from the spec. Don't edit it by hand when");
         sb.AppendLine("  you use a spec: the next `apply` replaces it.");
-        sb.AppendLine("- **`.architect/manifest.json`** lists the generated files and hashes of hand-edited regions.");
+        sb.AppendLine("- **`.architect/manifest.json`** lists the generated files and hashes to recognise hand edits.");
         sb.AppendLine("  Never edit it.");
         sb.AppendLine();
         sb.AppendLine("## Changing the API");
@@ -53,7 +53,8 @@ public static class AgentFiles
         sb.AppendLine("- Every entity's CRUD (create, get by id, paged list, update, delete) works as generated.");
         sb.AppendLine("- Bespoke commands and queries are stubs: their handler body throws `NotImplementedException`");
         sb.AppendLine("  (the endpoint answers 500) until someone writes it. `architect-luna plan <spec>` lists them as");
-        sb.AppendLine("  `handlersToWrite`.");
+        sb.AppendLine("  `handlersToWrite`. The database is already open inside it, and the `services` region takes");
+        sb.AppendLine("  any other service the handler needs.");
         sb.AppendLine("- The generated tests are smoke tests (startup, health checks), not business-logic tests.");
         sb.AppendLine();
         sb.AppendLine("## What you may edit");
@@ -66,6 +67,7 @@ public static class AgentFiles
         sb.AppendLine("  `appsettings*.json`, README and docs: written once, yours to edit.");
         sb.AppendLine("- **Nothing else in a generated file.** Code outside regions is overwritten on the next");
         sb.AppendLine("  `apply`/`generate`. To change a field, route, rule, command or query, change the spec.");
+        sb.AppendLine("  `plan` lists files edited there; `apply` copies them to `.architect/overwritten/` first.");
         sb.AppendLine();
         sb.AppendLine("## Guardrails");
         sb.AppendLine();

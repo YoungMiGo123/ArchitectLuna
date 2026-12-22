@@ -44,9 +44,9 @@ How the multi-file layout works:
 - Every included file is **one feature**: `module:`, `name:`, `entities:`,
   `commands:`, `queries:` — the same keys as an entry under `features:`.
 - A feature with `module: Billing` is generated under `Features/Billing/{Feature}/` and its routes under
-  `/api/{module}/{feature}`. All tables are in the default schema (`public`).
+  `/api/v1/{module}/{feature}`. All tables are in the default schema (`public`).
 - With `apiStyle: controllers` there is one controller per route group (`InvoicesController`
-  holds exactly the `/api/billing/invoices` endpoints), next to its feature's slices in
+  holds exactly the `/api/v1/billing/invoices` endpoints), next to its feature's slices in
   `Features/{Feature}/`.
 
 ## Domain samples
