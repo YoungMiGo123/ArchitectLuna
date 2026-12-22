@@ -65,7 +65,7 @@ public sealed class ArchitectLunaTools(ArchitectLunaService service)
         ToResult(await service.ValidateSpecAsync(N(specPath), N(specText), cancellationToken));
 
     [McpServerTool(Name = "plan", Title = "Preview what apply would do", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Dry run of apply: create or update, the model changes (added/changed/removed), the endpoints, every file it would create or delete, hand-edited regions it keeps, and whether it would stop (exitCode 1 invalid spec, 2 refused for safety). Writes nothing.")]
+    [Description("Dry run of apply: create or update, the model changes (added/changed/removed), the endpoints, every file it would create or delete, hand-edited regions it keeps, files whose edits outside a region it would overwrite (files.overwrittenEdits), and whether it would stop (exitCode 1 invalid spec, 2 refused for safety). Writes nothing.")]
     public async Task<CallToolResult> Plan(
         [Description("Path to the spec file in the workspace.")] string specPath,
         [Description("Folder to create the solution in (it goes in <outputDirectory>/<solution>). Default: the spec's folder. Not needed when the spec sits inside an existing solution.")] string outputDirectory = "",
@@ -74,7 +74,7 @@ public sealed class ArchitectLunaTools(ArchitectLunaService service)
         ToResult(await service.PlanAsync(specPath, N(outputDirectory), allowRemovals, cancellationToken));
 
     [McpServerTool(Name = "apply", Title = "Generate or update the solution", Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Builds the whole solution a spec describes (first run), or brings it up to date when the spec changes. Takes about a minute for a new solution (it restores NuGet packages). Hand-written code inside protected regions is kept. Removals are refused unless allowRemovals is true; only pass it when the person asked to remove those things (hand-edited files are backed up to .architect/removed/). Afterwards run build_solution (or dotnet build and dotnet test).")]
+    [Description("Builds the whole solution a spec describes (first run), or brings it up to date when the spec changes. Takes about a minute for a new solution (it restores NuGet packages). Hand-written code inside protected regions is kept; a file edited outside one is copied to .architect/overwritten/ before it is overwritten (files.overwrittenEdits). Removals are refused unless allowRemovals is true; only pass it when the person asked to remove those things (hand-edited files are backed up to .architect/removed/). Afterwards run build_solution (or dotnet build and dotnet test).")]
     public async Task<CallToolResult> Apply(
         [Description("Path to the spec file in the workspace.")] string specPath,
         [Description("Folder to create the solution in (it goes in <outputDirectory>/<solution>). Default: the spec's folder. Not needed when the spec sits inside an existing solution.")] string outputDirectory = "",

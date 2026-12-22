@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using ArchitectLuna.Cli.Scaffolding;
+using ArchitectLuna.Core.Manifest;
 using ArchitectLuna.Core.Spec;
 using Spectre.Console;
 
@@ -185,6 +186,7 @@ public static class SpecReports
             ["delete"] = new JsonArray(files.Delete.Select(d => (JsonNode)new JsonObject { ["path"] = d.Path, ["handEdited"] = d.HandEdited }).ToArray()),
             ["keptRegions"] = CliOutput.Strings(files.KeptRegions),
             ["staleRegions"] = CliOutput.Strings(files.StaleRegions),
+            ["overwrittenEdits"] = CliOutput.Strings(files.OverwrittenEdits),
         };
         json["errors"] = CliOutput.Diagnostics(a.Errors);
         return json;
@@ -246,6 +248,11 @@ public static class SpecReports
 
                 PrintCapped("delete", files.Delete.Where(d => !d.HandEdited).Select(d => d.Path).ToList());
 
+                foreach (var path in files.OverwrittenEdits)
+                {
+                    AnsiConsole.MarkupLineInterpolated($"  [yellow]edits will be lost: {path} (changed outside a protected region; apply keeps a copy in {HandEdits.OverwrittenFolder}/)[/]");
+                }
+
                 foreach (var region in files.KeptRegions)
                 {
                     AnsiConsole.MarkupLineInterpolated($"  keep hand edits: {region}");
@@ -296,6 +303,7 @@ public static class SpecReports
             ["generated"] = r.FileCount,
             ["removed"] = new JsonArray(r.Pruned.Select(p => (JsonNode)new JsonObject { ["path"] = p.RelativePath, ["backup"] = p.BackupPath }).ToArray()),
             ["staleRegions"] = CliOutput.Strings(r.StaleRegions),
+            ["overwrittenEdits"] = new JsonArray(r.OverwrittenEdits.Select(f => (JsonNode)new JsonObject { ["path"] = f.RelativePath, ["backup"] = f.BackupPath }).ToArray()),
         };
         json["errors"] = CliOutput.Diagnostics(r.Errors);
         json["next"] = r.ExitCode == ExitCodes.Ok && a.Root is not null

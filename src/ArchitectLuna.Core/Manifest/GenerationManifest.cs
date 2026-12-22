@@ -19,4 +19,10 @@ public sealed class GenerationManifest
     /// for the full contract.
     /// </summary>
     public Dictionary<string, string> RegionHashes { get; init; } = new();
+
+    /// <summary>
+    /// <see cref="FileFingerprint"/> of each generated file as it was left on disk, so an edit outside a
+    /// protected region is noticed before it is overwritten. Missing in manifests from older versions.
+    /// </summary>
+    public Dictionary<string, string> FileHashes { get; init; } = new();
 }

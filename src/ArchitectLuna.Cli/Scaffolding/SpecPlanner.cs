@@ -21,9 +21,11 @@ public static class SpecPlanner
         int Regenerate,
         IReadOnlyList<FileToDelete> Delete,
         IReadOnlyList<string> KeptRegions,
-        IReadOnlyList<string> StaleRegions);
-
-    private const string RegionKeySeparator = "::";
+        IReadOnlyList<string> StaleRegions)
+    {
+        /// <summary>Files edited outside a protected region; apply overwrites them, after copying them to .architect/overwritten/.</summary>
+        public IReadOnlyList<string> OverwrittenEdits { get; init; } = Array.Empty<string>();
+    }
 
     /// <summary>Null when the assessment never got as far as a model (invalid spec, target taken).</summary>
     public static FilePlan? Files(SpecApplier.Assessment assessment)
@@ -57,7 +59,7 @@ public static class SpecPlanner
 
             regenerate++;
             var existing = File.ReadAllText(fullPath);
-            var known = KnownHashes(manifest, file.RelativePath);
+            var known = HandEdits.RegionHashes(manifest, file.RelativePath);
             kept.AddRange(ProtectedRegionMerger.EditedRegions(existing, known).Select(r => $"{file.RelativePath} (region '{r}')"));
             stale.AddRange(ProtectedRegionMerger.MergeTracked(file.Content, existing, known).StaleRegions.Select(r => $"{file.RelativePath} (region '{r}')"));
         }
@@ -67,25 +69,19 @@ public static class SpecPlanner
             .Select(path =>
             {
                 var fullPath = FullPath(root, path);
-                var handEdited = File.Exists(fullPath)
-                    && ProtectedRegionMerger.EditedRegions(File.ReadAllText(fullPath), KnownHashes(manifest, path)).Count > 0;
+                var handEdited = File.Exists(fullPath) && HandEdits.In(File.ReadAllText(fullPath), manifest, path);
                 return new FileToDelete(path, handEdited);
             })
             .ToList();
 
-        return new FilePlan(false, create, regenerate, delete, kept, stale);
+        return new FilePlan(false, create, regenerate, delete, kept, stale)
+        {
+            OverwrittenEdits = HandEdits.FindOverwritten(root, produced, manifest),
+        };
     }
 
     private static string FullPath(string root, string relativePath) =>
         Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar));
-
-    private static Dictionary<string, string> KnownHashes(GenerationManifest manifest, string relativePath)
-    {
-        var prefix = relativePath + RegionKeySeparator;
-        return manifest.RegionHashes
-            .Where(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal))
-            .ToDictionary(kv => kv.Key[prefix.Length..], kv => kv.Value, StringComparer.Ordinal);
-    }
 
     /// <summary>
     /// The bespoke operations whose handler body somebody still has to write: every one of them for a
@@ -113,7 +109,7 @@ public static class SpecPlanner
             var path = $"{slice.ProjectRoot}/{e.Operation}/{e.Operation}Handler.cs";
             var fullPath = FullPath(root, path);
             return !File.Exists(fullPath)
-                || !ProtectedRegionMerger.EditedRegions(File.ReadAllText(fullPath), KnownHashes(manifest, path)).Contains("handler-body");
+                || !ProtectedRegionMerger.EditedRegions(File.ReadAllText(fullPath), HandEdits.RegionHashes(manifest, path)).Contains("handler-body");
         }).ToList();
     }
 

@@ -60,7 +60,8 @@ A bespoke query returns what its `returns` says: an entity, or a list of fields,
 
 ## Only handler bodies are protected
 
-Edits anywhere else in a generated file are overwritten by the next `apply`. You can't, through
+Edits anywhere else in a generated file are overwritten by the next `apply` (`plan` names the files, and
+`apply` keeps a copy in `.architect/overwritten/`). You can't, through
 the spec, add an attribute to one endpoint, a property to a response, or a method to an entity
 class.
 

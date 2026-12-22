@@ -33,7 +33,11 @@ public static class ManifestStore
             .OrderBy(kv => kv.Key, StringComparer.Ordinal)
             .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
 
-        var normalized = new GenerationManifest { SchemaVersion = manifest.SchemaVersion, GeneratedFiles = sortedFiles, RegionHashes = sortedHashes };
+        var sortedFileHashes = manifest.FileHashes
+            .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+            .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+
+        var normalized = new GenerationManifest { SchemaVersion = manifest.SchemaVersion, GeneratedFiles = sortedFiles, RegionHashes = sortedHashes, FileHashes = sortedFileHashes };
         File.WriteAllText(path, JsonSerializer.Serialize(normalized, WriteOptions));
     }
 }

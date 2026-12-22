@@ -40,7 +40,7 @@ public static class FileWriter
             var file = files[i];
             if (!repeated.Contains(file.RelativePath))
             {
-                prepared[i] = MergeAndWrite(rootDirectory, file, KnownHashesFor(manifest, file.RelativePath));
+                prepared[i] = MergeAndWrite(rootDirectory, file, HandEdits.RegionHashes(manifest, file.RelativePath));
             }
         });
 
@@ -64,7 +64,7 @@ public static class FileWriter
 
     public static IReadOnlyList<string> Write(string rootDirectory, GeneratedFile file, GenerationManifest manifest)
     {
-        var result = MergeAndWrite(rootDirectory, file, KnownHashesFor(manifest, file.RelativePath));
+        var result = MergeAndWrite(rootDirectory, file, HandEdits.RegionHashes(manifest, file.RelativePath));
         Record(manifest, file.RelativePath, result);
         return result.StaleRegions;
     }
@@ -83,17 +83,6 @@ public static class FileWriter
         var result = ProtectedRegionMerger.MergeTracked(file.Content, existingContent, knownHashes);
         File.WriteAllText(fullPath, result.Content);
         return result;
-    }
-
-    // Scope the known-hash lookup to this file's own regions (keys are
-    // "{relativePath}::{regionName}" — see ProtectedRegionMerger.MergeTracked's doc comment).
-    // Read-only, so safe to call concurrently while nothing mutates the manifest.
-    private static Dictionary<string, string> KnownHashesFor(GenerationManifest manifest, string relativePath)
-    {
-        var keyPrefix = relativePath + RegionKeySeparator;
-        return manifest.RegionHashes
-            .Where(kv => kv.Key.StartsWith(keyPrefix, StringComparison.Ordinal))
-            .ToDictionary(kv => kv.Key[keyPrefix.Length..], kv => kv.Value, StringComparer.Ordinal);
     }
 
     private static void Record(GenerationManifest manifest, string relativePath, ProtectedRegionMerger.TrackedMergeResult result)

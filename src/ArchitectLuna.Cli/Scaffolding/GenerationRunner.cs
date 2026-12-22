@@ -36,6 +36,9 @@ public static class GenerationRunner
 
         /// <summary>The EF Core migration this run added, or why it couldn't; null when none was needed.</summary>
         public MigrationResult? Migration { get; init; }
+
+        /// <summary>Files that were edited outside a protected region, and where each was copied before it was overwritten.</summary>
+        public IReadOnlyList<BackedUpFile> OverwrittenEdits { get; init; } = Array.Empty<BackedUpFile>();
     }
 
     public static bool Run(string root, string modelPath, bool format) =>
@@ -76,6 +79,10 @@ public static class GenerationRunner
         Timings.Report($"render {files.Count} file(s)", renderTimer.Elapsed);
 
         var schemaBefore = EfMigrations.ReadSchemaFiles(root, model);
+        var overwritten = HandEdits.FindOverwritten(root, files, manifest)
+            .Select(path => new BackedUpFile(path, HandEdits.BackUp(root, HandEdits.OverwrittenFolder, path)))
+            .ToList();
+
         var writeTimer = System.Diagnostics.Stopwatch.StartNew();
         foreach (var (file, stale) in FileWriter.WriteAll(root, files, manifest, WriteParallelism))
         {
@@ -94,7 +101,17 @@ public static class GenerationRunner
             ? ManifestPruner.Prune(root, manifest, produced)
             : Array.Empty<PrunedFile>();
 
+        HandEdits.RecordFiles(root, produced, manifest);
         ManifestStore.Save(manifestPath, manifest);
+
+        if (overwritten.Count > 0)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[yellow]Overwrote hand edits outside protected regions in {overwritten.Count} file(s). A copy of each was kept:[/]");
+            foreach (var file in overwritten)
+            {
+                AnsiConsole.MarkupLineInterpolated($"  [yellow]- {file.RelativePath} -> {file.BackupPath}[/]");
+            }
+        }
 
         if (pruned.Count > 0)
         {
@@ -117,6 +134,8 @@ public static class GenerationRunner
         if (options.Format)
         {
             SolutionScaffolder.TryRunDotnetFormat(root, model.SolutionName);
+            HandEdits.RecordFiles(root, produced, manifest);
+            ManifestStore.Save(manifestPath, manifest);
         }
 
         var migration = EfMigrations.AddIfNeeded(root, model, schemaBefore);
@@ -133,7 +152,7 @@ public static class GenerationRunner
         }
 
         AnsiConsole.MarkupLineInterpolated($"[green]Generated {fileCount} file(s) using the '{model.Adapter}' adapter (persistence: {model.Persistence}).[/]");
-        return new Outcome(true, fileCount, pruned) { StaleRegions = staleRegions, Migration = migration };
+        return new Outcome(true, fileCount, pruned) { StaleRegions = staleRegions, OverwrittenEdits = overwritten, Migration = migration };
     }
 
     /// <summary>

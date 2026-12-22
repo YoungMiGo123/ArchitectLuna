@@ -44,9 +44,10 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 - `plan --json` adds `action` (`create`, `update` or `none`), `wouldApply`, `root`, `settings`,
   `changes` (`added`/`changed`/`removed`), `endpoints` (`method`, `route`, `feature`, `operation`,
   `kind`, `entity`) and `files` (`scaffold`, `create`, `regenerate`, `delete` with `handEdited`,
-  `keptRegions`, `staleRegions`).
+  `keptRegions`, `staleRegions`, `overwrittenEdits`: files whose edits outside a region would be lost).
 - `apply --json` adds `action`, `root`, `settings`, `changes`, `files` (`generated`: a count;
-  `removed`: a list of `path`/`backup`; `staleRegions`: a list) and `next` (the build and test
+  `removed`: a list of `path`/`backup`; `staleRegions`: a list; `overwrittenEdits`:
+  a list of `path`/`backup`) and `next` (the build and test
   commands to run).
 - All three list `handlersToWrite`: bespoke commands and queries whose handler body is still the
   generated stub (see *What you get*). One you have written is no longer listed. `validate` looks for
@@ -261,7 +262,8 @@ Write only the operations CRUD doesn't cover.
 
 - **Protected regions** (`// <architect:region name="...">` … `// </architect:region>`) hold
   hand-written code, such as handler bodies. They survive every `apply`/`generate`. Everything
-  else in a generated file is overwritten. Files the generator doesn't list in
+  else in a generated file is overwritten. `plan` lists the files whose edits would go
+  (`files.overwrittenEdits`), and `apply` first copies each one to `.architect/overwritten/`. Files the generator doesn't list in
   `.architect/manifest.json` (such as `Program.cs`) are written once and are yours.
 - **Don't edit** `.architect/model.yaml` (rebuilt from the spec by `apply`) or
   `.architect/manifest.json`.

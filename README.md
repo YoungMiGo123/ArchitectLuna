@@ -344,6 +344,9 @@ instead of half-converting it; `apiVersion` and `database.applyMode` can change.
 and lists what would go. Re-run with `--allow-removals` to delete the generated files that are no
 longer produced; any of them with hand-edited code is copied to `.architect/removed/` first.
 
+**Edits outside protected regions.** `apply` overwrites them, but not silently: `plan` lists the files, and
+`apply` copies each one to `.architect/overwritten/` first.
+
 **Existing projects.** `architect-luna spec export` writes `architect.yaml` into the solution root
 from the current model (CRUD operations left out, since they come from the entities); from then on,
 `architect-luna apply architect.yaml` inside the solution keeps it up to date.

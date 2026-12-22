@@ -99,7 +99,8 @@ generated from the same definition the loader uses. Samples: `samples/`.
   fields, commands or queries; show them `plan --allow-removals` first. Hand-edited files are
   backed up to `.architect/removed/`, but generated code is deleted.
 - **Don't hand-edit generated code outside protected regions** (`// <architect:region name="...">`
-  … `// </architect:region>`): it is overwritten on the next `apply`/`generate`. Change the spec
+  … `// </architect:region>`): it is overwritten on the next `apply`/`generate` (`plan` lists such
+  edits; copies go to `.architect/overwritten/`). Change the spec
   instead. Region contents (handler bodies and the like) are kept.
 - **Don't edit `.architect/model.yaml` or `.architect/manifest.json`** in a spec-driven solution.
 - **Fixed settings** (solution, adapter, persistence, architecture, apiStyle, framework,

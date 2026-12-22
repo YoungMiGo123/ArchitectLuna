@@ -69,6 +69,8 @@ public static partial class SpecApplier
         public IReadOnlyList<PrunedFile> Pruned { get; init; } = Array.Empty<PrunedFile>();
 
         public IReadOnlyList<string> StaleRegions { get; init; } = Array.Empty<string>();
+
+        public IReadOnlyList<BackedUpFile> OverwrittenEdits { get; init; } = Array.Empty<BackedUpFile>();
     }
 
     /// <summary>
@@ -263,6 +265,7 @@ public static partial class SpecApplier
                 FileCount = outcome.FileCount,
                 Pruned = outcome.Pruned,
                 StaleRegions = outcome.StaleRegions,
+                OverwrittenEdits = outcome.OverwrittenEdits,
             };
         }
         catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or IOException)

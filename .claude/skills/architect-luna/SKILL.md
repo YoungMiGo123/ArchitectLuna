@@ -112,7 +112,9 @@ dotnet test <root>
 
 `root` and the exact build/test commands are in the apply result (`root`, `next`). Generation
 can take a few minutes on a first run (it restores NuGet packages). If `files.staleRegions` is not
-empty, tell the person which hand-edited regions need a manual merge.
+empty, tell the person which hand-edited regions need a manual merge. If `plan` lists
+`files.overwrittenEdits`, somebody edited generated code outside a region: tell the person before you
+apply. `apply` keeps copies in `.architect/overwritten/`.
 
 If the build or tests fail, read the errors. Fix the spec and re-apply when the cause is in the
 spec (a type that doesn't exist, a bad rule). Don't patch generated files outside

@@ -111,6 +111,12 @@ yet). Review and merge by hand:`** followed by files. Not an error: your code in
 but the tool's version of that region changed (usually because a field was added). Open each
 file and update your code, e.g. to set the new field.
 
+**`Overwrote hand edits outside protected regions in 2 file(s). A copy of each was kept:`** Somebody
+changed generated code outside the region markers, and `apply` wrote it again. Your version is in
+`.architect/overwritten/<same path>`: move what you need into a region, the spec or a file of your own,
+then delete the copy. `plan` lists these files beforehand as `edits will be lost`. A solution made with an
+older version starts being checked after its next `apply`.
+
 ## Commands outside a solution
 
 **`Could not find .architect/model.yaml in this directory or any parent. Run this command from

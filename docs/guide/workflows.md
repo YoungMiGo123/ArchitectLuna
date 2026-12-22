@@ -126,8 +126,8 @@ So:
   own is also picked up by the pipeline, because validators are registered from the assembly. Register services in the
   scaffolded `*DependencyInjection.cs` files, which the tool never rewrites.
 
-- **Don't edit generated files outside a region**: those edits are lost on the next `apply`
-  without warning. If you need a different shape everywhere (another base class, extra
+- **Don't edit generated files outside a region**: the next `apply` overwrites
+  those edits. `plan` lists the files, and `apply` copies each to `.architect/overwritten/` first. If you need a different shape everywhere (another base class, extra
   attributes), change the template instead: [extending templates](extending-templates.md).
 
 - **Commit before you apply**, so `git diff` shows exactly what the tool changed.

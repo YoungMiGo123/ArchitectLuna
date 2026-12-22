@@ -26,6 +26,10 @@ spec file (apply) ─▶ SpecLoader → SpecModelBuilder (via ModelEditor) ─�
    first run, refuse scaffold-fixed setting changes and (unless `--allow-removals`) removals, then
    run the normal `GenerationRunner`, which can prune files the model no longer produces
    (`Core/Manifest/ManifestPruner`, backing up hand-edited ones to `.architect/removed/`).
+   The manifest also keeps a `FileFingerprint` per generated file, taken after `dotnet format` and blind to
+   region contents and formatting. `Core/Manifest/HandEdits` uses it to spot edits that a run would
+   overwrite, and copies those files to `.architect/overwritten/` first. A file without a fingerprint
+   (older manifest) is never reported; it gets one on the next run.
    `Core/Spec/SpecDefinition` is the one list of spec keys (with descriptions): the loader takes its
    allowed keys from it and `SpecSchema` builds the JSON Schema (`schema/`) from it, so they can't
    drift; loader errors are `SpecDiagnostic`s (code, path, line, column, suggestion) that

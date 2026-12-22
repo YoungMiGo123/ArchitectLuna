@@ -1,5 +1,3 @@
-using ArchitectLuna.Core.ProtectedRegions;
-
 namespace ArchitectLuna.Core.Manifest;
 
 /// <summary>One file <see cref="ManifestPruner.Prune"/> removed; <see cref="BackupPath"/> is set when it held hand edits.</summary>
@@ -8,8 +6,7 @@ public sealed record PrunedFile(string RelativePath, string? BackupPath);
 /// <summary>
 /// Removes generated files that a generation run no longer produces (an entity, feature or
 /// command was removed from the model). Only paths the manifest says the tool generated are
-/// candidates, so hand-authored files are never touched. A candidate containing a hand-edited
-/// protected region is copied to <c>.architect/removed/&lt;path&gt;</c> before it is deleted, so
+/// candidates, so hand-authored files are never touched. A candidate with hand edits is copied to <c>.architect/removed/&lt;path&gt;</c> before it is deleted, so
 /// custom code is never lost. The file's manifest entry and region hashes are dropped.
 /// </summary>
 public static class ManifestPruner
@@ -28,21 +25,13 @@ public static class ManifestPruner
         foreach (var relativePath in FindStale(manifest, producedThisRun))
         {
             var keyPrefix = relativePath + RegionKeySeparator;
-            var knownHashes = manifest.RegionHashes
-                .Where(kv => kv.Key.StartsWith(keyPrefix, StringComparison.Ordinal))
-                .ToDictionary(kv => kv.Key[keyPrefix.Length..], kv => kv.Value, StringComparer.Ordinal);
-
             var fullPath = Path.Combine(rootDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
             string? backup = null;
             if (File.Exists(fullPath))
             {
-                var content = File.ReadAllText(fullPath);
-                if (ProtectedRegionMerger.EditedRegions(content, knownHashes).Count > 0)
+                if (HandEdits.In(File.ReadAllText(fullPath), manifest, relativePath))
                 {
-                    backup = $"{BackupFolder}/{relativePath}";
-                    var backupFull = Path.Combine(rootDirectory, backup.Replace('/', Path.DirectorySeparatorChar));
-                    Directory.CreateDirectory(Path.GetDirectoryName(backupFull)!);
-                    File.Copy(fullPath, backupFull, overwrite: true);
+                    backup = HandEdits.BackUp(rootDirectory, BackupFolder, relativePath);
                 }
 
                 File.Delete(fullPath);
@@ -50,6 +39,7 @@ public static class ManifestPruner
             }
 
             manifest.GeneratedFiles.Remove(relativePath);
+            manifest.FileHashes.Remove(relativePath);
             foreach (var key in manifest.RegionHashes.Keys.Where(k => k.StartsWith(keyPrefix, StringComparison.Ordinal)).ToList())
             {
                 manifest.RegionHashes.Remove(key);
