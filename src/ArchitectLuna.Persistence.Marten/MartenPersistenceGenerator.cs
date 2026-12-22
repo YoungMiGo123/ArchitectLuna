@@ -108,7 +108,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         var autoCreate = applyMode == DatabaseApplyMode.OnStartup ? "JasperFx.AutoCreate.All" : "JasperFx.AutoCreate.CreateOrUpdate";
         var applyOnStartupCall = applyMode == DatabaseApplyMode.OnStartup ? ".ApplyAllDatabaseChangesOnStartup()" : string.Empty;
 
-        // Wolverine on Marten (plan 008): Wolverine's durable inbox/outbox lives in this store and
+        // Wolverine on Marten (plan 011): Wolverine's durable inbox/outbox lives in this store and
         // its transactional middleware commits the handler's session.
         if (context.MessagingIntegration)
         {

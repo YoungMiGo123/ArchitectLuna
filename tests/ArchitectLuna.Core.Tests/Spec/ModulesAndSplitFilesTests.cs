@@ -8,7 +8,7 @@ using Xunit;
 
 namespace ArchitectLuna.Core.Tests.Spec;
 
-/// <summary>Plan 008: modules, multi-file specs and split model storage.</summary>
+/// <summary>Plan 011: modules, multi-file specs and split model storage.</summary>
 public sealed class ModulesAndSplitFilesTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "al-008-" + Guid.NewGuid().ToString("N"));
@@ -61,6 +61,21 @@ public sealed class ModulesAndSplitFilesTests : IDisposable
         Assert.Contains(result.Errors, e => e.StartsWith("modules/bad.yaml (line 3): unknown key 'colour'", StringComparison.Ordinal));
         Assert.Contains(result.Errors, e => e.Contains("modules/bad.yaml.module", StringComparison.Ordinal) && e.Contains("'9Bad'", StringComparison.Ordinal));
         Assert.Contains(result.Errors, e => e.Contains("'missing' is neither a file nor a folder", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("../outside.yaml")]
+    [InlineData("modules/../../outside.yaml")]
+    [InlineData("..")]
+    public void Include_OutsideTheSpecsFolder_IsRefused(string entry)
+    {
+        Write("outside.yaml", "name: Secret\n");
+        var root = Write("spec/solution.yaml", $"solution: Shop\ninclude: [{entry}]\n");
+
+        var error = Assert.Single(SpecLoader.LoadFile(root, SpecTestData.Vocabulary).Diagnostics);
+
+        Assert.Equal(SpecErrorCodes.InvalidInclude, error.Code);
+        Assert.Contains("outside the spec's folder", error.Message);
     }
 
     [Fact]

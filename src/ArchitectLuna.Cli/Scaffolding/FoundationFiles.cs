@@ -45,7 +45,7 @@ public static class FoundationFiles
 
             // Api-owned: HTTP concerns.
             new($"{context.Api.ProjectRoot}/Common/IEndpointDefinition.cs", BuildEndpointDefinitionInterface(context)),
-            new($"{context.Api.ProjectRoot}/Common/ExceptionHandlingMiddleware.cs", BuildExceptionHandlingMiddleware(context)),
+            new($"{context.Api.ProjectRoot}/Common/ProblemDetailsExceptionHandler.cs", BuildProblemDetailsExceptionHandler(context)),
             new($"{context.Api.ProjectRoot}/Common/CorrelationIdMiddleware.cs", BuildCorrelationIdMiddleware(context)),
             new($"{context.Api.ProjectRoot}/Responses/ApiResponse.cs", BuildApiResponse(context)),
             new($"{context.Api.ProjectRoot}/Responses/ApiError.cs", BuildApiError(context)),
@@ -65,6 +65,14 @@ public static class FoundationFiles
         {
             files.Add(new($"{context.Api.ProjectRoot}/Results/ResultActionExtensions.cs", BuildResultActionExtensions(context)));
             files.Add(new($"{context.Api.ProjectRoot}/Common/KebabCaseRouteTransformer.cs", BuildKebabCaseRouteTransformer(context)));
+        }
+
+        // Mediator only: validation as a pipeline behavior registered once in AddApplication.
+        // Wolverine gets the same from its FluentValidation middleware (UseFluentValidation in
+        // Program.cs), so neither adapter's endpoints/controllers validate by hand.
+        if (adapterName == "mediator")
+        {
+            files.Add(new($"{context.Application.ProjectRoot}/Common/Behaviors/ValidationBehavior.cs", BuildMediatorValidationBehavior(context)));
         }
 
         return files;
@@ -225,27 +233,38 @@ public static class FoundationFiles
     {
         var registrations = adapterName switch
         {
-            // Wolverine's handler discovery is host-level (UseWolverine in Program.cs), so only
-            // the validators register here. Mediator's AddMediator is emitted by its source generator
-            // into this assembly (the one holding the handlers). Scoped, not Mediator's Singleton
-            // default, because handlers take scoped dependencies such as a DbContext.
+            // Wolverine's handler discovery and its FluentValidation middleware are host-level
+            // (UseWolverine in Program.cs), so only the validators register here. Mediator's
+            // AddMediator is emitted by its source generator into this assembly (the one holding the
+            // handlers); the source generator reads these options at compile time, so they must stay
+            // literal. Scoped, not Mediator's Singleton default, because handlers take scoped
+            // dependencies such as a DbContext. ValidationBehavior runs every message's validators
+            // before its handler, so no endpoint validates by hand.
             "mediator" =>
-                "        services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);\n" +
+                "        services.AddMediator((MediatorOptions options) =>\n" +
+                "        {\n" +
+                "            options.ServiceLifetime = ServiceLifetime.Scoped;\n" +
+                "            options.PipelineBehaviors = [typeof(ValidationBehavior<,>)];\n" +
+                "        });\n" +
                 "        services.AddValidatorsFromAssembly(typeof(ApplicationDependencyInjection).Assembly);",
             "wolverine" =>
                 "        services.AddValidatorsFromAssembly(typeof(ApplicationDependencyInjection).Assembly);",
             _ => throw new InvalidOperationException($"Unknown adapter '{adapterName}'."),
         };
 
+        var extraUsings = adapterName == "mediator"
+            ? $"using Mediator;\nusing {context.Application.RootNamespace}.Common.Behaviors;\n"
+            : string.Empty;
+
         return $$"""
         using FluentValidation;
-        using Microsoft.Extensions.DependencyInjection;
+        {{extraUsings}}using Microsoft.Extensions.DependencyInjection;
 
         namespace {{context.Application.RootNamespace}};
 
         /// <summary>
-        /// Registers everything the Application layer owns: the dispatcher's handler discovery and
-        /// the FluentValidation validators. This class is also the Application assembly's anchor
+        /// Registers everything the Application layer owns: the dispatcher's handler discovery, its
+        /// validation pipeline and the FluentValidation validators. This class is also the Application assembly's anchor
         /// type for assembly scanning.
         /// </summary>
         public static class ApplicationDependencyInjection
@@ -336,88 +355,146 @@ public static class FoundationFiles
         }
         """;
 
-    public static string BuildExceptionHandlingMiddleware(GenerationContext context) =>
+    public static string BuildProblemDetailsExceptionHandler(GenerationContext context) =>
         $$"""
         using FluentValidation;
-        using {{context.Api.RootNamespace}}.Responses;
+        using Microsoft.AspNetCore.Diagnostics;
+        using Microsoft.AspNetCore.Mvc;
 
         namespace {{context.Api.RootNamespace}}.Common;
 
         /// <summary>
-        /// Last-resort translation of exceptions to the standard ApiResponse envelope (see
-        /// docs/requirements/004-standards-return-types.md) — every non-empty response, including
-        /// ones this middleware produces, must be wrapped, not just Result-pattern failures.
-        /// Normal business outcomes flow through the Result pattern, not exceptions — this
-        /// middleware covers hand-written code that throws: FluentValidation's ValidationException
-        /// becomes 400, KeyNotFoundException 404, UnauthorizedAccessException 403, a concurrency
-        /// conflict (matched by type name, not a hard EF Core reference — see below) becomes 409,
-        /// any other database update failure is logged and returned as a safe 500, and anything
-        /// else unhandled is logged and returned as a safe, generic 500.
+        /// Turns every unhandled exception into an RFC 7807 Problem Details response, through the
+        /// registered <see cref="IProblemDetailsService"/> (AddProblemDetails), so exceptions,
+        /// Result failures and framework errors all share one error shape.
         ///
-        /// EF Core's DbUpdateException/DbUpdateConcurrencyException are matched by
-        /// <c>ex.GetType().Name</c> instead of a `catch (DbUpdateException ex)` clause: the Api
-        /// project doesn't otherwise reference EF Core (that's an Infrastructure/Application
-        /// concern — see docs/ARCHITECTURE.md's layout section), and this middleware is the same
-        /// file for every persistence provider, so it can't special-case EF without either an
-        /// unwanted package reference or generating a second variant of this file.
+        /// The validation pipeline (Mediator's ValidationBehavior / Wolverine's FluentValidation
+        /// middleware) throws FluentValidation's ValidationException before a handler runs; it becomes
+        /// a 400 with the per-field <c>errors</c>. A bad request the framework rejects (unreadable
+        /// JSON, a route or query value of the wrong type) becomes 400, KeyNotFoundException 404,
+        /// UnauthorizedAccessException 403, a concurrency conflict 409, and anything else is logged
+        /// and returned as a safe 500 with no exception details.
+        ///
+        /// EF Core's DbUpdateException/DbUpdateConcurrencyException are matched by type name, so the
+        /// Api project needs no EF Core reference and this file is the same for every persistence
+        /// provider.
         /// </summary>
-        public sealed class ExceptionHandlingMiddleware
+        public sealed class ProblemDetailsExceptionHandler : IExceptionHandler
         {
-            private readonly RequestDelegate _next;
-            private readonly ILogger<ExceptionHandlingMiddleware> _logger;
+            private readonly IProblemDetailsService _problemDetailsService;
+            private readonly ILogger<ProblemDetailsExceptionHandler> _logger;
 
-            public ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
+            public ProblemDetailsExceptionHandler(IProblemDetailsService problemDetailsService, ILogger<ProblemDetailsExceptionHandler> logger)
             {
-                _next = next;
+                _problemDetailsService = problemDetailsService;
                 _logger = logger;
             }
 
-            public async Task InvokeAsync(HttpContext context)
+            public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
             {
-                try
+                var problem = exception switch
                 {
-                    await _next(context);
-                }
-                catch (ValidationException ex)
+                    ValidationException validation => new HttpValidationProblemDetails(validation.Errors
+                        .GroupBy(failure => failure.PropertyName)
+                        .ToDictionary(group => group.Key, group => group.Select(failure => failure.ErrorMessage).Distinct().ToArray()))
+                    {
+                        Status = StatusCodes.Status400BadRequest,
+                        Title = "One or more validation errors occurred.",
+                    },
+                    BadHttpRequestException badRequest => new ProblemDetails
+                    {
+                        Status = badRequest.StatusCode,
+                        Title = "The request is invalid.",
+                        Detail = badRequest.Message,
+                    },
+                    KeyNotFoundException notFound => new ProblemDetails
+                    {
+                        Status = StatusCodes.Status404NotFound,
+                        Title = "The resource was not found.",
+                        Detail = notFound.Message,
+                    },
+                    UnauthorizedAccessException forbidden => new ProblemDetails
+                    {
+                        Status = StatusCodes.Status403Forbidden,
+                        Title = "Access to the resource is forbidden.",
+                        Detail = forbidden.Message,
+                    },
+                    _ when exception.GetType().Name == "DbUpdateConcurrencyException" => new ProblemDetails
+                    {
+                        Status = StatusCodes.Status409Conflict,
+                        Title = "The record was modified or deleted by another process.",
+                    },
+                    _ => new ProblemDetails
+                    {
+                        Status = StatusCodes.Status500InternalServerError,
+                        Title = exception.GetType().Name == "DbUpdateException"
+                            ? "A database error occurred."
+                            : "An unexpected error occurred.",
+                    },
+                };
+
+                if (problem.Status >= StatusCodes.Status500InternalServerError)
                 {
-                    var failures = ex.Errors
-                        .GroupBy(e => e.PropertyName)
-                        .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
-                    await WriteResponse(context, StatusCodes.Status400BadRequest, new ApiError(
-                        "validation_failed", "One or more validation errors occurred.", "validation", failures));
+                    _logger.LogError(exception, "Unhandled exception for {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
                 }
-                catch (KeyNotFoundException ex)
+
+                httpContext.Response.StatusCode = problem.Status ?? StatusCodes.Status500InternalServerError;
+
+                // The exception handler clears response headers before this runs; keep the echo.
+                if (httpContext.Items[CorrelationIdMiddleware.HeaderName] is string correlationId)
                 {
-                    await WriteResponse(context, StatusCodes.Status404NotFound, new ApiError("not_found", ex.Message, "not_found"));
+                    httpContext.Response.Headers[CorrelationIdMiddleware.HeaderName] = correlationId;
                 }
-                catch (UnauthorizedAccessException ex)
+
+                return await _problemDetailsService.TryWriteAsync(new ProblemDetailsContext
                 {
-                    await WriteResponse(context, StatusCodes.Status403Forbidden, new ApiError("forbidden", ex.Message, "forbidden"));
-                }
-                catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
-                {
-                    await WriteResponse(context, StatusCodes.Status409Conflict, new ApiError(
-                        "conflict", "The record was modified or deleted by another process.", "conflict"));
-                }
-                catch (Exception ex) when (ex.GetType().Name == "DbUpdateException")
-                {
-                    _logger.LogError(ex, "Database update failed for {Method} {Path}", context.Request.Method, context.Request.Path);
-                    await WriteResponse(context, StatusCodes.Status500InternalServerError, new ApiError(
-                        "database_error", "A database error occurred.", "unexpected"));
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Unhandled exception for {Method} {Path}", context.Request.Method, context.Request.Path);
-                    await WriteResponse(context, StatusCodes.Status500InternalServerError, new ApiError(
-                        "unexpected", "An unexpected error occurred.", "unexpected"));
-                }
+                    HttpContext = httpContext,
+                    ProblemDetails = problem,
+                    Exception = exception,
+                });
+            }
+        }
+        """;
+
+    /// <summary>
+    /// Mediator's validation pipeline step, registered once through
+    /// <c>AddMediator(options.PipelineBehaviors)</c>: every message's FluentValidation validators run
+    /// before its handler, and any failure throws ValidationException, which
+    /// ProblemDetailsExceptionHandler returns as a 400 Problem Details response.
+    /// </summary>
+    public static string BuildMediatorValidationBehavior(GenerationContext context) =>
+        $$"""
+        using FluentValidation;
+        using Mediator;
+
+        namespace {{context.Application.RootNamespace}}.Common.Behaviors;
+
+        /// <summary>Runs every FluentValidation validator for a message before its handler; throws ValidationException on failure.</summary>
+        public sealed class ValidationBehavior<TMessage, TResponse> : IPipelineBehavior<TMessage, TResponse>
+            where TMessage : notnull, IMessage
+        {
+            private readonly IEnumerable<IValidator<TMessage>> _validators;
+
+            public ValidationBehavior(IEnumerable<IValidator<TMessage>> validators)
+            {
+                _validators = validators;
             }
 
-            private static Task WriteResponse(HttpContext context, int statusCode, ApiError error)
+            public async ValueTask<TResponse> Handle(TMessage message, MessageHandlerDelegate<TMessage, TResponse> next, CancellationToken cancellationToken)
             {
-                context.Response.StatusCode = statusCode;
-                context.Response.ContentType = "application/json";
-                return context.Response.WriteAsJsonAsync(ApiResponse.Failure<object?>(error));
+                var failures = new List<FluentValidation.Results.ValidationFailure>();
+                foreach (var validator in _validators)
+                {
+                    var result = await validator.ValidateAsync(message, cancellationToken);
+                    failures.AddRange(result.Errors);
+                }
+
+                if (failures.Count > 0)
+                {
+                    throw new ValidationException(failures);
+                }
+
+                return await next(message, cancellationToken);
             }
         }
         """;
@@ -535,6 +612,7 @@ public static class FoundationFiles
                     : result.ToErrorResponse();
             }
 
+            /// <summary>A failed Result as RFC 7807 Problem Details: ValidationError → 400 with per-field errors, the rest by error type.</summary>
             public static IResult ToErrorResponse(this Result result)
             {
                 if (result.IsSuccess)
@@ -543,21 +621,21 @@ public static class FoundationFiles
                 }
 
                 var error = result.Error!;
-                var apiError = new ApiError(error.Code, error.Message, ToErrorType(error.Type), (error as ValidationError)?.Failures);
+                var extensions = new Dictionary<string, object?> { ["code"] = error.Code };
 
                 // Fully qualified: this class's own namespace has a sibling "Results" *namespace*
                 // (the Result pattern types), which shadows ASP.NET's Results class here.
-                return Microsoft.AspNetCore.Http.Results.Json(ApiResponse.Failure<object?>(apiError), statusCode: ToStatusCode(error.Type));
-            }
-
-            public static IResult ToValidationErrorResponse(this FluentValidation.Results.ValidationResult validationResult)
-            {
-                var failures = validationResult.Errors
-                    .GroupBy(failure => failure.PropertyName)
-                    .ToDictionary(group => group.Key, group => group.Select(failure => failure.ErrorMessage).ToArray());
-
-                var apiError = new ApiError("validation_failed", "One or more validation errors occurred.", "validation", failures);
-                return Microsoft.AspNetCore.Http.Results.Json(ApiResponse.Failure<object?>(apiError), statusCode: StatusCodes.Status400BadRequest);
+                return error is ValidationError validation
+                    ? Microsoft.AspNetCore.Http.Results.ValidationProblem(
+                        validation.Failures.ToDictionary(pair => pair.Key, pair => pair.Value),
+                        detail: error.Message,
+                        title: "One or more validation errors occurred.",
+                        extensions: extensions)
+                    : Microsoft.AspNetCore.Http.Results.Problem(
+                        detail: error.Message,
+                        statusCode: ToStatusCode(error.Type),
+                        title: ToTitle(error.Type),
+                        extensions: extensions);
             }
 
             private static int ToStatusCode(ErrorType type) => type switch
@@ -570,14 +648,14 @@ public static class FoundationFiles
                 _ => StatusCodes.Status500InternalServerError,
             };
 
-            private static string ToErrorType(ErrorType type) => type switch
+            private static string ToTitle(ErrorType type) => type switch
             {
-                ErrorType.Validation => "validation",
-                ErrorType.NotFound => "not_found",
-                ErrorType.Conflict => "conflict",
-                ErrorType.Unauthorized => "unauthorized",
-                ErrorType.Forbidden => "forbidden",
-                _ => "unexpected",
+                ErrorType.Validation => "One or more validation errors occurred.",
+                ErrorType.NotFound => "The resource was not found.",
+                ErrorType.Conflict => "The request conflicts with the current state of the resource.",
+                ErrorType.Unauthorized => "Authentication is required.",
+                ErrorType.Forbidden => "Access to the resource is forbidden.",
+                _ => "An unexpected error occurred.",
             };
         }
         """;
@@ -624,48 +702,24 @@ public static class FoundationFiles
                     : result.ToErrorActionResponse();
             }
 
-            public static IActionResult ToErrorActionResponse(this Result result)
+            /// <summary>
+            /// A failed Result as RFC 7807 Problem Details — the very same response the Minimal API
+            /// style returns (ResultExtensions.ToErrorResponse), executed as an action result.
+            /// </summary>
+            public static IActionResult ToErrorActionResponse(this Result result) =>
+                new HttpResultActionResult(result.ToErrorResponse());
+
+            private sealed class HttpResultActionResult : IActionResult
             {
-                if (result.IsSuccess)
+                private readonly IResult _result;
+
+                public HttpResultActionResult(IResult result)
                 {
-                    throw new InvalidOperationException("Cannot convert a successful result to an error response.");
+                    _result = result;
                 }
 
-                var error = result.Error!;
-                var apiError = new ApiError(error.Code, error.Message, ToErrorType(error.Type), (error as ValidationError)?.Failures);
-
-                return new ObjectResult(ApiResponse.Failure<object?>(apiError)) { StatusCode = ToStatusCode(error.Type) };
+                public Task ExecuteResultAsync(ActionContext context) => _result.ExecuteAsync(context.HttpContext);
             }
-
-            public static IActionResult ToValidationActionErrorResponse(this FluentValidation.Results.ValidationResult validationResult)
-            {
-                var failures = validationResult.Errors
-                    .GroupBy(failure => failure.PropertyName)
-                    .ToDictionary(group => group.Key, group => group.Select(failure => failure.ErrorMessage).ToArray());
-
-                var apiError = new ApiError("validation_failed", "One or more validation errors occurred.", "validation", failures);
-                return new ObjectResult(ApiResponse.Failure<object?>(apiError)) { StatusCode = StatusCodes.Status400BadRequest };
-            }
-
-            private static int ToStatusCode(ErrorType type) => type switch
-            {
-                ErrorType.Validation => StatusCodes.Status400BadRequest,
-                ErrorType.NotFound => StatusCodes.Status404NotFound,
-                ErrorType.Conflict => StatusCodes.Status409Conflict,
-                ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
-                ErrorType.Forbidden => StatusCodes.Status403Forbidden,
-                _ => StatusCodes.Status500InternalServerError,
-            };
-
-            private static string ToErrorType(ErrorType type) => type switch
-            {
-                ErrorType.Validation => "validation",
-                ErrorType.NotFound => "not_found",
-                ErrorType.Conflict => "conflict",
-                ErrorType.Unauthorized => "unauthorized",
-                ErrorType.Forbidden => "forbidden",
-                _ => "unexpected",
-            };
         }
         """;
 
@@ -699,7 +753,12 @@ public static class FoundationFiles
             public static WebApplication UseApiMiddleware(this WebApplication app)
             {
                 app.UseMiddleware<CorrelationIdMiddleware>();
-                app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+                // Every error is RFC 7807 Problem Details: unhandled exceptions through
+                // ProblemDetailsExceptionHandler, bare error status codes (404 for an unknown route,
+                // 405, ...) through the status code pages.
+                app.UseExceptionHandler();
+                app.UseStatusCodePages();
                 app.UseSerilogRequestLogging();
 
                 if (app.Environment.IsDevelopment())
@@ -876,18 +935,22 @@ public static class FoundationFiles
         // Controllers style needs MVC's controller services registered so generated
         // [ApiController] classes are discovered and their action results/model binding work;
         // Minimal API's IEndpointDefinition scan needs no framework registration at all.
-        // Kebab-case [controller] tokens: [Route("api/[controller]")] on LineItemsController is
-        // /api/line-items, the same URL the Minimal API style maps (plan 008).
+        // The kebab-case token transformer makes [Route("api/[controller]")] on InvoicesController
+        // resolve to /api/invoices (LineItemsController to /api/line-items), the same URLs the
+        // Minimal API style maps.
         var controllerRegistration = apiStyle == ApiStyle.Controllers
-            ? "        services.AddControllers(options => options.Conventions.Add(new RouteTokenTransformerConvention(new KebabCaseRouteTransformer())));\n"
+            ? "        services.AddControllers(options =>\n" +
+              "            options.Conventions.Add(new RouteTokenTransformerConvention(new KebabCaseRouteTransformer())));\n"
             : string.Empty;
         var controllerUsings = apiStyle == ApiStyle.Controllers
-            ? $"using Microsoft.AspNetCore.Mvc.ApplicationModels;\nusing {context.Api.RootNamespace}.Common;\n"
+            ? "using Microsoft.AspNetCore.Mvc.ApplicationModels;\n"
             : string.Empty;
 
         return $$"""
-        {{controllerUsings}}using Microsoft.Extensions.Diagnostics.HealthChecks;
-        using {{context.Application.RootNamespace}}.Common.Abstractions;
+        using System.Diagnostics;
+        {{controllerUsings}}using {{context.Application.RootNamespace}}.Common.Abstractions;
+        using {{context.Api.RootNamespace}}.Common;
+        using Microsoft.Extensions.Diagnostics.HealthChecks;
         using {{context.Api.RootNamespace}}.Services;
 
         namespace {{context.Api.RootNamespace}};
@@ -897,7 +960,21 @@ public static class FoundationFiles
         {
             public static IServiceCollection AddApi(this IServiceCollection services, IConfiguration configuration)
             {
-        {{controllerRegistration}}        services.AddEndpointsApiExplorer();
+        {{controllerRegistration}}
+                // RFC 7807 Problem Details for every error response, each carrying the request's
+                // trace and correlation IDs.
+                services.AddProblemDetails(options => options.CustomizeProblemDetails = problem =>
+                {
+                    problem.ProblemDetails.Instance ??= $"{problem.HttpContext.Request.Method} {problem.HttpContext.Request.Path}";
+                    problem.ProblemDetails.Extensions.TryAdd("traceId", Activity.Current?.Id ?? problem.HttpContext.TraceIdentifier);
+                    if (problem.HttpContext.Items[CorrelationIdMiddleware.HeaderName] is string correlationId)
+                    {
+                        problem.ProblemDetails.Extensions.TryAdd("correlationId", correlationId);
+                    }
+                });
+                services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
+
+                services.AddEndpointsApiExplorer();
                 services.AddSwaggerGen();
                 // The liveness probe's only check: the process answers. Dependencies are "ready" checks.
                 services.AddHealthChecks().AddCheck("self", () => HealthCheckResult.Healthy(), tags: new[] { "live" });

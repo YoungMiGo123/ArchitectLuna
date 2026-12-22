@@ -7,7 +7,7 @@ using Xunit;
 namespace ArchitectLuna.Template.Tests.CleanArchitecture;
 
 /// <summary>
-/// Plan 008: a feature in a module generates under Modules/{Module}/ of every project with its own
+/// Plan 011: a feature in a module generates under Modules/{Module}/ of every project with its own
 /// namespaces, routes under /api/{module}, a database schema per module, one controller per route
 /// group — and Wolverine integrates with the database when it has one.
 /// </summary>
@@ -85,31 +85,29 @@ public sealed class ModuleGenerationTests
 
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.CleanArchitectureContext(), adapter, "in-memory", feature, ApiStyle.Controllers);
-        var controllers = files.Where(f => f.RelativePath.Contains("/Controllers/", StringComparison.Ordinal)).Select(f => f.RelativePath).OrderBy(p => p).ToList();
-
-        const string root = "src/BillingService.Api/Modules/Billing/Controllers";
+        const string root = "src/BillingService.Api/Modules/Billing/Features/Invoices";
         Assert.Equal(
-            new[]
-            {
-                $"{root}/Invoices/CreateInvoice.cs", $"{root}/Invoices/DeleteInvoice.cs", $"{root}/Invoices/GetAllInvoices.cs",
-                $"{root}/Invoices/GetInvoiceById.cs", $"{root}/Invoices/InvoicesController.cs", $"{root}/Invoices/UpdateInvoice.cs",
-                $"{root}/LineItems/CreateLineItem.cs", $"{root}/LineItems/DeleteLineItem.cs", $"{root}/LineItems/GetAllLineItems.cs",
-                $"{root}/LineItems/GetLineItemById.cs", $"{root}/LineItems/LineItemsController.cs", $"{root}/LineItems/UpdateLineItem.cs",
-            },
-            controllers);
+            new[] { $"{root}/InvoicesController.cs", $"{root}/LineItemsController.cs" },
+            files.Select(f => f.RelativePath).Where(p => p.EndsWith("Controller.cs", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
 
-        var lineItemAction = GenerationTestHarness.ContentOf(files, $"{root}/LineItems/UpdateLineItem.cs");
-        Assert.Contains("namespace BillingService.Api.Modules.Billing.Controllers;", lineItemAction);
-        Assert.Contains("public sealed partial class LineItemsController", lineItemAction);
-        Assert.Contains("[HttpPut(\"{id}\")]", lineItemAction);
-        Assert.Contains("[Route(\"api/billing/invoices/[controller]\")]", GenerationTestHarness.ContentOf(files, $"{root}/LineItems/LineItemsController.cs"));
-        Assert.Equal("PUT /api/billing/invoices/line-items/{id}", GenerationTestHarness.ControllerRoute(files, $"{root}/LineItems", "UpdateLineItem"));
-        Assert.Equal("POST /api/billing/invoices", GenerationTestHarness.ControllerRoute(files, $"{root}/Invoices", "CreateInvoice"));
+        var invoices = GenerationTestHarness.ContentOf(files, $"{root}/InvoicesController.cs");
+        Assert.Contains("[Route(\"api/billing/[controller]\")]", invoices);
+        Assert.Matches(@"class InvoicesController\((ISender sender|IMessageBus bus)\) : ControllerBase", invoices);
+        Assert.DoesNotContain("LineItem", invoices);
 
-        var shell = GenerationTestHarness.ContentOf(files, $"{root}/Invoices/InvoicesController.cs");
-        Assert.Contains("[Route(\"api/billing/[controller]\")]", shell);
-        Assert.Matches(@"partial class InvoicesController\((ISender sender|IMessageBus bus)\) : ControllerBase", shell);
-        Assert.Contains("public async Task<IActionResult> UpdateLineItem(", lineItemAction);
+        var lineItems = GenerationTestHarness.ContentOf(files, $"{root}/LineItemsController.cs");
+        Assert.Contains("namespace BillingService.Api.Modules.Billing.Features.Invoices;", lineItems);
+        Assert.Contains("[Route(\"api/billing/invoices/[controller]\")]", lineItems);
+        Assert.Contains("[HttpPut(\"{id}\")]", lineItems);
+        Assert.Contains("public async Task<IActionResult> UpdateLineItem(", lineItems);
+        Assert.DoesNotContain("CreateInvoice", lineItems.Replace("Features.Invoices", string.Empty));
+
+        var routes = HttpSurface.Controllers(files);
+        Assert.Contains("PUT /api/billing/invoices/line-items/{id}", routes);
+        Assert.Contains("POST /api/billing/invoices", routes);
+        Assert.Equal(
+            HttpSurface.MinimalApi(GenerationTestHarness.GenerateFeature(GenerationTestHarness.CleanArchitectureContext(), adapter, "in-memory", feature, ApiStyle.MinimalApi)),
+            routes);
     }
 
     [Theory]

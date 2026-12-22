@@ -9,8 +9,9 @@ namespace ArchitectLuna.Cli.Scaffolding;
 
 /// <summary>
 /// Scaffolds a brand-new API solution for `new api`. Shells out to the real `dotnet` CLI for
-/// .sln creation, project registration, and package references so version resolution always
-/// comes from the live NuGet feed instead of a hardcoded, potentially stale version pin.
+/// .sln creation and project registration; package references are pinned per target framework
+/// (<see cref="TargetFrameworks"/>) and written straight into each .csproj
+/// (<see cref="AddPackages"/>), then restored once.
 ///
 /// Produces a solution that compiles and runs immediately, in either layout:
 /// <see cref="SolutionLayout.VerticalSlice"/> (one Api project, features live inside it) or
@@ -46,9 +47,10 @@ public static class SolutionScaffolder
         var solutionFile = SolutionFiles.Find(root, solutionName) ?? SolutionFiles.FileName(solutionName, solutionFormat);
         File.WriteAllText(Path.Combine(root, "Directory.Build.props"), ProjectFiles.DirectoryBuildProps(targetFramework));
 
+        var solutionProjects = new List<string>();
         var (apiCsprojRelative, context) = layout == SolutionLayout.CleanArchitecture
-            ? ScaffoldCleanArchitecture(root, solutionName, adapterName, adapter, persistence, applyMode, targetFramework)
-            : ScaffoldVerticalSlice(root, solutionName, adapterName, adapter, persistence, applyMode, targetFramework);
+            ? ScaffoldCleanArchitecture(root, solutionName, adapterName, adapter, persistence, applyMode, targetFramework, solutionProjects)
+            : ScaffoldVerticalSlice(root, solutionName, adapterName, adapter, persistence, applyMode, targetFramework, solutionProjects);
         context = context with { MessagingIntegration = MessagingIntegration.Applies(adapterName, persistenceProvider) };
 
         // The production foundation: Result pattern, BaseEntity, abstractions, middleware, and
@@ -69,6 +71,8 @@ public static class SolutionScaffolder
         File.WriteAllText(Path.Combine(root, ".gitignore"), InfrastructureFiles.GitIgnoreContent);
         File.WriteAllText(Path.Combine(root, ".editorconfig"), InfrastructureFiles.EditorConfig());
         File.WriteAllText(Path.Combine(root, "README.md"), InfrastructureFiles.ReadMe(solutionName, adapterName, persistenceName, layout, applyMode));
+        File.WriteAllText(Path.Combine(root, "AGENTS.md"), AgentFiles.AgentsMd(solutionName, adapterName, persistenceName, layout, Path.GetFileName(solutionFile)));
+        File.WriteAllText(Path.Combine(root, "CLAUDE.md"), AgentFiles.ClaudeMd);
 
         Directory.CreateDirectory(Path.Combine(root, "docs"));
         File.WriteAllText(Path.Combine(root, "docs", "architecture.md"), InfrastructureFiles.ArchitectureDoc(solutionName, adapterName, persistenceName, layout));
@@ -91,11 +95,15 @@ public static class SolutionScaffolder
 
         if (layout == SolutionLayout.CleanArchitecture)
         {
-            TestProjectScaffolder.CreateApplicationTests(root, solutionName, Path.Combine("src", $"{solutionName}.Application", $"{solutionName}.Application.csproj"), targetFramework);
-            TestProjectScaffolder.CreateInfrastructureTests(root, solutionName, Path.Combine("src", $"{solutionName}.Infrastructure", $"{solutionName}.Infrastructure.csproj"), targetFramework);
+            solutionProjects.Add(TestProjectScaffolder.CreateApplicationTests(root, solutionName, Path.Combine("src", $"{solutionName}.Application", $"{solutionName}.Application.csproj"), targetFramework));
+            solutionProjects.Add(TestProjectScaffolder.CreateInfrastructureTests(root, solutionName, Path.Combine("src", $"{solutionName}.Infrastructure", $"{solutionName}.Infrastructure.csproj"), targetFramework));
         }
 
-        TestProjectScaffolder.CreateApiTests(root, solutionName, apiCsprojRelative, targetFramework);
+        solutionProjects.Add(TestProjectScaffolder.CreateApiTests(root, solutionName, apiCsprojRelative, targetFramework));
+
+        // One `dotnet sln add` for every project, in the order they were created (the order a
+        // classic .sln lists them in), instead of one process per project.
+        Timings.Step("add projects to the solution", () => AddToSolution(root, solutionProjects.ToArray()));
 
         if (format)
         {
@@ -125,7 +133,9 @@ public static class SolutionScaffolder
 
         try
         {
-            RunDotnet(root, FormatTimeout, "format", solutionFile, "--verbosity", "quiet");
+            // Restore once, then format without its own implicit restore.
+            Restore(root, solutionFile);
+            RunDotnet(root, FormatTimeout, "format", solutionFile, "--no-restore", "--verbosity", "quiet");
         }
         catch (Exception ex)
         {
@@ -134,30 +144,62 @@ public static class SolutionScaffolder
     }
 
     /// <summary>
-    /// `dotnet sln add` for one project. <c>--include-references false</c> because the scaffolder
-    /// registers every project explicitly: newer .NET 10 SDKs (10.0.4xx) also add a project's
-    /// referenced projects by default and then fail with "Solution folder 'src' already contains a
-    /// project with the filename ..." when, e.g., a test project references the Api project that
-    /// is already in the solution.
+    /// `dotnet sln add` for one or more projects, in one process. <c>--include-references false</c>
+    /// because the scaffolder registers every project explicitly: newer .NET 10 SDKs (10.0.4xx)
+    /// also add a project's referenced projects by default and then fail with "Solution folder
+    /// 'src' already contains a project with the filename ..." when, e.g., a test project
+    /// references the Api project that is already in the solution.
     /// </summary>
-    internal static void AddToSolution(string root, string projectPath) =>
-        RunDotnet(root, "sln", "add", projectPath, "--include-references", "false");
+    internal static void AddToSolution(string root, params string[] projectPaths) =>
+        RunDotnet(root, new[] { "sln", "add" }.Concat(projectPaths).Concat(new[] { "--include-references", "false" }).ToArray());
 
-    /// <summary>`dotnet add package` with the version pinned for <paramref name="targetFramework"/> — never an unpinned "latest".</summary>
-    internal static void AddPackage(string root, string csprojPath, string package, string targetFramework) =>
-        RunDotnet(root, "add", csprojPath, "package", package, "--version", TargetFrameworks.PackageVersion(targetFramework, package));
+    /// <summary>
+    /// Adds pinned <c>PackageReference</c>s to a freshly written .csproj by editing the file
+    /// directly, producing exactly what `dotnet add package --version` writes (one ItemGroup,
+    /// sorted by package id, asset metadata on development-dependency packages) — but without
+    /// the full NuGet restore `dotnet add package` runs for every single package, which made a
+    /// scaffold spend most of its time restoring the same graph over and over. The solution is
+    /// restored once, later (before formatting, or by the first build).
+    /// </summary>
+    internal static void AddPackages(string csprojPath, IEnumerable<string> packages, string targetFramework)
+    {
+        var content = File.ReadAllText(csprojPath);
+        File.WriteAllText(csprojPath, ProjectFiles.WithPackageReferences(content, packages, targetFramework));
+    }
 
+    /// <summary>
+    /// One `dotnet restore` of the whole solution. Scaffolding no longer restores package by
+    /// package, so anything that needs restored projects (formatting) restores once up front and
+    /// then runs with --no-restore.
+    /// </summary>
+    internal static void Restore(string root, string solutionFile) =>
+        RunDotnet(root, "restore", solutionFile);
+
+    /// <summary>
+    /// Writes scaffold-time files (foundation, empty persistence) in parallel. These are new files
+    /// in a new folder, so order doesn't matter; a path listed twice is written in order so the
+    /// last one wins, exactly as a sequential loop would.
+    /// </summary>
     private static void WriteGeneratedFiles(string root, IReadOnlyList<GeneratedFile> files)
     {
-        foreach (var file in files)
+        static void WriteOne(string root, GeneratedFile file)
         {
             var fullPath = Path.Combine(root, file.RelativePath.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
             File.WriteAllText(fullPath, file.Content);
         }
+
+        var groups = files.GroupBy(f => f.RelativePath, StringComparer.Ordinal).ToList();
+        Parallel.ForEach(groups, new ParallelOptions { MaxDegreeOfParallelism = GenerationRunner.WriteParallelism }, group =>
+        {
+            foreach (var file in group)
+            {
+                WriteOne(root, file);
+            }
+        });
     }
 
-    private static (string ApiCsprojRelative, GenerationContext Context) ScaffoldVerticalSlice(string root, string solutionName, string adapterName, IFrameworkAdapter adapter, IPersistenceGenerator persistence, DatabaseApplyMode applyMode, string targetFramework)
+    private static (string ApiCsprojRelative, GenerationContext Context) ScaffoldVerticalSlice(string root, string solutionName, string adapterName, IFrameworkAdapter adapter, IPersistenceGenerator persistence, DatabaseApplyMode applyMode, string targetFramework, List<string> solutionProjects)
     {
         var apiProjectRelative = Path.Combine("src", $"{solutionName}.Api");
         var apiProjectDir = Path.Combine(root, apiProjectRelative);
@@ -170,17 +212,13 @@ public static class SolutionScaffolder
         WriteApiProjectFiles(apiProjectDir, context, adapterName, PersistenceRegistry.ParseProvider(persistence.Name));
 
         var apiCsprojRelative = Path.Combine(apiProjectRelative, $"{solutionName}.Api.csproj");
-        AddToSolution(root, apiCsprojRelative);
-
-        foreach (var package in adapter.RequiredPackages.Concat(persistence.RequiredPackages).Concat(MessagingIntegration.Packages(adapterName, PersistenceRegistry.ParseProvider(persistence.Name))).Concat(SharedApiPackages))
-        {
-            AddPackage(root, csprojPath, package, targetFramework);
-        }
+        solutionProjects.Add(apiCsprojRelative);
+        AddPackages(csprojPath, adapter.RequiredPackages.Concat(persistence.RequiredPackages).Concat(MessagingIntegration.Packages(adapterName, PersistenceRegistry.ParseProvider(persistence.Name))).Concat(SharedApiPackages), targetFramework);
 
         return (apiCsprojRelative, context);
     }
 
-    private static (string ApiCsprojRelative, GenerationContext Context) ScaffoldCleanArchitecture(string root, string solutionName, string adapterName, IFrameworkAdapter adapter, IPersistenceGenerator persistence, DatabaseApplyMode applyMode, string targetFramework)
+    private static (string ApiCsprojRelative, GenerationContext Context) ScaffoldCleanArchitecture(string root, string solutionName, string adapterName, IFrameworkAdapter adapter, IPersistenceGenerator persistence, DatabaseApplyMode applyMode, string targetFramework, List<string> solutionProjects)
     {
         var apiRelative = $"src/{solutionName}.Api";
         var applicationRelative = $"src/{solutionName}.Application";
@@ -229,27 +267,18 @@ public static class SolutionScaffolder
             (apiRelative, apiCsprojPath),
         })
         {
-            AddToSolution(root, Path.Combine(relative, Path.GetFileName(csprojPath)));
+            solutionProjects.Add(Path.Combine(relative, Path.GetFileName(csprojPath)));
         }
 
-        foreach (var package in adapter.RequiredPackages.Concat(persistence.ApplicationRequiredPackages))
-        {
-            AddPackage(root, applicationCsprojPath, package, targetFramework);
-        }
+        AddPackages(applicationCsprojPath, adapter.RequiredPackages.Concat(persistence.ApplicationRequiredPackages), targetFramework);
 
         // Class libraries don't get the web SDK's implicit framework reference, so the generated
         // AddInfrastructure extension (IServiceCollection/IConfiguration) needs the abstractions
         // explicitly — persistence packages happen to bring them for EF Core/Marten, but the
         // `none`/`in-memory` providers reference no packages at all.
-        foreach (var package in persistence.RequiredPackages.Concat(MessagingIntegration.Packages(adapterName, PersistenceRegistry.ParseProvider(persistence.Name))).Concat(ClassLibraryExtensionPackages))
-        {
-            AddPackage(root, infrastructureCsprojPath, package, targetFramework);
-        }
+        AddPackages(infrastructureCsprojPath, persistence.RequiredPackages.Concat(MessagingIntegration.Packages(adapterName, PersistenceRegistry.ParseProvider(persistence.Name))).Concat(ClassLibraryExtensionPackages), targetFramework);
 
-        foreach (var package in SharedApiPackages)
-        {
-            AddPackage(root, apiCsprojPath, package, targetFramework);
-        }
+        AddPackages(apiCsprojPath, SharedApiPackages, targetFramework);
 
         return (Path.Combine(apiRelative, $"{solutionName}.Api.csproj"), context);
     }
@@ -305,6 +334,7 @@ public static class SolutionScaffolder
             psi.ArgumentList.Add(arg);
         }
 
+        var stopwatch = Stopwatch.StartNew();
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start 'dotnet' process.");
         process.StandardInput.Close();
 
@@ -328,6 +358,7 @@ public static class SolutionScaffolder
         process.WaitForExit();
         var stdout = stdoutTask.GetAwaiter().GetResult();
         var stderr = stderrTask.GetAwaiter().GetResult();
+        Timings.Report($"dotnet {string.Join(' ', arguments)}", stopwatch.Elapsed);
 
         if (process.ExitCode != 0)
         {

@@ -1,0 +1,91 @@
+namespace ArchitectLuna.Core.Spec;
+
+/// <summary>One key a spec mapping accepts, with the description editors show on hover.</summary>
+public sealed record SpecKey(string Name, string Description, bool Required = false);
+
+/// <summary>
+/// The single definition of what a spec file may contain: every mapping's keys and what they
+/// mean. <see cref="SpecLoader"/> takes its allowed keys from here and <see cref="SpecSchema"/>
+/// builds the JSON Schema from here (plus <see cref="SpecVocabulary"/> for option values), so the
+/// loader and the schema cannot drift apart (docs/plans/008-ai-native-cli.md, decision 1).
+/// </summary>
+public static class SpecDefinition
+{
+    public static readonly IReadOnlyList<SpecKey> Root = new SpecKey[]
+    {
+        new("solution", "Name of the solution, its projects and root namespace. A C# name such as BillingService. Fixed once the solution is created.", Required: true),
+        new("adapter", "How requests reach handlers: 'mediator' (Mediator library, ISender) or 'wolverine' (Wolverine message bus). Fixed once the solution is created."),
+        new("persistence", "Where entities are stored: 'in-memory' (no database), 'efcore-postgres', 'efcore-sqlserver', 'marten' (PostgreSQL documents) or 'none' (handlers only). Fixed once the solution is created."),
+        new("architecture", "'clean-architecture' (Api, Application, Domain and Infrastructure projects) or 'vertical-slice' (one Api project with a folder per feature). Fixed once the solution is created."),
+        new("apiStyle", "'minimal-api' (endpoint mapping) or 'controllers' (ASP.NET Core controllers). Both expose the same routes. Fixed once the solution is created."),
+        new("framework", "Target framework of the generated projects. The matching .NET SDK must be installed. Fixed once the solution is created."),
+        new("solutionFormat", "Solution file format: 'slnx' (new XML format) or 'sln' (classic). Fixed once the solution is created."),
+        new("database", "Database settings. Can change on an existing solution."),
+        new("include", "Files or folders inside the spec's folder that hold more features, one feature per file. A folder means every *.yaml/*.yml file beneath it."),
+        new("features", "The solution's features. Each feature is a group of entities, commands and queries that share a route prefix and a folder."),
+    };
+
+    public static readonly IReadOnlyList<SpecKey> Database = new SpecKey[]
+    {
+        new("applyMode", "When database schema changes are applied: 'manual' (you run migrations), 'on-generate' (the CLI applies them after generating, EF Core only, best effort) or 'on-startup' (the app applies them when it starts)."),
+    };
+
+    public static readonly IReadOnlyList<SpecKey> Feature = new SpecKey[]
+    {
+        new("module", "Module (bounded context) the feature belongs to, a C# name such as Billing. Its code goes under Modules/<module>/, its routes under /api/<module-in-kebab-case>/ and, with EF Core or Marten, its tables in that database schema. Leave it out for no module."),
+        new("name", "Feature name, a plural C# name such as Invoices. The first entity's routes are /api/<feature-in-kebab-case>.", Required: true),
+        new("entities", "Entities in this feature. Each one gets full CRUD: Create, Update, Delete, GetById and a paged GetAll, with validators, endpoints and persistence."),
+        new("commands", "Bespoke commands beyond CRUD (CRUD comes from the entities). Each gets a handler, validator and endpoint."),
+        new("queries", "Bespoke queries beyond CRUD. Each gets a handler and a GET endpoint."),
+    };
+
+    public static readonly IReadOnlyList<SpecKey> Entity = new SpecKey[]
+    {
+        new("name", "Entity name, a singular C# name such as Invoice. An Id (Guid) is added automatically.", Required: true),
+        new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type and rules."),
+    };
+
+    public static readonly IReadOnlyList<SpecKey> Field = new SpecKey[]
+    {
+        new("name", "Field name, a C# name such as AmountCents.", Required: true),
+        new("type", "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?).", Required: true),
+        new("rules", "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\"."),
+    };
+
+    public static readonly IReadOnlyList<SpecKey> Command = new SpecKey[]
+    {
+        new("name", "Command name, a C# verb phrase such as VoidInvoice.", Required: true),
+        new("kind", "'create' (POST), 'update' (PUT, gets an Id) or 'delete' (DELETE, gets an Id, takes no fields). Default: create."),
+        new("fields", "The command's input fields, in the same forms as entity fields."),
+        new("route", "Explicit route, e.g. /api/invoices/{id}/void. Leave it out to have one inferred."),
+    };
+
+    public static readonly IReadOnlyList<SpecKey> Query = new SpecKey[]
+    {
+        new("name", "Query name, such as SearchInvoices.", Required: true),
+        new("params", "Query parameters ('Name: Type'). Bound from the query string, or the route for an inferred {id}."),
+        new("route", "Explicit route, e.g. /api/invoices/search. Leave it out to have one inferred."),
+    };
+
+    public static readonly IReadOnlyList<SpecKey> Param = new SpecKey[]
+    {
+        new("name", "Parameter name, a C# name such as CustomerId.", Required: true),
+        new("type", "C# type of the parameter, e.g. Guid, string, int.", Required: true),
+    };
+
+    /// <summary>Common C# types offered for autocomplete. Any C# type is accepted.</summary>
+    public static readonly IReadOnlyList<string> CommonTypes = new[]
+    {
+        "string", "int", "long", "decimal", "double", "bool", "Guid", "DateTime", "DateTimeOffset", "DateOnly", "TimeOnly", "TimeSpan",
+        "string?", "int?", "long?", "decimal?", "double?", "bool?", "Guid?", "DateTime?", "DateTimeOffset?", "DateOnly?", "TimeOnly?",
+    };
+
+    /// <summary>FluentValidation rule examples offered for autocomplete. Any rule expression is accepted.</summary>
+    public static readonly IReadOnlyList<string> RuleExamples = new[]
+    {
+        "NotEmpty()", "GreaterThan(0)", "GreaterThanOrEqualTo(0)", "LessThan(100)", "MaximumLength(200)", "MinimumLength(2)",
+        "Length(3)", "EmailAddress()", "InclusiveBetween(1, 10)", "Matches(\"^[A-Z]{3}$\")",
+    };
+
+    public static string[] Names(IReadOnlyList<SpecKey> keys) => keys.Select(k => k.Name).ToArray();
+}

@@ -34,7 +34,7 @@ public sealed class ProductionFoundationTests
             $"{Api}/Persistence/Common/BaseEntity.cs",
             $"{Api}/Persistence/Services/SystemDateTimeProvider.cs",
             $"{Api}/Common/IEndpointDefinition.cs",
-            $"{Api}/Common/ExceptionHandlingMiddleware.cs",
+            $"{Api}/Common/ProblemDetailsExceptionHandler.cs",
             $"{Api}/Common/CorrelationIdMiddleware.cs",
             $"{Api}/Responses/ApiResponse.cs",
             $"{Api}/Responses/ApiError.cs",
@@ -112,19 +112,25 @@ public sealed class ProductionFoundationTests
         Assert.Contains("public static IResult ToCreatedResponse<TValue, TResponse>", content);
         Assert.Contains("public static IResult ToNoContentResponse<TValue>", content);
         Assert.Contains("public static IResult ToErrorResponse(this Result result)", content);
-        Assert.Contains("public static IResult ToValidationErrorResponse(this FluentValidation.Results.ValidationResult validationResult)", content);
         Assert.Contains("ApiResponse.Success(map(result.Value))", content);
-        Assert.Contains("ApiResponse.Failure<object?>(apiError)", content);
+
+        // Failures are RFC 7807 Problem Details, never the success envelope.
+        Assert.Contains("Microsoft.AspNetCore.Http.Results.ValidationProblem(", content);
+        Assert.Contains("Microsoft.AspNetCore.Http.Results.Problem(", content);
+        Assert.DoesNotContain("ApiResponse.Failure", content);
+        Assert.DoesNotContain("ToValidationErrorResponse", content);
     }
 
     [Fact]
-    public void ExceptionHandlingMiddleware_WrapsUnhandledFailuresInTheEnvelope()
+    public void ExceptionHandler_ReturnsProblemDetailsForUnhandledFailures()
     {
         var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
-        var content = GenerationTestHarness.ContentOf(files, $"{Api}/Common/ExceptionHandlingMiddleware.cs");
+        var content = GenerationTestHarness.ContentOf(files, $"{Api}/Common/ProblemDetailsExceptionHandler.cs");
 
-        Assert.Contains("ApiResponse.Failure<object?>(error)", content);
-        Assert.DoesNotContain("problem+json", content);
+        Assert.Contains("public sealed class ProblemDetailsExceptionHandler : IExceptionHandler", content);
+        Assert.Contains("_problemDetailsService.TryWriteAsync(", content);
+        Assert.Contains("ValidationException validation => new HttpValidationProblemDetails(", content);
+        Assert.DoesNotContain("ApiResponse.Failure", content);
     }
 
     [Fact]
@@ -179,7 +185,9 @@ public sealed class ProductionFoundationTests
         var middleware = GenerationTestHarness.ContentOf(files, $"{Api}/Common/MiddlewareExtensions.cs");
 
         Assert.Contains("UseMiddleware<CorrelationIdMiddleware>", middleware);
-        Assert.Contains("UseMiddleware<ExceptionHandlingMiddleware>", middleware);
+        Assert.Contains("app.UseExceptionHandler();", middleware);
+        Assert.Contains("app.UseStatusCodePages();", middleware);
+        Assert.DoesNotContain("ExceptionHandlingMiddleware", middleware);
         Assert.Contains("UseSerilogRequestLogging", middleware);
 
         var endpoints = GenerationTestHarness.ContentOf(files, $"{Api}/Common/EndpointExtensions.cs");
@@ -189,15 +197,54 @@ public sealed class ProductionFoundationTests
     }
 
     [Fact]
-    public void ExceptionMiddleware_HandlesDbUpdateConcurrencyAsConflictAndDbUpdateAsLoggedFailure()
+    public void ExceptionHandler_HandlesDbUpdateConcurrencyAsConflictAndDbUpdateAsLoggedFailure()
     {
         var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
-        var middleware = GenerationTestHarness.ContentOf(files, $"{Api}/Common/ExceptionHandlingMiddleware.cs");
+        var handler = GenerationTestHarness.ContentOf(files, $"{Api}/Common/ProblemDetailsExceptionHandler.cs");
 
-        Assert.Contains("DbUpdateConcurrencyException", middleware);
-        Assert.Contains("StatusCodes.Status409Conflict", middleware);
-        Assert.Contains("DbUpdateException", middleware);
-        Assert.Contains("Database update failed", middleware);
+        Assert.Contains("DbUpdateConcurrencyException", handler);
+        Assert.Contains("StatusCodes.Status409Conflict", handler);
+        Assert.Contains("DbUpdateException", handler);
+        Assert.Contains("A database error occurred.", handler);
+        Assert.Contains("_logger.LogError(", handler);
+    }
+
+    [Theory]
+    [InlineData(ApiStyle.MinimalApi)]
+    [InlineData(ApiStyle.Controllers)]
+    public void AddApi_RegistersProblemDetailsAndTheExceptionHandler(ApiStyle apiStyle)
+    {
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator", apiStyle);
+        var content = GenerationTestHarness.ContentOf(files, $"{Api}/ApiDependencyInjection.cs");
+
+        Assert.Contains("services.AddProblemDetails(", content);
+        Assert.Contains("services.AddExceptionHandler<ProblemDetailsExceptionHandler>();", content);
+        Assert.Contains("\"traceId\"", content);
+        Assert.Contains("\"correlationId\"", content);
+    }
+
+    [Fact]
+    public void Mediator_RunsValidationAsAPipelineBehaviorRegisteredOnce()
+    {
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
+
+        var behavior = GenerationTestHarness.ContentOf(files, $"{Api}/Common/Behaviors/ValidationBehavior.cs");
+        Assert.Contains("public sealed class ValidationBehavior<TMessage, TResponse> : IPipelineBehavior<TMessage, TResponse>", behavior);
+        Assert.Contains("throw new ValidationException(failures);", behavior);
+
+        var application = GenerationTestHarness.ContentOf(files, $"{Api}/ApplicationDependencyInjection.cs");
+        Assert.Contains("options.PipelineBehaviors = [typeof(ValidationBehavior<,>)];", application);
+    }
+
+    [Fact]
+    public void Wolverine_RunsValidationAsMiddleware_AndShipsNoMediatorBehavior()
+    {
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "wolverine");
+        Assert.DoesNotContain(files, f => f.RelativePath.EndsWith("ValidationBehavior.cs", StringComparison.Ordinal));
+
+        var program = ProgramCsBuilder.BuildProgramCs(GenerationTestHarness.VerticalSliceContext(), "wolverine");
+        Assert.Contains("using Wolverine.FluentValidation;", program);
+        Assert.Contains("opts.UseFluentValidation(RegistrationBehavior.ExplicitRegistration);", program);
     }
 
     [Theory]

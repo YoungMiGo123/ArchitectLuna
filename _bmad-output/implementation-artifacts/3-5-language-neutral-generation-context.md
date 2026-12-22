@@ -18,7 +18,7 @@ See Story 3.5 in `../planning-artifacts/epics.md` (Epic 3) — kept there as the
 
 ## Dev Notes
 
-- Requirements: `../planning-artifacts/prd.md`, Initiative 3 (FR10–FR15, NFR4–NFR5).
+- Requirements: `../planning-artifacts/prd.md`, Initiative 3 (FR19–FR24, NFR6–NFR7).
 - Classify per `docs/workflow/feature-workflow.md`; anything touching `Core/Model` or
   `Core/Generation` is L and needs a plan in `docs/plans/` first.
 - Invariant to protect throughout: the C# pack's generated output stays identical (snapshot +

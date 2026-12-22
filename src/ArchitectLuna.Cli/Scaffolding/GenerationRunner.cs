@@ -25,8 +25,15 @@ public static class GenerationRunner
     /// </param>
     public sealed record Options(bool Format, bool PruneStaleFiles = false);
 
+    /// <summary>How many generated files are merged and written at once.</summary>
+    internal static readonly int WriteParallelism = Math.Clamp(Environment.ProcessorCount, 2, 8);
+
     /// <summary>What a run did. <see cref="Success"/> is false when the model was invalid (nothing written).</summary>
-    public sealed record Outcome(bool Success, int FileCount, IReadOnlyList<PrunedFile> Pruned);
+    public sealed record Outcome(bool Success, int FileCount, IReadOnlyList<PrunedFile> Pruned)
+    {
+        /// <summary>Hand-edited regions kept although the generator's code for them changed (<c>path (region 'name')</c>).</summary>
+        public IReadOnlyList<string> StaleRegions { get; init; } = Array.Empty<string>();
+    }
 
     public static bool Run(string root, string modelPath, bool format) =>
         Run(root, modelPath, new Options(format)).Success;
@@ -54,73 +61,30 @@ public static class GenerationRunner
             return new Outcome(false, 0, Array.Empty<PrunedFile>());
         }
 
-        var persistence = PersistenceRegistry.Resolve(model.Persistence);
-        var adapter = AdapterRegistry.Resolve(model.Adapter, persistence);
-        var generationContext = model.Layout == SolutionLayout.CleanArchitecture
-            ? GenerationContext.ForCleanArchitecture(
-                model.Namespace,
-                $"src/{model.SolutionName}.Api",
-                $"src/{model.SolutionName}.Application",
-                $"src/{model.SolutionName}.Domain",
-                $"src/{model.SolutionName}.Infrastructure")
-            : GenerationContext.ForVerticalSlice(model.Namespace, $"src/{model.SolutionName}.Api");
-        generationContext = generationContext with { MessagingIntegration = MessagingIntegration.Applies(model.Adapter, model.Persistence) };
         var manifest = ManifestStore.Load(manifestPath);
 
         var fileCount = 0;
         var produced = new HashSet<string>(StringComparer.Ordinal);
         var staleRegions = new List<string>();
-        var allEntities = new List<EntityReference>();
 
-        void Write(GeneratedFile file)
+        // Render everything first (in memory), then merge and write it all in one parallel pass.
+        var renderTimer = System.Diagnostics.Stopwatch.StartNew();
+        var files = Produce(model);
+        Timings.Report($"render {files.Count} file(s)", renderTimer.Elapsed);
+
+        var writeTimer = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var (file, stale) in FileWriter.WriteAll(root, files, manifest, WriteParallelism))
         {
-            // A controller shell is returned by every operation of its route group (identical
-            // content); write it once.
-            if (!produced.Add(file.RelativePath))
-            {
-                return;
-            }
-
-            foreach (var region in FileWriter.Write(root, file, manifest))
+            foreach (var region in stale)
             {
                 staleRegions.Add($"{file.RelativePath} (region '{region}')");
             }
 
             fileCount++;
+            produced.Add(file.RelativePath);
         }
 
-        foreach (var feature in model.Features)
-        {
-            foreach (var entity in feature.Entities)
-            {
-                allEntities.Add(new EntityReference(feature, entity));
-                foreach (var file in persistence.GenerateEntityPersistence(generationContext, feature, entity))
-                {
-                    Write(file);
-                }
-            }
-
-            foreach (var command in feature.Commands)
-            {
-                foreach (var file in adapter.GenerateCommand(generationContext, feature, command, model.ApiStyle))
-                {
-                    Write(file);
-                }
-            }
-
-            foreach (var query in feature.Queries)
-            {
-                foreach (var file in adapter.GenerateQuery(generationContext, feature, query, model.ApiStyle))
-                {
-                    Write(file);
-                }
-            }
-        }
-
-        foreach (var file in persistence.GenerateSolutionPersistence(generationContext, allEntities, model.Database.ApplyMode))
-        {
-            Write(file);
-        }
+        Timings.Report($"write {files.Count} file(s), up to {WriteParallelism} at a time", writeTimer.Elapsed);
 
         IReadOnlyList<PrunedFile> pruned = options.PruneStaleFiles
             ? ManifestPruner.Prune(root, manifest, produced)
@@ -153,12 +117,64 @@ public static class GenerationRunner
 
         if (model.Database.ApplyMode == DatabaseApplyMode.OnGenerate)
         {
-            TryApplyOnGenerate(root, model, generationContext);
+            TryApplyOnGenerate(root, model, ContextFor(model));
         }
 
         AnsiConsole.MarkupLineInterpolated($"[green]Generated {fileCount} file(s) using the '{model.Adapter}' adapter (persistence: {model.Persistence}).[/]");
-        return new Outcome(true, fileCount, pruned);
+        return new Outcome(true, fileCount, pruned) { StaleRegions = staleRegions };
     }
+
+    /// <summary>
+    /// Every file a (valid) model generates, in generation order, without touching disk: entity
+    /// persistence, commands and queries per feature, then solution-wide persistence. <see cref="Run"/>
+    /// writes these; `plan` compares them with what is on disk.
+    /// </summary>
+    public static IReadOnlyList<GeneratedFile> Produce(ArchitectModel model)
+    {
+        var persistence = PersistenceRegistry.Resolve(model.Persistence);
+        var adapter = AdapterRegistry.Resolve(model.Adapter, persistence);
+        var generationContext = ContextFor(model);
+        var files = new List<GeneratedFile>();
+        var allEntities = new List<EntityReference>();
+
+        foreach (var feature in model.Features)
+        {
+            foreach (var entity in feature.Entities)
+            {
+                allEntities.Add(new EntityReference(feature, entity));
+                files.AddRange(persistence.GenerateEntityPersistence(generationContext, feature, entity));
+            }
+
+            foreach (var command in feature.Commands)
+            {
+                files.AddRange(adapter.GenerateCommand(generationContext, feature, command, model.ApiStyle));
+            }
+
+            foreach (var query in feature.Queries)
+            {
+                files.AddRange(adapter.GenerateQuery(generationContext, feature, query, model.ApiStyle));
+            }
+
+            if (model.ApiStyle == ApiStyle.Controllers)
+            {
+                files.AddRange(adapter.GenerateControllers(generationContext, feature));
+            }
+        }
+
+        files.AddRange(persistence.GenerateSolutionPersistence(generationContext, allEntities, model.Database.ApplyMode));
+        return files;
+    }
+
+    private static GenerationContext ContextFor(ArchitectModel model) =>
+        (model.Layout == SolutionLayout.CleanArchitecture
+            ? GenerationContext.ForCleanArchitecture(
+                model.Namespace,
+                $"src/{model.SolutionName}.Api",
+                $"src/{model.SolutionName}.Application",
+                $"src/{model.SolutionName}.Domain",
+                $"src/{model.SolutionName}.Infrastructure")
+            : GenerationContext.ForVerticalSlice(model.Namespace, $"src/{model.SolutionName}.Api"))
+        with { MessagingIntegration = MessagingIntegration.Applies(model.Adapter, model.Persistence) };
 
     /// <summary>
     /// docs/requirements/003-improvements.md §9.1: `on-generate` applies database changes as part

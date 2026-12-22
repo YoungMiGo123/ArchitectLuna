@@ -118,10 +118,108 @@ never carry a commercial licence obligation.
   Mediator and passes, and a generated Mediator solution builds and its own tests pass.
 - No `MediatR` package reference remains anywhere in ArchitectLuna's generated output.
 
+## Epic 2: AI native, and easy to learn
 
-## Epic 2: Modules, split specs and models, grouped controllers, Wolverine at the DB level
+Make ArchitectLuna equally usable by a person and by an AI agent: a guide for agents, a JSON
+Schema, one CLI surface with machine-readable output and exit codes, a Claude skill, a sample
+gallery and a detailed user guide. Covers PRD FR10–FR18. Technical design for stories 2.1–2.4
+and 2.7: `docs/plans/008-ai-native-cli.md`. Sprint 2 runs two tracks in parallel: **track A**
+(2.1–2.4, 2.7: the AI-native surface) and **track B** (2.5, 2.6: samples and human docs).
 
-Done (2026-12-22). Technical design and outcome: `docs/plans/008-modules-split-specs-wolverine-db.md`.
+### Story 2.1: Agent guide (track A)
+
+As an AI agent (or a person new to the tool), I want one guide that explains how to use
+ArchitectLuna, so that I can write a correct spec and work in a generated solution without
+guessing.
+
+**Acceptance criteria**
+
+- `AGENTS.md` at the root starts with *Using ArchitectLuna* (what it does, spec format, the
+  validate → plan → apply workflow, guardrails, how to verify output), then *Changing
+  ArchitectLuna*; `CLAUDE.md` points to it.
+- `architect-luna guide` prints the same usage guide from the installed tool (no repo needed).
+- Every newly scaffolded solution gets an `AGENTS.md` and a `CLAUDE.md` that say it is generated,
+  where the spec is, what not to hand-edit and how to re-apply and verify.
+
+### Story 2.2: JSON Schema, `validate` and `schema` (track A)
+
+As a person or an agent writing a spec, I want a JSON Schema and a validate command, so that my
+editor autocompletes the spec and I find every mistake before anything is generated.
+
+**Acceptance criteria**
+
+- `schema/architect-luna.spec.schema.json` is in the repo; a test fails if it drifts from the
+  definition the loader uses; `architect-luna schema [--output file]` prints or writes it.
+- Both sample specs validate against the schema file; the loader and the schema agree on
+  allowed keys and option values.
+- `architect-luna validate <spec>` reports every error with line, column, path, a stable code
+  and a did-you-mean suggestion for misspelt keys and values; nothing is written.
+- `spec init` and `spec export` write the editor hint (`# yaml-language-server: $schema=...`)
+  and the schema file next to the spec; the repo maps `samples/*.yaml` to the schema for VS Code.
+
+### Story 2.3: One surface for humans and agents (track A)
+
+As an agent driving the CLI, I want structured output and predictable exit codes, and as a
+person, I want readable output and helpful `--help`, from the same commands.
+
+**Acceptance criteria**
+
+- `validate`, `plan` and `apply` take `--json` and then print exactly one JSON document on
+  stdout; progress and warnings go to stderr.
+- `plan <spec>` and `apply --dry-run` show what `apply` would do and write nothing.
+- Exit codes: 0 ok, 1 invalid spec, 2 refused for safety, 3 failed while running, 64 bad
+  command line; documented in `--help`, the guide and `AGENTS.md`.
+- Every command has a description and examples in `--help`; `spec init` creates a commented
+  starter spec. Nothing prompts when input or output is redirected.
+
+### Story 2.4: Claude skill that turns a description into a solution (track A)
+
+As Martin, I want to describe an API in plain words and get a building solution, so that I don't
+have to write the spec myself.
+
+**Acceptance criteria**
+
+- `.claude/skills/architect-luna/SKILL.md` takes a plain-language description, writes a spec,
+  runs `validate --json` until clean, shows the `plan`, applies, builds and tests, and reports
+  the endpoints; it never passes `--allow-removals` without the user's say-so.
+- It works from this repo (runs the CLI with `dotnet run`) or with the installed tool.
+
+### Story 2.5: Sample gallery covering every option (track B)
+
+As a person or agent learning the tool, I want many sample specs, so that every option and
+pattern has a working example to copy.
+
+**Acceptance criteria**
+
+- `samples/` holds specs that together use every spec option and value (adapters, persistence
+  providers, architectures, API styles, frameworks, solution formats, apply modes, field forms,
+  rules, bespoke commands and queries with routes), each with a header comment saying what it
+  shows; every sample validates and applies.
+
+### Story 2.6: Detailed user guide and cookbook (track B)
+
+As a person using the tool, I want a detailed guide with recipes, so that I understand how to work
+with it and around its limits.
+
+**Acceptance criteria**
+
+- `docs/` holds a user guide (install, concepts, every command, the spec reference) and a
+  cookbook of common tasks and workarounds, linked from the README.
+
+### Story 2.7: Prove both flows from a fresh clone (track A)
+
+As Martin, I want proof that a person and an agent can each go from nothing to a building
+solution, so that I can trust the AI-native setup.
+
+**Acceptance criteria**
+
+- From a fresh clone: once following only `--help` (human flow) and once through the skill
+  (plain-language request → spec → validate → plan → apply → build → test), both ending in a
+  solution that builds and whose tests pass; the transcript summary is in the sprint record.
+
+## Epic 4: Modules, split specs and models, grouped controllers, Wolverine at the DB level
+
+Done (2026-12-22). Technical design and outcome: `docs/plans/011-modules-split-specs-wolverine-db.md`.
 Delivered: modules (bounded contexts) with per-module folders/namespaces/routes/DB schema; `include:`
 multi-file specs and per-feature model files; one controller per route group with
 `[Route("api/.../[controller]")]` and relative action routes; Wolverine durable storage and
@@ -131,7 +229,7 @@ transactions on Postgres/SQL Server/Marten; Kubernetes-ready health probes and m
 ## Epic 3: Language-neutral core (multi-language readiness)
 
 Make Core language-independent so Java, Python, TypeScript, ... can be added as language packs
-without changing Core. Covers PRD FR10–FR15. Backlog — stories only, implementation scheduled
+without changing Core. Covers PRD FR19–FR24. Backlog — stories only, implementation scheduled
 separately. Each L-sized story gets its plan in `docs/plans/` before work starts.
 
 ### Story 3.1: Neutral field-type vocabulary
@@ -225,7 +323,7 @@ handler-body seam (`HandlerBinding`) never carries one language's code into anot
 
 - **Given** `HandlerBinding`, **then** its body and dependency type are documented as pack-language
   source, produced only by a provider of the same pack.
-- **Given** the Wolverine/database integration (plan 008), **then** it is expressed as a C#-pack
+- **Given** the Wolverine/database integration (plan 011), **then** it is expressed as a C#-pack
   messaging × persistence integration, not as a Core flag named for one framework.
 
 ### Story 3.8: Neutral operational contract

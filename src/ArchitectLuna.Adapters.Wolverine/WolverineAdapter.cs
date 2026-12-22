@@ -7,9 +7,9 @@ using ArchitectLuna.Templates.RenderModels;
 namespace ArchitectLuna.Adapters.Wolverine;
 
 /// <summary>
-/// Endpoints, validators, Request/Response DTOs, Result records, and mappings are rendered from
-/// the templates shared with every other adapter (see Templates/Shared) — HTTP mapping always
-/// goes through the same minimal-API IEndpointDefinition pattern regardless of backend. Only the
+/// Endpoints (or the feature's controllers), validators, Request/Response DTOs, Result records,
+/// and mappings are rendered from the templates shared with every other adapter (see
+/// Templates/Shared), so the HTTP surface is the same regardless of backend. Only the
 /// Message/Handler shape is Wolverine-specific here: plain message records and static Handle
 /// methods — Wolverine's naming-convention dispatch (via IMessageBus.InvokeAsync) needs no
 /// framework interface on either.
@@ -66,6 +66,9 @@ public sealed class WolverineAdapter : IFrameworkAdapter
         // Program.cs calls opts.UseRuntimeCompilation() explicitly rather than relying on the
         // package's reference-time auto-registration.
         "WolverineFx.RuntimeCompilation",
+        // Validation runs as Wolverine middleware (opts.UseFluentValidation() in Program.cs), not
+        // by hand in endpoints: a failure throws ValidationException before the handler runs.
+        "WolverineFx.FluentValidation",
         "FluentValidation",
         "FluentValidation.DependencyInjectionExtensions",
     };
@@ -74,7 +77,6 @@ public sealed class WolverineAdapter : IFrameworkAdapter
     {
         var names = new SliceNames(command.Name, "Command");
         var slice = new SlicePaths(context, feature, command.Name);
-        var controllerName = RouteInference.ControllerName(feature, command.EntityName);
         var route = RouteInference.CommandRoute(feature, command);
         var resultsNamespace = $"{context.Application.RootNamespace}.Common.Results";
         var wrappedResultType = $"Result<{names.Result}>";
@@ -101,9 +103,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             HandlerDependencyParam = binding.DependencyParam,
         };
 
-        var hasRouteId = command.Kind is CommandKind.Update or CommandKind.Delete;
-        var hasBody = command.Kind is CommandKind.Create or CommandKind.Update;
-        var hasResponse = command.Kind is not CommandKind.Delete;
+        var (hasRouteId, hasBody, hasResponse) = CommandShape(command.Kind);
         var httpMapMethod = command.Kind switch
         {
             CommandKind.Update => "MapPut",
@@ -111,37 +111,9 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             _ => "MapPost",
         };
 
-        var httpAttribute = command.Kind switch
-        {
-            CommandKind.Update => "HttpPut",
-            CommandKind.Delete => "HttpDelete",
-            _ => "HttpPost",
-        };
-
-        var dispatchCall = command.Kind == CommandKind.Delete
-            ? $"{DispatcherParam}.InvokeAsync<{wrappedResultType}>(new {names.Message}(id), cancellationToken)"
-            : $"{DispatcherParam}.InvokeAsync<{wrappedResultType}>(command, cancellationToken)";
-
-        var successExpression = apiStyle == ApiStyle.Controllers
-            ? command.Kind switch
-            {
-                CommandKind.Create => $"result.ToCreatedActionResponse(value => $\"{route}/{{value.Id}}\", value => value.ToResponse())",
-                CommandKind.Update => "result.ToOkActionResponse(value => value.ToResponse())",
-                _ => "result.ToNoContentActionResponse()",
-            }
-            : command.Kind switch
-            {
-                CommandKind.Create => $"result.ToCreatedResponse(value => $\"{route}/{{value.Id}}\", value => value.ToResponse())",
-                CommandKind.Update => "result.ToOkResponse(value => value.ToResponse())",
-                _ => "result.ToNoContentResponse()",
-            };
-
-        var successStatusCode = command.Kind switch
-        {
-            CommandKind.Create => "StatusCodes.Status201Created",
-            CommandKind.Update => "StatusCodes.Status200OK",
-            _ => "StatusCodes.Status204NoContent",
-        };
+        var dispatchCall = CommandDispatchCall(names, command.Kind, wrappedResultType);
+        var successExpression = CommandSuccessExpression(command.Kind, route, controllers: false);
+        var successStatusCode = CommandSuccessStatusCode(command.Kind);
 
         var hasContractsUsing = (hasBody || hasResponse) && slice.ContractsNamespace != slice.ApplicationNamespace;
 
@@ -152,36 +124,10 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             MessageNamespace = slice.ApplicationNamespace,
             MessageName = names.Message,
             EndpointName = names.Endpoint,
-            Tag = controllerName[..^"Controller".Length],
+            Tag = RouteInference.GroupName(feature, command.EntityName),
             ResultType = wrappedResultType,
             Route = route,
             HttpMapMethod = httpMapMethod,
-            HasRouteId = hasRouteId,
-            HasBody = hasBody,
-            DispatcherUsing = DispatcherUsing,
-            DispatcherType = DispatcherType,
-            DispatcherParam = DispatcherParam,
-            DispatchCall = dispatchCall,
-            ResultsNamespace = resultsNamespace,
-            RequestName = hasBody ? names.Request : null,
-            ContractsNamespace = slice.ContractsNamespace,
-            HasContractsUsing = hasContractsUsing,
-            SuccessExpression = successExpression,
-            SuccessResponseType = hasResponse ? names.Response : null,
-            SuccessStatusCode = successStatusCode,
-        };
-
-        var controllerModel = new CommandControllerRenderModel
-        {
-            Namespace = slice.ControllerNamespace,
-            ApiRootNamespace = context.Api.RootNamespace,
-            MessageNamespace = slice.ApplicationNamespace,
-            MessageName = names.Message,
-            ControllerName = controllerName,
-            ActionName = names.OperationName,
-            ResultType = wrappedResultType,
-            Route = RouteInference.ActionRoute(feature, command.EntityName, route),
-            HttpAttribute = httpAttribute,
             HasRouteId = hasRouteId,
             HasBody = hasBody,
             DispatcherUsing = DispatcherUsing,
@@ -266,12 +212,9 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             })));
         }
 
-        if (apiStyle == ApiStyle.Controllers)
-        {
-            files.Add(new GeneratedFile($"{slice.ControllerPath(controllerName)}/{names.OperationName}.cs", RenderShared("CommandController.cs.sbn", controllerModel)));
-            files.Add(ControllerShell(slice, controllerName, RouteInference.ControllerRouteTemplate(feature, command.EntityName)));
-        }
-        else
+        // Controllers style: the HTTP action lives in its route group's controller
+        // (GenerateControllers), not in a per-operation file.
+        if (apiStyle != ApiStyle.Controllers)
         {
             files.Add(new GeneratedFile($"{slice.EndpointPath}/{names.Endpoint}.cs", RenderShared("CommandEndpoint.cs.sbn", endpointModel)));
         }
@@ -283,7 +226,6 @@ public sealed class WolverineAdapter : IFrameworkAdapter
     {
         var names = new SliceNames(query.Name, "Query");
         var slice = new SlicePaths(context, feature, query.Name);
-        var controllerName = RouteInference.ControllerName(feature, query.EntityName);
         var route = RouteInference.QueryRoute(feature, query);
         var resultsNamespace = $"{context.Application.RootNamespace}.Common.Results";
 
@@ -297,11 +239,7 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             parameters = parameters.Concat(PagingFields).ToList();
         }
 
-        var wrappedResultType = query.IsPaged
-            ? $"Result<PagedResult<{names.Result}>>"
-            : query.IsCollection
-                ? $"Result<IReadOnlyList<{names.Result}>>"
-                : $"Result<{names.Result}>";
+        var wrappedResultType = QueryResultType(names, query);
 
         var binding = BindQuery(context, feature, query);
 
@@ -322,31 +260,10 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             HandlerDependencyParam = binding.DependencyParam,
         };
 
-        var isSingleRouteParam = !query.IsPaged && query.Params.Count == 1 && query.Params[0].Name.EndsWith("Id", StringComparison.Ordinal);
-        var isZeroParam = !query.IsPaged && query.Params.Count == 0;
-        var routeParamName = isSingleRouteParam ? NamingConventions.ToCamelCase(query.Params[0].Name) : null;
-
-        var dispatchCall = isSingleRouteParam
-            ? $"{DispatcherParam}.InvokeAsync<{wrappedResultType}>(new {names.Message}({routeParamName}), cancellationToken)"
-            : isZeroParam
-                ? $"{DispatcherParam}.InvokeAsync<{wrappedResultType}>(new {names.Message}(), cancellationToken)"
-                : $"{DispatcherParam}.InvokeAsync<{wrappedResultType}>(query, cancellationToken)";
-
-        var pagedResponseType = $"global::{context.Api.RootNamespace}.Responses.PagedResponse<{names.Response}>";
-
-        var okMethod = apiStyle == ApiStyle.Controllers ? "ToOkActionResponse" : "ToOkResponse";
-
-        var successExpression = query.IsPaged
-            ? $"result.{okMethod}(value => new {pagedResponseType}(value.Items.Select(item => item.ToResponse()).ToList(), value.Page, value.PageSize, value.TotalCount))"
-            : query.IsCollection
-                ? $"result.{okMethod}(value => value.Select(item => item.ToResponse()).ToList())"
-                : $"result.{okMethod}(value => value.ToResponse())";
-
-        var successResponseType = query.IsPaged
-            ? pagedResponseType
-            : query.IsCollection
-                ? $"IReadOnlyList<{names.Response}>"
-                : names.Response;
+        var (isSingleRouteParam, isZeroParam, routeParamName) = QueryShape(query);
+        var dispatchCall = QueryDispatchCall(names, query, wrappedResultType);
+        var successExpression = QuerySuccessExpression(context, names, query, controllers: false);
+        var successResponseType = QuerySuccessResponseType(context, names, query);
 
         var hasContractsUsing = slice.ContractsNamespace != slice.ApplicationNamespace;
 
@@ -357,35 +274,9 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             MessageNamespace = slice.ApplicationNamespace,
             MessageName = names.Message,
             EndpointName = names.Endpoint,
-            Tag = controllerName[..^"Controller".Length],
+            Tag = RouteInference.GroupName(feature, query.EntityName),
             ResultType = wrappedResultType,
             Route = route,
-            Params = parameters,
-            IsSingleRouteParam = isSingleRouteParam,
-            IsZeroParam = isZeroParam,
-            RouteParamName = routeParamName,
-            RouteParamType = isSingleRouteParam ? query.Params[0].Type : null,
-            DispatcherUsing = DispatcherUsing,
-            DispatcherType = DispatcherType,
-            DispatcherParam = DispatcherParam,
-            DispatchCall = dispatchCall,
-            ResultsNamespace = resultsNamespace,
-            ContractsNamespace = slice.ContractsNamespace,
-            HasContractsUsing = hasContractsUsing,
-            SuccessExpression = successExpression,
-            SuccessResponseType = successResponseType,
-        };
-
-        var controllerModel = new QueryControllerRenderModel
-        {
-            Namespace = slice.ControllerNamespace,
-            ApiRootNamespace = context.Api.RootNamespace,
-            MessageNamespace = slice.ApplicationNamespace,
-            MessageName = names.Message,
-            ControllerName = controllerName,
-            ActionName = names.OperationName,
-            ResultType = wrappedResultType,
-            Route = RouteInference.ActionRoute(feature, query.EntityName, route),
             Params = parameters,
             IsSingleRouteParam = isSingleRouteParam,
             IsZeroParam = isZeroParam,
@@ -432,18 +323,222 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             })),
         };
 
-        if (apiStyle == ApiStyle.Controllers)
-        {
-            files.Add(new GeneratedFile($"{slice.ControllerPath(controllerName)}/{names.OperationName}.cs", RenderShared("QueryController.cs.sbn", controllerModel)));
-            files.Add(ControllerShell(slice, controllerName, RouteInference.ControllerRouteTemplate(feature, query.EntityName)));
-        }
-        else
+        if (apiStyle != ApiStyle.Controllers)
         {
             files.Add(new GeneratedFile($"{slice.EndpointPath}/{names.Endpoint}.cs", RenderShared("QueryEndpoint.cs.sbn", endpointModel)));
         }
 
         return files;
     }
+
+    /// <summary>
+    /// The feature's controllers for the controllers API style: one per route group
+    /// (<see cref="RouteInference.ControllerName"/>), so a later entity gets its own controller
+    /// nested under the feature's route. Each holds one action per command and query of its group,
+    /// with the same URL, verb, success mapping and Problem Details failures as the Minimal API
+    /// endpoint of that operation.
+    /// </summary>
+    public IReadOnlyList<GeneratedFile> GenerateControllers(GenerationContext context, FeatureModel feature)
+    {
+        var api = context.Api.ForModule(feature.Module);
+        var controllerNamespace = $"{api.RootNamespace}.Features.{feature.Name}";
+
+        return feature.Commands.Select(c => c.EntityName).Concat(feature.Queries.Select(q => q.EntityName))
+            .GroupBy(entityName => RouteInference.ControllerName(feature, entityName), StringComparer.Ordinal)
+            .Select(group =>
+            {
+                var usings = new SortedSet<string>(StringComparer.Ordinal);
+                var actions = new List<ControllerActionRenderModel>();
+                actions.AddRange(feature.Commands
+                    .Where(c => RouteInference.ControllerName(feature, c.EntityName) == group.Key)
+                    .Select(c => CommandAction(context, feature, c, usings)));
+                actions.AddRange(feature.Queries
+                    .Where(q => RouteInference.ControllerName(feature, q.EntityName) == group.Key)
+                    .Select(q => QueryAction(context, feature, q, usings)));
+                usings.Remove(controllerNamespace);
+
+                return new GeneratedFile($"{api.ProjectRoot}/Features/{feature.Name}/{group.Key}.cs", RenderShared("FeatureController.cs.sbn", new FeatureControllerRenderModel
+                {
+                    Namespace = controllerNamespace,
+                    ApiRootNamespace = context.Api.RootNamespace,
+                    ResultsNamespace = $"{context.Application.RootNamespace}.Common.Results",
+                    ControllerName = group.Key,
+                    RoutePrefix = RouteInference.ControllerBaseRoute(feature, group.First()),
+                    RouteTemplate = RouteInference.ControllerRouteTemplate(feature, group.First()),
+                    DispatcherUsing = DispatcherUsing,
+                    DispatcherType = DispatcherType,
+                    DispatcherParam = DispatcherParam,
+                    Usings = usings.ToList(),
+                    Actions = actions,
+                }));
+            })
+            .ToList();
+    }
+
+    private ControllerActionRenderModel CommandAction(GenerationContext context, FeatureModel feature, CommandModel command, ISet<string> usings)
+    {
+        var names = new SliceNames(command.Name, "Command");
+        var slice = new SlicePaths(context, feature, command.Name);
+        var route = RouteInference.CommandRoute(feature, command);
+        var (hasRouteId, hasBody, hasResponse) = CommandShape(command.Kind);
+
+        usings.Add(slice.ApplicationNamespace);
+        if (hasBody || hasResponse)
+        {
+            usings.Add(slice.ContractsNamespace);
+        }
+
+        var verb = command.Kind switch
+        {
+            CommandKind.Update => "HttpPut",
+            CommandKind.Delete => "HttpDelete",
+            _ => "HttpPost",
+        };
+
+        var successStatusCode = CommandSuccessStatusCode(command.Kind);
+        var produces = new List<string>
+        {
+            hasResponse ? $"typeof(ApiResponse<{names.Response}>), {successStatusCode}" : successStatusCode,
+            hasBody ? "typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest" : "typeof(ProblemDetails), StatusCodes.Status400BadRequest",
+            "typeof(ProblemDetails), StatusCodes.Status404NotFound",
+            "typeof(ProblemDetails), StatusCodes.Status409Conflict",
+            "typeof(ProblemDetails), StatusCodes.Status500InternalServerError",
+        };
+
+        var parameters = (hasRouteId, hasBody) switch
+        {
+            (true, true) => $"Guid id, {names.Request} request",
+            (true, false) => "Guid id",
+            _ => $"{names.Request} request",
+        };
+
+        return new ControllerActionRenderModel
+        {
+            MethodName = command.Name,
+            HttpAttribute = HttpAttribute(verb, RouteInference.ActionRoute(feature, command.EntityName, route)),
+            Produces = produces,
+            Parameters = parameters,
+            Statements = hasBody
+                ? new[] { hasRouteId ? "var command = request.ToCommand(id);" : "var command = request.ToCommand();" }
+                : Array.Empty<string>(),
+            DispatchCall = CommandDispatchCall(names, command.Kind, $"Result<{names.Result}>"),
+            SuccessExpression = CommandSuccessExpression(command.Kind, route, controllers: true),
+        };
+    }
+
+    private ControllerActionRenderModel QueryAction(GenerationContext context, FeatureModel feature, QueryModel query, ISet<string> usings)
+    {
+        var names = new SliceNames(query.Name, "Query");
+        var slice = new SlicePaths(context, feature, query.Name);
+        var route = RouteInference.QueryRoute(feature, query);
+        var (isSingleRouteParam, isZeroParam, routeParamName) = QueryShape(query);
+
+        usings.Add(slice.ApplicationNamespace);
+        usings.Add(slice.ContractsNamespace);
+
+        var parameters = isSingleRouteParam
+            ? $"{query.Params[0].Type} {routeParamName}"
+            : isZeroParam
+                ? string.Empty
+                : $"[FromQuery] {names.Message} query";
+
+        return new ControllerActionRenderModel
+        {
+            MethodName = query.Name,
+            HttpAttribute = HttpAttribute("HttpGet", RouteInference.ActionRoute(feature, query.EntityName, route)),
+            Produces = new[]
+            {
+                $"typeof(ApiResponse<{QuerySuccessResponseType(context, names, query)}>), StatusCodes.Status200OK",
+                "typeof(ProblemDetails), StatusCodes.Status400BadRequest",
+                "typeof(ProblemDetails), StatusCodes.Status404NotFound",
+                "typeof(ProblemDetails), StatusCodes.Status500InternalServerError",
+            },
+            Parameters = parameters,
+            Statements = Array.Empty<string>(),
+            DispatchCall = QueryDispatchCall(names, query, QueryResultType(names, query)),
+            SuccessExpression = QuerySuccessExpression(context, names, query, controllers: true),
+        };
+    }
+
+    private static string HttpAttribute(string verb, string template) =>
+        template.Length == 0 ? verb : $"{verb}(\"{template}\")";
+
+    private static (bool HasRouteId, bool HasBody, bool HasResponse) CommandShape(CommandKind kind) =>
+        (kind is CommandKind.Update or CommandKind.Delete,
+         kind is CommandKind.Create or CommandKind.Update,
+         kind is not CommandKind.Delete);
+
+    private static string CommandDispatchCall(SliceNames names, CommandKind kind, string wrappedResultType) =>
+        kind == CommandKind.Delete
+            ? Dispatch(wrappedResultType, $"new {names.Message}(id)")
+            : Dispatch(wrappedResultType, "command");
+
+    private static string CommandSuccessExpression(CommandKind kind, string route, bool controllers)
+    {
+        var suffix = controllers ? "ActionResponse" : "Response";
+        return kind switch
+        {
+            CommandKind.Create => $"result.ToCreated{suffix}(value => $\"{route}/{{value.Id}}\", value => value.ToResponse())",
+            CommandKind.Update => $"result.ToOk{suffix}(value => value.ToResponse())",
+            _ => $"result.ToNoContent{suffix}()",
+        };
+    }
+
+    private static string CommandSuccessStatusCode(CommandKind kind) => kind switch
+    {
+        CommandKind.Create => "StatusCodes.Status201Created",
+        CommandKind.Update => "StatusCodes.Status200OK",
+        _ => "StatusCodes.Status204NoContent",
+    };
+
+    private static (bool IsSingleRouteParam, bool IsZeroParam, string? RouteParamName) QueryShape(QueryModel query)
+    {
+        var isSingleRouteParam = !query.IsPaged && query.Params.Count == 1 && query.Params[0].Name.EndsWith("Id", StringComparison.Ordinal);
+        var isZeroParam = !query.IsPaged && query.Params.Count == 0;
+        var routeParamName = isSingleRouteParam ? NamingConventions.ToCamelCase(query.Params[0].Name) : null;
+        return (isSingleRouteParam, isZeroParam, routeParamName);
+    }
+
+    private static string QueryResultType(SliceNames names, QueryModel query) =>
+        query.IsPaged
+            ? $"Result<PagedResult<{names.Result}>>"
+            : query.IsCollection
+                ? $"Result<IReadOnlyList<{names.Result}>>"
+                : $"Result<{names.Result}>";
+
+    private static string QueryDispatchCall(SliceNames names, QueryModel query, string wrappedResultType)
+    {
+        var (isSingleRouteParam, isZeroParam, routeParamName) = QueryShape(query);
+        return isSingleRouteParam
+            ? Dispatch(wrappedResultType, $"new {names.Message}({routeParamName})")
+            : isZeroParam
+                ? Dispatch(wrappedResultType, $"new {names.Message}()")
+                : Dispatch(wrappedResultType, "query");
+    }
+
+    private static string QuerySuccessExpression(GenerationContext context, SliceNames names, QueryModel query, bool controllers)
+    {
+        var okMethod = controllers ? "ToOkActionResponse" : "ToOkResponse";
+        return query.IsPaged
+            ? $"result.{okMethod}(value => new {PagedResponseType(context, names)}(value.Items.Select(item => item.ToResponse()).ToList(), value.Page, value.PageSize, value.TotalCount))"
+            : query.IsCollection
+                ? $"result.{okMethod}(value => value.Select(item => item.ToResponse()).ToList())"
+                : $"result.{okMethod}(value => value.ToResponse())";
+    }
+
+    private static string QuerySuccessResponseType(GenerationContext context, SliceNames names, QueryModel query) =>
+        query.IsPaged
+            ? PagedResponseType(context, names)
+            : query.IsCollection
+                ? $"IReadOnlyList<{names.Response}>"
+                : names.Response;
+
+    private static string PagedResponseType(GenerationContext context, SliceNames names) =>
+        $"global::{context.Api.RootNamespace}.Responses.PagedResponse<{names.Response}>";
+
+    /// <summary>The one adapter-specific line of every endpoint/action: sending a message through the dispatcher.</summary>
+    private static string Dispatch(string wrappedResultType, string messageExpression) =>
+        $"{DispatcherParam}.InvokeAsync<{wrappedResultType}>({messageExpression}, cancellationToken)";
 
     /// <summary>Standard file/type names derived from one operation name (message suffix is "Command" or "Query").</summary>
     private readonly record struct SliceNames(string OperationName, string MessageSuffix)
@@ -474,39 +569,17 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             ApplicationPath = $"{application.ProjectRoot}/Features/{feature.Name}/{operationName}";
             EndpointNamespace = $"{api.RootNamespace}.Features.{feature.Name}.{operationName}";
             EndpointPath = $"{api.ProjectRoot}/Features/{feature.Name}/{operationName}";
-            ControllerNamespace = $"{api.RootNamespace}.Controllers";
-            ControllersPath = $"{api.ProjectRoot}/Controllers";
             ContractsNamespace = $"{ApplicationNamespace}.Contracts";
             ContractsPath = $"{ApplicationPath}/Contracts";
         }
-
-        /// <summary>All parts of one controller live in one folder: Controllers/{Group}/.</summary>
-        public string ControllerPath(string controllerName) => $"{ControllersPath}/{controllerName[..^"Controller".Length]}";
 
         public string ApplicationNamespace { get; }
         public string ApplicationPath { get; }
         public string EndpointNamespace { get; }
         public string EndpointPath { get; }
-        public string ControllerNamespace { get; }
-        public string ControllersPath { get; }
         public string ContractsNamespace { get; }
         public string ContractsPath { get; }
     }
-
-    /// <summary>
-    /// The attribute-carrying part of a route group's partial controller. Every operation in the
-    /// group returns this identical file; writing it again is a no-op.
-    /// </summary>
-    private GeneratedFile ControllerShell(SlicePaths slice, string controllerName, string routeTemplate) =>
-        new($"{slice.ControllerPath(controllerName)}/{controllerName}.cs", RenderShared("ControllerShell.cs.sbn", new ControllerShellRenderModel
-        {
-            Namespace = slice.ControllerNamespace,
-            ControllerName = controllerName,
-            RouteTemplate = routeTemplate,
-            DispatcherUsing = DispatcherUsing,
-            DispatcherType = DispatcherType,
-            DispatcherParam = DispatcherParam,
-        }));
 
     private HandlerBinding BindCommand(GenerationContext context, FeatureModel feature, CommandModel command)
     {

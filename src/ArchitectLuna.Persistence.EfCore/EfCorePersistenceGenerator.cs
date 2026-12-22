@@ -328,7 +328,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
 
     /// <summary>
     /// A module's entities get their own database schema (<c>billing.Invoices</c>), so modules are
-    /// separated in the database too while sharing one DbContext (plan 008: one DbContext per
+    /// separated in the database too while sharing one DbContext (plan 011: one DbContext per
     /// module would break EnsureCreated, which skips a database that already has any table).
     /// </summary>
     private static string RenderEntityConfiguration(GenerationContext context, FeatureModel feature, EntityModel entity)

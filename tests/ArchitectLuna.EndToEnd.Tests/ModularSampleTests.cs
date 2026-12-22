@@ -4,7 +4,7 @@ using Xunit;
 namespace ArchitectLuna.EndToEnd.Tests;
 
 /// <summary>
-/// Plan 008: every sample (one convention — solution.yaml + modules/&lt;module&gt;/&lt;feature&gt;.yaml,
+/// Plan 011: every sample (one convention — solution.yaml + modules/&lt;module&gt;/&lt;feature&gt;.yaml,
 /// slnx) is applied from its own folder through the real CLI and the generated solution builds;
 /// a second apply of the unchanged spec changes nothing. Together with billing and catalog
 /// (SpecApplyTests) the samples cover both adapters, every persistence provider, both
@@ -15,11 +15,11 @@ public sealed class ModularSampleTests
 {
     [Theory]
     [Trait("Category", "EndToEnd")]
-    [InlineData("commerce", "Commerce", "src/Commerce.Api/Modules/Billing/Controllers/Invoices/InvoicesController.cs", "src/Commerce.Infrastructure/Modules/Billing/Configurations/InvoiceConfiguration.cs")]
+    [InlineData("commerce", "Commerce", "src/Commerce.Api/Modules/Billing/Features/Invoices/InvoicesController.cs", "src/Commerce.Infrastructure/Modules/Billing/Configurations/InvoiceConfiguration.cs")]
     [InlineData("clinic", "Clinic", "src/Clinic.Api/Modules/Scheduling/Features/Appointments/CreateAppointment/CreateAppointmentEndpoint.cs", "src/Clinic.Api/Persistence/Modules/Patients/Entities/Patient.cs")]
     [InlineData("logistics", "Logistics", "src/Logistics.Api/Modules/Dispatch/Features/DeliveryRuns/StartRun/StartRunEndpoint.cs", "src/Logistics.Domain/Modules/Warehousing/Documents/Warehouse.cs")]
-    [InlineData("hr", "PeopleHub", "src/PeopleHub.Api/Modules/People/Controllers/Employees/EmployeesController.cs", "src/PeopleHub.Infrastructure/Modules/Payroll/Configurations/PayslipConfiguration.cs")]
-    [InlineData("events", "Ticketing", "src/Ticketing.Api/Modules/Ticketing/Controllers/Bookings/BookingsController.cs", "src/Ticketing.Api/Persistence/Modules/Venues/Configurations/SeatConfiguration.cs")]
+    [InlineData("hr", "PeopleHub", "src/PeopleHub.Api/Modules/People/Features/Employees/EmployeesController.cs", "src/PeopleHub.Infrastructure/Modules/Payroll/Configurations/PayslipConfiguration.cs")]
+    [InlineData("events", "Ticketing", "src/Ticketing.Api/Modules/Ticketing/Features/Bookings/BookingsController.cs", "src/Ticketing.Api/Persistence/Modules/Venues/Configurations/SeatConfiguration.cs")]
     [InlineData("helpdesk", "Helpdesk", "src/Helpdesk.Api/Modules/Support/Features/SupportTickets/AssignTicket/AssignTicketEndpoint.cs", "src/Helpdesk.Api/Persistence/Modules/Knowledge/Entities/Article.cs")]
     public void ModularSample_AppliesFromItsFolder_AndBuilds(string sample, string solution, string expectedFile, string expectedModuleFile)
     {

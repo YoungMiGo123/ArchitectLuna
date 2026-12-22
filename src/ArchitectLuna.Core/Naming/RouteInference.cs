@@ -175,14 +175,14 @@ public static class RouteInference
     public static string ActionRoute(FeatureModel feature, string? entityName, string fullRoute)
     {
         var baseRoute = ControllerBaseRoute(feature, entityName);
-        if (string.Equals(fullRoute, baseRoute, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(fullRoute.TrimEnd('/'), baseRoute, StringComparison.OrdinalIgnoreCase))
         {
             return string.Empty;
         }
 
         return fullRoute.StartsWith(baseRoute + "/", StringComparison.OrdinalIgnoreCase)
             ? fullRoute[(baseRoute.Length + 1)..]
-            : fullRoute;
+            : "/" + fullRoute.TrimStart('/');
     }
 
     private static string ControllerParentRoute(FeatureModel feature, string? entityName) =>

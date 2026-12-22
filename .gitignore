@@ -2,6 +2,7 @@ bin/
 obj/
 *.user
 .vs/
-.vscode/
+.vscode/*
+!.vscode/settings.json
 /nupkg/
 *.nupkg

@@ -26,6 +26,10 @@ spec file (apply) ─▶ SpecLoader → SpecModelBuilder (via ModelEditor) ─�
    first run, refuse scaffold-fixed setting changes and (unless `--allow-removals`) removals, then
    run the normal `GenerationRunner`, which can prune files the model no longer produces
    (`Core/Manifest/ManifestPruner`, backing up hand-edited ones to `.architect/removed/`).
+   `Core/Spec/SpecDefinition` is the one list of spec keys (with descriptions): the loader takes its
+   allowed keys from it and `SpecSchema` builds the JSON Schema (`schema/`) from it, so they can't
+   drift; loader errors are `SpecDiagnostic`s (code, path, line, column, suggestion) that
+   `validate`/`plan`/`apply --json` report as is (plan 008).
 2. **Entity → CRUD synthesis** — `add entity` is the primary way commands/queries get created.
    `CrudSynthesizer` (`ArchitectLuna.Core/Model/CrudSynthesizer.cs`) expands one `EntityModel`
    into the standard Create/Update/Delete commands and GetById/GetAll queries, so the model is
@@ -182,7 +186,7 @@ endpoint, and every provider's GetAll binding does `Skip`/`Take` + a total `Coun
 
 ## Modules (bounded contexts)
 
-`FeatureModel.Module` (plan 008) places a feature in a module. Generators never branch on it
+`FeatureModel.Module` (plan 011) places a feature in a module. Generators never branch on it
 beyond one call: `ProjectTarget.ForModule(feature.Module)` scopes a project target to
 `Modules/{Module}` / `.Modules.{Module}` (and returns the target unchanged for no module), and
 `RouteInference` prefixes `/api/{module}`. Shared foundation code (Common, Results, persistence
@@ -203,7 +207,7 @@ Marten's registration chains `IntegrateWithWolverine()`.
 | `ArchitectLuna.Adapters.Mediator` / `ArchitectLuna.Adapters.Wolverine` | Implement `IFrameworkAdapter`; each depends only on `Core` and `Templates`, not on each other, so a third-party adapter can be added the same way without touching existing ones. |
 | `ArchitectLuna.Persistence.InMemory` / `ArchitectLuna.Persistence.EfCore` / `ArchitectLuna.Persistence.Marten` | Implement `IPersistenceGenerator`; same independence property as the messaging adapters — a provider only ever adds new files, it never needs to modify another provider or adapter. InMemory is the `new api` default: zero NuGet packages, zero external process, real CRUD backed by a generated in-process store. |
 | `ArchitectLuna.Ui` | Razor Pages app built directly on `Core` (no CLI dependency for model reads/writes, confirming Core's zero-console-I/O boundary is real) plus a runtime-only shell-out to the built CLI for `generate`. |
-| `ArchitectLuna.Cli` | Spectre.Console.Cli entry point (`new`, `add feature/entity/crud/command/query`, `generate`, `apply`, `spec export`) plus `Scaffolding/` (`SpecApplier`, `GenerationRunner`, `SolutionScaffolder` + `ProjectFiles`/`ProgramCsBuilder`/`FoundationFiles`/`InfrastructureFiles`/`TestProjectScaffolder`), which shells out to the real `dotnet` CLI for `.sln`/project creation and package references so version resolution always comes from the live NuGet feed. `AdapterRegistry`/`PersistenceRegistry` resolve `--adapter`/`--persistence` strings to concrete implementations — this is the one place that knows about every adapter and provider by name. |
+| `ArchitectLuna.Cli` | Spectre.Console.Cli entry point (`new`, `add feature/entity/crud/command/query`, `generate`, `validate`, `plan`, `apply`, `spec init/export`, `schema`, `guide`; `Output/` holds the `--json` envelope and exit codes, `Guide/` the embedded usage guide — plan 008) plus `Scaffolding/` (`SpecApplier` with `Assess` for dry runs, `SpecPlanner`, `GenerationRunner` (`Produce` renders in memory), `SolutionScaffolder` + `ProjectFiles`/`ProgramCsBuilder`/`FoundationFiles`/`InfrastructureFiles`/`TestProjectScaffolder`), which shells out to the real `dotnet` CLI for `.sln`/project creation and package references so version resolution always comes from the live NuGet feed. `AdapterRegistry`/`PersistenceRegistry` resolve `--adapter`/`--persistence` strings to concrete implementations — this is the one place that knows about every adapter and provider by name. |
 
 ## Why Scriban, and a known environment gotcha
 
@@ -219,13 +223,18 @@ resource silently ends up in a separate satellite assembly instead of the main o
 applied in `ArchitectLuna.Templates.csproj`, is `WithCulture="false"` on the `EmbeddedResource`
 item.
 
-## Why shell out to `dotnet` for scaffolding
+## What scaffolding shells out to `dotnet` for
 
-`new api` calls `dotnet new sln`, `dotnet sln add`, and `dotnet add package` as real subprocesses
-rather than hand-writing `.sln`/`.csproj` XML with pinned package versions. This means a scaffolded
-solution always resolves current NuGet versions and always has a `.sln`/`.slnx` MSBuild itself
-considers valid, at the cost of requiring the `dotnet` CLI to be on `PATH` when running
-`architect-luna new api`.
+`new api` (and a first `apply`) calls `dotnet new sln` and one `dotnet sln add` (all projects in
+one call) as real subprocesses, so the `.sln`/`.slnx` is always one MSBuild itself considers
+valid. Package references are **not** added with `dotnet add package`: every package version is
+pinned per target framework in `Cli/Scaffolding/TargetFrameworks.cs`, so
+`ProjectFiles.WithPackageReferences` writes them straight into each `.csproj`, in exactly the
+layout `dotnet add package --version` produces (one sorted ItemGroup, asset metadata on
+development-dependency packages). `dotnet add package` runs a full NuGet restore per package;
+with ~20 packages that was most of a scaffold's time. The solution is restored once, before
+`dotnet format` (which then runs with `--no-restore`), or by the first build when formatting is
+skipped. Set `ARCHITECT_LUNA_TIMINGS=1` to print each step's duration.
 
 ## Two more gotchas, found while wiring up persistence
 

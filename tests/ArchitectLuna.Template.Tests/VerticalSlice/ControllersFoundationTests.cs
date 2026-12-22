@@ -52,9 +52,11 @@ public sealed class ControllersFoundationTests
         Assert.Contains("public static IActionResult ToCreatedActionResponse<TValue, TResponse>", content);
         Assert.Contains("public static IActionResult ToNoContentActionResponse<TValue>", content);
         Assert.Contains("public static IActionResult ToErrorActionResponse(this Result result)", content);
-        Assert.Contains("public static IActionResult ToValidationActionErrorResponse(this FluentValidation.Results.ValidationResult validationResult)", content);
         Assert.Contains("ApiResponse.Success(map(result.Value))", content);
-        Assert.Contains("ApiResponse.Failure<object?>(apiError)", content);
+
+        // Failures reuse the Minimal API Problem Details result, so both styles answer identically.
+        Assert.Contains("new HttpResultActionResult(result.ToErrorResponse())", content);
+        Assert.DoesNotContain("ApiResponse.Failure", content);
     }
 
     [Theory]
@@ -65,7 +67,9 @@ public sealed class ControllersFoundationTests
         var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator", apiStyle);
         var content = GenerationTestHarness.ContentOf(files, $"{Api}/ApiDependencyInjection.cs");
 
-        Assert.Equal(expectRegistration, content.Contains("services.AddControllers(options => options.Conventions.Add(new RouteTokenTransformerConvention(new KebabCaseRouteTransformer())));"));
+        Assert.Equal(expectRegistration, content.Contains("services.AddControllers(options =>"));
+        Assert.Equal(expectRegistration, content.Contains("new RouteTokenTransformerConvention(new KebabCaseRouteTransformer())"));
+        Assert.Equal(expectRegistration, files.Any(f => f.RelativePath == $"{Api}/Common/KebabCaseRouteTransformer.cs"));
     }
 
     [Theory]

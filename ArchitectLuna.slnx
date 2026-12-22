@@ -9,6 +9,7 @@
     <Project Path="src/ArchitectLuna.Adapters.Wolverine/ArchitectLuna.Adapters.Wolverine.csproj" />
     <Project Path="src/ArchitectLuna.Cli/ArchitectLuna.Cli.csproj" />
     <Project Path="src/ArchitectLuna.Core/ArchitectLuna.Core.csproj" />
+    <Project Path="src/ArchitectLuna.Mcp/ArchitectLuna.Mcp.csproj" />
     <Project Path="src/ArchitectLuna.Persistence.EfCore/ArchitectLuna.Persistence.EfCore.csproj" />
     <Project Path="src/ArchitectLuna.Persistence.InMemory/ArchitectLuna.Persistence.InMemory.csproj" />
     <Project Path="src/ArchitectLuna.Persistence.Marten/ArchitectLuna.Persistence.Marten.csproj" />
@@ -18,6 +19,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/ArchitectLuna.Core.Tests/ArchitectLuna.Core.Tests.csproj" />
     <Project Path="tests/ArchitectLuna.EndToEnd.Tests/ArchitectLuna.EndToEnd.Tests.csproj" />
+    <Project Path="tests/ArchitectLuna.Mcp.Tests/ArchitectLuna.Mcp.Tests.csproj" />
     <Project Path="tests/ArchitectLuna.Template.Tests/ArchitectLuna.Template.Tests.csproj" />
   </Folder>
 </Solution>

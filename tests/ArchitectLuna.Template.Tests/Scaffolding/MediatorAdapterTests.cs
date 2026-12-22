@@ -46,7 +46,9 @@ public sealed class MediatorAdapterTests
         var files = FoundationFiles.BuildAll(GenerationTestHarness.CleanArchitectureContext(), "mediator");
         var di = files.Single(f => f.RelativePath.EndsWith("ApplicationDependencyInjection.cs", StringComparison.Ordinal)).Content;
 
-        Assert.Contains("services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);", di);
+        Assert.Contains("services.AddMediator((MediatorOptions options) =>", di);
+        Assert.Contains("options.ServiceLifetime = ServiceLifetime.Scoped;", di);
+        Assert.Contains("options.PipelineBehaviors = [typeof(ValidationBehavior<,>)];", di);
     }
 
     [Fact]

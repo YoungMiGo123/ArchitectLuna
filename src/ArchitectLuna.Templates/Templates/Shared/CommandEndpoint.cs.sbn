@@ -1,4 +1,3 @@
-using FluentValidation;
 using {{ dispatcher_using }};
 using {{ api_root_namespace }}.Common;
 using {{ api_root_namespace }}.Responses;
@@ -16,15 +15,9 @@ public sealed class {{ endpoint_name }} : IEndpointDefinition
     public void Map(IEndpointRouteBuilder app)
     {
         {{ if has_route_id && has_body }}
-        app.{{ http_map_method }}("{{ route }}", async (Guid id, {{ request_name }} request, IValidator<{{ message_name }}> validator, {{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken) =>
+        app.{{ http_map_method }}("{{ route }}", async (Guid id, {{ request_name }} request, {{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken) =>
         {
             var command = request.ToCommand(id);
-            var validationResult = await validator.ValidateAsync(command, cancellationToken);
-            if (!validationResult.IsValid)
-            {
-                return validationResult.ToValidationErrorResponse();
-            }
-
             var result = await {{ dispatch_call }};
             return {{ success_expression }};
         })
@@ -35,15 +28,9 @@ public sealed class {{ endpoint_name }} : IEndpointDefinition
             return {{ success_expression }};
         })
         {{ else }}
-        app.{{ http_map_method }}("{{ route }}", async ({{ request_name }} request, IValidator<{{ message_name }}> validator, {{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken) =>
+        app.{{ http_map_method }}("{{ route }}", async ({{ request_name }} request, {{ dispatcher_type }} {{ dispatcher_param }}, CancellationToken cancellationToken) =>
         {
             var command = request.ToCommand();
-            var validationResult = await validator.ValidateAsync(command, cancellationToken);
-            if (!validationResult.IsValid)
-            {
-                return validationResult.ToValidationErrorResponse();
-            }
-
             var result = await {{ dispatch_call }};
             return {{ success_expression }};
         })
@@ -53,10 +40,14 @@ public sealed class {{ endpoint_name }} : IEndpointDefinition
         {{ else }}
             .Produces({{ success_status_code }})
         {{ end }}
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
-            .Produces<ApiResponse<object>>(StatusCodes.Status409Conflict)
-            .Produces<ApiResponse<object>>(StatusCodes.Status500InternalServerError)
+        {{ if has_body }}
+            .ProducesValidationProblem()
+        {{ else }}
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+        {{ end }}
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status500InternalServerError)
             .WithTags("{{ tag }}");
     }
 }

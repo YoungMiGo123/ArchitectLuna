@@ -13,12 +13,12 @@ See Story 3.8 in `../planning-artifacts/epics.md` (Epic 3) — kept there as the
 ## Tasks / Subtasks
 
 - [ ] Specify the contract once (probes, non-root image, Deployment/Service, probe wiring)
-- [ ] Pack scaffolders implement it; C# pack already does (plan 008)
+- [ ] Pack scaffolders implement it; C# pack already does (plan 011)
 - [ ] Conformance checks in Story 3.9
 
 ## Dev Notes
 
-- Requirements: `../planning-artifacts/prd.md`, Initiative 3 (FR10–FR15, NFR4–NFR5).
+- Requirements: `../planning-artifacts/prd.md`, Initiative 3 (FR19–FR24, NFR6–NFR7).
 - Classify per `docs/workflow/feature-workflow.md`; anything touching `Core/Model` or
   `Core/Generation` is L and needs a plan in `docs/plans/` first.
 - Invariant to protect throughout: the C# pack's generated output stays identical (snapshot +

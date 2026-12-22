@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ArchitectLuna.Mcp</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>architect-luna-mcp</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>architect-luna-mcp</ToolCommandName>
+    <PackageId>architect-luna-mcp</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>ArchitectLuna contributors</Authors>
+    <Description>MCP server for ArchitectLuna: lets any AI agent turn a YAML spec into a complete .NET API solution (validate, plan, apply, export) over the Model Context Protocol.</Description>
+    <PackageTags>mcp;modelcontextprotocol;codegen;scaffolding;dotnet-tool;ai-agents</PackageTags>
+    <RepositoryUrl>https://github.com/YoungMiGo123/ArchitectLuna</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The sample specs (samples/<name>/solution.yaml and the files it includes), served by list_samples/get_sample. -->
+    <EmbeddedResource Include="../../samples/**/*.yaml" LogicalName="ArchitectLuna.Mcp.Samples/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The CLI's own services (SpecApplier, reports, guide, schema) run in-process: no shelling out to the CLI. -->
+    <ProjectReference Include="../ArchitectLuna.Cli/ArchitectLuna.Cli.csproj" />
+  </ItemGroup>
+
+</Project>
