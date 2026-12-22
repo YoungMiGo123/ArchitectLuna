@@ -89,7 +89,10 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         Bind(context, feature, HandlerBinding.Stub);
 
     private static HandlerBinding Bind(GenerationContext context, FeatureModel feature, string body) =>
-        new(body, FactoryTypeName(context), "storeFactory", HandlerUsings(context, feature), factory => $"var store = {factory}.CreateStore();");
+        new(body, FactoryTypeName(context), "storeFactory", HandlerUsings(context, feature), factory => $"var store = {factory}.CreateStore();")
+        {
+            EntityAliases = EntityAliases.For(context, feature, EntityNamespace(context, feature), body),
+        };
 
     public HandlerBinding BindCommandHandler(GenerationContext context, FeatureModel feature, EntityModel entity, CommandModel command)
     {

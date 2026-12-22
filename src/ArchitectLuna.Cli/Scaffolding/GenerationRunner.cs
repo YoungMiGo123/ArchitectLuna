@@ -192,6 +192,7 @@ public static class GenerationRunner
             ApiVersion = model.ApiVersion,
             MigrationsProjectRoot = model.Database.MigrationsProject ? MigrationsFiles.ProjectRoot(model.SolutionName) : null,
             Entities = model.Features.SelectMany(f => f.Entities.Select(e => new EntityReference(f, e))).ToList(),
+            Features = model.Features,
         };
 
     /// <summary>

@@ -24,6 +24,12 @@ public sealed record HandlerBinding(
     IReadOnlyList<string> Usings,
     Func<string, string>? Open = null)
 {
+    /// <summary>
+    /// <c>Name = Namespace.Name</c> for each entity whose name is also a namespace around the handler
+    /// (<see cref="Generation.EntityAliases"/>). They must come after the file's namespace line.
+    /// </summary>
+    public IReadOnlyList<string> EntityAliases { get; init; } = Array.Empty<string>();
+
     public const string Stub = "throw new NotImplementedException();";
 
     public static HandlerBinding NotImplemented() => new(Stub, null, null, Array.Empty<string>());

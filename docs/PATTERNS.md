@@ -156,6 +156,19 @@ public async Task<CreateInvoiceResult> Handle(CreateInvoiceCommand message, Canc
 }
 ```
 
+### Entities named like a namespace
+
+Every feature, module and operation is a namespace, and inside it C# reads the bare name as that
+namespace. So when an entity shares its name with one a handler can see (an `Equipment` entity in an
+`Equipment` feature), the handler gets an alias after its `namespace` line:
+
+```csharp
+using Equipment = global::Depot.Domain.Entities.Equipment;
+```
+
+Both generated and hand-written bodies can then say `Equipment`. Handlers without a clash get no alias, so
+nothing changes for them.
+
 ## Adapter parity
 
 Mediator and Wolverine render the *same* endpoint/validator templates (`Templates/Shared`) and the

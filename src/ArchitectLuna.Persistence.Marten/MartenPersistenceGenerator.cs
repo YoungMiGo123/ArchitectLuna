@@ -65,7 +65,10 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         Bind(context, feature, HandlerBinding.Stub);
 
     private static HandlerBinding Bind(GenerationContext context, FeatureModel feature, string body) =>
-        new(body, "DocumentSessionFactory", "sessionFactory", HandlerUsings(context, feature), factory => $"await using var session = {factory}.CreateSession();");
+        new(body, "DocumentSessionFactory", "sessionFactory", HandlerUsings(context, feature), factory => $"await using var session = {factory}.CreateSession();")
+        {
+            EntityAliases = EntityAliases.For(context, feature, DocumentNamespace(context, feature), body),
+        };
 
     public HandlerBinding BindCommandHandler(GenerationContext context, FeatureModel feature, EntityModel entity, CommandModel command)
     {

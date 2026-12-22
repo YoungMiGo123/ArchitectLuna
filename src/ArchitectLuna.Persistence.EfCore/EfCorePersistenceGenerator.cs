@@ -119,7 +119,10 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         Bind(context, feature, HandlerBinding.Stub);
 
     private static HandlerBinding Bind(GenerationContext context, FeatureModel feature, string body) =>
-        new(body, FactoryTypeName(context), "dbContextFactory", HandlerUsings(context, feature), factory => $"await using var dbContext = await {factory}.CreateDbContextAsync(cancellationToken);");
+        new(body, FactoryTypeName(context), "dbContextFactory", HandlerUsings(context, feature), factory => $"await using var dbContext = await {factory}.CreateDbContextAsync(cancellationToken);")
+        {
+            EntityAliases = EntityAliases.For(context, feature, EntityNamespace(context, feature), body),
+        };
 
     public HandlerBinding BindCommandHandler(GenerationContext context, FeatureModel feature, EntityModel entity, CommandModel command)
     {

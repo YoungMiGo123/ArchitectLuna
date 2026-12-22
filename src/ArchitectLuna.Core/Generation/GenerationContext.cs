@@ -1,3 +1,5 @@
+using ArchitectLuna.Core.Model;
+
 namespace ArchitectLuna.Core.Generation;
 
 /// <summary>
@@ -78,4 +80,7 @@ public sealed record GenerationContext(
     /// exists, or how an entity in another feature behaves. The CLI sets it.
     /// </summary>
     public IReadOnlyList<EntityReference> Entities { get; init; } = Array.Empty<EntityReference>();
+
+    /// <summary>Every feature in the solution: each is a namespace an entity's name can clash with (<see cref="EntityAliases"/>). The CLI sets it.</summary>
+    public IReadOnlyList<FeatureModel> Features { get; init; } = Array.Empty<FeatureModel>();
 }

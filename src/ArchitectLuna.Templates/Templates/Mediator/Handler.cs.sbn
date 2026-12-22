@@ -11,6 +11,15 @@ using {{ u }};
 {{~ end ~}}
 
 namespace {{ namespace }};
+{{~ if entity_aliases.size > 0 ~}}
+
+// Also the name of a namespace around this one; here it means the entity.
+#pragma warning disable IDE0005
+{{~ for alias in entity_aliases ~}}
+using {{ alias }};
+{{~ end ~}}
+#pragma warning restore IDE0005
+{{~ end ~}}
 
 public sealed class {{ handler_name }} : IRequestHandler<{{ message_name }}, {{ result_type }}>
 {
