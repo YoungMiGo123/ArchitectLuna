@@ -228,8 +228,11 @@ Write only the operations CRUD doesn't cover.
   (Mediator). For an extra namespace, add a `global using` to a file of your own in that project.
 - **Query results:** say what a bespoke query returns with `returns`; only its handler body is then left
   to write. Without it the result just repeats the parameters.
-- **No relationships:** a link to another entity is a `Guid` field named `<Entity>Id`, with no
-  foreign key or existence check. No enums yet: use `string` or `int` with rules.
+- **Links between entities:** a `Guid` field named `<Entity>Id` with `references`, for example
+  `{ name: CustomerId, type: Guid, references: Customer }`. Create and Update answer 400 when that
+  customer doesn't exist (or is soft-deleted), and deleting a row that others still use answers 409.
+  EF Core also gets a foreign key. An empty optional link isn't checked, and without `references`
+  nothing is. There are no navigation properties. No enums yet: use `string` or `int` with rules.
 - **A state-changing command** (cancel, approve, void): add the nullable fields it sets to the
   entity and set them in the command's handler. Mark them `readOnly`, so that they are stored and
   returned but an ordinary Create or Update can't change them:

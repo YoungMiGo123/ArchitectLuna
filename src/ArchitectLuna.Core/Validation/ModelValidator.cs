@@ -89,6 +89,7 @@ public static partial class ModelValidator
             ValidateQueries(feature, errors);
         }
 
+        ValidateReferences(model, isWholeSolution, errors);
         ValidateQueryResults(model, isWholeSolution, errors);
         errors.AddRange(RouteInference.FindCollisions(model));
 
@@ -111,6 +112,29 @@ public static partial class ModelValidator
                 if (!fieldNames.Add(field.Name))
                 {
                     errors.Add($"duplicate field '{field.Name}' on command '{feature.Name}.{command.Name}'.");
+                }
+            }
+        }
+    }
+
+    private static void ValidateReferences(ArchitectModel model, bool isWholeSolution, List<string> errors)
+    {
+        var entities = model.Features.SelectMany(f => f.Entities).Select(e => e.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var feature in model.Features)
+        {
+            foreach (var entity in feature.Entities)
+            {
+                foreach (var field in entity.Fields.Where(f => f.References is not null))
+                {
+                    if (isWholeSolution && !entities.Contains(field.References!))
+                    {
+                        errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' references '{field.References}', but '{field.References}' is not an entity in this spec.");
+                    }
+
+                    if (field.Type.Trim() is not ("Guid" or "Guid?"))
+                    {
+                        errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' references an entity, so its type must be Guid or Guid?, not '{field.Type}'.");
+                    }
                 }
             }
         }

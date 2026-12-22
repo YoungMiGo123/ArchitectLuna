@@ -63,11 +63,16 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
     {
         var resultName = $"{command.Name}Result";
 
+        var links = EntityLinks.TargetChecks(context, feature, entity, resultName, (target, id) =>
+            $"await session.LoadAsync<{target.Name}>({id}, cancellationToken) {(EntityBehaviours.IsSoftDeleted(target) ? "is not { IsDeleted: false }" : "is null")}");
+        var usages = EntityLinks.UsageChecks(context, feature, entity, resultName, (user, field) =>
+            $"await session.Query<{user.Name}>().AnyAsync(x => x.{field.Name} == message.Id, cancellationToken)");
+
         var body = command.Kind switch
         {
-            CommandKind.Create => RenderCreateBody(entity, resultName),
-            CommandKind.Update => RenderUpdateBody(entity, resultName),
-            CommandKind.Delete => RenderDeleteBody(entity, resultName),
+            CommandKind.Create => RenderCreateBody(entity, resultName, links),
+            CommandKind.Update => RenderUpdateBody(entity, resultName, links),
+            CommandKind.Delete => RenderDeleteBody(entity, resultName, usages),
             _ => "throw new NotImplementedException();",
         };
 
@@ -282,9 +287,10 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         }
         """;
 
-    private static string RenderCreateBody(EntityModel entity, string resultName)
+    private static string RenderCreateBody(EntityModel entity, string resultName, string links)
     {
         var sb = new StringBuilder();
+        sb.Append(links);
         sb.AppendLine($"var entity = new {entity.Name}");
         sb.AppendLine("{");
         sb.AppendLine("    Id = Guid.NewGuid(),");
@@ -300,7 +306,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         return sb.ToString();
     }
 
-    private static string RenderUpdateBody(EntityModel entity, string resultName)
+    private static string RenderUpdateBody(EntityModel entity, string resultName, string links)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"var entity = await session.LoadAsync<{entity.Name}>(message.Id, cancellationToken);");
@@ -309,6 +315,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         sb.AppendLine($"    return Result<{resultName}>.Failure(Error.NotFound($\"{entity.Name} '{{message.Id}}' was not found.\"));");
         sb.AppendLine("}");
         sb.AppendLine();
+        sb.Append(links);
         foreach (var field in entity.Fields.Where(f => !f.ReadOnly))
         {
             sb.AppendLine($"entity.{field.Name} = message.{field.Name};");
@@ -320,7 +327,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         return sb.ToString();
     }
 
-    private static string RenderDeleteBody(EntityModel entity, string resultName)
+    private static string RenderDeleteBody(EntityModel entity, string resultName, string usages)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"var entity = await session.LoadAsync<{entity.Name}>(message.Id, cancellationToken);");
@@ -329,6 +336,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         sb.AppendLine($"    return Result<{resultName}>.Failure(Error.NotFound($\"{entity.Name} '{{message.Id}}' was not found.\"));");
         sb.AppendLine("}");
         sb.AppendLine();
+        sb.Append(usages);
         sb.AppendLine(EntityBehaviours.IsSoftDeleted(entity)
             ? "entity.IsDeleted = true;\nsession.Store(entity);"
             : $"session.Delete<{entity.Name}>(message.Id);");

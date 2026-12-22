@@ -120,11 +120,16 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         var resultName = $"{command.Name}Result";
         var dbSetName = NamingConventions.Pluralize(entity.Name);
 
+        var links = EntityLinks.TargetChecks(context, feature, entity, resultName, (target, id) =>
+            $"!await dbContext.{NamingConventions.Pluralize(target.Name)}.AnyAsync(x => x.Id == {id}, cancellationToken)");
+        var usages = EntityLinks.UsageChecks(context, feature, entity, resultName, (user, field) =>
+            $"await dbContext.{NamingConventions.Pluralize(user.Name)}{(EntityBehaviours.IsSoftDeleted(user) ? ".IgnoreQueryFilters()" : string.Empty)}.AnyAsync(x => x.{field.Name} == message.Id, cancellationToken)");
+
         var body = command.Kind switch
         {
-            CommandKind.Create => RenderCreateBody(entity, resultName, dbSetName),
-            CommandKind.Update => RenderUpdateBody(entity, resultName, dbSetName),
-            CommandKind.Delete => RenderDeleteBody(entity, resultName, dbSetName),
+            CommandKind.Create => RenderCreateBody(entity, resultName, dbSetName, links),
+            CommandKind.Update => RenderUpdateBody(entity, resultName, dbSetName, links),
+            CommandKind.Delete => RenderDeleteBody(entity, resultName, dbSetName, usages),
             _ => "throw new NotImplementedException();",
         };
 
@@ -348,6 +353,8 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     private static string RenderEntityConfiguration(GenerationContext context, FeatureModel feature, EntityModel entity)
     {
         var softDelete = EntityBehaviours.IsSoftDeleted(entity) ? "\n        builder.HasQueryFilter(x => !x.IsDeleted);" : string.Empty;
+        var foreignKeys = string.Concat(entity.Fields.Where(f => f.References is not null).Select(f =>
+            $"\n        builder.HasOne<{f.References}>().WithMany().HasForeignKey(x => x.{f.Name}).OnDelete(DeleteBehavior.Restrict);"));
         return $$"""
         using Microsoft.EntityFrameworkCore;
         using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -359,7 +366,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         {
             public void Configure(EntityTypeBuilder<{{entity.Name}}> builder)
             {
-                builder.HasKey(x => x.Id);{{softDelete}}
+                builder.HasKey(x => x.Id);{{softDelete}}{{foreignKeys}}
             }
         }
         """;
@@ -552,9 +559,10 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         """;
     }
 
-    private static string RenderCreateBody(EntityModel entity, string resultName, string dbSetName)
+    private static string RenderCreateBody(EntityModel entity, string resultName, string dbSetName, string links)
     {
         var sb = new StringBuilder();
+        sb.Append(links);
         sb.AppendLine($"var entity = new {entity.Name}");
         sb.AppendLine("{");
         sb.AppendLine("    Id = Guid.NewGuid(),");
@@ -570,7 +578,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         return sb.ToString();
     }
 
-    private static string RenderUpdateBody(EntityModel entity, string resultName, string dbSetName)
+    private static string RenderUpdateBody(EntityModel entity, string resultName, string dbSetName, string links)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"var entity = await dbContext.{dbSetName}.FindAsync(new object[] {{ message.Id }}, cancellationToken);");
@@ -579,6 +587,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         sb.AppendLine($"    return Result<{resultName}>.Failure(Error.NotFound($\"{entity.Name} '{{message.Id}}' was not found.\"));");
         sb.AppendLine("}");
         sb.AppendLine();
+        sb.Append(links);
         foreach (var field in entity.Fields.Where(f => !f.ReadOnly))
         {
             sb.AppendLine($"entity.{field.Name} = message.{field.Name};");
@@ -589,7 +598,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         return sb.ToString();
     }
 
-    private static string RenderDeleteBody(EntityModel entity, string resultName, string dbSetName)
+    private static string RenderDeleteBody(EntityModel entity, string resultName, string dbSetName, string usages)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"var entity = await dbContext.{dbSetName}.FindAsync(new object[] {{ message.Id }}, cancellationToken);");
@@ -598,6 +607,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         sb.AppendLine($"    return Result<{resultName}>.Failure(Error.NotFound($\"{entity.Name} '{{message.Id}}' was not found.\"));");
         sb.AppendLine("}");
         sb.AppendLine();
+        sb.Append(usages);
         sb.AppendLine($"dbContext.{dbSetName}.Remove(entity);");
         sb.AppendLine("await dbContext.SaveChangesAsync(cancellationToken);");
         sb.Append($"return Result<{resultName}>.Success(new {resultName}(message.Id));");

@@ -26,4 +26,11 @@ public sealed class FieldModel
     /// </summary>
     [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
     public bool ReadOnly { get; init; }
+
+    /// <summary>
+    /// Entity fields only: the entity this id belongs to (<c>references: Customer</c>). Create and
+    /// Update then check that it exists.
+    /// </summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
+    public string? References { get; init; }
 }

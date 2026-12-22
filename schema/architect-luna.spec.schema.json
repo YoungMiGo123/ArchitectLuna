@@ -231,7 +231,7 @@
           "$ref": "#/$defs/identifier"
         },
         "fields": {
-          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, rules and readOnly.",
+          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, rules, readOnly and references.",
           "type": [
             "array",
             "null"
@@ -257,7 +257,7 @@
       }
     },
     "entityField": {
-      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, rules and readOnly.",
+      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, rules, readOnly and references.",
       "anyOf": [
         {
           "type": "object",
@@ -271,7 +271,8 @@
                 "name",
                 "type",
                 "rules",
-                "readOnly"
+                "readOnly",
+                "references"
               ]
             }
           },
@@ -317,6 +318,10 @@
             "readOnly": {
               "description": "true for a field only your own command handlers set, such as CancelledAt. It is stored and returned by GetById and GetAll, but Create and Update don't accept it. Default: false.",
               "type": "boolean"
+            },
+            "references": {
+              "description": "The entity this Guid is the id of, such as Customer. Create and Update answer 400 when it doesn't exist, and EF Core gets a foreign key.",
+              "$ref": "#/$defs/identifier"
             }
           }
         }

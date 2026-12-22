@@ -48,7 +48,7 @@ Things the request implies but the spec can't say directly (see the guide's *Wha
   marked `readOnly: true` (`CancelledAt: DateTimeOffset?`), so a normal PUT can't undo them, plus an `update` command.
 - "X's Ys" ("a practitioner's appointments"): a query in the Ys feature with an `<X>Id` param and
   a REST-style `route`, e.g. `/api/appointments/by-practitioner/{practitionerId}`.
-- Links between entities are `Guid` `<Entity>Id` fields (no foreign keys); no enums (use string).
+- Links between entities are `Guid` `<Entity>Id` fields with `references: <Entity>` (existence is checked); no enums (use string).
 
 Ask the person only when a wrong guess would change what gets built in a way that's costly to
 undo (for example, which database, or whether two things are one entity or two). Otherwise pick

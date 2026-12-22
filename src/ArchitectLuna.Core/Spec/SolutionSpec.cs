@@ -37,9 +37,9 @@ public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields, IR
 
 /// <summary>
 /// A field with optional FluentValidation rule expressions (same format as <c>--rule</c>).
-/// <see cref="ReadOnly"/> is for entity fields only.
+/// <see cref="ReadOnly"/> and <see cref="References"/> are for entity fields only.
 /// </summary>
-public sealed record FieldSpec(string Name, string Type, IReadOnlyList<string> Rules, bool ReadOnly = false);
+public sealed record FieldSpec(string Name, string Type, IReadOnlyList<string> Rules, bool ReadOnly = false, string? References = null);
 
 /// <summary>A bespoke command; <see cref="Kind"/> is <c>create</c>, <c>update</c> or <c>delete</c>.</summary>
 public sealed record CommandSpec(string Name, string Kind, IReadOnlyList<FieldSpec> Fields, string? Route);

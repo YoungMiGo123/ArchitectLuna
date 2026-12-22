@@ -20,11 +20,12 @@ Region bodies written for one persistence option usually need small changes for 
 example `store.Save(...)` becomes `dbContext.Add(...)` plus `SaveChangesAsync`): compare with the
 generated CRUD handlers in the new solution.
 
-## No relationships between entities
+## Links between entities are checked, not navigable
 
-There are no navigation properties, foreign keys or nested resources. Reference other entities
-by id (`CustomerId: Guid`) as every sample does. Joins, "does this customer exist" checks and
-cascades go in handler regions.
+`references: Customer` on a `Guid` field makes Create and Update check that the customer exists, blocks
+deleting a row others still use (409), and adds a foreign key with EF Core. Marten gets the checks but no
+foreign key. There are no navigation properties, nested resources or cascades: joins and cascades go in
+handler regions.
 
 ## No enums or collections as field types
 
