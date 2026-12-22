@@ -41,6 +41,8 @@ From Martin (2026-12-22), restated as requirements this design is checked agains
 | R4 | The core is **not language-specific**: .NET now, Java, Python and others later. |
 | R5 | Existing .NET behaviour carries over (this plan adds: with zero change to generated output). |
 | R6 | Upgrades are safe: a new tool or pack version never silently changes or breaks a project. |
+| R7 | People drive the CLI from an AI tool (Claude Code and similar) to start projects that follow a team's conventions from day one. |
+| R8 | Later, **modules** bring many different libraries into a project, each with its packages, wiring and code. |
 
 ## How it works today
 
@@ -112,6 +114,9 @@ Terms:
   overrides. Any number per project, applied in order.
 - **Template id**: the stable name of a template, like `dotnet-api/validator`. Overrides target ids,
   never file paths, so the base pack can move files without breaking anyone.
+- **Slot**: a named place in a base template that collects contributions from many packs in a
+  stable order (packages, DI registrations, middleware, config). Modules plug in through slots.
+- **Module**: an opt-in pack that brings one library into a project (see "Modules").
 - **Hook**: a named, usually empty partial that a base template includes at a deliberate extension
   point (for example `dotnet-api/hooks/handler-before-save`). Filling a hook changes one spot
   without copying the whole template. Hooks are the main tool against fork drift.
@@ -245,6 +250,107 @@ features:
 The engine validates these against the pack's schema (composed into the spec schema Sprint 2 is
 building), stores them in the model under `extensions`, and plans templates declared `for:
 acme-core/event` once per element. Core never interprets them.
+
+## Modules (R8) and use from AI tools (R7)
+
+Added 2026-12-22 after Martin described where this is going: people use the CLI from an AI tool
+such as Claude Code to start projects that follow a convention from the first commit, and later
+"modules" bring in many different libraries.
+
+### A module is a small pack that plugs one library into a project
+
+A module is an extension pack with `kind: module`. It is opt-in per project, does one job, and
+composes with other modules. Examples for `dotnet-api`: `serilog-seq` (logging to Seq),
+`otel` (OpenTelemetry traces and metrics), `redis-cache`, `masstransit-rabbitmq`, `hangfire`,
+`auth-entra-id`, `stripe`. A module can:
+
+- add **packages** with pinned versions (per framework where the stack needs it),
+- add **wiring** into shared files: DI registrations, middleware, `Program.cs` lines,
+  configuration sections in `appsettings.json`, `docker-compose` services, health checks,
+- add **templates** (new files, per solution, feature, entity or its own spec elements),
+- add **options** and spec vocabulary (for example `cache: { ttl: 5m }` on a query),
+- declare what it **requires** and **conflicts with** (`masstransit-rabbitmq` requires a stack
+  version; `serilog-seq` conflicts with another logging module).
+
+```yaml
+# spec.yaml
+stack: dotnet-api@1
+modules:
+  - id: otel
+  - id: redis-cache
+    options: { connectionName: cache }
+  - source: git+https://github.com/acme/luna-modules.git#v2.0.0&path=acme-auth
+```
+
+```yaml
+# a module's pack.yaml (excerpt)
+id: redis-cache
+kind: module
+version: 1.0.0
+extends: { id: dotnet-api, version: "^1.0" }
+conflicts: [memory-cache]
+packages:
+  - { id: Microsoft.Extensions.Caching.StackExchangeRedis, version: "10.0.1", project: infrastructure }
+contributions:
+  - slot: dotnet-api/slots/infrastructure-services     # many modules can add to the same slot
+    path: templates/register-redis.sbn
+    order: 100
+  - slot: dotnet-api/slots/appsettings
+    path: templates/appsettings-redis.json.sbn
+  - slot: dotnet-api/slots/docker-compose-services
+    path: templates/compose-redis.yml.sbn
+templates:
+  - id: redis-cache/cached-query-decorator
+    for: query
+    when: query.extensions["redis-cache"].cache
+    output: "{{ layout.application.path }}/Features/{{ feature.name }}/{{ query.name }}/{{ query.name }}Cache.cs"
+```
+
+### What modules add to the design
+
+One thing is new: **slots**. A hook (above) is filled by one pack, and the last one wins. A slot
+collects contributions from every pack that adds to it, in a stable order (by `order`, then pack
+id), so five modules can each add a DI registration or a package without overwriting one another.
+The base pack declares slots at the places libraries plug in: package lists per project, service
+registrations per layer, middleware pipeline, endpoint mapping, configuration sections, compose
+services, health checks, environment variables and README sections. Package versions from all
+modules are merged and checked: the same package at two different versions is an error naming both
+modules.
+
+Modules also need **dependency resolution**: `requires` and `conflicts` are checked before anything
+is rendered, and the lock records each module like any other pack.
+
+Everything else is reused: versioning, the lock, sources, ownership, the removal guard. Removing a
+module from the spec removes its files and its slot contributions through the same `--allow-removals`
+guard, so a module can be taken out as cleanly as it was added.
+
+### Use from AI tools
+
+The CLI is the contract an AI agent drives, so every pack and module must be discoverable and
+checkable without reading its source:
+
+- `architect-luna modules list --json` and `packs list --json`: id, version, one-line purpose,
+  options with their schema, what it conflicts with.
+- The spec JSON Schema (Sprint 2) is composed from the stack, packs and modules in use, so an agent
+  can validate a spec it wrote before applying it.
+- `plan --json` (Sprint 2) shows per file which pack or module will write it, so an agent can explain
+  a change before making it.
+- Every pack and module ships a short `README.md` written for both people and agents, and Sprint 2's
+  Claude skill learns "pick a stack, add modules, apply".
+
+### Does this change the six decisions?
+
+No. It confirms them:
+
+1. **Declarative only** still holds: a module is packages, slot contributions and templates. That is
+   also what makes modules safe to pull from git and easy for an AI agent to reason about.
+2. **Neutral spec**: modules use the same neutral types and add their own namespaced options.
+3. **Lock file**: matters more with many modules; each one is pinned with its hash.
+4. **No `dotnet add package`**: matters more too, because package lists merged from many modules
+   must come out the same every time, which only works when the tool writes the project files.
+5. **Sources**: modules use the same built-in, folder and git sources.
+6. **Order**: slots are added to Sprint 3 (story 3.18) because the base pack must declare them while
+   it is being turned into templates; a first set of modules is proposed as Epic 5.
 
 ## Layering and overrides
 
@@ -526,6 +632,7 @@ override or fill public ids.
 ## Out of scope
 
 - NuGet, npm and registry pack sources; pack signing (later).
+- Building actual modules (proposed Epic 5); Sprint 3 only adds slots and module resolution.
 - Out-of-process enrichers for team packs (only if declarative packs prove too limited).
 - Three-way merge when upgrading `scaffold-once` files (Sprint 3 tracks them and shows a diff).
 - Non-API project kinds (workers, front ends), though the planner does not assume HTTP.

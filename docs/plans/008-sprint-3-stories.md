@@ -18,7 +18,7 @@ Track A  Safety net        3.1 ────────────────�
 Track B  Pack engine       3.2 → 3.3 → 3.4 ; 3.5 and 3.6 after 3.2
 Track C  Sources + lock    3.7 (after 3.2) → 3.8
 Track D  .NET as a pack    3.10, 3.11, 3.12 (after 3.1, no engine needed) ; 3.9 (after 3.3) ; 3.13 (after 3.9)
-Track E  Building on top   3.14 (after 3.3 + 3.9) → 3.15 → 3.16 ; 3.17 last
+Track E  Building on top   3.14 (after 3.3 + 3.9) → 3.15 → 3.16 ; 3.18 (after 3.3, alongside 3.10–3.12) ; 3.17 last
 ```
 
 - Day one: 3.1 and 3.2 start together. 3.10 to 3.12 start as soon as 3.1 is merged, because they
@@ -289,12 +289,35 @@ patterns (events, jobs, outbox) come from the spec too.
 - **Given** `architect-luna packs test <folder>`, **then** fixtures are rendered and compared with
   `tests/expected/`, with `--update` to accept changes; exit code fits CI.
 
+### Story 3.18: Slots and modules (M)
+
+As a developer, I want to add a library to my project as a module, so that its packages, wiring
+and code arrive together and can be removed again.
+
+**Acceptance criteria**
+
+- **Given** the base pack, **then** it declares slots for packages per project, service
+  registrations per layer, middleware, endpoint mapping, `appsettings.json` sections, compose
+  services and health checks, and today's output is unchanged with no modules (golden corpus green).
+- **Given** two modules contributing to the same slot, **then** both contributions appear, ordered by
+  `order` then pack id, the same on every run.
+- **Given** a spec `modules:` list, **then** `requires` and `conflicts` are checked before rendering,
+  and the same package at two versions is an error naming both modules.
+- **Given** an example module `packs/examples/redis-cache`, **when** it is added and applied, **then**
+  the solution builds with Redis wired in; **when** it is removed with `--allow-removals`, **then**
+  its files and slot contributions are gone and the solution builds.
+- **Given** `architect-luna modules list --json`, **then** each module's id, version, purpose,
+  options schema and conflicts are listed for AI tools.
+
+**Tasks**: slot declaration and contribution in `pack.yaml`; collect-and-order rendering; package
+merge and conflict check; `modules:` in the spec and lock; coordinate slot placement with 3.10 to 3.12.
+
 ### Story 3.17: Pack authoring guide and render-model reference (S)
 
 **Acceptance criteria**: **Given** the docs, **then** there is a pack authoring guide (concepts,
 `pack.yaml` reference, hooks list, ownership modes, versioning promise, testing), a render-model
 reference generated from its JSON Schema, an updated `docs/ARCHITECTURE.md` pipeline, new
-invariants 7 to 9 in `AGENTS.md`, and a ROADMAP entry. Sprint 2's agent skill learns to add a pack.
+invariants 7 to 9 in `AGENTS.md`, and a ROADMAP entry. Sprint 2's agent skill learns to add a pack and a module.
 
 ---
 
@@ -311,6 +334,13 @@ invariants 7 to 9 in `AGENTS.md`, and a ROADMAP entry. Sprint 2's agent skill le
 | 4.7 | Later: NuGet and npm sources, signed packs, out-of-process enrichers if declarative packs fall short | backlog |
 
 ---
+
+## Epic 5 (proposed): First modules for `dotnet-api`
+
+A handful of modules that prove the slot design across different kinds of library: logging
+(`serilog-seq`), telemetry (`otel`), caching (`redis-cache`, promoted from the 3.18 example),
+messaging (`masstransit-rabbitmq`), background jobs (`hangfire`) and auth (`auth-entra-id`). One
+story each, plus a module catalog page. Order to be picked with Martin.
 
 ## Proposed `sprint-status.yaml` entries (for the coordinator to merge)
 
@@ -334,6 +364,7 @@ invariants 7 to 9 in `AGENTS.md`, and a ROADMAP entry. Sprint 2's agent skill le
   3-15-extension-pack-new-elements: backlog
   3-16-packs-new-and-packs-test: backlog
   3-17-pack-authoring-docs: backlog
+  3-18-slots-and-modules: backlog
   epic-3-retrospective: optional
   # Epic 4: Language-neutral spec and a second stack (proposed Sprint 4)
   epic-4: backlog
