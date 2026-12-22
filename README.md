@@ -5,6 +5,10 @@ YAML **Intent Model** (`.architect/model.yaml`) describes a solution's features 
 `architect-luna generate` turns that into a working API: commands, handlers, validators, and
 minimal-API endpoints — with real persistence wired in if you ask for it.
 
+**New here?** Start with the [user guide](docs/guide/README.md) and the
+[sample gallery](samples/README.md): a ten-minute getting-started, the full spec reference, a
+cookbook, and twenty sample specs.
+
 It supports two interchangeable backend adapters — **Mediator** and **Wolverine** — that produce
 different implementations from the *same* model, four interchangeable persistence providers —
 **In-Memory**, **EF Core / Postgres**, **EF Core / SQL Server**, and **Marten** — that plug real
@@ -340,14 +344,18 @@ longer produced; any of them with hand-edited code is copied to `.architect/remo
 
 **Existing projects.** `architect-luna spec export` writes `architect.yaml` into the solution root
 from the current model (CRUD operations left out, since they come from the entities); from then on,
-`architect-luna apply architect.yaml` inside the solution keeps it up to date. Eight complete sample
-specs live in [`samples/`](samples/), all in the same modular, multi-file, `.slnx` layout — see
-[`samples/README.md`](samples/README.md).
+`architect-luna apply architect.yaml` inside the solution keeps it up to date.
+
+**Samples and guide.** [`samples/`](samples/README.md) holds twenty sample specs, from the smallest
+possible one to a five-module commerce system. `samples/regenerate.sh` writes the solutions the tool makes from them to
+[`generated-samples/`](generated-samples/README.md) (one is committed), so you can see what every line of a spec turns
+into. The [user guide](docs/guide/README.md) covers installation on macOS, Windows and Linux, the
+full spec reference, workflows, a cookbook, troubleshooting and known limits.
 
 ### Modules and multi-file specs
 
 A real service doesn't fit in one file or one domain (plan
-[011](docs/plans/012-modules-split-specs-wolverine-db.md)). The root spec can `include:` files and
+[012](docs/plans/012-modules-split-specs-wolverine-db.md)). The root spec can `include:` files and
 folders — a folder means every `*.yaml`/`*.yml` under it — and each included file is **one
 feature**, optionally in a **module** (bounded context):
 
@@ -411,12 +419,12 @@ Marten's `IntegrateWithWolverine()`), and `AutoApplyTransactions()` (plus
 must be reachable at startup (Wolverine creates its message tables then). Applies to newly
 scaffolded solutions; Program.cs isn't regenerated for existing ones.
 
-**Kubernetes-ready health, every scaffold.** `/health/live` (liveness — only a "self" check, never
-the database, so an outage doesn't restart every pod), `/health/ready` and `/health/startup`
+**Health probes, every scaffold.** `/health/live` (liveness — only a "self" check, never
+the database, so an outage doesn't restart every instance), `/health/ready` and `/health/startup`
 (checks tagged `ready`, e.g. the database), `/health` as a liveness alias; each answers 200/503
-with a JSON list of checks. The image runs as the non-root `app` user, and
-`deploy/kubernetes/app.yaml` is a Deployment + Service with startup/liveness/readiness probes,
-resource requests, a preStop pause and the connection string from a Secret.
+with a JSON list of checks. Point the liveness, readiness
+and startup probes of Azure Container Apps, Kubernetes or any other host at them (port 8080). The
+image runs as the non-root `app` user. No deployment files are generated: how you deploy is yours.
 
 Samples: eight solutions in this layout (commerce, clinic, logistics, hr, events, helpdesk, billing,
 catalog) covering every adapter, persistence provider, architecture and API style — see
@@ -623,10 +631,13 @@ tests/
                                       combinations in both layouts, generation-ordering CLI error
                                       paths, protected-region regeneration, and a `dotnet test`
                                       run of one generated solution's own test suite, and
-                                      SpecApplyTests (both sample specs applied, re-applied, built)
-samples/                             Sample solution spec files for `architect-luna apply`
+                                      SpecApplyTests (both sample specs applied, re-applied, built),
+                                      SampleGalleryTests (every sample regenerated, compared, built)
+samples/                             Sample specs + the solutions generated from them (regenerate.sh)
 _bmad-output/                        BMAD planning and sprint tracking (PRD, epics, stories,
                                       sprint-status.yaml)
+docs/guide/                          User guide: getting started, spec reference, workflows,
+                                      cookbook, troubleshooting, known limits, templates
 docs/requirements/                   The requirement documents this implementation tracks
 .github/workflows/ci.yml             Paused (manual runs only, for now). Fast-test job + E2E job, plus a
                                       scaffold/generate/build smoke matrix across every adapter x

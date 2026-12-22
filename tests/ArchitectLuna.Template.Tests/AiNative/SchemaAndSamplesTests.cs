@@ -49,7 +49,9 @@ public sealed partial class SchemaAndSamplesTests
     }
 
     public static IEnumerable<object[]> Samples() =>
-        Directory.GetFiles(Path.Combine(RepoRoot, "samples"), "solution.yaml", SearchOption.AllDirectories)
+        Directory.GetFiles(Path.Combine(RepoRoot, "samples"), "*.yaml", SearchOption.AllDirectories)
+            // Files under modules/ are single features, checked together with the solution.yaml that includes them.
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}modules{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)
             .Select(path => new object[] { Path.GetRelativePath(RepoRoot, path) });
 
@@ -62,9 +64,8 @@ public sealed partial class SchemaAndSamplesTests
         AssertMatchesSchema(ToJson(File.ReadAllText(path)), relativePath);
 
         // An included file is one entry of the schema's features list.
-        var included = Directory.GetFiles(Path.Combine(Path.GetDirectoryName(path)!, "modules"), "*.yaml", SearchOption.AllDirectories);
-        Assert.NotEmpty(included);
-        foreach (var file in included)
+        var modules = Path.Combine(Path.GetDirectoryName(path)!, "modules");
+        foreach (var file in Directory.Exists(modules) ? Directory.GetFiles(modules, "*.yaml", SearchOption.AllDirectories) : Array.Empty<string>())
         {
             AssertMatchesSchema(JsonDocument.Parse($$"""{"solution":"Shop","features":[{{ToJson(File.ReadAllText(file)).GetRawText()}}]}""").RootElement, file);
         }

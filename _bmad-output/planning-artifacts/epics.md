@@ -223,7 +223,7 @@ Done (2026-12-22). Technical design and outcome: `docs/plans/012-modules-split-s
 Delivered: modules (bounded contexts) with per-module folders/namespaces/routes/DB schema; `include:`
 multi-file specs and per-feature model files; one controller per route group with
 `[Route("api/.../[controller]")]` and relative action routes; Wolverine durable storage and
-transactions on Postgres/SQL Server/Marten; Kubernetes-ready health probes and manifest; samples
+transactions on Postgres/SQL Server/Marten; health probes; samples
 `commerce` and `clinic`.
 
 ## Epic 3: Language-neutral core (multi-language readiness)
@@ -329,15 +329,14 @@ handler-body seam (`HandlerBinding`) never carries one language's code into anot
 ### Story 3.8: Neutral operational contract
 
 As an operator, I want every generated service, in any language, to expose the same health
-probes and ship the same deployment shape.
+probes and ship the same container shape.
 
 **Acceptance criteria**
 
 - **Given** any pack, **then** the generated service exposes `/health/live` (no dependency checks),
-  `/health/ready` and `/health/startup` (dependency checks), a non-root container image, and a
-  Kubernetes Deployment + Service with those probes — specified once, language-independently.
-- **Given** the C# pack, **then** today's Dockerfile, compose file and `deploy/kubernetes/app.yaml`
-  satisfy it.
+  `/health/ready` and `/health/startup` (dependency checks), and a non-root container
+  image — specified once, language-independently.
+- **Given** the C# pack, **then** today's Dockerfile and compose file satisfy it.
 
 ### Story 3.9: Cross-language conformance suite
 

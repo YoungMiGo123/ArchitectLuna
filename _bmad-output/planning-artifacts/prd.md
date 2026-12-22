@@ -144,7 +144,7 @@ modules and validation are already language-neutral, but C# leaks into Core's vo
 - `HandlerBinding.Body` is C# source; `ApiStyle`, `PersistenceProvider` and `ModelValidator`'s
   adapter list name .NET frameworks inside Core;
 - `GenerationContext` speaks namespaces and .NET projects; protected regions assume `//` comments;
-- all scaffolding (`dotnet new`, packages, Program.cs, Docker, Kubernetes) lives in the .NET CLI.
+- all scaffolding (`dotnet new`, packages, Program.cs, Docker) lives in the .NET CLI.
 
 ## Goal
 
@@ -166,8 +166,7 @@ persistence providers and scaffolding. Adding Java must not change Core.
 - **FR22** A language-pack seam: one plug-in per language owning type mapping, naming, comment
   syntax, layer/project layout, adapters, persistence providers and scaffolding.
 - **FR23** Every language pack produces the same HTTP surface (routes, envelope, status codes) and
-  the same operational contract (health probes `/health/live|ready|startup`, container image,
-  Kubernetes manifest) from the same spec, proven by a shared conformance suite.
+  the same operational contract (health probes `/health/live|ready|startup`, container image) from the same spec, proven by a shared conformance suite.
 - **FR24** Existing C# solutions and models keep working unchanged (model `schemaVersion` upgrade).
 
 ## Non-functional requirements

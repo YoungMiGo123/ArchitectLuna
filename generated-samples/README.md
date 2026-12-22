@@ -1,15 +1,13 @@
 # Generated samples
 
-Output of `architect-luna apply`, kept here to show what the tool produces. Don't edit it by hand;
-the specs it comes from are in [`samples/`](../samples/).
-
-| Solution | Spec |
-|---|---|
-| `CatalogService` | [`samples/catalog/solution.yaml`](../samples/catalog/solution.yaml) |
-
-Refresh it from the repo root:
+What `architect-luna` produces from the specs in [`samples/`](../samples/README.md), one folder per
+solution, each with its own README on how to run it. Only `CatalogService` is committed. Make the
+others with:
 
 ```bash
-rm -rf generated-samples/CatalogService
-architect-luna apply samples/catalog/solution.yaml --output generated-samples
+samples/regenerate.sh                  # all of them
+samples/regenerate.sh clinic commerce  # only these
 ```
+
+Don't edit these by hand: the script rewrites them, and `SampleGalleryTests` fail when committed
+output no longer matches what the tool generates.

@@ -1,0 +1,45 @@
+# Sample: EF Core + SQL Server, Clean Architecture, MVC controllers instead of minimal APIs.
+# `database.applyMode: on-generate` makes every apply/generate try `dotnet ef database update`;
+# it only warns if the tool or the database isn't there, so generation never fails because of it.
+# Build it with:   architect-luna apply samples/inventory-sqlserver/inventory-sqlserver.yaml
+solution: InventoryService
+adapter: mediator
+persistence: efcore-sqlserver
+architecture: clean-architecture
+apiStyle: controllers
+database:
+  applyMode: on-generate
+
+features:
+  - name: Warehouses
+    entities:
+      - name: Warehouse
+        fields:
+          - Code: string
+          - Name: string
+          - City: string
+
+  - name: Stock
+    entities:
+      - name: StockItem
+        fields:
+          - WarehouseId: Guid
+          - Sku: string
+          - name: QuantityOnHand
+            type: int
+            rules: [GreaterThanOrEqualTo(0)]
+          - name: ReorderLevel
+            type: int
+            rules: [GreaterThanOrEqualTo(0)]
+    commands:
+      - name: AdjustStock
+        kind: update
+        fields:
+          - Delta: int
+          - name: Reason
+            type: string
+            rules: [NotEmpty(), MaximumLength(200)]
+    queries:
+      - name: FindLowStock
+        params:
+          - WarehouseId: Guid

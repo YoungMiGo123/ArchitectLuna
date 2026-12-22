@@ -72,8 +72,6 @@ public static class SolutionScaffolder
 
         File.WriteAllText(Path.Combine(root, "Dockerfile"), InfrastructureFiles.Dockerfile(solutionName, solutionFile, targetFramework));
         File.WriteAllText(Path.Combine(root, "docker-compose.yml"), InfrastructureFiles.DockerCompose(solutionName, persistenceProvider));
-        Directory.CreateDirectory(Path.Combine(root, "deploy", "kubernetes"));
-        File.WriteAllText(Path.Combine(root, "deploy", "kubernetes", "app.yaml"), InfrastructureFiles.KubernetesManifest(solutionName, persistenceProvider));
         File.WriteAllText(Path.Combine(root, ".gitignore"), InfrastructureFiles.GitIgnoreContent);
         File.WriteAllText(Path.Combine(root, ".editorconfig"), InfrastructureFiles.EditorConfig());
         File.WriteAllText(Path.Combine(root, "README.md"), SolutionReadme.Build(new SolutionReadme.Settings(solutionName, adapterName, persistenceName, layout, apiStyle, applyMode, targetFramework, Path.GetFileName(solutionFile))));

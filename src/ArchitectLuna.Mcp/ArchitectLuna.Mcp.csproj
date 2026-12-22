@@ -29,7 +29,7 @@
 
   <ItemGroup>
     <!-- The sample specs (samples/<name>/solution.yaml and the files it includes), served by list_samples/get_sample. -->
-    <EmbeddedResource Include="../../samples/**/*.yaml" LogicalName="ArchitectLuna.Mcp.Samples/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../samples/**/*.yaml" Exclude="../../samples/*/steps/**" LogicalName="ArchitectLuna.Mcp.Samples/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
   <ItemGroup>

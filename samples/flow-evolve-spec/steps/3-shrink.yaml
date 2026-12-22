@@ -1,0 +1,26 @@
+# Step 3: speakers move to another service, so the Speakers feature is removed from the spec
+# and Session.SpeakerId goes with it. Removals need --allow-removals.
+solution: EventsApi
+adapter: mediator
+persistence: in-memory
+architecture: clean-architecture
+
+features:
+  - name: Events
+    entities:
+      - name: Event
+        fields:
+          - Title: string
+          - StartsAt: DateTimeOffset
+          - Venue: string
+          - name: Capacity
+            type: int
+            rules: [GreaterThan(0)]
+      - name: Session
+        fields:
+          - EventId: Guid
+          - Title: string
+    queries:
+      - name: ListUpcomingEvents
+        params:
+          - From: DateOnly

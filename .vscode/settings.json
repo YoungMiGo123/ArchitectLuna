@@ -1,8 +1,9 @@
 {
   "yaml.schemas": {
     "./schema/architect-luna.spec.schema.json": [
-      "samples/*.yaml",
-      "samples/**/*.yaml",
+      "samples/*/solution.yaml",
+      "samples/*/steps/*.yaml",
+      "generated-samples/*/architect.yaml",
       "architect.yaml",
       "*.architect.yaml"
     ]

@@ -1,15 +1,14 @@
 using ArchitectLuna.Cli.Scaffolding;
-using ArchitectLuna.Core.Model;
 using ArchitectLuna.Template.Tests.Infrastructure;
 using Xunit;
 
 namespace ArchitectLuna.Template.Tests;
 
 /// <summary>
-/// Every scaffold is Kubernetes-ready: separate liveness/readiness/startup probes (liveness never
-/// checks the database), a non-root image, and a Deployment + Service wired to those probes.
+/// Every scaffold follows the container health conventions on any host: separate liveness/readiness/startup probes (liveness never
+/// checks the database) and a non-root image. No deployment files are generated.
 /// </summary>
-public sealed class KubernetesReadinessTests
+public sealed class HealthProbeTests
 {
     [Fact]
     public void HealthProbes_AreSeparated_AndLivenessNeverChecksDependencies()
@@ -24,23 +23,6 @@ public sealed class KubernetesReadinessTests
         Assert.Contains("app.MapHealthChecks(\"/health\", live);", endpoints);
         Assert.Contains("Predicate = check => check.Tags.Contains(\"live\")", endpoints);
         Assert.Contains("AddCheck(\"self\", () => HealthCheckResult.Healthy(), tags: new[] { \"live\" })", services);
-    }
-
-    [Theory]
-    [InlineData(PersistenceProvider.EfCorePostgres, true)]
-    [InlineData(PersistenceProvider.InMemory, false)]
-    public void Manifest_WiresTheProbes_AndTheDatabaseSecretOnlyWhenNeeded(PersistenceProvider persistence, bool needsSecret)
-    {
-        var manifest = InfrastructureFiles.KubernetesManifest("BillingService", persistence);
-
-        Assert.Contains("kind: Deployment", manifest);
-        Assert.Contains("kind: Service", manifest);
-        Assert.Contains("path: /health/startup", manifest);
-        Assert.Contains("path: /health/live", manifest);
-        Assert.Contains("path: /health/ready", manifest);
-        Assert.Contains("runAsNonRoot: true", manifest);
-        Assert.Contains("name: billing-service", manifest);
-        Assert.Equal(needsSecret, manifest.Contains("secretKeyRef", StringComparison.Ordinal));
     }
 
     [Fact]

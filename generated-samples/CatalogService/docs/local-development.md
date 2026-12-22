@@ -20,6 +20,6 @@ docker compose up db   # start just the database
 dotnet run --project src/CatalogService.Api
 ```
 
-Swagger UI is available at `/swagger` in Development; health probes at `/health/live`, `/health/ready` and `/health/startup` (Kubernetes manifest in `deploy/kubernetes/app.yaml`).
+Swagger UI is available at `/swagger` in Development; health probes at `/health/live`, `/health/ready` and `/health/startup`.
 
 `docker compose up` runs the full stack (API + database when configured) as containers.

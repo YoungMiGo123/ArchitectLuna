@@ -221,8 +221,7 @@
   controller per route group. Wolverine + EF Core/Marten uses Wolverine's
   durable storage and transactional middleware. Controllers use `[Route("api/.../[controller]")]`
   (kebab-case token transformer) with relative action routes and a constructor-injected dispatcher.
-  Every scaffold is Kubernetes-ready: `/health/live|ready|startup` probes, non-root image,
-  `deploy/kubernetes/app.yaml`. Samples `samples/commerce` and `samples/clinic`.
+  Every scaffold has `/health/live|ready|startup` probes and a non-root image. Samples `samples/commerce` and `samples/clinic`.
 
 ## Near-term — get to a demoable prototype
 

@@ -800,14 +800,14 @@ public static class FoundationFiles
         public static class EndpointExtensions
         {
             /// <summary>
-            /// Maps the Kubernetes health probes plus every generated endpoint — adding a feature
+            /// Maps the health probes plus every generated endpoint — adding a feature
             /// never edits Program.cs.
             /// <list type="bullet">
-            ///   <item><c>/health/live</c> (livenessProbe): the process is up and not deadlocked. Never
-            ///   checks dependencies — a database outage must not make Kubernetes restart every pod.</item>
-            ///   <item><c>/health/ready</c> (readinessProbe): dependencies tagged "ready" (the database)
-            ///   are reachable, so the pod may receive traffic.</item>
-            ///   <item><c>/health/startup</c> (startupProbe): the same checks as readiness; holds off
+            ///   <item><c>/health/live</c> (liveness): the process is up and not deadlocked. Never
+            ///   checks dependencies — a database outage must not make the platform restart every instance.</item>
+            ///   <item><c>/health/ready</c> (readiness): dependencies tagged "ready" (the database)
+            ///   are reachable, so the instance may receive traffic.</item>
+            ///   <item><c>/health/startup</c> (startup): the same checks as readiness; holds off
             ///   liveness until the app has finished starting (e.g. schema initialisation).</item>
             ///   <item><c>/health</c>: alias of liveness (Docker HEALTHCHECK, older callers).</item>
             /// </list>

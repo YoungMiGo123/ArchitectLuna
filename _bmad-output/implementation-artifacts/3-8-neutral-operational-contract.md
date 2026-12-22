@@ -4,7 +4,7 @@ Status: backlog
 
 ## Story
 
-As a platform developer, I want every generated service exposes the same health probes, container and Kubernetes shape in any language.
+As a platform developer, I want every generated service exposes the same health probes and container shape in any language.
 
 ## Acceptance Criteria
 
@@ -12,7 +12,7 @@ See Story 3.8 in `../planning-artifacts/epics.md` (Epic 3) — kept there as the
 
 ## Tasks / Subtasks
 
-- [ ] Specify the contract once (probes, non-root image, Deployment/Service, probe wiring)
+- [ ] Specify the contract once (probes, non-root image)
 - [ ] Pack scaffolders implement it; C# pack already does (plan 012)
 - [ ] Conformance checks in Story 3.9
 

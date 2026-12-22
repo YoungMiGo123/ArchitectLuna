@@ -1,0 +1,54 @@
+# Sample: every common field type, nullable fields, and validation rules.
+# Rules are FluentValidation calls written exactly as you would after `RuleFor(x => x.Field).`
+# Some rules are added for you from the field's type and name (see the sample's README).
+# Build it with:   architect-luna apply samples/fields-and-rules/fields-and-rules.yaml
+solution: MembershipService
+adapter: mediator
+persistence: in-memory
+architecture: vertical-slice
+
+features:
+  - name: Members
+    entities:
+      - name: Member
+        fields:
+          # Shorthand: Name: Type. Non-nullable strings and Guids get NotEmpty() automatically.
+          - DisplayName: string
+          - ExternalId: Guid
+          # A field whose name contains "Email" gets EmailAddress() automatically.
+          - Email: string
+          # Nullable types end with '?': no NotEmpty() is added for them.
+          - Nickname: string?
+          - ReferredBy: Guid?
+          - LoyaltyPoints: int?
+          # The command line's "Name:Type" form works too.
+          - "Notes:string?"
+          # Value types.
+          - IsActive: bool
+          - name: Age
+            type: int
+            rules: ["InclusiveBetween(18, 120)"]       # a rule with a comma must be quoted
+          - name: MonthlyFee
+            type: decimal
+            rules: [GreaterThanOrEqualTo(0), "PrecisionScale(10, 2, false)"]
+          - name: LifetimeSpendCents
+            type: long
+            rules: [GreaterThanOrEqualTo(0)]
+          # Dates and times.
+          - DateOfBirth: DateOnly
+          - PreferredContactTime: TimeOnly
+          - JoinedAt: DateTimeOffset
+          - LastSeenUtc: DateTime?
+          # Long form with several rules, a regex and a custom message (rules can be chained).
+          - name: MembershipNumber
+            type: string
+            rules:
+              - 'Matches("^MBR-[0-9]{6}$").WithMessage("Use the format MBR-123456.")'
+          - name: CountryCode
+            type: string
+            rules:
+              - Length(2)
+              - Must(code => code == code.ToUpperInvariant())
+          - name: Bio
+            type: string?
+            rules: [MaximumLength(500)]

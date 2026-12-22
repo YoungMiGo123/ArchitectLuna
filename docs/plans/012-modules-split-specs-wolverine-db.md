@@ -101,9 +101,10 @@ Errors in included files are prefixed with the file path relative to the root sp
   the shell. A generated `KebabCaseRouteTransformer` (registered via
   `RouteTokenTransformerConvention`) makes `[controller]` expand to exactly the segment
   `RouteInference` uses, so the URL surface is still identical to Minimal API.
-- **Kubernetes-ready health by default** *(added during implementation)*: `/health/live` (only a
+- **Health probes by default** *(added during implementation)*: `/health/live` (only a
   "self" check), `/health/ready` + `/health/startup` (dependency checks), `/health` alias, JSON
-  bodies; non-root image; `deploy/kubernetes/app.yaml` with all three probes.
+  bodies; non-root image. No deployment files: a Kubernetes manifest was generated at first and
+  removed, because teams deploy in different ways (Container Apps, for one).
 - **Split model storage keyed by feature, read-compatible.** `model.yaml` keeps settings with
   `features: []`; each feature is `.architect/features/[{module}/]{Feature}.yaml`. Load merges
   them sorted by path; a legacy model.yaml with inline features still loads and is migrated on the
