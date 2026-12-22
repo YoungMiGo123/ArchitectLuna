@@ -1,0 +1,92 @@
+using ArchitectLuna.Core.Manifest;
+using ArchitectLuna.Core.ProtectedRegions;
+using ArchitectLuna.Core.Spec;
+
+namespace ArchitectLuna.Cli.Scaffolding;
+
+/// <summary>
+/// The file side of `plan` (dry run): renders the desired model in memory through
+/// <see cref="GenerationRunner.Produce"/> and compares it with the solution on disk, without
+/// writing (docs/plans/008-ai-native-cli.md, decision 6). Existing generated files are counted as
+/// regenerated rather than diffed, because `dotnet format` rewrites them after generation.
+/// </summary>
+public static class SpecPlanner
+{
+    public sealed record FileToDelete(string Path, bool HandEdited);
+
+    public sealed record FilePlan(
+        bool Scaffold,
+        IReadOnlyList<string> Create,
+        int Regenerate,
+        IReadOnlyList<FileToDelete> Delete,
+        IReadOnlyList<string> KeptRegions,
+        IReadOnlyList<string> StaleRegions);
+
+    private const string RegionKeySeparator = "::";
+
+    /// <summary>Null when the assessment never got as far as a model (invalid spec, target taken).</summary>
+    public static FilePlan? Files(SpecApplier.Assessment assessment)
+    {
+        if (assessment.Desired is null || assessment.Root is null)
+        {
+            return null;
+        }
+
+        var produced = GenerationRunner.Produce(assessment.Desired);
+        if (assessment.Action == "create")
+        {
+            return new FilePlan(true, produced.Select(f => f.RelativePath).ToList(), 0, Array.Empty<FileToDelete>(), Array.Empty<string>(), Array.Empty<string>());
+        }
+
+        var root = assessment.Root;
+        var manifest = ManifestStore.Load(Path.Combine(root, ".architect", "manifest.json"));
+        var create = new List<string>();
+        var kept = new List<string>();
+        var stale = new List<string>();
+        var regenerate = 0;
+
+        foreach (var file in produced)
+        {
+            var fullPath = FullPath(root, file.RelativePath);
+            if (!File.Exists(fullPath))
+            {
+                create.Add(file.RelativePath);
+                continue;
+            }
+
+            regenerate++;
+            var existing = File.ReadAllText(fullPath);
+            var known = KnownHashes(manifest, file.RelativePath);
+            kept.AddRange(ProtectedRegionMerger.EditedRegions(existing, known).Select(r => $"{file.RelativePath} (region '{r}')"));
+            stale.AddRange(ProtectedRegionMerger.MergeTracked(file.Content, existing, known).StaleRegions.Select(r => $"{file.RelativePath} (region '{r}')"));
+        }
+
+        var producedPaths = produced.Select(f => f.RelativePath).ToHashSet(StringComparer.Ordinal);
+        var delete = ManifestPruner.FindStale(manifest, producedPaths)
+            .Select(path =>
+            {
+                var fullPath = FullPath(root, path);
+                var handEdited = File.Exists(fullPath)
+                    && ProtectedRegionMerger.EditedRegions(File.ReadAllText(fullPath), KnownHashes(manifest, path)).Count > 0;
+                return new FileToDelete(path, handEdited);
+            })
+            .ToList();
+
+        return new FilePlan(false, create, regenerate, delete, kept, stale);
+    }
+
+    private static string FullPath(string root, string relativePath) =>
+        Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar));
+
+    private static Dictionary<string, string> KnownHashes(GenerationManifest manifest, string relativePath)
+    {
+        var prefix = relativePath + RegionKeySeparator;
+        return manifest.RegionHashes
+            .Where(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal))
+            .ToDictionary(kv => kv.Key[prefix.Length..], kv => kv.Value, StringComparer.Ordinal);
+    }
+
+    /// <summary>The endpoints the desired model exposes (same routes both adapters generate).</summary>
+    public static IReadOnlyList<EndpointInfo> Endpoints(SpecApplier.Assessment assessment) =>
+        assessment.Desired is null ? Array.Empty<EndpointInfo>() : EndpointList.From(assessment.Desired);
+}

@@ -1,0 +1,133 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ArchitectLuna.Core.Spec;
+using Spectre.Console;
+
+namespace ArchitectLuna.Cli.Output;
+
+/// <summary>
+/// Exit codes every command uses (docs/plans/008-ai-native-cli.md, decision 5). Agents and scripts
+/// branch on these; they are part of the CLI's contract and printed in `--help` and the guide.
+/// </summary>
+public static class ExitCodes
+{
+    /// <summary>Success (for `plan`: `apply` would go ahead).</summary>
+    public const int Ok = 0;
+
+    /// <summary>The spec (or the model it describes) is invalid: fix the spec.</summary>
+    public const int InvalidSpec = 1;
+
+    /// <summary>Refused for safety: removals without --allow-removals, fixed settings changed, target folder taken.</summary>
+    public const int Refused = 2;
+
+    /// <summary>Failed while running: a missing .NET SDK, a failing `dotnet` call, generation errors.</summary>
+    public const int Failed = 3;
+
+    /// <summary>Bad command line: unknown command or option, missing argument.</summary>
+    public const int Usage = 64;
+
+    public const string HelpText = "Exit codes: 0 ok, 1 invalid spec, 2 refused for safety, 3 failed while running, 64 bad command line.";
+}
+
+/// <summary>Stable error codes for problems found outside the spec file itself (spec codes: <see cref="SpecErrorCodes"/>).</summary>
+public static class CliErrorCodes
+{
+    public const string SpecNotFound = "spec-not-found";
+    public const string TargetExists = "target-exists";
+    public const string FixedSettingChanged = "fixed-setting-changed";
+    public const string RemovalNeedsFlag = "removal-needs-flag";
+    public const string RetiredAdapter = "retired-adapter";
+    public const string SdkMissing = "sdk-missing";
+    public const string DotnetFailed = "dotnet-failed";
+    public const string GenerationFailed = "generation-failed";
+    public const string FileExists = "file-exists";
+    public const string Usage = "usage";
+    public const string Unexpected = "unexpected";
+}
+
+/// <summary>
+/// Human output by default, one JSON document with `--json`. In JSON mode everything Spectre would
+/// print (progress, warnings) goes to stderr, so stdout holds nothing but the result and can be
+/// parsed as is.
+/// </summary>
+public static class CliOutput
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        NewLine = "\n",
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    /// <summary>Send all console output to stderr; call once, first thing, when `--json` is given.</summary>
+    public static void UseJson()
+    {
+        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new AnsiConsoleOutput(Console.Error),
+        });
+        if (AnsiConsole.Profile.Width <= 0)
+        {
+            AnsiConsole.Profile.Width = 120;
+        }
+    }
+
+    public static void WriteJson(JsonObject result) => Console.Out.WriteLine(result.ToJsonString(JsonOptions));
+
+    public static string ToJson(JsonNode node) => node.ToJsonString(JsonOptions);
+
+    /// <summary>The common envelope: <c>{ "command", "ok", "exitCode", ... }</c>.</summary>
+    public static JsonObject Envelope(string command, int exitCode) => new()
+    {
+        ["command"] = command,
+        ["ok"] = exitCode == ExitCodes.Ok,
+        ["exitCode"] = exitCode,
+    };
+
+    public static JsonArray Diagnostics(IEnumerable<SpecDiagnostic> diagnostics) =>
+        new(diagnostics.Select(d => (JsonNode)Diagnostic(d)).ToArray());
+
+    public static JsonObject Diagnostic(SpecDiagnostic d)
+    {
+        var node = new JsonObject { ["code"] = d.Code, ["message"] = d.Message };
+        if (d.Path is not null)
+        {
+            node["path"] = d.Path;
+        }
+
+        if (d.Line is not null)
+        {
+            node["line"] = d.Line;
+            node["column"] = d.Column;
+        }
+
+        if (d.Suggestion is not null)
+        {
+            node["suggestion"] = d.Suggestion;
+        }
+
+        node["text"] = d.ToString();
+        return node;
+    }
+
+    public static JsonArray Strings(IEnumerable<string> values) => new(values.Select(v => (JsonNode)JsonValue.Create(v)!).ToArray());
+
+    /// <summary>A red heading and one <c>- error</c> line per diagnostic (the format `apply` has always used).</summary>
+    public static void PrintErrors(string? heading, IReadOnlyList<SpecDiagnostic> diagnostics, string? file = null)
+    {
+        if (heading is not null)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{heading}[/]");
+        }
+
+        foreach (var d in diagnostics)
+        {
+            // file:line:column first, the form editors and terminals turn into a link.
+            var text = file is not null && d.Line is not null
+                ? $"{file}:{d.Line}:{d.Column}: {d with { Line = null }}"
+                : d.ToString();
+            AnsiConsole.MarkupLineInterpolated($"  [red]- {text}[/]");
+        }
+    }
+}

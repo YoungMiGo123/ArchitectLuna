@@ -1,0 +1,395 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/YoungMiGo123/ArchitectLuna/blob/master/schema/architect-luna.spec.schema.json",
+  "title": "ArchitectLuna solution spec",
+  "description": "One YAML file that describes a whole .NET API solution. Build or update it with 'architect-luna apply <spec>'; check it with 'architect-luna validate <spec>'.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "solution"
+  ],
+  "properties": {
+    "solution": {
+      "description": "Name of the solution, its projects and root namespace. A C# name such as BillingService. Fixed once the solution is created.",
+      "$ref": "#/$defs/identifier"
+    },
+    "adapter": {
+      "description": "How requests reach handlers: 'mediator' (Mediator library, ISender) or 'wolverine' (Wolverine message bus). Fixed once the solution is created. Default: mediator.",
+      "enum": [
+        "mediator",
+        "wolverine"
+      ],
+      "default": "mediator"
+    },
+    "persistence": {
+      "description": "Where entities are stored: 'in-memory' (no database), 'efcore-postgres', 'efcore-sqlserver', 'marten' (PostgreSQL documents) or 'none' (handlers only). Fixed once the solution is created. Default: in-memory.",
+      "enum": [
+        "none",
+        "in-memory",
+        "efcore-postgres",
+        "efcore-sqlserver",
+        "marten"
+      ],
+      "default": "in-memory"
+    },
+    "architecture": {
+      "description": "'clean-architecture' (Api, Application, Domain and Infrastructure projects) or 'vertical-slice' (one Api project with a folder per feature). Fixed once the solution is created. Default: clean-architecture.",
+      "enum": [
+        "clean-architecture",
+        "vertical-slice"
+      ],
+      "default": "clean-architecture"
+    },
+    "apiStyle": {
+      "description": "'minimal-api' (endpoint mapping) or 'controllers' (ASP.NET Core controllers). Both expose the same routes. Fixed once the solution is created. Default: minimal-api.",
+      "enum": [
+        "minimal-api",
+        "controllers"
+      ],
+      "default": "minimal-api"
+    },
+    "framework": {
+      "description": "Target framework of the generated projects. The matching .NET SDK must be installed. Fixed once the solution is created. Default: net10.0.",
+      "enum": [
+        "net10.0",
+        "net11.0"
+      ],
+      "default": "net10.0"
+    },
+    "solutionFormat": {
+      "description": "Solution file format: 'slnx' (new XML format) or 'sln' (classic). Fixed once the solution is created. Default: slnx.",
+      "enum": [
+        "slnx",
+        "sln"
+      ],
+      "default": "slnx"
+    },
+    "database": {
+      "description": "Database settings. Can change on an existing solution.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "applyMode": {
+          "description": "When database schema changes are applied: 'manual' (you run migrations), 'on-generate' (the CLI applies them after generating, EF Core only, best effort) or 'on-startup' (the app applies them when it starts). Default: manual.",
+          "enum": [
+            "manual",
+            "on-generate",
+            "on-startup"
+          ],
+          "default": "manual"
+        }
+      }
+    },
+    "features": {
+      "description": "The solution's features. Each feature is a group of entities, commands and queries that share a route prefix and a folder.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/feature"
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "description": "A C# name: letters, digits and '_', not starting with a digit."
+    },
+    "typeName": {
+      "description": "A C# type. Common types are suggested; any C# type is accepted.",
+      "anyOf": [
+        {
+          "enum": [
+            "string",
+            "int",
+            "long",
+            "decimal",
+            "double",
+            "bool",
+            "Guid",
+            "DateTime",
+            "DateTimeOffset",
+            "DateOnly",
+            "TimeOnly",
+            "TimeSpan",
+            "string?",
+            "int?",
+            "long?",
+            "decimal?",
+            "double?",
+            "bool?",
+            "Guid?",
+            "DateTime?",
+            "DateTimeOffset?",
+            "DateOnly?",
+            "TimeOnly?"
+          ]
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "rule": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A FluentValidation rule expression.",
+      "examples": [
+        "NotEmpty()",
+        "GreaterThan(0)",
+        "GreaterThanOrEqualTo(0)",
+        "LessThan(100)",
+        "MaximumLength(200)",
+        "MinimumLength(2)",
+        "Length(3)",
+        "EmailAddress()",
+        "InclusiveBetween(1, 10)",
+        "Matches(\"^[A-Z]{3}$\")"
+      ]
+    },
+    "feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "description": "Feature name, a plural C# name such as Invoices. The first entity's routes are /api/<feature-in-kebab-case>.",
+          "$ref": "#/$defs/identifier"
+        },
+        "entities": {
+          "description": "Entities in this feature. Each one gets full CRUD: Create, Update, Delete, GetById and a paged GetAll, with validators, endpoints and persistence.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/entity"
+          }
+        },
+        "commands": {
+          "description": "Bespoke commands beyond CRUD (CRUD comes from the entities). Each gets a handler, validator and endpoint.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/command"
+          }
+        },
+        "queries": {
+          "description": "Bespoke queries beyond CRUD. Each gets a handler and a GET endpoint.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/query"
+          }
+        }
+      }
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "description": "Entity name, a singular C# name such as Invoice. An Id (Guid) is added automatically.",
+          "$ref": "#/$defs/identifier"
+        },
+        "fields": {
+          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type and rules.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        }
+      }
+    },
+    "field": {
+      "description": "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules.",
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "Shorthand: 'Name: Type'.",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "not": {
+              "enum": [
+                "name",
+                "type",
+                "rules"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/typeName"
+          }
+        },
+        {
+          "type": "string",
+          "description": "Shorthand: \"Name:Type\".",
+          "pattern": "^\\s*[A-Za-z_][A-Za-z0-9_]*\\s*:\\s*\\S"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "type"
+          ],
+          "properties": {
+            "name": {
+              "description": "Field name, a C# name such as AmountCents.",
+              "$ref": "#/$defs/identifier"
+            },
+            "type": {
+              "description": "C# type, e.g. string, int, long, decimal, bool, Guid, DateTime, DateOnly. Add ? for optional (string?).",
+              "$ref": "#/$defs/typeName"
+            },
+            "rules": {
+              "description": "FluentValidation rules, e.g. GreaterThan(0), MaximumLength(3), EmailAddress(). Quote a rule that contains a comma: \"InclusiveBetween(1, 10)\".",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/rule"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/rule"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "param": {
+      "description": "A parameter: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name and type.",
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "Shorthand: 'Name: Type'.",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "not": {
+              "enum": [
+                "name",
+                "type"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/typeName"
+          }
+        },
+        {
+          "type": "string",
+          "description": "Shorthand: \"Name:Type\".",
+          "pattern": "^\\s*[A-Za-z_][A-Za-z0-9_]*\\s*:\\s*\\S"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "type"
+          ],
+          "properties": {
+            "name": {
+              "description": "Parameter name, a C# name such as CustomerId.",
+              "$ref": "#/$defs/identifier"
+            },
+            "type": {
+              "description": "C# type of the parameter, e.g. Guid, string, int.",
+              "$ref": "#/$defs/typeName"
+            }
+          }
+        }
+      ]
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "description": "Command name, a C# verb phrase such as VoidInvoice.",
+          "$ref": "#/$defs/identifier"
+        },
+        "kind": {
+          "description": "'create' (POST), 'update' (PUT, gets an Id) or 'delete' (DELETE, gets an Id, takes no fields). Default: create. Default: create.",
+          "enum": [
+            "create",
+            "update",
+            "delete"
+          ],
+          "default": "create"
+        },
+        "fields": {
+          "description": "The command's input fields, in the same forms as entity fields.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "route": {
+          "description": "Explicit route, e.g. /api/invoices/{id}/void. Leave it out to have one inferred.",
+          "type": "string",
+          "pattern": "^/"
+        }
+      }
+    },
+    "query": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "description": "Query name, such as SearchInvoices.",
+          "$ref": "#/$defs/identifier"
+        },
+        "params": {
+          "description": "Query parameters ('Name: Type'). Bound from the query string, or the route for an inferred {id}.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/param"
+          }
+        },
+        "route": {
+          "description": "Explicit route, e.g. /api/invoices/search. Leave it out to have one inferred.",
+          "type": "string",
+          "pattern": "^/"
+        }
+      }
+    }
+  }
+}

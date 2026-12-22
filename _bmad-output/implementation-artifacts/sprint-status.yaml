@@ -11,7 +11,7 @@ project: ArchitectLuna
 project_key: architectluna
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts
-current_sprint: 1
+current_sprint: 2
 
 development_status:
   # Epic 1: One spec file in, whole solution out (Sprint 1)
@@ -25,3 +25,15 @@ development_status:
   # Added mid-sprint 2026-12-22 (Martin: "Replace MediatR"); done before 1.6 so the samples prove it.
   1-7-replace-mediatr-with-mediator: done
   epic-1-retrospective: optional
+
+  # Epic 2: AI native, and easy to learn (Sprint 2, two parallel tracks)
+  # Track A (AI-native surface): 2.1-2.4, 2.7. Track B (samples and human docs): 2.5, 2.6.
+  epic-2: in-progress
+  2-1-agent-guide: done
+  2-2-json-schema-and-validate: done
+  2-3-one-surface-for-humans-and-agents: done
+  2-4-claude-skill: done
+  2-5-sample-gallery: ready-for-dev
+  2-6-user-guide-and-cookbook: ready-for-dev
+  2-7-prove-both-flows: done
+  epic-2-retrospective: optional

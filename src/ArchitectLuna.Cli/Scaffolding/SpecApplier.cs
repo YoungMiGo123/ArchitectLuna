@@ -1,9 +1,10 @@
 using System.Text.RegularExpressions;
 using ArchitectLuna.Cli.Adapters;
+using ArchitectLuna.Cli.Output;
+using ArchitectLuna.Core.Manifest;
 using ArchitectLuna.Core.Model;
 using ArchitectLuna.Core.Spec;
 using ArchitectLuna.Core.Yaml;
-using Spectre.Console;
 
 namespace ArchitectLuna.Cli.Scaffolding;
 
@@ -12,8 +13,12 @@ namespace ArchitectLuna.Cli.Scaffolding;
 /// run scaffolds the solution exactly as `new api` would, saves the spec's model and generates
 /// everything; later runs compare the spec with the solution, refuse settings that can't change
 /// after scaffolding and (unless allowed) removals, then save the new model and regenerate through
-/// the same <see cref="GenerationRunner"/> every other command uses. Every check happens before
-/// anything is written.
+/// the same <see cref="GenerationRunner"/> every other command uses.
+/// <para>
+/// Every check happens in <see cref="Assess"/>, before anything is written, and returns a result
+/// instead of printing, so `apply`, `plan` (dry run) and `--json` share one code path
+/// (docs/plans/008-ai-native-cli.md). Printing is the commands' job.
+/// </para>
 /// </summary>
 public static partial class SpecApplier
 {
@@ -26,29 +31,241 @@ public static partial class SpecApplier
 
     public sealed record Options(string SpecPath, string? OutputDirectory, bool AllowRemovals, bool Format);
 
-    public static int Apply(Options options)
+    /// <summary>What `apply` would do with a spec, decided without writing anything.</summary>
+    public sealed record Assessment
     {
-        var specPath = Path.GetFullPath(options.SpecPath);
-        if (!File.Exists(specPath))
+        public required string SpecPath { get; init; }
+
+        /// <summary><c>create</c> (new solution), <c>update</c> (existing one), or <c>none</c> (stopped before deciding).</summary>
+        public string Action { get; init; } = "none";
+
+        public int ExitCode { get; init; } = ExitCodes.Ok;
+
+        /// <summary>One-line summary of why it stopped (null when it can go ahead).</summary>
+        public string? Heading { get; init; }
+
+        public IReadOnlyList<SpecDiagnostic> Errors { get; init; } = Array.Empty<SpecDiagnostic>();
+
+        public string? Root { get; init; }
+
+        public SolutionSpec? Spec { get; init; }
+
+        public ArchitectModel? Current { get; init; }
+
+        public ArchitectModel? Desired { get; init; }
+
+        public SpecDiff? Diff { get; init; }
+
+        public bool CanProceed => ExitCode == ExitCodes.Ok;
+
+        public string SpecFileName => Path.GetFileName(SpecPath);
+    }
+
+    /// <summary>What `apply` did: the assessment plus what generation wrote.</summary>
+    public sealed record ApplyResult(Assessment Assessment, int ExitCode, IReadOnlyList<SpecDiagnostic> Errors, string? Heading)
+    {
+        public int FileCount { get; init; }
+
+        public IReadOnlyList<PrunedFile> Pruned { get; init; } = Array.Empty<PrunedFile>();
+
+        public IReadOnlyList<string> StaleRegions { get; init; } = Array.Empty<string>();
+    }
+
+    /// <summary>
+    /// Loads the spec and decides what `apply` would do: create or update, what changes, and
+    /// whether it must stop (invalid spec, fixed settings changed, removals without
+    /// <paramref name="allowRemovals"/>, target folder taken, SDK missing). Writes nothing.
+    /// </summary>
+    public static Assessment Assess(string specPath, string? outputDirectory, bool allowRemovals)
+    {
+        var fullPath = Path.GetFullPath(specPath);
+        var assessment = new Assessment { SpecPath = fullPath };
+        if (!File.Exists(fullPath))
         {
-            AnsiConsole.MarkupLineInterpolated($"[red]Spec file '{options.SpecPath}' was not found.[/]");
-            return 1;
+            return assessment with
+            {
+                ExitCode = ExitCodes.InvalidSpec,
+                Heading = $"Spec file '{specPath}' was not found.",
+                Errors = new[] { new SpecDiagnostic(CliErrorCodes.SpecNotFound, $"Spec file '{specPath}' was not found.") },
+            };
         }
 
-        var loaded = SpecLoader.LoadFile(specPath, Vocabulary);
+        var loaded = SpecLoader.LoadFile(fullPath, Vocabulary);
         if (!loaded.Success)
         {
-            return Fail($"{Path.GetFileName(specPath)} has errors:", loaded.Errors);
+            return assessment with
+            {
+                ExitCode = ExitCodes.InvalidSpec,
+                Heading = $"{Path.GetFileName(fullPath)} has errors:",
+                Errors = loaded.Diagnostics,
+            };
         }
 
         var spec = loaded.Spec!;
         var persistence = PersistenceRegistry.ParseProvider(spec.Persistence);
-        var root = ResolveRoot(specPath, spec, options.OutputDirectory);
+        var root = ResolveRoot(fullPath, spec, outputDirectory);
         var modelPath = Path.Combine(root, ".architect", "model.yaml");
+        assessment = assessment with { Spec = spec, Root = root };
 
         return File.Exists(modelPath)
-            ? Reapply(root, modelPath, spec, persistence, options)
-            : ApplyNew(root, modelPath, spec, persistence, options);
+            ? AssessUpdate(assessment, modelPath, spec, persistence, allowRemovals)
+            : AssessCreate(assessment, spec, persistence);
+    }
+
+    private static Assessment AssessCreate(Assessment assessment, SolutionSpec spec, PersistenceProvider persistence)
+    {
+        assessment = assessment with { Action = "create" };
+        if (Directory.Exists(assessment.Root))
+        {
+            var message = $"'{assessment.Root}' already exists but isn't an ArchitectLuna solution (no .architect/model.yaml). Pick another --output folder or remove it.";
+            return assessment with
+            {
+                ExitCode = ExitCodes.Refused,
+                Heading = message,
+                Errors = new[] { new SpecDiagnostic(CliErrorCodes.TargetExists, message) },
+            };
+        }
+
+        var built = SpecModelBuilder.Build(spec, persistence);
+        if (!built.Success)
+        {
+            return assessment with
+            {
+                ExitCode = ExitCodes.InvalidSpec,
+                Heading = "The spec describes a model that isn't valid:",
+                Errors = ModelErrors(built.Errors, spec),
+            };
+        }
+
+        var empty = new ArchitectModel
+        {
+            SolutionName = built.Model!.SolutionName,
+            Namespace = built.Model.Namespace,
+            Adapter = built.Model.Adapter,
+            Database = built.Model.Database,
+            Features = new List<FeatureModel>(),
+        };
+        assessment = assessment with { Desired = built.Model, Diff = SpecDiff.Compare(empty, built.Model) };
+
+        if (TargetFrameworks.MissingSdkError(spec.Framework) is { } missingSdk)
+        {
+            return assessment with
+            {
+                ExitCode = ExitCodes.Failed,
+                Heading = missingSdk,
+                Errors = new[] { new SpecDiagnostic(CliErrorCodes.SdkMissing, missingSdk, "spec.framework") },
+            };
+        }
+
+        return assessment;
+    }
+
+    private static Assessment AssessUpdate(Assessment assessment, string modelPath, SolutionSpec spec, PersistenceProvider persistence, bool allowRemovals)
+    {
+        var root = assessment.Root!;
+        var current = ModelSerializer.Load(modelPath);
+        assessment = assessment with { Action = "update", Current = current };
+        if (AdapterRegistry.RetiredMessage(current.Adapter) is { } retired)
+        {
+            return assessment with
+            {
+                ExitCode = ExitCodes.Refused,
+                Heading = retired,
+                Errors = new[] { new SpecDiagnostic(CliErrorCodes.RetiredAdapter, retired) },
+            };
+        }
+
+        var conflicts = ScaffoldConflicts(root, current, spec, persistence);
+        if (conflicts.Count > 0)
+        {
+            return assessment with
+            {
+                ExitCode = ExitCodes.Refused,
+                Heading = "The spec changes settings that are fixed once a solution is scaffolded (changing them needs a new solution):",
+                Errors = conflicts.Select(c => new SpecDiagnostic(CliErrorCodes.FixedSettingChanged, c, "spec." + c[..c.IndexOf(':')])).ToList(),
+            };
+        }
+
+        var built = SpecModelBuilder.Build(spec, persistence, current.SchemaVersion);
+        if (!built.Success)
+        {
+            return assessment with
+            {
+                ExitCode = ExitCodes.InvalidSpec,
+                Heading = "The spec describes a model that isn't valid:",
+                Errors = ModelErrors(built.Errors, spec),
+            };
+        }
+
+        var diff = SpecDiff.Compare(current, built.Model!);
+        assessment = assessment with { Desired = built.Model, Diff = diff };
+        if (diff.Removed.Count > 0 && !allowRemovals)
+        {
+            return assessment with
+            {
+                ExitCode = ExitCodes.Refused,
+                Heading = "The spec removes these, which deletes their generated code. Nothing was changed. Re-run with --allow-removals to go ahead (files with hand-edited code are copied to .architect/removed/ first):",
+                Errors = diff.Removed.Select(r => new SpecDiagnostic(CliErrorCodes.RemovalNeedsFlag, r)).ToList(),
+            };
+        }
+
+        return assessment;
+    }
+
+    /// <summary>Assesses, then (if nothing stops it) scaffolds/saves/generates.</summary>
+    public static ApplyResult Apply(Options options)
+    {
+        var assessment = Assess(options.SpecPath, options.OutputDirectory, options.AllowRemovals);
+        if (!assessment.CanProceed)
+        {
+            return new ApplyResult(assessment, assessment.ExitCode, assessment.Errors, assessment.Heading);
+        }
+
+        var root = assessment.Root!;
+        var spec = assessment.Spec!;
+        var model = assessment.Desired!;
+        var modelPath = Path.Combine(root, ".architect", "model.yaml");
+        try
+        {
+            if (assessment.Action == "create")
+            {
+                Timings.Step("scaffold (new solution, projects, packages)", () =>
+                    SolutionScaffolder.Scaffold(
+                        Path.GetDirectoryName(root)!,
+                        spec.Solution,
+                        spec.Adapter,
+                        spec.Persistence,
+                        model.Layout!.Value,
+                        model.ApiStyle,
+                        format: false,
+                        applyMode: model.Database.ApplyMode,
+                        targetFramework: spec.Framework,
+                        solutionFormat: SolutionFiles.Parse(spec.SolutionFormat)));
+            }
+
+            ModelSerializer.Save(modelPath, model);
+            var outcome = GenerationRunner.Run(
+                root,
+                modelPath,
+                new GenerationRunner.Options(options.Format, PruneStaleFiles: assessment.Action == "update" && options.AllowRemovals));
+            if (!outcome.Success)
+            {
+                var message = "Generation failed; see the messages above.";
+                return new ApplyResult(assessment, ExitCodes.Failed, new[] { new SpecDiagnostic(CliErrorCodes.GenerationFailed, message) }, message);
+            }
+
+            return new ApplyResult(assessment, ExitCodes.Ok, Array.Empty<SpecDiagnostic>(), null)
+            {
+                FileCount = outcome.FileCount,
+                Pruned = outcome.Pruned,
+                StaleRegions = outcome.StaleRegions,
+            };
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or IOException)
+        {
+            var message = $"apply stopped while building the solution: {ex.Message}";
+            return new ApplyResult(assessment, ExitCodes.Failed, new[] { new SpecDiagnostic(CliErrorCodes.DotnetFailed, message) }, "apply failed:");
+        }
     }
 
     /// <summary>
@@ -67,105 +284,42 @@ public static partial class SpecApplier
         return Path.Combine(Path.GetFullPath(outputDirectory ?? specDirectory), spec.Solution);
     }
 
-    private static int ApplyNew(string root, string modelPath, SolutionSpec spec, PersistenceProvider persistence, Options options)
+    /// <summary>
+    /// Turns the model builder's messages (<c>entity 'Orders.Order': ...</c>) into diagnostics with
+    /// the spec path of the element they name (<c>features[0].entities[0]</c>) where it can be found.
+    /// </summary>
+    public static IReadOnlyList<SpecDiagnostic> ModelErrors(IEnumerable<string> errors, SolutionSpec spec) =>
+        errors.Select(error => new SpecDiagnostic(SpecErrorCodes.ModelInvalid, error, PathOf(error, spec))).ToList();
+
+    private static string? PathOf(string error, SolutionSpec spec)
     {
-        if (Directory.Exists(root))
+        var match = ElementPattern().Match(error);
+        if (!match.Success)
         {
-            AnsiConsole.MarkupLineInterpolated($"[red]'{root}' already exists but isn't an ArchitectLuna solution (no .architect/model.yaml). Pick another --output folder or remove it.[/]");
-            return 1;
+            return null;
         }
 
-        var built = SpecModelBuilder.Build(spec, persistence);
-        if (!built.Success)
+        var parts = match.Groups[2].Value.Split('.', 2);
+        var featureIndex = spec.Features.ToList().FindIndex(f => f.Name == parts[0]);
+        if (featureIndex < 0)
         {
-            return Fail("The spec describes a model that isn't valid:", built.Errors);
+            return null;
         }
 
-        if (TargetFrameworks.MissingSdkError(spec.Framework) is { } missingSdk)
+        var feature = spec.Features[featureIndex];
+        var path = $"features[{featureIndex}]";
+        if (parts.Length == 1 || match.Groups[1].Value == "feature")
         {
-            AnsiConsole.MarkupLineInterpolated($"[red]{missingSdk}[/]");
-            return 1;
+            return path;
         }
 
-        Timings.Step("scaffold (new solution, projects, packages)", () =>
-            SolutionScaffolder.Scaffold(
-                Path.GetDirectoryName(root)!,
-                spec.Solution,
-                spec.Adapter,
-                spec.Persistence,
-                built.Model!.Layout!.Value,
-                built.Model.ApiStyle,
-                format: false,
-                applyMode: built.Model.Database.ApplyMode,
-                targetFramework: spec.Framework,
-                solutionFormat: SolutionFiles.Parse(spec.SolutionFormat)));
-
-        ModelSerializer.Save(modelPath, built.Model);
-        var outcome = GenerationRunner.Run(root, modelPath, new GenerationRunner.Options(options.Format));
-        if (!outcome.Success)
+        var index = match.Groups[1].Value switch
         {
-            return 1;
-        }
-
-        var entities = built.Model.Features.Sum(f => f.Entities.Count);
-        AnsiConsole.MarkupLineInterpolated($"[green]Created {spec.Solution} at {root} from {Path.GetFileName(options.SpecPath)}: {built.Model.Features.Count} feature(s) and {entities} entity(s) (adapter: {spec.Adapter}, persistence: {spec.Persistence}, architecture: {spec.Architecture}, api-style: {spec.ApiStyle}, framework: {spec.Framework}, solution format: {spec.SolutionFormat}).[/]");
-        return 0;
-    }
-
-    private static int Reapply(string root, string modelPath, SolutionSpec spec, PersistenceProvider persistence, Options options)
-    {
-        var current = ModelSerializer.Load(modelPath);
-        if (AdapterRegistry.RetiredMessage(current.Adapter) is { } retired)
-        {
-            AnsiConsole.MarkupLineInterpolated($"[red]{retired}[/]");
-            return 1;
-        }
-
-        var conflicts = ScaffoldConflicts(root, current, spec, persistence);
-        if (conflicts.Count > 0)
-        {
-            return Fail(
-                "The spec changes settings that are fixed once a solution is scaffolded (changing them needs a new solution):",
-                conflicts);
-        }
-
-        var built = SpecModelBuilder.Build(spec, persistence, current.SchemaVersion);
-        if (!built.Success)
-        {
-            return Fail("The spec describes a model that isn't valid:", built.Errors);
-        }
-
-        var diff = SpecDiff.Compare(current, built.Model!);
-        if (diff.Removed.Count > 0 && !options.AllowRemovals)
-        {
-            return Fail(
-                "The spec removes these, which deletes their generated code. Nothing was changed. Re-run with --allow-removals to go ahead (files with hand-edited code are copied to .architect/removed/ first):",
-                diff.Removed);
-        }
-
-        ModelSerializer.Save(modelPath, built.Model!);
-        var outcome = GenerationRunner.Run(root, modelPath, new GenerationRunner.Options(options.Format, PruneStaleFiles: options.AllowRemovals));
-        if (!outcome.Success)
-        {
-            return 1;
-        }
-
-        if (diff.IsEmpty)
-        {
-            AnsiConsole.MarkupLineInterpolated($"[green]{spec.Solution} already matches {Path.GetFileName(options.SpecPath)}; regenerated with no model changes.[/]");
-            return 0;
-        }
-
-        AnsiConsole.MarkupLineInterpolated($"[green]Updated {spec.Solution} from {Path.GetFileName(options.SpecPath)}:[/]");
-        foreach (var (label, items) in new[] { ("added", diff.Added), ("changed", diff.Changed), ("removed", diff.Removed) })
-        {
-            foreach (var item in items)
-            {
-                AnsiConsole.MarkupLineInterpolated($"  [green]{label}:[/] {item}");
-            }
-        }
-
-        return 0;
+            "entity" => (Name: "entities", Index: feature.Entities.ToList().FindIndex(e => e.Name == parts[1])),
+            "command" => (Name: "commands", Index: feature.Commands.ToList().FindIndex(c => c.Name == parts[1])),
+            _ => (Name: "queries", Index: feature.Queries.ToList().FindIndex(q => q.Name == parts[1])),
+        };
+        return index.Index < 0 ? path : $"{path}.{index.Name}[{index.Index}]";
     }
 
     /// <summary>
@@ -224,17 +378,9 @@ public static partial class SpecApplier
         return match.Success ? match.Groups[1].Value.Trim() : null;
     }
 
-    private static int Fail(string heading, IEnumerable<string> lines)
-    {
-        AnsiConsole.MarkupLineInterpolated($"[red]{heading}[/]");
-        foreach (var line in lines)
-        {
-            AnsiConsole.MarkupLineInterpolated($"  [red]- {line}[/]");
-        }
-
-        return 1;
-    }
-
     [GeneratedRegex("<TargetFramework>([^<]+)</TargetFramework>")]
     private static partial Regex TargetFrameworkPattern();
+
+    [GeneratedRegex(@"^(feature|entity|command|query) '([^']+)'")]
+    private static partial Regex ElementPattern();
 }

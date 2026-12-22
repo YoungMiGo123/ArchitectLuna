@@ -12,7 +12,7 @@ on:
 
 jobs:
   build-and-unit-test:
-    name: Build & fast tests (Core + Template)
+    name: Build & fast tests (Core + Template + Mcp)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -35,6 +35,9 @@ jobs:
 
       - name: Template snapshot tests
         run: dotnet test tests/ArchitectLuna.Template.Tests --no-build --configuration Release
+
+      - name: MCP server tests
+        run: dotnet test tests/ArchitectLuna.Mcp.Tests --no-build --configuration Release
 
   e2e-tests:
     name: End-to-end tests (scaffold + generate + build real solutions)
