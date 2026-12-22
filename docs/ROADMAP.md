@@ -181,6 +181,19 @@
   errors (two entities in one feature used to crash at runtime). Hand-edited protected regions
   whose generator output changed are reported as warnings, and region hashes ignore whitespace.
 
+- **One spec file in, whole solution out** (plan: `docs/plans/007-spec-file-apply.md`; BMAD
+  Epic 1 / Sprint 1 in `_bmad-output/`). `architect-luna apply <spec>` scaffolds, models and
+  generates a whole solution from one YAML spec (scaffold options, features, entities, fields,
+  rules, bespoke commands/queries) and brings it up to date when the spec changes: hand-edited
+  regions kept, scaffold-fixed settings refused, removals only with `--allow-removals` (hand-edited
+  files backed up to `.architect/removed/`). `spec export` writes a spec from an existing model.
+  Samples in `samples/`; proven by `SpecApplyTests`.
+- **Mediator replaces MediatR** (Sprint 1, Story 1.7). MediatR 13+ needs a paid licence for
+  commercial use that every generated client project would inherit; the default adapter is now
+  `mediator` (martinothamar/Mediator, MIT, source-generated, `ValueTask` handlers, registered
+  Scoped). The old `mediatr` value stops with migration guidance in `new api`, `apply` and
+  `generate` instead of half-converting a project.
+
 ## Near-term — get to a demoable prototype
 
 - **Re-enable automatic CI and publishing.** Both workflows were switched to manual-only
@@ -214,6 +227,14 @@
   has no UI equivalent yet (self-disclosed gap from the UI build) — only Name/Type field rows.
 - **UI: `add field`, `config set`, and compound-command support.** New in plan 005; the UI's
   add-entity form doesn't yet cover any of it.
+
+- **Spec follow-ups (from plan 007).** A JSON schema for spec files (editor autocompletion);
+  spec support in `ArchitectLuna.Ui`; identity-preserving renames (today a rename is a removal plus
+  an addition).
+- **Automatic MediatR → Mediator migration for existing projects.** Today `generate` stops with
+  step-by-step guidance; an automated move fits the `adapter switch` item.
+- **YamlDotNet 16.2.0 has a known high-severity advisory** (GHSA-r5w3-c3gf-w53h, NuGet warning
+  NU1903). Bump it in `ArchitectLuna.Core` and re-run the YAML round-trip tests.
 
 ## Medium-term
 

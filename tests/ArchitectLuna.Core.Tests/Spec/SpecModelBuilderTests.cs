@@ -60,7 +60,7 @@ public sealed class SpecModelBuilderTests
         {
             SolutionName = "Shop",
             Namespace = "Shop",
-            Adapter = "mediatr",
+            Adapter = "mediator",
             Persistence = PersistenceProvider.InMemory,
             Layout = SolutionLayout.CleanArchitecture,
             Features = new List<FeatureModel>(),

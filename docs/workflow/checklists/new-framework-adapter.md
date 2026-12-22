@@ -1,7 +1,7 @@
 # Checklist: Add a new messaging adapter
 
 Complexity: **L** — full plan document required (`docs/workflow/feature-workflow.md` §Stage 3).
-Reference implementations: `ArchitectLuna.Adapters.MediatR`, `ArchitectLuna.Adapters.Wolverine`.
+Reference implementations: `ArchitectLuna.Adapters.Mediator`, `ArchitectLuna.Adapters.Wolverine`.
 
 An adapter owns *how a request is dispatched and handled*; it must not change the HTTP surface —
 endpoints and validators come from `Templates/Shared` and routes from `RouteInference`, identical

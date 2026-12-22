@@ -1,7 +1,10 @@
 namespace ArchitectLuna.Core.Spec;
 
-/// <summary>One spec option: the values it accepts and the value used when the spec omits it.</summary>
-public sealed record SpecOption(IReadOnlyList<string> Allowed, string Default);
+/// <summary>
+/// One spec option: the values it accepts, the value used when the spec omits it, and values that
+/// used to be accepted with the message explaining what replaced them.
+/// </summary>
+public sealed record SpecOption(IReadOnlyList<string> Allowed, string Default, IReadOnlyDictionary<string, string>? Retired = null);
 
 /// <summary>
 /// The allowed values and defaults for every scaffold option a spec can set. Options whose

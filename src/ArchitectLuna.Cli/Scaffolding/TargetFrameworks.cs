@@ -24,7 +24,9 @@ public static class TargetFrameworks
     private static readonly IReadOnlyDictionary<string, string> Net10 = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         // Adapters
-        ["MediatR"] = "15.0.0",
+        // Mediator (MIT) replaced MediatR, whose 13+ releases need a commercial licence.
+        ["Mediator.Abstractions"] = "3.0.2",
+        ["Mediator.SourceGenerator"] = "3.0.2",
         ["WolverineFx"] = "7.3.0",
         ["WolverineFx.RuntimeCompilation"] = "7.3.0",
         ["FluentValidation"] = "12.2.0",

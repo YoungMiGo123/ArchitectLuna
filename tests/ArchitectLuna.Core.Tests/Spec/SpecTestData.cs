@@ -6,7 +6,7 @@ internal static class SpecTestData
 {
     /// <summary>The CLI's real values, written out here because Core tests can't see its registries.</summary>
     public static readonly SpecVocabulary Vocabulary = new(
-        Adapter: new SpecOption(new[] { "mediatr", "wolverine" }, "mediatr"),
+        Adapter: new SpecOption(new[] { "mediator", "wolverine" }, "mediator"),
         Persistence: new SpecOption(new[] { "none", "in-memory", "efcore-postgres", "efcore-sqlserver", "marten" }, "in-memory"),
         Framework: new SpecOption(new[] { "net10.0", "net11.0" }, "net10.0"),
         SolutionFormat: new SpecOption(new[] { "slnx", "sln" }, "slnx"));

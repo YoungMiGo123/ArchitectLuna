@@ -16,7 +16,7 @@ public sealed class ProductionFoundationTests
     private const string Api = "src/BillingService.Api";
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Foundation_ContainsEveryRequiredFile(string adapter)
     {
@@ -55,7 +55,7 @@ public sealed class ProductionFoundationTests
     [Fact]
     public void ResultPattern_DeclaresAllRequiredTypes()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr");
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
 
         var result = GenerationTestHarness.ContentOf(files, $"{Api}/Common/Results/Result.cs");
         Assert.Contains("public class Result", result);
@@ -72,7 +72,7 @@ public sealed class ProductionFoundationTests
     [Fact]
     public void ResultExtensions_MapEveryErrorTypeToItsStatusCode()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr");
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
         var content = GenerationTestHarness.ContentOf(files, $"{Api}/Results/ResultExtensions.cs");
 
         Assert.Contains("ErrorType.Validation => StatusCodes.Status400BadRequest", content);
@@ -86,7 +86,7 @@ public sealed class ProductionFoundationTests
     [Fact]
     public void ApiResponse_WrapsSuccessAndFailurePayloads()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr");
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
 
         var response = GenerationTestHarness.ContentOf(files, $"{Api}/Responses/ApiResponse.cs");
         Assert.Contains("public sealed record ApiResponse<T>(", response);
@@ -105,7 +105,7 @@ public sealed class ProductionFoundationTests
     [Fact]
     public void ResultExtensions_CentralizesResultToResponseMapping()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr");
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
         var content = GenerationTestHarness.ContentOf(files, $"{Api}/Results/ResultExtensions.cs");
 
         Assert.Contains("public static IResult ToOkResponse<TValue, TResponse>", content);
@@ -120,7 +120,7 @@ public sealed class ProductionFoundationTests
     [Fact]
     public void ExceptionHandlingMiddleware_WrapsUnhandledFailuresInTheEnvelope()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr");
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
         var content = GenerationTestHarness.ContentOf(files, $"{Api}/Common/ExceptionHandlingMiddleware.cs");
 
         Assert.Contains("ApiResponse.Failure<object?>(error)", content);
@@ -130,7 +130,7 @@ public sealed class ProductionFoundationTests
     [Fact]
     public void BaseEntity_CarriesProductionAuditFields()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr");
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
         var content = GenerationTestHarness.ContentOf(files, $"{Api}/Persistence/Common/BaseEntity.cs");
 
         Assert.Contains("public abstract class BaseEntity", content);
@@ -141,7 +141,7 @@ public sealed class ProductionFoundationTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void ProgramCs_KeepsTheCleanExtensionShape(string adapter)
     {
@@ -159,7 +159,7 @@ public sealed class ProductionFoundationTests
         Assert.DoesNotContain("AddSwaggerGen", program);
         Assert.DoesNotContain("AddHealthChecks", program);
         Assert.DoesNotContain("UseSerilog(", program);
-        Assert.DoesNotContain("AddMediatR", program);
+        Assert.DoesNotContain("AddMediator", program);
         Assert.DoesNotContain("AddValidatorsFromAssembly", program);
     }
 
@@ -175,7 +175,7 @@ public sealed class ProductionFoundationTests
     [Fact]
     public void Middleware_IsRegisteredThroughExtensionMethods()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr");
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
         var middleware = GenerationTestHarness.ContentOf(files, $"{Api}/Common/MiddlewareExtensions.cs");
 
         Assert.Contains("UseMiddleware<CorrelationIdMiddleware>", middleware);
@@ -191,7 +191,7 @@ public sealed class ProductionFoundationTests
     [Fact]
     public void ExceptionMiddleware_HandlesDbUpdateConcurrencyAsConflictAndDbUpdateAsLoggedFailure()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr");
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
         var middleware = GenerationTestHarness.ContentOf(files, $"{Api}/Common/ExceptionHandlingMiddleware.cs");
 
         Assert.Contains("DbUpdateConcurrencyException", middleware);
@@ -201,10 +201,10 @@ public sealed class ProductionFoundationTests
     }
 
     [Theory]
-    [InlineData("mediatr", "AddMediatR", true)]
-    [InlineData("mediatr", "AddValidatorsFromAssembly", true)]
+    [InlineData("mediator", "AddMediator", true)]
+    [InlineData("mediator", "AddValidatorsFromAssembly", true)]
     [InlineData("wolverine", "AddValidatorsFromAssembly", true)]
-    [InlineData("wolverine", "AddMediatR", false)]
+    [InlineData("wolverine", "AddMediator", false)]
     public void AddApplication_RegistersTheChosenDispatchersServices(string adapter, string registration, bool expected)
     {
         var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), adapter);
@@ -216,7 +216,7 @@ public sealed class ProductionFoundationTests
     [Fact]
     public void AddInfrastructure_RegistersTheClockAndDelegatesToAddPersistence()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr");
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
         var content = GenerationTestHarness.ContentOf(files, $"{Api}/Persistence/InfrastructureDependencyInjection.cs");
 
         Assert.Contains("services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();", content);
@@ -284,7 +284,7 @@ public sealed class ProductionFoundationTests
     [Fact]
     public void UserContext_ApplicationSeesAbstraction_ApiOwnsImplementation()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr");
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator");
 
         var abstraction = GenerationTestHarness.ContentOf(files, $"{Api}/Common/Abstractions/IUserContext.cs");
         Assert.DoesNotContain("IHttpContextAccessor", abstraction);

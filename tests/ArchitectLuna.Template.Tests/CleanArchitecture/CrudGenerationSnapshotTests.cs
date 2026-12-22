@@ -14,9 +14,9 @@ public sealed class CrudGenerationSnapshotTests
     private const string Api = "src/BillingService.Api";
 
     [Theory]
-    [InlineData("mediatr", "efcore-postgres")]
+    [InlineData("mediator", "efcore-postgres")]
     [InlineData("wolverine", "efcore-sqlserver")]
-    [InlineData("mediatr", "marten")]
+    [InlineData("mediator", "marten")]
     [InlineData("wolverine", "in-memory")]
     public void AllFiveOperations_AreGeneratedForEveryPersistenceProvider(string adapter, string persistence)
     {
@@ -32,7 +32,7 @@ public sealed class CrudGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Validators_ExistOnlyForCreateAndUpdate(string adapter)
     {
@@ -47,7 +47,7 @@ public sealed class CrudGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void EfCoreHandlers_ContainRealPersistenceCallsAndResultOutcomes(string adapter)
     {
@@ -65,7 +65,7 @@ public sealed class CrudGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void GetByIdRouteHasId_GetAllRouteIsCollection(string adapter)
     {
@@ -77,7 +77,7 @@ public sealed class CrudGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Endpoints_UseTheContractsDtosAndStatusCodePolicy(string adapter)
     {

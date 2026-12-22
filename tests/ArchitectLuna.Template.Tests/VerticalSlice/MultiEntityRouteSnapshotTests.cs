@@ -28,7 +28,7 @@ public sealed class MultiEntityRouteSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void EveryMappedEndpoint_HasAUniqueMethodAndRoute(string adapter)
     {

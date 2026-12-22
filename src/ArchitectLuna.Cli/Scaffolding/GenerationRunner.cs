@@ -36,6 +36,12 @@ public static class GenerationRunner
         var manifestPath = Path.Combine(root, ".architect", "manifest.json");
 
         var model = ModelSerializer.Load(modelPath);
+        if (AdapterRegistry.RetiredMessage(model.Adapter) is { } retired)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{retired}[/]");
+            return new Outcome(false, 0, Array.Empty<PrunedFile>());
+        }
+
         var validation = ModelValidator.Validate(model);
         if (!validation.IsValid)
         {

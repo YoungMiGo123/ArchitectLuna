@@ -1,8 +1,8 @@
-# Sample spec: a billing API on MediatR, in-memory storage, Clean Architecture.
+# Sample spec: a billing API on Mediator, in-memory storage, Clean Architecture.
 # Build it with:   architect-luna apply samples/billing.yaml --output <folder>
 # Edit this file and run the same command again to update the solution.
 solution: BillingService
-adapter: mediatr
+adapter: mediator
 persistence: in-memory
 architecture: clean-architecture
 apiStyle: minimal-api

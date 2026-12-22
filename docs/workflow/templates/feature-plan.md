@@ -20,7 +20,7 @@ List every project/file group this change touches. Derive from the component map
 |---|---|
 | `ArchitectLuna.Core` | |
 | `ArchitectLuna.Templates` (`.sbn` files) | |
-| `ArchitectLuna.Adapters.MediatR` | |
+| `ArchitectLuna.Adapters.Mediator` | |
 | `ArchitectLuna.Adapters.Wolverine` | |
 | `ArchitectLuna.Persistence.EfCore` / `.Marten` | |
 | `ArchitectLuna.Cli` (commands, registries, scaffolder) | |

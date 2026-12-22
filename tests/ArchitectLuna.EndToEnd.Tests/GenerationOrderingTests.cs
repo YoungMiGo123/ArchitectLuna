@@ -41,7 +41,7 @@ public sealed class GenerationOrderingTests
         try
         {
             // One scaffold serves every rule check below — `--persistence none` keeps it fast.
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "OrderingApi", "--adapter", "mediatr", "--persistence", "none", "--architecture", "vertical-slice");
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "OrderingApi", "--adapter", "mediator", "--persistence", "none", "--architecture", "vertical-slice");
             Assert.True(newApi.ExitCode == 0, $"'new api' failed:\n{newApi}");
             var solutionRoot = Path.Combine(workDir, "OrderingApi");
             var modelPath = Path.Combine(solutionRoot, ".architect", "model.yaml");

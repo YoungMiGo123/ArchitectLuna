@@ -17,7 +17,7 @@ public sealed class ControllersFoundationTests
     private const string Api = "src/BillingService.Api";
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Controllers_Foundation_IncludesResultActionExtensions(string adapter)
     {
@@ -28,7 +28,7 @@ public sealed class ControllersFoundationTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void MinimalApi_Foundation_DoesNotIncludeResultActionExtensions(string adapter)
     {
@@ -45,7 +45,7 @@ public sealed class ControllersFoundationTests
     [Fact]
     public void ResultActionExtensions_MirrorsResultExtensionsButReturnsIActionResult()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr", ApiStyle.Controllers);
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator", ApiStyle.Controllers);
         var content = GenerationTestHarness.ContentOf(files, $"{Api}/Results/ResultActionExtensions.cs");
 
         Assert.Contains("public static IActionResult ToOkActionResponse<TValue, TResponse>", content);
@@ -62,7 +62,7 @@ public sealed class ControllersFoundationTests
     [InlineData(ApiStyle.MinimalApi, false)]
     public void ApiDependencyInjection_RegistersControllersOnlyForControllersStyle(ApiStyle apiStyle, bool expectRegistration)
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr", apiStyle);
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator", apiStyle);
         var content = GenerationTestHarness.ContentOf(files, $"{Api}/ApiDependencyInjection.cs");
 
         Assert.Equal(expectRegistration, content.Contains("services.AddControllers();"));
@@ -73,7 +73,7 @@ public sealed class ControllersFoundationTests
     [InlineData(ApiStyle.MinimalApi, false, true)]
     public void EndpointExtensions_MapsControllersOrScansIEndpointDefinition_ButNotBoth(ApiStyle apiStyle, bool expectMapControllers, bool expectReflectionScan)
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediatr", apiStyle);
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.VerticalSliceContext(), "mediator", apiStyle);
         var content = GenerationTestHarness.ContentOf(files, $"{Api}/Common/EndpointExtensions.cs");
 
         Assert.Equal(expectMapControllers, content.Contains("app.MapControllers();"));

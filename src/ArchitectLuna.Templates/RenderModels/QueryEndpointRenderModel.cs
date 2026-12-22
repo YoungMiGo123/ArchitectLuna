@@ -3,7 +3,7 @@ namespace ArchitectLuna.Templates.RenderModels;
 /// <summary>
 /// Rendered by the single shared QueryEndpoint.cs.sbn template for every adapter — the endpoint
 /// always maps a minimal-API GET through <c>IEndpointDefinition</c>; only the dispatcher fields
-/// vary per adapter (e.g. MediatR's ISender vs Wolverine's IMessageBus).
+/// vary per adapter (e.g. Mediator's ISender vs Wolverine's IMessageBus).
 /// </summary>
 public sealed class QueryEndpointRenderModel
 {
@@ -38,7 +38,7 @@ public sealed class QueryEndpointRenderModel
 
     public string? RouteParamType { get; init; }
 
-    /// <summary>Namespace to "using" for the dispatcher type (e.g. "MediatR", "Wolverine").</summary>
+    /// <summary>Namespace to "using" for the dispatcher type (e.g. "Mediator", "Wolverine").</summary>
     public required string DispatcherUsing { get; init; }
 
     /// <summary>Dispatcher interface injected into the endpoint delegate (e.g. "ISender", "IMessageBus").</summary>

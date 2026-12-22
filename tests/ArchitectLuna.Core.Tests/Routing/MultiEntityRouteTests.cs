@@ -32,7 +32,7 @@ public sealed class MultiEntityRouteTests
     {
         SolutionName = "Billing",
         Namespace = "Billing",
-        Adapter = "mediatr",
+        Adapter = "mediator",
         Layout = SolutionLayout.CleanArchitecture,
         Features = new List<FeatureModel> { feature },
     };

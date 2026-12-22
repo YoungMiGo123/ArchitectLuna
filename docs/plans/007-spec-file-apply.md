@@ -1,6 +1,6 @@
 # Plan 007: One spec file in, whole solution out (`apply`)
 
-- **Status:** In progress
+- **Status:** Done
 - **Complexity:** L (new CLI verbs `apply` and `spec export`; new Core spec layer; generation pipeline gains pruning)
 - **Author:** Claude (Sprint 1 session, 2026-12-22)
 - **Date started:** 2026-12-22
@@ -152,4 +152,22 @@ Defaults match `new api`'s, so a minimal spec is `solution:` plus `features:`. T
 
 ## Outcome (fill in at delivery)
 
-_Pending._
+- **Shipped** on branch `claude/project-thread-53o05h` (built on `claude/project-thread-bwt05f`):
+  BMAD setup `07de9a8`; Stories 1.1–1.2 `cb897d2`; 1.3–1.4 `c82de92`; 1.5 `0ffafd9`; 1.6 and 1.7
+  in the sprint-closing commit. Story-by-story record: `_bmad-output/implementation-artifacts/sprint-1.md`.
+- **Deviation: Story 1.7 added mid-sprint.** MediatR was replaced by Mediator (MIT) at Martin's
+  decision, because MediatR 13+ needs a commercial licence that generated projects would inherit.
+  The adapter project, templates, registry, packages, docs and tests were renamed; `mediatr` stops
+  with migration guidance rather than being mapped, because existing projects still reference the
+  MediatR package. Samples and E2E tests run on Mediator.
+- **Deviation: messages.** Pruning prints one summary line plus a line per backed-up file, not one
+  line per deleted file (a removed entity deletes ~20 files).
+- **Verification:** Core 117 tests and Template 197 tests green; `SpecApplyTests` (3 E2E tests)
+  green: both samples applied and built, grown spec re-applied over a hand edit and built,
+  feature removal refused then pruned with backup and built, export round trip, invalid /
+  conflicting / retired inputs refused without writing. The billing sample was also run live
+  (CRUD, paging and validation responses correct) and its generated test projects pass.
+- **Not done:** the full E2E matrix wasn't re-run end to end for every Mediator cell (CI is paused);
+  `--framework net11.0` remains unverified by a build.
+- **Follow-ups** (in `docs/ROADMAP.md`): spec JSON schema, UI spec support, identity-preserving
+  renames, automated MediatR → Mediator migration, YamlDotNet advisory bump.

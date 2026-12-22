@@ -18,7 +18,7 @@ public sealed class AutoFormattingTests
         var workDir = TempWorkspace.CreateUnique();
         try
         {
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "FormatDefaultApi", "--adapter", "mediatr", "--persistence", "none", "--architecture", "vertical-slice");
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "FormatDefaultApi", "--adapter", "mediator", "--persistence", "none", "--architecture", "vertical-slice");
             Assert.True(newApi.ExitCode == 0, $"'new api' failed:\n{newApi}");
 
             var solutionRoot = Path.Combine(workDir, "FormatDefaultApi");
@@ -39,7 +39,7 @@ public sealed class AutoFormattingTests
         var workDir = TempWorkspace.CreateUnique();
         try
         {
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "NoFormatApi", "--adapter", "mediatr", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "NoFormatApi", "--adapter", "mediator", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
             Assert.True(newApi.ExitCode == 0, $"'new api --no-format' failed:\n{newApi}");
 
             var solutionRoot = Path.Combine(workDir, "NoFormatApi");
@@ -60,7 +60,7 @@ public sealed class AutoFormattingTests
         var workDir = TempWorkspace.CreateUnique();
         try
         {
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "GenerateFormatApi", "--adapter", "mediatr", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "GenerateFormatApi", "--adapter", "mediator", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
             Assert.True(newApi.ExitCode == 0, $"'new api' failed:\n{newApi}");
             var solutionRoot = Path.Combine(workDir, "GenerateFormatApi");
 
@@ -98,7 +98,7 @@ public sealed class AutoFormattingTests
         try
         {
             var name = "Format" + solutionFormat.ToUpperInvariant() + "Api";
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", name, "--adapter", "mediatr", "--persistence", "in-memory", "--architecture", "vertical-slice", "--solution-format", solutionFormat);
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", name, "--adapter", "mediator", "--persistence", "in-memory", "--architecture", "vertical-slice", "--solution-format", solutionFormat);
             Assert.True(newApi.ExitCode == 0, $"'new api --solution-format {solutionFormat}' failed:\n{newApi}");
             Assert.DoesNotContain("'dotnet format' failed", newApi.ToString());
             Assert.DoesNotContain("'dotnet format' was skipped", newApi.ToString());

@@ -18,7 +18,7 @@ public sealed class EntityFieldSyncTests
         var workDir = TempWorkspace.CreateUnique();
         try
         {
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "FieldSyncApi", "--adapter", "mediatr", "--persistence", "in-memory", "--architecture", "vertical-slice", "--no-format");
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "FieldSyncApi", "--adapter", "mediator", "--persistence", "in-memory", "--architecture", "vertical-slice", "--no-format");
             Assert.True(newApi.ExitCode == 0, $"'new api' failed:\n{newApi}");
             var solutionRoot = Path.Combine(workDir, "FieldSyncApi");
 
@@ -59,7 +59,7 @@ public sealed class EntityFieldSyncTests
         var workDir = TempWorkspace.CreateUnique();
         try
         {
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "MissingEntityApi", "--adapter", "mediatr", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "MissingEntityApi", "--adapter", "mediator", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
             Assert.True(newApi.ExitCode == 0, $"'new api' failed:\n{newApi}");
             var solutionRoot = Path.Combine(workDir, "MissingEntityApi");
 
@@ -83,7 +83,7 @@ public sealed class EntityFieldSyncTests
         var workDir = TempWorkspace.CreateUnique();
         try
         {
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "UpdateEntityApi", "--adapter", "mediatr", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "UpdateEntityApi", "--adapter", "mediator", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
             Assert.True(newApi.ExitCode == 0, $"'new api' failed:\n{newApi}");
             var solutionRoot = Path.Combine(workDir, "UpdateEntityApi");
 
@@ -110,7 +110,7 @@ public sealed class EntityFieldSyncTests
         var workDir = TempWorkspace.CreateUnique();
         try
         {
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "ConfigSetApi", "--adapter", "mediatr", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "ConfigSetApi", "--adapter", "mediator", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
             Assert.True(newApi.ExitCode == 0, $"'new api' failed:\n{newApi}");
             var solutionRoot = Path.Combine(workDir, "ConfigSetApi");
 
@@ -137,7 +137,7 @@ public sealed class EntityFieldSyncTests
         var workDir = TempWorkspace.CreateUnique();
         try
         {
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "SyncApi", "--adapter", "mediatr", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "SyncApi", "--adapter", "mediator", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
             Assert.True(newApi.ExitCode == 0, $"'new api' failed:\n{newApi}");
             var solutionRoot = Path.Combine(workDir, "SyncApi");
 

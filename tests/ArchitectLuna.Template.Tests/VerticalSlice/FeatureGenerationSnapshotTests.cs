@@ -15,7 +15,7 @@ public sealed class FeatureGenerationSnapshotTests
     private const string Slice = "src/BillingService.Api/Features/Invoices/CreateInvoice";
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void CreateSlice_ContainsTheFullFileSet(string adapter)
     {
@@ -42,7 +42,7 @@ public sealed class FeatureGenerationSnapshotTests
     public void BothAdapters_ProduceTheIdenticalFileSet()
     {
         var feature = GenerationTestHarness.InvoiceFeature();
-        var mediatr = GenerationTestHarness.GenerateFeature(GenerationTestHarness.VerticalSliceContext(), "mediatr", "in-memory", feature)
+        var mediatr = GenerationTestHarness.GenerateFeature(GenerationTestHarness.VerticalSliceContext(), "mediator", "in-memory", feature)
             .Select(f => f.RelativePath).OrderBy(p => p).ToList();
         var wolverine = GenerationTestHarness.GenerateFeature(GenerationTestHarness.VerticalSliceContext(), "wolverine", "in-memory", feature)
             .Select(f => f.RelativePath).OrderBy(p => p).ToList();
@@ -51,7 +51,7 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Endpoint_RouteShapeIsCorrect(string adapter)
     {
@@ -66,7 +66,7 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Handler_HasProtectedRegionAndPersistenceLogic(string adapter)
     {
@@ -81,10 +81,10 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Fact]
-    public void MediatRMessage_ReturnsResultWrappedType()
+    public void MediatorMessage_ReturnsResultWrappedType()
     {
         var files = GenerationTestHarness.GenerateFeature(
-            GenerationTestHarness.VerticalSliceContext(), "mediatr", "in-memory", GenerationTestHarness.InvoiceFeature());
+            GenerationTestHarness.VerticalSliceContext(), "mediator", "in-memory", GenerationTestHarness.InvoiceFeature());
 
         Assert.Contains(
             "IRequest<Result<CreateInvoiceResult>>",
@@ -92,7 +92,7 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Mappings_StayInsideTheSliceAndCoverBothDirections(string adapter)
     {
@@ -105,7 +105,7 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Validator_ValidatesTheConfiguredRules(string adapter)
     {
@@ -121,7 +121,7 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Validator_AppliesFieldTypeDefaultsEvenWithoutExplicitRules(string adapter)
     {
@@ -134,7 +134,7 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Validator_HasNoBlankLinesFromSkippedFieldsOrRules(string adapter)
     {
@@ -147,7 +147,7 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Validator_SkipsRuleForClauseCleanlyWhenAFieldHasNoRulesAtAll(string adapter)
     {

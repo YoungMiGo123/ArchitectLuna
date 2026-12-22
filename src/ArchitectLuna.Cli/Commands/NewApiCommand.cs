@@ -13,9 +13,9 @@ public sealed class NewApiCommandSettings : CommandSettings
     public required string Name { get; init; }
 
     [CommandOption("--adapter")]
-    [Description("Backend adapter: mediatr or wolverine.")]
-    [DefaultValue("mediatr")]
-    public string Adapter { get; init; } = "mediatr";
+    [Description("Backend adapter: mediator (default; the MIT-licensed Mediator library) or wolverine.")]
+    [DefaultValue("mediator")]
+    public string Adapter { get; init; } = "mediator";
 
     [CommandOption("--persistence")]
     [Description("Persistence provider: in-memory (default), none, efcore-postgres, efcore-sqlserver, or marten.")]
@@ -60,6 +60,12 @@ public sealed class NewApiCommand : Command<NewApiCommandSettings>
 
     protected override int Execute(CommandContext context, NewApiCommandSettings settings, CancellationToken cancellationToken)
     {
+        if (AdapterRegistry.RetiredMessage(settings.Adapter) is { } retired)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{retired}[/]");
+            return 1;
+        }
+
         if (!AdapterRegistry.KnownAdapters.Contains(settings.Adapter))
         {
             AnsiConsole.MarkupLineInterpolated($"[red]Unknown adapter '{settings.Adapter}'. Valid values: {string.Join(", ", AdapterRegistry.KnownAdapters)}.[/]");

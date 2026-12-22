@@ -1,4 +1,4 @@
-using ArchitectLuna.Adapters.MediatR;
+using ArchitectLuna.Adapters.Mediator;
 using ArchitectLuna.Adapters.Wolverine;
 using ArchitectLuna.Core.Generation;
 using ArchitectLuna.Core.Model;
@@ -41,7 +41,7 @@ public static class GenerationTestHarness
 
     public static IFrameworkAdapter Adapter(string name, IPersistenceGenerator persistence) => name switch
     {
-        "mediatr" => new MediatRAdapter(persistence),
+        "mediator" => new MediatorAdapter(persistence),
         "wolverine" => new WolverineAdapter(persistence),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };

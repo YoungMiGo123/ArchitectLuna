@@ -9,7 +9,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ArchitectLuna.Core", "src\A
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ArchitectLuna.Templates", "src\ArchitectLuna.Templates\ArchitectLuna.Templates.csproj", "{99329320-E8F2-4B3A-BB99-BC8DEB3DBB21}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ArchitectLuna.Adapters.MediatR", "src\ArchitectLuna.Adapters.MediatR\ArchitectLuna.Adapters.MediatR.csproj", "{9259A67D-EBC1-4587-8256-E17A51CD919D}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ArchitectLuna.Adapters.Mediator", "src\ArchitectLuna.Adapters.Mediator\ArchitectLuna.Adapters.Mediator.csproj", "{9259A67D-EBC1-4587-8256-E17A51CD919D}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ArchitectLuna.Adapters.Wolverine", "src\ArchitectLuna.Adapters.Wolverine\ArchitectLuna.Adapters.Wolverine.csproj", "{A344D791-7D2E-43AC-B39D-C3C1E5B86005}"
 EndProject

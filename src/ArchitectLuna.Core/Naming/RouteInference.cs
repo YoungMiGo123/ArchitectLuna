@@ -4,7 +4,7 @@ namespace ArchitectLuna.Core.Naming;
 
 /// <summary>
 /// Infers the HTTP route for a command or query. Shared by every adapter, so the HTTP surface is
-/// identical regardless of MediatR/Wolverine or Minimal API/controllers.
+/// identical regardless of Mediator/Wolverine or Minimal API/controllers.
 ///
 /// Rules (an explicit <c>Route</c> on the command/query always wins):
 /// <list type="bullet">

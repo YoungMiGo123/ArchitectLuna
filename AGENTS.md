@@ -4,8 +4,9 @@ Instructions for any AI coding agent (Claude, Copilot, Cursor, Codex, …) worki
 
 ## What this project is
 
-A CLI code generator for .NET APIs: a YAML Intent Model (`.architect/model.yaml`) is rendered
-into vertical-slice APIs through two seams — `IFrameworkAdapter` (MediatR/Wolverine) and
+A CLI code generator for .NET APIs: a solution spec file (`architect-luna apply`, see
+`docs/plans/007-spec-file-apply.md`) or a chain of `add` commands builds a YAML Intent Model
+(`.architect/model.yaml`), which is rendered into vertical-slice APIs through two seams — `IFrameworkAdapter` (Mediator/Wolverine) and
 `IPersistenceGenerator` (EF Core Postgres/SQL Server, Marten). Read `README.md` and
 `docs/ARCHITECTURE.md` before changing anything; `docs/ROADMAP.md` lists planned work.
 
@@ -55,7 +56,7 @@ Targets .NET 10. E2E tests shell out to the real `dotnet` CLI.
 
 1. Both adapters produce the identical HTTP surface — shared endpoint templates, shared
    `RouteInference`. Behavior added to one adapter is added to the other.
-2. `ArchitectLuna.Core` never references MediatR/Wolverine/EF Core/Marten/Scriban. Only the CLI
+2. `ArchitectLuna.Core` never references Mediator/Wolverine/EF Core/Marten/Scriban. Only the CLI
    registries (`AdapterRegistry`, `PersistenceRegistry`) know concrete names.
 3. Adapters return `GeneratedFile` records; only `FileWriter` writes files.
 4. Protected regions (`// <architect:region ...>`) must survive regeneration.

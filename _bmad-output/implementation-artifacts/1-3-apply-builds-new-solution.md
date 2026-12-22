@@ -1,6 +1,6 @@
 # Story 1.3: `apply` builds a new solution from a spec
 
-Status: review
+Status: done
 
 ## Story
 
@@ -20,9 +20,9 @@ solution, so that one command takes me from spec to building code.
 
 ## Tasks / Subtasks
 
-- [ ] Add `ApplyCommand` (`apply <spec> [--output] [--no-format] [--allow-removals]`), register in `Program.cs`
-- [ ] Add `Cli/Scaffolding/SpecApplier` (resolve root, scaffold, save model, generate)
-- [ ] E2E test: apply a spec to a new folder and build it; invalid spec writes nothing
+- [x] Add `ApplyCommand` (`apply <spec> [--output] [--no-format] [--allow-removals]`), register in `Program.cs`
+- [x] Add `Cli/Scaffolding/SpecApplier` (resolve root, scaffold, save model, generate)
+- [x] E2E test: apply a spec to a new folder and build it; invalid spec writes nothing
 
 ## Dev Notes
 
@@ -33,12 +33,22 @@ solution, so that one command takes me from spec to building code.
 
 ### Agent Model Used
 
+Claude (Claude Code)
+
 ### Completion Notes
 
+`apply <spec> [-o dir] [--no-format] [--allow-removals]`. Root is the spec's folder when it already holds .architect/model.yaml, else <output or spec folder>/<solution>. All validation (spec, model, SDK) happens before anything is written; scaffolding runs without format and formatting runs once at the end. Proven by SpecApplyTests (both samples applied and built).
+
 ### File List
+
+- `src/ArchitectLuna.Cli/Commands/ApplyCommand.cs`
+- `src/ArchitectLuna.Cli/Scaffolding/SpecApplier.cs`
+- `src/ArchitectLuna.Cli/Program.cs`
+- `tests/ArchitectLuna.EndToEnd.Tests/SpecApplyTests.cs`
 
 ## Change Log
 
 | Date | Change |
 |---|---|
 | 2026-12-22 | Story created for Sprint 1 |
+| 2026-12-22 | Implemented, tests green, status done |

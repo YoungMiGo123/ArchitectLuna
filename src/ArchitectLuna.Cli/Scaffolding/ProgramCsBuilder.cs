@@ -55,7 +55,7 @@ public static class ProgramCsBuilder
 
             wolverineHostLines.Add("});");
         }
-        else if (adapterName != "mediatr")
+        else if (adapterName != "mediator")
         {
             throw new InvalidOperationException($"Unknown adapter '{adapterName}'.");
         }

@@ -41,7 +41,7 @@ public sealed class QueryControllerRenderModel
 
     public string? RouteParamType { get; init; }
 
-    /// <summary>Namespace to "using" for the dispatcher type (e.g. "MediatR", "Wolverine").</summary>
+    /// <summary>Namespace to "using" for the dispatcher type (e.g. "Mediator", "Wolverine").</summary>
     public required string DispatcherUsing { get; init; }
 
     /// <summary>Dispatcher interface injected into the action (e.g. "ISender", "IMessageBus").</summary>

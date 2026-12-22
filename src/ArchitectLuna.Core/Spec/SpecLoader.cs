@@ -334,7 +334,12 @@ public static partial class SpecLoader
                 return value;
             }
 
-            Error(Child(map, key)!, $"{path}.{key}", $"unknown value '{value}'. Valid values: {string.Join(", ", option.Allowed)}.");
+            Error(
+                Child(map, key)!,
+                $"{path}.{key}",
+                option.Retired is not null && option.Retired.TryGetValue(value, out var replacement)
+                    ? replacement
+                    : $"unknown value '{value}'. Valid values: {string.Join(", ", option.Allowed)}.");
             return option.Default;
         }
 

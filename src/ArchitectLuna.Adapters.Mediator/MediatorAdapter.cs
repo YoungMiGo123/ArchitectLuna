@@ -4,14 +4,16 @@ using ArchitectLuna.Core.Naming;
 using ArchitectLuna.Templates;
 using ArchitectLuna.Templates.RenderModels;
 
-namespace ArchitectLuna.Adapters.MediatR;
+namespace ArchitectLuna.Adapters.Mediator;
 
 /// <summary>
 /// Endpoints, validators, Request/Response DTOs, Result records, and mappings are rendered from
 /// the templates shared with every other adapter (see Templates/Shared) — HTTP mapping always
 /// goes through the same minimal-API IEndpointDefinition pattern regardless of backend. Only the
-/// Message/Handler shape is MediatR-specific here (IRequest/IRequestHandler), because that's an
-/// unavoidable framework requirement.
+/// Message/Handler shape is Mediator-specific here (IRequest/IRequestHandler returning ValueTask),
+/// because that's an unavoidable framework requirement. Mediator (github.com/martinothamar/Mediator,
+/// MIT licence, source-generated) replaced MediatR, whose versions 13+ need a commercial licence
+/// that every generated client project would inherit (docs/plans/007-spec-file-apply.md, Story 1.7).
 ///
 /// File placement follows the <see cref="GenerationContext"/> targets: Message/Result/Handler/
 /// Validator/Mappings files go to <see cref="GenerationContext.Application"/>; Request/Response
@@ -27,10 +29,10 @@ namespace ArchitectLuna.Adapters.MediatR;
 /// <see cref="NullPersistenceGenerator"/> (the original NotImplementedException placeholder) when
 /// none is supplied, so existing callers are unaffected.
 /// </summary>
-public sealed class MediatRAdapter : IFrameworkAdapter
+public sealed class MediatorAdapter : IFrameworkAdapter
 {
-    private const string AdapterKey = "mediatr";
-    private const string DispatcherUsing = "MediatR";
+    private const string AdapterKey = "mediator";
+    private const string DispatcherUsing = "Mediator";
     private const string DispatcherType = "ISender";
     private const string DispatcherParam = "sender";
 
@@ -49,7 +51,7 @@ public sealed class MediatRAdapter : IFrameworkAdapter
     private readonly EmbeddedTemplateProvider _templateProvider = new();
     private readonly IPersistenceGenerator _persistence;
 
-    public MediatRAdapter(IPersistenceGenerator? persistence = null)
+    public MediatorAdapter(IPersistenceGenerator? persistence = null)
     {
         _persistence = persistence ?? new NullPersistenceGenerator();
     }
@@ -58,7 +60,8 @@ public sealed class MediatRAdapter : IFrameworkAdapter
 
     public IReadOnlyList<string> RequiredPackages { get; } = new[]
     {
-        "MediatR",
+        "Mediator.Abstractions",
+        "Mediator.SourceGenerator",
         "FluentValidation",
         "FluentValidation.DependencyInjectionExtensions",
     };

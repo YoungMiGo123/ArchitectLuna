@@ -13,7 +13,7 @@ namespace ArchitectLuna.Persistence.Marten;
 /// that's a "Persistence" subfolder of the API project (byte-identical to pre-multi-root output),
 /// for Clean Architecture it's the Domain project itself.
 ///
-/// Handler bodies get an <c>IDocumentSession</c> injected (MediatR via constructor, Wolverine via
+/// Handler bodies get an <c>IDocumentSession</c> injected (Mediator via constructor, Wolverine via
 /// an extra static-method parameter), do straightforward Store/Load/Delete/Query calls — no
 /// repository layer, matching the tool's "simplistic" generated-code philosophy — and return
 /// <c>Result&lt;T&gt;</c> outcomes (NotFound as an explicit failure, never an exception for a

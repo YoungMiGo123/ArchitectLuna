@@ -45,7 +45,7 @@ public sealed class SpecLoaderTests
     {
         var spec = SpecTestData.Load("solution: Shop\n");
 
-        Assert.Equal("mediatr", spec.Adapter);
+        Assert.Equal("mediator", spec.Adapter);
         Assert.Equal("in-memory", spec.Persistence);
         Assert.Equal("clean-architecture", spec.Architecture);
         Assert.Equal("minimal-api", spec.ApiStyle);

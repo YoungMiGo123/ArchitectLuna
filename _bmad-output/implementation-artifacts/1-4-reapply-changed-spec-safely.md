@@ -1,6 +1,6 @@
 # Story 1.4: Re-apply a changed spec safely
 
-Status: review
+Status: done
 
 ## Story
 
@@ -22,11 +22,11 @@ without losing hand-written code.
 
 ## Tasks / Subtasks
 
-- [ ] Add `Core/Spec/SpecDiff` (added/removed elements, scaffold-setting conflicts)
-- [ ] Read framework from `Directory.Build.props` and solution format from the solution file for the conflict check
-- [ ] Add `ProtectedRegionMerger.EditedRegions` and `Core/Manifest/ManifestPruner` (delete stale files, back up hand-edited ones, clean manifest)
-- [ ] `GenerationRunner` returns the files it wrote and can prune
-- [ ] Core tests for diff and pruner; E2E re-apply test with a hand-edited handler and a removal
+- [x] Add `Core/Spec/SpecDiff` (added/removed elements, scaffold-setting conflicts)
+- [x] Read framework from `Directory.Build.props` and solution format from the solution file for the conflict check
+- [x] Add `ProtectedRegionMerger.EditedRegions` and `Core/Manifest/ManifestPruner` (delete stale files, back up hand-edited ones, clean manifest)
+- [x] `GenerationRunner` returns the files it wrote and can prune
+- [x] Core tests for diff and pruner; E2E re-apply test with a hand-edited handler and a removal
 
 ## Dev Notes
 
@@ -37,12 +37,24 @@ without losing hand-written code.
 
 ### Agent Model Used
 
+Claude (Claude Code)
+
 ### Completion Notes
 
+Re-apply checks scaffold-fixed settings (solution, adapter, persistence, architecture, apiStyle, framework from Directory.Build.props, solution format from the solution file), lists added/changed/removed via SpecDiff, and refuses removals without --allow-removals. With it, ManifestPruner deletes generated files no longer produced and backs up ones with edited regions (ProtectedRegionMerger.EditedRegions) to .architect/removed/. An unchanged spec leaves every generated .cs file byte-identical (E2E hash check).
+
 ### File List
+
+- `src/ArchitectLuna.Core/Spec/SpecDiff.cs`
+- `src/ArchitectLuna.Core/Manifest/ManifestPruner.cs`
+- `src/ArchitectLuna.Core/ProtectedRegions/ProtectedRegionMerger.cs`
+- `src/ArchitectLuna.Cli/Scaffolding/GenerationRunner.cs`
+- `tests/ArchitectLuna.Core.Tests/Spec/SpecDiffTests.cs`
+- `tests/ArchitectLuna.Core.Tests/Manifest/ManifestPrunerTests.cs`
 
 ## Change Log
 
 | Date | Change |
 |---|---|
 | 2026-12-22 | Story created for Sprint 1 |
+| 2026-12-22 | Implemented, tests green, status done |

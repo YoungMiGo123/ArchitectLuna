@@ -13,7 +13,7 @@ public sealed class ModelValidatorTests
         {
             SolutionName = "BillingService",
             Namespace = "BillingService",
-            Adapter = "mediatr",
+            Adapter = "mediator",
             Layout = SolutionLayout.VerticalSlice,
             Features = new List<FeatureModel>
             {
@@ -45,7 +45,7 @@ public sealed class ModelValidatorTests
     [Fact]
     public void Validate_MissingLayout_ReportsError()
     {
-        var model = new ArchitectModel { SolutionName = "X", Namespace = "X", Adapter = "mediatr" };
+        var model = new ArchitectModel { SolutionName = "X", Namespace = "X", Adapter = "mediator" };
 
         var result = ModelValidator.Validate(model);
 
@@ -60,7 +60,7 @@ public sealed class ModelValidatorTests
         {
             SolutionName = "X",
             Namespace = "X",
-            Adapter = "mediatr",
+            Adapter = "mediator",
             Layout = SolutionLayout.VerticalSlice,
             Features = new List<FeatureModel> { new() { Name = "Invoices" }, new() { Name = "Invoices" } },
         };
@@ -78,7 +78,7 @@ public sealed class ModelValidatorTests
         {
             SolutionName = "X",
             Namespace = "X",
-            Adapter = "mediatr",
+            Adapter = "mediator",
             Layout = SolutionLayout.VerticalSlice,
             Features = new List<FeatureModel>
             {

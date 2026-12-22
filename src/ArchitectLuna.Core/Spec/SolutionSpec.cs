@@ -8,7 +8,7 @@ namespace ArchitectLuna.Core.Spec;
 /// <see cref="SpecModelBuilder"/> turns the spec into the Intent Model.
 /// </summary>
 /// <remarks>
-/// Option values are kept as the kebab-case strings the CLI uses (<c>mediatr</c>,
+/// Option values are kept as the kebab-case strings the CLI uses (<c>mediator</c>,
 /// <c>efcore-postgres</c>, <c>clean-architecture</c>, ...) so Core never has to know the names of
 /// concrete adapters or providers; the CLI validates those against its registries through
 /// <see cref="SpecVocabulary"/>.

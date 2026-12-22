@@ -13,7 +13,7 @@ public sealed class ModelSerializerTests
         {
             SolutionName = "BillingService",
             Namespace = "BillingService",
-            Adapter = "mediatr",
+            Adapter = "mediator",
             Layout = SolutionLayout.CleanArchitecture,
             Features = new List<FeatureModel>
             {
@@ -58,7 +58,7 @@ public sealed class ModelSerializerTests
         {
             SolutionName = "BillingService",
             Namespace = "BillingService",
-            Adapter = "mediatr",
+            Adapter = "mediator",
             Layout = SolutionLayout.CleanArchitecture,
         };
 
@@ -74,7 +74,7 @@ public sealed class ModelSerializerTests
         {
             SolutionName = "BillingService",
             Namespace = "BillingService",
-            Adapter = "mediatr",
+            Adapter = "mediator",
             Layout = SolutionLayout.CleanArchitecture,
             Database = new DatabaseSettings { ApplyMode = DatabaseApplyMode.OnStartup },
         };

@@ -18,7 +18,7 @@ public sealed class ProductionFoundationTests
     private const string Infrastructure = "src/BillingService.Infrastructure";
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Foundation_PlacesEachFileInTheOwningProject(string adapter)
     {
@@ -55,7 +55,7 @@ public sealed class ProductionFoundationTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void DomainFiles_StayFreeOfDispatcherAndPersistenceConcerns(string adapter)
     {
@@ -63,7 +63,7 @@ public sealed class ProductionFoundationTests
 
         foreach (var file in files.Where(f => f.RelativePath.StartsWith(Domain, StringComparison.Ordinal)))
         {
-            Assert.DoesNotContain("MediatR", file.Content);
+            Assert.DoesNotContain("Mediator", file.Content);
             Assert.DoesNotContain("Wolverine", file.Content);
             Assert.DoesNotContain("EntityFrameworkCore", file.Content);
             Assert.DoesNotContain("Marten", file.Content);
@@ -71,7 +71,7 @@ public sealed class ProductionFoundationTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void ProgramCs_KeepsTheCleanExtensionShape(string adapter)
     {
@@ -99,7 +99,7 @@ public sealed class ProductionFoundationTests
     [Fact]
     public void AddInfrastructure_RegistersTheClockAndDelegatesToAddPersistence()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.CleanArchitectureContext(), "mediatr");
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.CleanArchitectureContext(), "mediator");
         var content = GenerationTestHarness.ContentOf(files, $"{Infrastructure}/InfrastructureDependencyInjection.cs");
 
         Assert.Contains("services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();", content);
@@ -120,7 +120,7 @@ public sealed class ProductionFoundationTests
     [Fact]
     public void ExceptionHandlingMiddleware_WrapsUnhandledFailuresInTheEnvelope()
     {
-        var files = FoundationFiles.BuildAll(GenerationTestHarness.CleanArchitectureContext(), "mediatr");
+        var files = FoundationFiles.BuildAll(GenerationTestHarness.CleanArchitectureContext(), "mediator");
         var content = GenerationTestHarness.ContentOf(files, $"{Api}/Common/ExceptionHandlingMiddleware.cs");
 
         Assert.Contains("ApiResponse.Failure<object?>(error)", content);

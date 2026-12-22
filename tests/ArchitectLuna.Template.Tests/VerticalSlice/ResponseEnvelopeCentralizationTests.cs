@@ -8,7 +8,7 @@ namespace ArchitectLuna.Template.Tests.VerticalSlice;
 /// docs/requirements/004-standards-return-types.md §17: generated endpoints must never construct
 /// the response envelope by hand (centralization), must carry the required OpenAPI metadata, must
 /// be identical in envelope-shape regardless of the chosen persistence provider, and must be
-/// structurally identical between the MediatR and Wolverine adapters (only the dispatcher call
+/// structurally identical between the Mediator and Wolverine adapters (only the dispatcher call
 /// itself may differ).
 /// </summary>
 public sealed class ResponseEnvelopeCentralizationTests
@@ -18,7 +18,7 @@ public sealed class ResponseEnvelopeCentralizationTests
     private static readonly string[] Operations = { "CreateInvoice", "UpdateInvoice", "DeleteInvoice", "GetInvoiceById", "GetAllInvoices" };
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Endpoints_NeverManuallyConstructTheResponseEnvelope(string adapter)
     {
@@ -35,7 +35,7 @@ public sealed class ResponseEnvelopeCentralizationTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Controllers_NeverManuallyConstructTheResponseEnvelope(string adapter)
     {
@@ -53,7 +53,7 @@ public sealed class ResponseEnvelopeCentralizationTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Endpoints_CarryTheRequiredOpenApiMetadataAndCentralizedMappingCalls(string adapter)
     {
@@ -83,9 +83,9 @@ public sealed class ResponseEnvelopeCentralizationTests
     {
         // Ground truth from the persistence proven-orthogonal in-memory case.
         var baseline = GenerationTestHarness.GenerateFeature(
-            GenerationTestHarness.VerticalSliceContext(), "mediatr", "in-memory", GenerationTestHarness.InvoiceFeature());
+            GenerationTestHarness.VerticalSliceContext(), "mediator", "in-memory", GenerationTestHarness.InvoiceFeature());
         var underTest = GenerationTestHarness.GenerateFeature(
-            GenerationTestHarness.VerticalSliceContext(), "mediatr", persistence, GenerationTestHarness.InvoiceFeature());
+            GenerationTestHarness.VerticalSliceContext(), "mediator", persistence, GenerationTestHarness.InvoiceFeature());
 
         foreach (var operation in Operations)
         {
@@ -101,10 +101,10 @@ public sealed class ResponseEnvelopeCentralizationTests
     [Theory]
     [InlineData(ApiStyle.MinimalApi)]
     [InlineData(ApiStyle.Controllers)]
-    public void MediatRAndWolverine_ProduceStructurallyIdenticalEnvelopeMapping(ApiStyle apiStyle)
+    public void MediatorAndWolverine_ProduceStructurallyIdenticalEnvelopeMapping(ApiStyle apiStyle)
     {
         var mediatrFiles = GenerationTestHarness.GenerateFeature(
-            GenerationTestHarness.VerticalSliceContext(), "mediatr", "in-memory", GenerationTestHarness.InvoiceFeature(), apiStyle);
+            GenerationTestHarness.VerticalSliceContext(), "mediator", "in-memory", GenerationTestHarness.InvoiceFeature(), apiStyle);
         var wolverineFiles = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.VerticalSliceContext(), "wolverine", "in-memory", GenerationTestHarness.InvoiceFeature(), apiStyle);
 
@@ -134,7 +134,7 @@ public sealed class ResponseEnvelopeCentralizationTests
 
     private static bool IsDispatcherSpecificLine(string trimmedLine) =>
         trimmedLine.Length == 0
-        || trimmedLine.StartsWith("using MediatR", StringComparison.Ordinal)
+        || trimmedLine.StartsWith("using Mediator", StringComparison.Ordinal)
         || trimmedLine.StartsWith("using Wolverine", StringComparison.Ordinal)
         || trimmedLine.Contains("ISender")
         || trimmedLine.Contains("IMessageBus")

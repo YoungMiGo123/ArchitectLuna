@@ -19,7 +19,7 @@ public static partial class SpecApplier
 {
     /// <summary>The CLI's own option values, handed to Core's loader (Core names no adapters/providers).</summary>
     public static SpecVocabulary Vocabulary { get; } = new(
-        Adapter: new SpecOption(AdapterRegistry.KnownAdapters, "mediatr"),
+        Adapter: new SpecOption(AdapterRegistry.KnownAdapters, "mediator", AdapterRegistry.RetiredAdapters),
         Persistence: new SpecOption(PersistenceRegistry.KnownProviders, "in-memory"),
         Framework: new SpecOption(TargetFrameworks.Supported, TargetFrameworks.Default),
         SolutionFormat: new SpecOption(SolutionFiles.KnownFormats, "slnx"));
@@ -114,6 +114,11 @@ public static partial class SpecApplier
     private static int Reapply(string root, string modelPath, SolutionSpec spec, PersistenceProvider persistence, Options options)
     {
         var current = ModelSerializer.Load(modelPath);
+        if (AdapterRegistry.RetiredMessage(current.Adapter) is { } retired)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{retired}[/]");
+            return 1;
+        }
 
         var conflicts = ScaffoldConflicts(root, current, spec, persistence);
         if (conflicts.Count > 0)

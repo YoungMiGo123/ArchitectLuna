@@ -68,7 +68,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        adapter: [mediatr, wolverine]
+        adapter: [mediator, wolverine]
         persistence: [none, in-memory, efcore-postgres, efcore-sqlserver, marten]
         architecture: [vertical-slice, clean-architecture]
     steps:

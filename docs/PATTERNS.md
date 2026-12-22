@@ -62,7 +62,7 @@ pointing inward (`Api`/`Infrastructure` → `Application` → `Domain`):
   src/
     {Solution}.Domain/                      # no project references, no packages
       Entities/{Entity}.cs
-    {Solution}.Application/                 # references Domain; MediatR/Wolverine + FluentValidation
+    {Solution}.Application/                 # references Domain; Mediator/Wolverine + FluentValidation
       ApplicationAssemblyMarker.cs          # anchor type for Program.cs's assembly-scanning registration
       Persistence/I{Solution}DbContext.cs   # EF Core only, DbSet<T> per entity — Application owns this
                                              # abstraction so it never needs to reference Infrastructure
@@ -89,7 +89,7 @@ pointing inward (`Api`/`Infrastructure` → `Application` → `Domain`):
 `Program.cs` is written once by `new api` and never needs to be regenerated: it discovers every
 `IEndpointDefinition` in the assembly by reflection and maps it, so adding a new feature/entity
 never touches it. Under Clean Architecture it also scans the Application assembly (via
-`ApplicationAssemblyMarker`) for MediatR/Wolverine handlers and FluentValidation validators, since
+`ApplicationAssemblyMarker`) for Mediator/Wolverine handlers and FluentValidation validators, since
 those live in a different project than `Program.cs` itself.
 
 ## Entity-driven CRUD (`add entity`)
@@ -155,13 +155,13 @@ public async Task<CreateInvoiceResult> Handle(CreateInvoiceCommand message, Canc
 
 ## Adapter parity
 
-MediatR and Wolverine render the *same* endpoint/validator templates (`Templates/Shared`) and the
+Mediator and Wolverine render the *same* endpoint/validator templates (`Templates/Shared`) and the
 *same* route shape (`ArchitectLuna.Core/Naming/RouteInference.cs`). The only differences are:
 
-| | MediatR | Wolverine |
+| | Mediator | Wolverine |
 |---|---|---|
 | Message | `record ... : IRequest<TResult>` | plain `record`, no marker interface |
-| Handler | `class : IRequestHandler<TMessage, TResult>` | `static class` with a `static Handle` method (Wolverine's naming-convention dispatch) |
+| Handler | `class : IRequestHandler<TMessage, TResult>` returning `ValueTask<TResult>` (source-generated dispatch, registered Scoped via `AddMediator`) | `static class` with a `static Handle` method (Wolverine's naming-convention dispatch) |
 | Dispatcher | `ISender.Send(message, ct)` | `IMessageBus.InvokeAsync<TResult>(message, ct)` |
 | Persistence dependency injection | constructor-injected, stored in a field | extra `static Handle` method parameter (Wolverine's own convention) |
 | Endpoint HTTP mapping | minimal API via `IEndpointDefinition` | identical — **not** Wolverine.Http's `[WolverinePost]`/`[WolverineGet]` attributes |
