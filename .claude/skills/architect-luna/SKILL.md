@@ -11,9 +11,14 @@ You drive the `architect-luna` CLI exactly as a person would, but through its ma
 surface: `--json` output and exit codes. The tool's own guide is the authority on the spec
 format; this skill is the procedure. `references/spec-patterns.md` has worked examples.
 
-## 0. Find the CLI
+## 0. Find the CLI (or the MCP server)
 
-Use the first that works, and keep using it as `$AL` below:
+If the `architect-luna` MCP server is connected (its tools show up as `mcp__architect-luna__*`),
+you can use it instead of the shell: `validate_spec`, `plan`, `apply` and `build_solution` return
+the same JSON as `--json` below, and `write_spec` saves the spec. Paths must be inside the server's
+`--root` folder. Everything else in this skill holds the same way. See `docs/mcp.md`.
+
+Otherwise use the first that works, and keep using it as `$AL` below:
 
 1. `architect-luna --version` (installed tool): `AL="architect-luna"`.
 2. Inside the ArchitectLuna repo: from the repo root run `dotnet build ArchitectLuna.slnx -v q`
