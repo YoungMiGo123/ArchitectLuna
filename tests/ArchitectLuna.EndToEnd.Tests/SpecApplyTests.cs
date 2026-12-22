@@ -13,7 +13,7 @@ namespace ArchitectLuna.EndToEnd.Tests;
 public sealed class SpecApplyTests
 {
     private static string Sample(string name) =>
-        File.ReadAllText(Path.Combine(CliLocator.LocateRepoRoot(AppContext.BaseDirectory), "samples", name));
+        File.ReadAllText(Path.Combine(CliLocator.LocateRepoRoot(AppContext.BaseDirectory), "samples", Path.GetFileNameWithoutExtension(name), name));
 
     private static void AssertOk(ProcessResult result, string what) =>
         Assert.True(result.ExitCode == 0, $"{what} failed:\n{result}");

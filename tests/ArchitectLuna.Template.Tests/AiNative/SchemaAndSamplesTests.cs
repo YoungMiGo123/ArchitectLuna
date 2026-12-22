@@ -50,6 +50,8 @@ public sealed partial class SchemaAndSamplesTests
 
     public static IEnumerable<object[]> Samples() =>
         Directory.GetFiles(Path.Combine(RepoRoot, "samples"), "*.yaml", SearchOption.AllDirectories)
+            // Generated sample solutions carry the tool's own .architect/model.yaml, which isn't a spec.
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}.architect{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)
             .Select(path => new object[] { Path.GetRelativePath(RepoRoot, path) });
 

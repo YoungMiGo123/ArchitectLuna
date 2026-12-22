@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ApprovalsService.Api/ApprovalsService.Api.csproj" />
+    <Project Path="src/ApprovalsService.AppHost/ApprovalsService.AppHost.csproj" />
+    <Project Path="src/ApprovalsService.Application/ApprovalsService.Application.csproj" />
+    <Project Path="src/ApprovalsService.Domain/ApprovalsService.Domain.csproj" />
+    <Project Path="src/ApprovalsService.Infrastructure/ApprovalsService.Infrastructure.csproj" />
+    <Project Path="src/ApprovalsService.ServiceDefaults/ApprovalsService.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ApprovalsService.Api.Tests/ApprovalsService.Api.Tests.csproj" />
+    <Project Path="tests/ApprovalsService.Application.Tests/ApprovalsService.Application.Tests.csproj" />
+    <Project Path="tests/ApprovalsService.Infrastructure.Tests/ApprovalsService.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

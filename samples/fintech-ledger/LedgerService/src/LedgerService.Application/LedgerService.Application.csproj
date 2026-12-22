@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../LedgerService.Domain/LedgerService.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" Version="12.2.0" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
+    <PackageReference Include="Marten" Version="10.6.0" />
+    <PackageReference Include="WolverineFx" Version="7.3.0" />
+    <PackageReference Include="WolverineFx.FluentValidation" Version="7.3.0" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" Version="7.3.0" />
+  </ItemGroup>
+
+</Project>

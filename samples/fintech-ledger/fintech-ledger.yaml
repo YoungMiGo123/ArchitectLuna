@@ -1,0 +1,72 @@
+# Sample domain: a small double-entry ledger.
+# Wolverine, Marten (PostgreSQL as a document store), Clean Architecture, MVC controllers.
+# Amounts are whole cents in `long` fields so no money is lost to rounding.
+# Build it with:   architect-luna apply samples/fintech-ledger/fintech-ledger.yaml
+solution: LedgerService
+adapter: wolverine
+persistence: marten
+architecture: clean-architecture
+apiStyle: controllers
+database:
+  applyMode: on-startup
+
+features:
+  - name: Accounts
+    entities:
+      - name: LedgerAccount
+        fields:
+          - AccountNumber: string
+          - Name: string
+          - Currency: string
+          - name: Type
+            type: string
+            rules: ['Must(t => t is "Asset" or "Liability" or "Equity" or "Income" or "Expense").WithMessage("Type must be Asset, Liability, Equity, Income or Expense.")']
+          - IsClosed: bool
+    commands:
+      - name: CloseAccount
+        kind: update
+        fields:
+          - ClosedBy: Guid
+    queries:
+      - name: GetAccountBalance
+        params:
+          - AccountId: Guid
+          - AsOf: DateOnly?
+
+  - name: Journal
+    entities:
+      - name: JournalEntry
+        fields:
+          - Reference: string
+          - BookedAt: DateTimeOffset
+          - Description: string?
+      - name: Posting
+        fields:
+          - JournalEntryId: Guid
+          - AccountId: Guid
+          - name: DebitCents
+            type: long
+            rules: [GreaterThanOrEqualTo(0)]
+          - name: CreditCents
+            type: long
+            rules: [GreaterThanOrEqualTo(0)]
+    commands:
+      - name: PostTransfer
+        fields:
+          - FromAccountId: Guid
+          - ToAccountId: Guid
+          - name: AmountCents
+            type: long
+            rules: [GreaterThan(0)]
+          - Currency: string
+          - Reference: string
+      - name: ReverseEntry
+        kind: update
+        fields:
+          - name: Reason
+            type: string
+            rules: [NotEmpty()]
+    queries:
+      - name: GetTrialBalance
+        params:
+          - AsOf: DateOnly

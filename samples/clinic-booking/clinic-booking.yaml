@@ -1,0 +1,79 @@
+# Sample domain: a clinic booking API.
+# Mediator, EF Core + PostgreSQL, Clean Architecture, minimal APIs. The schema is created when the
+# API starts (`applyMode: on-startup`), so `docker compose up` gives you a working API and database.
+# Build it with:   architect-luna apply samples/clinic-booking/clinic-booking.yaml
+solution: ClinicBooking
+adapter: mediator
+persistence: efcore-postgres
+architecture: clean-architecture
+apiStyle: minimal-api
+database:
+  applyMode: on-startup
+
+features:
+  - name: Patients
+    entities:
+      - name: Patient
+        fields:
+          - FirstName: string
+          - LastName: string
+          - DateOfBirth: DateOnly
+          - Email: string
+          - name: PhoneNumber
+            type: string
+            rules: ['Matches(@"^\+?[0-9 ]{7,15}$")']   # @"..." keeps the backslash for C#
+          - MedicalAidNumber: string?
+    queries:
+      - name: FindPatientByEmail
+        params:
+          - Email: string
+
+  - name: Practitioners
+    entities:
+      - name: Practitioner
+        fields:
+          - FullName: string
+          - Specialty: string
+          - name: ConsultationMinutes
+            type: int
+            rules: ["InclusiveBetween(10, 120)"]
+          - AcceptingNewPatients: bool
+
+  - name: Appointments
+    entities:
+      - name: Appointment
+        fields:
+          - PatientId: Guid
+          - PractitionerId: Guid
+          - StartsAt: DateTimeOffset
+          - EndsAt: DateTimeOffset
+          - Status: string
+          - name: Reason
+            type: string?
+            rules: [MaximumLength(1000)]
+      # A second entity in the same feature nests under its route: /api/appointments/appointment-notes
+      - name: AppointmentNote
+        fields:
+          - AppointmentId: Guid
+          - AuthorId: Guid
+          - Text: string
+    commands:
+      - name: CancelAppointment
+        kind: update
+        fields:
+          - name: CancellationReason
+            type: string
+            rules: [NotEmpty(), MaximumLength(500)]
+      - name: RescheduleAppointment
+        kind: update
+        fields:
+          - NewStartsAt: DateTimeOffset
+          - NewEndsAt: DateTimeOffset
+    queries:
+      - name: FindAvailableSlots
+        params:
+          - PractitionerId: Guid
+          - Date: DateOnly
+      - name: ListPatientAppointments
+        params:
+          - PatientId: Guid

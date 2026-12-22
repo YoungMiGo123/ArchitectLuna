@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PricingGateway.Api/PricingGateway.Api.csproj" />
+    <Project Path="src/PricingGateway.AppHost/PricingGateway.AppHost.csproj" />
+    <Project Path="src/PricingGateway.ServiceDefaults/PricingGateway.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PricingGateway.Api.Tests/PricingGateway.Api.Tests.csproj" />
+  </Folder>
+</Solution>
