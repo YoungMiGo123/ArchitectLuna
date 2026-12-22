@@ -12,11 +12,12 @@
 # expires (Azure DevOps PATs max out at ~1 year).
 name: Publish NuGet package
 
+# Paused 2026-12-22: automatic publishing on merge to master is switched off until the tool does
+# end-to-end project generation. Publish by hand from the Actions tab ("Run workflow"). To turn
+# automatic publishing back on, restore this trigger above workflow_dispatch:
+#   push:
+#     branches: [master]
 on:
-  push:
-    branches: [master]
-  # Manual re-publish escape hatch (e.g. after fixing the PAT secret). Publishing is still fully
-  # automatic on merge; this just allows re-runs without an empty commit.
   workflow_dispatch:
 
 env:

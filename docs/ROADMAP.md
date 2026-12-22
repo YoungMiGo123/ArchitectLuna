@@ -183,6 +183,10 @@
 
 ## Near-term — get to a demoable prototype
 
+- **Re-enable automatic CI and publishing.** Both workflows were switched to manual-only
+  (`workflow_dispatch`) on 2026-12-22 as premature until whole-project generation works; restore
+  the triggers noted at the top of each workflow file.
+
 - **List endpoints without paging parameters return 500.** `GET /api/{feature}` with no
   `page`/`pageSize` fails with "Required parameter int PageSize was not provided", although the
   docs say they default to 1/20. Found in the plan 006 review; not yet fixed.
