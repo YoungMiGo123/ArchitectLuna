@@ -238,3 +238,13 @@ Stories: Epic 7.
 
 - **NFR11** An upgrade never changes a database itself; the Migrations project does.
 - **NFR12** A new default never changes an existing solution without its owner's choice.
+
+---
+
+# Initiative 7: Business rules in the spec
+
+Stories: Epic 8.
+
+## Functional requirements
+
+- **FR44** A spec can say that periods of the same thing, such as bookings of a machine, never overlap.

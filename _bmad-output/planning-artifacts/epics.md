@@ -644,3 +644,21 @@ As the person who runs the factory, I want a list of solutions with their Luna v
 - **Given** `architect-luna status <folder>`, **then** it lists each solution below it with its version, the latest version, and whether security fixes or breaking changes lie between.
 - **Given** `--json`, **then** a pipeline can use it to open an upgrade pull request per solution.
 - **Given** imported modules (Epic 5), **then** their versions are listed too.
+
+## Epic 8: Business rules in the spec
+
+Rules about stored data that today need hand-written database code. Covers PRD FR44. Backlog.
+
+### Story 8.1: No overlapping periods (`noOverlap`)
+
+As a developer, I want to say in the spec that two bookings of the same machine can't overlap, so that double bookings are impossible without writing database code.
+
+**Acceptance criteria**
+
+- **Given** an entity with `noOverlap: { from: StartDate, to: EndDate, per: MachineId }`, **when** a create or update overlaps an existing row with the same `MachineId`, **then** it answers 409 and says what overlaps.
+- **Given** many simultaneous requests for the same dates, **then** exactly one succeeds, with every persistence provider that stores data.
+- **Given** EF Core on PostgreSQL, **then** `apply` adds a migration with an exclusion constraint. Marten and SQL Server have no such constraint ready to use, so the plan for this story chooses how they guarantee it.
+- **Given** the spec, **then** it says whether the end counts as taken (a booking until the 5th and one from the 5th).
+- **Given** soft-deleted rows, **then** they don't count. An optional `to` that is empty means no end.
+- **Given** existing rows that already overlap, **then** the migration fails with a clear message and changes nothing.
+- **Given** a field that doesn't exist, or `from` and `to` of different types, **then** the spec is invalid, with line and column.
