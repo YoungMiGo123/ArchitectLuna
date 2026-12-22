@@ -5,7 +5,7 @@ YAML **Intent Model** (`.architect/model.yaml`) describes a solution's features 
 `architect-luna generate` turns that into a working API: commands, handlers, validators, and
 minimal-API endpoints — with real persistence wired in if you ask for it.
 
-It supports two interchangeable backend adapters — **MediatR** and **Wolverine** — that produce
+It supports two interchangeable backend adapters — **Mediator** and **Wolverine** — that produce
 different implementations from the *same* model, four interchangeable persistence providers —
 **In-Memory**, **EF Core / Postgres**, **EF Core / SQL Server**, and **Marten** — that plug real
 CRUD into generated handlers, and two interchangeable solution layouts — **Clean Architecture**
@@ -13,7 +13,7 @@ CRUD into generated handlers, and two interchangeable solution layouts — **Cle
 inward — Request/Response DTOs live in a `Contracts/` subfolder of each Application feature slice,
 not a separate project) and **vertical slice** (one Api project, features live inside it). Switching
 `--adapter`
-changes how a request is dispatched (MediatR's `ISender` vs Wolverine's `IMessageBus`); switching
+changes how a request is dispatched (Mediator's `ISender` vs Wolverine's `IMessageBus`); switching
 `--persistence` changes how a handler talks to storage; switching `--architecture` changes which
 projects the generated files land in. None of the three ever changes the route shape or HTTP
 surface, because every adapter renders endpoints from the same shared templates regardless of
@@ -141,6 +141,11 @@ CRUD API immediately — no database to stand up first (see "The core idea" abov
 
 ### 4. Publishing — automatic on every merge to `master`
 
+> **Paused (2026-12-22):** both GitHub Actions workflows (`ci.yml` and `publish-nuget.yml`) are
+> currently manual-only (`workflow_dispatch`) until the tool does end-to-end project generation.
+> Run them from the repo's Actions tab with "Run workflow". To restore automatic runs, put back the
+> `push`/`pull_request` triggers noted in the comment at the top of each workflow file.
+
 `.github/workflows/publish-nuget.yml` packs the tool and pushes it to the Azure Artifacts feed
 (`Nuget-Packages` in the `LoadshednomoConsulting` org) on every push to `master`. Nobody runs
 `dotnet nuget push` by hand:
@@ -195,17 +200,29 @@ dotnet build
 dotnet run --project src/BillingService.Api   # POST/GET/PUT/DELETE /api/invoices work immediately
 ```
 
-`--adapter` is `mediatr` or `wolverine` (default `mediatr`). `--persistence` is `in-memory`
+`--adapter` is `mediator` or `wolverine` (default `mediator`). `mediator` is the MIT-licensed
+[Mediator](https://github.com/martinothamar/Mediator) library (source-generated, `ISender`,
+`IRequestHandler` returning `ValueTask`); it replaced MediatR because MediatR 13 and later needs a
+paid licence for commercial use, which every generated project would inherit. The old value
+`mediatr` now stops with a message explaining how to move an existing project over. `--persistence` is `in-memory`
 (default, zero setup), `none` (placeholder-only handlers), `efcore-postgres`, `efcore-sqlserver`,
 or `marten` — pass one explicitly to opt into a durable backend, e.g.
 `architect-luna new api BillingService --persistence efcore-postgres`. `--architecture` is
 `clean-architecture` (default: Api/Application/Domain/Infrastructure, dependency rule pointing
 inward — Application never references Infrastructure directly; the concrete DbContext implements
-an interface Application owns) or `vertical-slice`.
+an interface Application owns) or `vertical-slice`. `--framework` is `net10.0` (default and
+minimum) or `net11.0` (needs the .NET 11 SDK; `new api` checks first and says so if it's missing).
+`--solution-format` is `slnx` (default, the .NET 10+ format) or `sln` (classic, for tools that
+can't read `.slnx` yet); formatting, the Dockerfile and every other step work with either.
+
+Every NuGet package a scaffold adds is **pinned to a known-good version for the chosen framework**
+(`src/ArchitectLuna.Cli/Scaffolding/TargetFrameworks.cs`), never resolved as "latest" — so a new
+package release can't break `new api`, and the same CLI version always produces the same package
+graph. Supporting a newer .NET is one new entry in that catalog.
 
 ```bash
 # Same model, one project instead of four — every slice self-contained under Features/
-architect-luna new api BillingService --adapter mediatr --persistence efcore-postgres --architecture vertical-slice
+architect-luna new api BillingService --adapter mediator --persistence efcore-postgres --architecture vertical-slice
 ```
 
 Run it locally, or with Docker (a `Dockerfile` and `docker-compose.yml` — including a Postgres/SQL
@@ -225,11 +242,83 @@ architect-luna add command Invoices VoidInvoice --field Id:Guid --kind update
 architect-luna add query Invoices SearchInvoices --param CustomerId:Guid --param Status:string
 ```
 
+A feature can hold several entities. The first keeps the feature's route; each later one nests
+under it with its plural, so `add entity Invoices LineItem ...` serves
+`/api/invoices/line-items` and `/api/invoices/line-items/{id}` next to `/api/invoices`. A bespoke
+command/query in a feature that has entities gets its own name in the route
+(`PUT /api/invoices/{id}/void-invoice`) so it can't shadow CRUD. If two operations would still
+claim the same method and route (for example two explicit routes), `generate` stops with a
+"route clash" error naming both, instead of producing an API that crashes at runtime.
+
 Generation order is enforced with clear errors: nothing can be added outside a project
 (`.architect/model.yaml` must exist), an entity's feature must exist first, entity-backed CRUD
 requires the entity (`architect-luna add crud Invoices Invoice` re-synthesizes any missing standard
 operations for an *existing* entity, and tells you to create it first otherwise), and duplicates
 fail without touching the model.
+
+## One spec, whole solution (`apply`)
+
+Instead of a chain of `new api` / `add ...` / `generate` commands, describe the whole solution in
+one YAML spec file and build it with one command:
+
+```yaml
+# billing.yaml
+solution: BillingService
+adapter: mediator                  # mediator | wolverine
+persistence: in-memory             # none | in-memory | efcore-postgres | efcore-sqlserver | marten
+architecture: clean-architecture   # clean-architecture | vertical-slice
+apiStyle: minimal-api              # minimal-api | controllers
+framework: net10.0                 # net10.0 | net11.0
+solutionFormat: slnx               # slnx | sln
+database:
+  applyMode: manual                # manual | on-generate | on-startup
+
+features:
+  - name: Invoices
+    entities:
+      - name: Invoice
+        fields:
+          - CustomerId: Guid               # shorthand: Name: Type
+          - name: AmountCents              # long form when a field needs rules
+            type: long
+            rules: [GreaterThan(0)]
+    commands:                              # bespoke only; CRUD comes from the entity
+      - name: VoidInvoice
+        kind: update
+        fields: [Reason: string]
+    queries:
+      - name: SearchInvoices
+        params: [CustomerId: Guid]
+```
+
+```bash
+architect-luna apply billing.yaml               # creates ./BillingService, generates everything
+architect-luna apply billing.yaml -o ~/src      # or put it somewhere else
+```
+
+Every option is optional and defaults to what `new api` uses, so the smallest spec is `solution:`
+plus `features:`. Mistakes are reported all at once, with the line and the path of the entry
+(`features[0].entities[1].fields[2] (line 14): ...`), and nothing is written until the spec is
+valid; unknown keys are errors, so a typo never passes silently. A rule that contains a comma
+(`InclusiveBetween(1, 10)`) needs quotes inside `[ ]`, or a block list.
+
+**Changing the spec.** Edit the file and run the same `apply` again. New features, entities,
+fields, rules, commands and queries are generated; your hand-written code inside
+`// <architect:region ...>` blocks is kept (and `apply` warns when the generator's code for a
+region you edited has changed, as `generate` does). `apply` prints what was added, changed and
+removed. Settings fixed at scaffold time (solution name, adapter, persistence, architecture, API
+style, framework, solution format) can't change on an existing solution, and `apply` says so
+instead of half-converting it; `database.applyMode` can change.
+
+**Removing things.** If the spec drops a feature, entity, field, command or query, `apply` stops
+and lists what would go. Re-run with `--allow-removals` to delete the generated files that are no
+longer produced; any of them with hand-edited code is copied to `.architect/removed/` first.
+
+**Existing projects.** `architect-luna spec export` writes `architect.yaml` into the solution root
+from the current model (CRUD operations left out, since they come from the entities); from then on,
+`architect-luna apply architect.yaml` inside the solution keeps it up to date. Two complete sample
+specs live in [`samples/`](samples/): `billing.yaml` (Mediator, in-memory, Clean Architecture) and
+`catalog.yaml` (Wolverine, EF Core + Postgres, vertical slice, controllers, `.sln`).
 
 ## What `generate` produces
 
@@ -297,8 +386,8 @@ every `generate` so it knows every entity) that wires:
 
 Two health probes are exposed: `/health` (liveness — the process is up) and `/health/ready`
 (readiness — the database is reachable), so an orchestrator can tell "started" from "can serve
-traffic". Verified end to end against a live Postgres for MediatR+EF Core, Wolverine+Marten, and
-Wolverine+EF Core (tables auto-created, CRUD, pagination, readiness all green), not just by
+traffic". Verified end to end against a live Postgres for MediatR+EF Core (before the switch to Mediator),
+Wolverine+Marten, and Wolverine+EF Core (tables auto-created, CRUD, pagination, readiness all green), not just by
 `dotnet build`.
 
 If `--persistence` is anything but `none`, `generate` additionally emits a domain/entity class per
@@ -312,7 +401,7 @@ Infrastructure directly: for in-memory and EF Core, an `I{Solution}DbContext`/`I
 interface lives in Application (`Persistence/...`) and the concrete class in Infrastructure
 implements it — handlers depend on the interface, Program.cs (the Api project's composition root)
 wires the concrete type to it. Handler bodies get the storage dependency injected — constructor
-injection for MediatR, an extra static-method parameter for Wolverine (its own convention) — and
+injection for Mediator, an extra static-method parameter for Wolverine (its own convention) — and
 contain real Save/Find/Remove (in-memory), Add/Find/Remove/SaveChanges (EF Core), or
 Store/Load/Delete/Query (Marten) calls instead of a placeholder `throw`.
 
@@ -322,7 +411,11 @@ maps them by reflection, so it never needs to be regenerated as features grow.
 Handler bodies are wrapped in `// <architect:region name="handler-body"> ... // </architect:region>`
 markers. Re-running `generate` after you've filled in real logic preserves everything inside the
 markers and regenerates everything else — so evolving the model (new fields, a renamed command)
-never silently discards your hand-written business logic.
+never silently discards your hand-written business logic. When the generator's own code for a
+region you've edited changes (say `add field` adds `DueDate`, but your edited Create handler
+doesn't set it), your edit is still kept and `generate` prints a warning naming that file and
+region, so you know to merge the change by hand. Region tracking ignores whitespace, so running
+`dotnet format` over the code doesn't count as an edit.
 
 ## The UI
 
@@ -336,11 +429,13 @@ CLI to run `generate`. Run it with `dotnet run --project src/ArchitectLuna.Ui`.
 
 ```
 src/
-  ArchitectLuna.Cli                  Spectre.Console.Cli commands: new, add, generate
+  ArchitectLuna.Cli                  Spectre.Console.Cli commands: new, add, generate, apply,
+                                      spec export
   ArchitectLuna.Core                 Intent Model (IR), naming, route inference, validation,
-                                      manifest, protected-region merging — no framework knowledge
+                                      manifest, protected-region merging, solution spec files
+                                      (Spec/: load, build model, diff, export) — no framework knowledge
   ArchitectLuna.Templates            Scriban .sbn templates (embedded resources) + engine
-  ArchitectLuna.Adapters.MediatR     IFrameworkAdapter implementation for MediatR
+  ArchitectLuna.Adapters.Mediator    IFrameworkAdapter implementation for Mediator (MIT, source-generated)
   ArchitectLuna.Adapters.Wolverine   IFrameworkAdapter implementation for Wolverine
   ArchitectLuna.Persistence.InMemory IPersistenceGenerator for the zero-setup in-memory store
                                       (the `new api` default — no NuGet package, no database)
@@ -350,7 +445,7 @@ src/
 tests/
   ArchitectLuna.Core.Tests           Fast xUnit unit tests, one folder per category: Naming,
                                       Routing, ModelValidation, CrudSynthesis, ProtectedRegions,
-                                      Manifest, GenerationOrdering, YamlRoundTripping
+                                      Manifest, GenerationOrdering, YamlRoundTripping, Spec
   ArchitectLuna.Template.Tests       In-memory snapshot/structure tests over the GeneratedFile
                                       records (no file/process I/O): production foundation,
                                       Program.cs shape, slice file sets, layer placement and
@@ -359,9 +454,13 @@ tests/
                                       `dotnet build` on generated output — adapter x persistence
                                       combinations in both layouts, generation-ordering CLI error
                                       paths, protected-region regeneration, and a `dotnet test`
-                                      run of one generated solution's own test suite
+                                      run of one generated solution's own test suite, and
+                                      SpecApplyTests (both sample specs applied, re-applied, built)
+samples/                             Sample solution spec files for `architect-luna apply`
+_bmad-output/                        BMAD planning and sprint tracking (PRD, epics, stories,
+                                      sprint-status.yaml)
 docs/requirements/                   The requirement documents this implementation tracks
-.github/workflows/ci.yml             Fast-test job + dedicated E2E job on every push/PR, plus a
+.github/workflows/ci.yml             Paused (manual runs only, for now). Fast-test job + E2E job, plus a
                                       scaffold/generate/build smoke matrix across every adapter x
                                       persistence x architecture combination (one representative
                                       cell also runs the generated solution's tests)
@@ -387,7 +486,8 @@ production-ready solution end to end, verified by actually scaffolding and build
 projects (automated in `ArchitectLuna.EndToEnd.Tests`, not just eyeballed by hand). Entity-driven
 CRUD synthesis, a zero-setup in-memory persistence provider (the `new api` default), real EF
 Core/Marten persistence, Clean Architecture (now the default layout),
-the full production foundation (Result pattern, BaseEntity, user-context/date-time abstractions,
+one-spec builds (`apply`: a whole solution from one YAML spec, safe to re-apply — Sprint 1,
+`_bmad-output/`), Mediator as the MIT-licensed default dispatcher, the full production foundation (Result pattern, BaseEntity, user-context/date-time abstractions,
 correlation-ID + exception middleware, mapping layer, extension-method startup — see
 `docs/requirements/001-implementation-architecture.md`), the three-tier test strategy
 (Core unit / Template snapshot / EndToEnd — see `docs/requirements/002-testing-layer.md`), a CI

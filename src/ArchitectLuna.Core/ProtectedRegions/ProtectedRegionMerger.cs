@@ -40,26 +40,25 @@ public static partial class ProtectedRegionMerger
     /// Result of <see cref="MergeTracked"/>: the merged file content, plus the region-name→hash
     /// map to persist (in <c>.architect/manifest.json</c>) for next time.
     /// </summary>
-    public readonly record struct TrackedMergeResult(string Content, IReadOnlyDictionary<string, string> RegionHashes);
+    public readonly record struct TrackedMergeResult(string Content, IReadOnlyDictionary<string, string> RegionHashes)
+    {
+        /// <summary>
+        /// Regions whose hand-edited content was kept even though the generator's own output for
+        /// them changed since the edit (e.g. a field was added to the entity, but the handler body
+        /// was customised so the new field isn't mapped). The caller should warn about these:
+        /// preserving the edit is correct, doing it silently is not.
+        /// </summary>
+        public IReadOnlyList<string> StaleRegions { get; init; } = Array.Empty<string>();
+    }
 
     /// <summary>
-    /// Like <see cref="Merge"/>, but distinguishes a region that's still exactly what the tool
-    /// itself last wrote there ("pristine") from one a human has since hand-edited. A pristine
-    /// region is safe to refresh with the freshly rendered content — this is what lets `add
-    /// field`/`sync entity` (docs/requirements/003-improvements.md §2.1, §7) actually update a
-    /// persistence-generated handler body to reference a newly added field, instead of the plain
-    /// <see cref="Merge"/> behavior of preserving *any* existing region content unconditionally
-    /// (which would silently leave the old body in place, forever out of sync with the model, the
-    /// moment a handler had ever been generated once).
-    ///
-    /// A region is trusted "pristine" only when the hash of its current on-disk content matches
-    /// the hash recorded the last time this method wrote it — i.e. nothing has touched it since.
-    /// The moment a region's on-disk content diverges from its last known hash, it's treated as
-    /// hand-edited and preserved exactly like <see cref="Merge"/> — and, critically, its recorded
-    /// hash is *not* updated in that case, so it stays flagged as hand-edited (and therefore
-    /// preserved) on every future run, even if this exact edit is still on disk unchanged next
-    /// time. A region with no recorded hash yet (a file written before this tracking existed, or
-    /// by <see cref="Merge"/>) is preserved this one time and starts being tracked from here.
+    /// Like <see cref="Merge"/>, but only preserves a region's existing content when it has
+    /// actually been hand-edited. <paramref name="knownRegionHashes"/> holds, per region, the hash
+    /// of the generator's last output for it (from the manifest). A region whose disk content
+    /// still matches that hash is pristine and is refreshed with the new render; anything else is
+    /// a hand edit and is kept. Hashes ignore whitespace, so running `dotnet format` over generated
+    /// code doesn't make every region look hand-edited. Exact (pre-whitespace-insensitive) hashes
+    /// from older manifests are still recognised.
     /// </summary>
     public static TrackedMergeResult MergeTracked(string generatedContent, string? existingContent, IReadOnlyDictionary<string, string> knownRegionHashes)
     {
@@ -75,6 +74,7 @@ public static partial class ProtectedRegionMerger
         }
 
         var updatedHashes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var stale = new List<string>();
         var merged = RegionPattern().Replace(generatedContent, match =>
         {
             var name = match.Groups["name"].Value;
@@ -87,19 +87,45 @@ public static partial class ProtectedRegionMerger
                 return match.Value;
             }
 
-            var isPristine = knownRegionHashes.TryGetValue(name, out var knownHash) && knownHash == Hash(existingBody);
-            if (isPristine)
+            if (!knownRegionHashes.TryGetValue(name, out var knownHash))
+            {
+                // Unknown provenance (written before hash tracking): preserve once, then track
+                // the preserved content so an untouched region refreshes on the next run.
+                updatedHashes[name] = Hash(existingBody);
+                return $"// <architect:region name=\"{name}\">{existingBody}// </architect:region>";
+            }
+
+            if (Matches(knownHash, existingBody))
             {
                 updatedHashes[name] = Hash(freshBody);
                 return match.Value;
             }
 
-            updatedHashes[name] = knownRegionHashes.TryGetValue(name, out var stillDirty) ? stillDirty : Hash(existingBody);
+            // Hand-edited: keep it. If the generator's own output moved on since the edit, flag
+            // it once, then remember the new output so the warning isn't repeated every run.
+            if (!Matches(knownHash, freshBody))
+            {
+                stale.Add(name);
+            }
+
+            updatedHashes[name] = Hash(freshBody);
             return $"// <architect:region name=\"{name}\">{existingBody}// </architect:region>";
         });
 
-        return new TrackedMergeResult(merged, updatedHashes);
+        return new TrackedMergeResult(merged, updatedHashes) { StaleRegions = stale };
     }
+
+    /// <summary>
+    /// The regions in <paramref name="content"/> a human has edited: those whose body no longer
+    /// matches the hash the tool recorded when it last wrote them, plus any region the tool has no
+    /// hash for (unknown provenance is treated as an edit, the safe side). Used before deleting a
+    /// generated file that is no longer produced, so hand-written code is backed up first.
+    /// </summary>
+    public static IReadOnlyList<string> EditedRegions(string content, IReadOnlyDictionary<string, string> knownRegionHashes) =>
+        ExtractRegions(content)
+            .Where(r => !knownRegionHashes.TryGetValue(r.Key, out var known) || !Matches(known, r.Value))
+            .Select(r => r.Key)
+            .ToList();
 
     private static Dictionary<string, string> PristineHashesOf(string content) =>
         ExtractRegions(content).ToDictionary(r => r.Key, r => Hash(r.Value), StringComparer.Ordinal);
@@ -115,8 +141,20 @@ public static partial class ProtectedRegionMerger
         return regions;
     }
 
+    /// <summary>Whitespace-insensitive region hash, prefixed so it can't be confused with an older exact hash.</summary>
     private static string Hash(string content) =>
+        WhitespaceInsensitivePrefix + ExactHash(WhitespacePattern().Replace(content, string.Empty));
+
+    private static string ExactHash(string content) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
+
+    private static bool Matches(string knownHash, string body) =>
+        knownHash == Hash(body) || knownHash == ExactHash(body);
+
+    private const string WhitespaceInsensitivePrefix = "ws1:";
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhitespacePattern();
 
     [GeneratedRegex(@"// <architect:region name=""(?<name>[^""]+)"">(?<body>.*?)// </architect:region>", RegexOptions.Singleline)]
     private static partial Regex RegionPattern();

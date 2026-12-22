@@ -10,7 +10,7 @@ public sealed class MessageRenderModel
 
     /// <summary>
     /// Where the Result pattern types live ("{Application}.Common.Results") — the message file
-    /// needs it when the record's base interface names Result&lt;T&gt; (MediatR), and the handler
+    /// needs it when the record's base interface names Result&lt;T&gt; (Mediator), and the handler
     /// signature always does.
     /// </summary>
     public required string ResultsNamespace { get; init; }
@@ -45,7 +45,7 @@ public sealed class MessageRenderModel
 
     /// <summary>
     /// True when the handler needs one dependency injected (a DbContext, an IDocumentSession,
-    /// etc.) — MediatR gets it via constructor injection, Wolverine via an extra static-method
+    /// etc.) — Mediator gets it via constructor injection, Wolverine via an extra static-method
     /// parameter (Wolverine's own convention). Null/false means a parameterless handler.
     /// </summary>
     public bool HasHandlerDependency { get; init; }

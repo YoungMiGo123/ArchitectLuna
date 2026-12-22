@@ -27,7 +27,7 @@ namespace ArchitectLuna.Persistence.InMemory;
 /// concrete <c>InMemoryStore</c> in Infrastructure implements it; handlers depend on the interface
 /// instead of the concrete type.
 ///
-/// Handler bodies get the store (or its interface) injected (MediatR via constructor, Wolverine
+/// Handler bodies get the store (or its interface) injected (Mediator via constructor, Wolverine
 /// via an extra static-method parameter), do straightforward Save/Find/Remove/GetAll calls — no
 /// repository layer, matching the tool's "simplistic" generated-code philosophy — and return
 /// <c>Result&lt;T&gt;</c> outcomes (NotFound as an explicit failure, never an exception for a

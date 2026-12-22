@@ -36,7 +36,7 @@ public sealed class CommandEndpointRenderModel
     /// <summary>True for Create/Update: the request carries a JSON body bound and validated.</summary>
     public required bool HasBody { get; init; }
 
-    /// <summary>Namespace to "using" for the dispatcher type (e.g. "MediatR", "Wolverine").</summary>
+    /// <summary>Namespace to "using" for the dispatcher type (e.g. "Mediator", "Wolverine").</summary>
     public required string DispatcherUsing { get; init; }
 
     /// <summary>Dispatcher interface injected into the endpoint delegate (e.g. "ISender", "IMessageBus").</summary>

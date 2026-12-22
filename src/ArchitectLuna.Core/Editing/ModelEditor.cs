@@ -91,7 +91,7 @@ public static class ModelEditor
     /// operation is entity-backed. Delete commands take no caller-supplied fields (the id binds
     /// from the route); update commands get an Id field injected when the caller didn't supply one.
     /// </summary>
-    public static EditResult AddCommand(ArchitectModel model, string featureName, string name, CommandKind kind, List<FieldModel> fields)
+    public static EditResult AddCommand(ArchitectModel model, string featureName, string name, CommandKind kind, List<FieldModel> fields, string? route = null)
     {
         var feature = model.Features.FirstOrDefault(f => f.Name == featureName);
         if (feature is null)
@@ -119,7 +119,7 @@ public static class ModelEditor
             resolvedFields.Insert(0, new FieldModel { Name = "Id", Type = "Guid" });
         }
 
-        feature.Commands.Add(new CommandModel { Name = name, Kind = kind, Fields = resolvedFields });
+        feature.Commands.Add(new CommandModel { Name = name, Kind = kind, Fields = resolvedFields, Route = route });
         return EditResult.Ok();
     }
 
@@ -183,7 +183,7 @@ public static class ModelEditor
     }
 
     /// <summary>Bespoke queries are deliberately allowed without an entity (Ordering Rule 4).</summary>
-    public static EditResult AddQuery(ArchitectModel model, string featureName, string name, List<ParamModel> parameters)
+    public static EditResult AddQuery(ArchitectModel model, string featureName, string name, List<ParamModel> parameters, string? route = null)
     {
         var feature = model.Features.FirstOrDefault(f => f.Name == featureName);
         if (feature is null)
@@ -196,7 +196,7 @@ public static class ModelEditor
             return EditResult.Fail($"Query '{name}' already exists in feature '{featureName}'.");
         }
 
-        feature.Queries.Add(new QueryModel { Name = name, Params = parameters });
+        feature.Queries.Add(new QueryModel { Name = name, Params = parameters, Route = route });
         return EditResult.Ok();
     }
 }

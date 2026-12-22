@@ -11,7 +11,12 @@ public static class FileWriter
 {
     private const string RegionKeySeparator = "::";
 
-    public static void Write(string rootDirectory, GeneratedFile file, GenerationManifest manifest)
+    /// <returns>
+    /// The names of protected regions in this file whose hand edits were kept although the
+    /// generator's output for them has changed since (see
+    /// <see cref="ProtectedRegionMerger.TrackedMergeResult.StaleRegions"/>). Empty in the common case.
+    /// </returns>
+    public static IReadOnlyList<string> Write(string rootDirectory, GeneratedFile file, GenerationManifest manifest)
     {
         var fullPath = Path.Combine(rootDirectory, file.RelativePath.Replace('/', Path.DirectorySeparatorChar));
         var directory = Path.GetDirectoryName(fullPath);
@@ -41,5 +46,7 @@ public static class FileWriter
         {
             manifest.GeneratedFiles.Add(file.RelativePath);
         }
+
+        return result.StaleRegions;
     }
 }

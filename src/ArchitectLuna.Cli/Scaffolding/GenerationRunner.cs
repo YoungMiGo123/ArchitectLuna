@@ -18,11 +18,30 @@ namespace ArchitectLuna.Cli.Scaffolding;
 /// </summary>
 public static class GenerationRunner
 {
-    public static bool Run(string root, string modelPath, bool format)
+    /// <param name="Format">Run `dotnet format` over the solution afterwards.</param>
+    /// <param name="PruneStaleFiles">
+    /// Delete generated files this run no longer produces (see <see cref="ManifestPruner"/>),
+    /// backing up hand-edited ones first. Only `apply --allow-removals` asks for this.
+    /// </param>
+    public sealed record Options(bool Format, bool PruneStaleFiles = false);
+
+    /// <summary>What a run did. <see cref="Success"/> is false when the model was invalid (nothing written).</summary>
+    public sealed record Outcome(bool Success, int FileCount, IReadOnlyList<PrunedFile> Pruned);
+
+    public static bool Run(string root, string modelPath, bool format) =>
+        Run(root, modelPath, new Options(format)).Success;
+
+    public static Outcome Run(string root, string modelPath, Options options)
     {
         var manifestPath = Path.Combine(root, ".architect", "manifest.json");
 
         var model = ModelSerializer.Load(modelPath);
+        if (AdapterRegistry.RetiredMessage(model.Adapter) is { } retired)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{retired}[/]");
+            return new Outcome(false, 0, Array.Empty<PrunedFile>());
+        }
+
         var validation = ModelValidator.Validate(model);
         if (!validation.IsValid)
         {
@@ -32,7 +51,7 @@ public static class GenerationRunner
                 AnsiConsole.MarkupLineInterpolated($"  [red]- {error}[/]");
             }
 
-            return false;
+            return new Outcome(false, 0, Array.Empty<PrunedFile>());
         }
 
         var persistence = PersistenceRegistry.Resolve(model.Persistence);
@@ -48,7 +67,20 @@ public static class GenerationRunner
         var manifest = ManifestStore.Load(manifestPath);
 
         var fileCount = 0;
+        var produced = new HashSet<string>(StringComparer.Ordinal);
+        var staleRegions = new List<string>();
         var allEntities = new List<EntityReference>();
+
+        void Write(GeneratedFile file)
+        {
+            foreach (var region in FileWriter.Write(root, file, manifest))
+            {
+                staleRegions.Add($"{file.RelativePath} (region '{region}')");
+            }
+
+            fileCount++;
+            produced.Add(file.RelativePath);
+        }
 
         foreach (var feature in model.Features)
         {
@@ -57,8 +89,7 @@ public static class GenerationRunner
                 allEntities.Add(new EntityReference(feature, entity));
                 foreach (var file in persistence.GenerateEntityPersistence(generationContext, feature, entity))
                 {
-                    FileWriter.Write(root, file, manifest);
-                    fileCount++;
+                    Write(file);
                 }
             }
 
@@ -66,8 +97,7 @@ public static class GenerationRunner
             {
                 foreach (var file in adapter.GenerateCommand(generationContext, feature, command, model.ApiStyle))
                 {
-                    FileWriter.Write(root, file, manifest);
-                    fileCount++;
+                    Write(file);
                 }
             }
 
@@ -75,21 +105,41 @@ public static class GenerationRunner
             {
                 foreach (var file in adapter.GenerateQuery(generationContext, feature, query, model.ApiStyle))
                 {
-                    FileWriter.Write(root, file, manifest);
-                    fileCount++;
+                    Write(file);
                 }
             }
         }
 
         foreach (var file in persistence.GenerateSolutionPersistence(generationContext, allEntities, model.Database.ApplyMode))
         {
-            FileWriter.Write(root, file, manifest);
-            fileCount++;
+            Write(file);
         }
+
+        IReadOnlyList<PrunedFile> pruned = options.PruneStaleFiles
+            ? ManifestPruner.Prune(root, manifest, produced)
+            : Array.Empty<PrunedFile>();
 
         ManifestStore.Save(manifestPath, manifest);
 
-        if (format)
+        if (pruned.Count > 0)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[yellow]Removed {pruned.Count} generated file(s) that are no longer in the model.[/]");
+            foreach (var file in pruned.Where(f => f.BackupPath is not null))
+            {
+                AnsiConsole.MarkupLineInterpolated($"  [yellow]- {file.RelativePath} had hand-edited code; a copy was kept at {file.BackupPath}.[/]");
+            }
+        }
+
+        if (staleRegions.Count > 0)
+        {
+            AnsiConsole.MarkupLine("[yellow]Warning: these hand-edited regions were kept, but the generator's own code for them has changed since you edited them (for example a new field that your custom code doesn't handle yet). Review and merge by hand:[/]");
+            foreach (var region in staleRegions)
+            {
+                AnsiConsole.MarkupLineInterpolated($"  [yellow]- {region}[/]");
+            }
+        }
+
+        if (options.Format)
         {
             SolutionScaffolder.TryRunDotnetFormat(root, model.SolutionName);
         }
@@ -100,7 +150,7 @@ public static class GenerationRunner
         }
 
         AnsiConsole.MarkupLineInterpolated($"[green]Generated {fileCount} file(s) using the '{model.Adapter}' adapter (persistence: {model.Persistence}).[/]");
-        return true;
+        return new Outcome(true, fileCount, pruned);
     }
 
     /// <summary>

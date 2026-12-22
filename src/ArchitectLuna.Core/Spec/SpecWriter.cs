@@ -1,0 +1,125 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace ArchitectLuna.Core.Spec;
+
+/// <summary>
+/// Writes a <see cref="SolutionSpec"/> as the YAML a person would write: every option spelled
+/// out, fields in <c>Name: Type</c> shorthand unless they carry rules, block-style lists only, and
+/// values quoted only when YAML needs it. Output is deterministic for a given spec.
+/// </summary>
+public static partial class SpecWriter
+{
+    public static string Write(SolutionSpec spec, string? headerComment = null)
+    {
+        var sb = new StringBuilder();
+        if (headerComment is not null)
+        {
+            foreach (var line in headerComment.Split('\n'))
+            {
+                sb.Append("# ").AppendLine(line.TrimEnd());
+            }
+        }
+
+        sb.AppendLine($"solution: {Scalar(spec.Solution)}");
+        sb.AppendLine($"adapter: {Scalar(spec.Adapter)}");
+        sb.AppendLine($"persistence: {Scalar(spec.Persistence)}");
+        sb.AppendLine($"architecture: {Scalar(spec.Architecture)}");
+        sb.AppendLine($"apiStyle: {Scalar(spec.ApiStyle)}");
+        sb.AppendLine($"framework: {Scalar(spec.Framework)}");
+        sb.AppendLine($"solutionFormat: {Scalar(spec.SolutionFormat)}");
+        sb.AppendLine("database:");
+        sb.AppendLine($"  applyMode: {Scalar(spec.DatabaseApplyMode)}");
+
+        if (spec.Features.Count == 0)
+        {
+            sb.AppendLine("features: []");
+            return sb.ToString();
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("features:");
+        foreach (var feature in spec.Features)
+        {
+            sb.AppendLine($"  - name: {Scalar(feature.Name)}");
+            if (feature.Entities.Count > 0)
+            {
+                sb.AppendLine("    entities:");
+                foreach (var entity in feature.Entities)
+                {
+                    sb.AppendLine($"      - name: {Scalar(entity.Name)}");
+                    WriteFields(sb, "        ", "fields", entity.Fields);
+                }
+            }
+
+            if (feature.Commands.Count > 0)
+            {
+                sb.AppendLine("    commands:");
+                foreach (var command in feature.Commands)
+                {
+                    sb.AppendLine($"      - name: {Scalar(command.Name)}");
+                    sb.AppendLine($"        kind: {Scalar(command.Kind)}");
+                    WriteFields(sb, "        ", "fields", command.Fields);
+                    if (command.Route is not null)
+                    {
+                        sb.AppendLine($"        route: {Scalar(command.Route)}");
+                    }
+                }
+            }
+
+            if (feature.Queries.Count > 0)
+            {
+                sb.AppendLine("    queries:");
+                foreach (var query in feature.Queries)
+                {
+                    sb.AppendLine($"      - name: {Scalar(query.Name)}");
+                    WriteFields(sb, "        ", "params", query.Params.Select(p => new FieldSpec(p.Name, p.Type, Array.Empty<string>())).ToList());
+                    if (query.Route is not null)
+                    {
+                        sb.AppendLine($"        route: {Scalar(query.Route)}");
+                    }
+                }
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    private static void WriteFields(StringBuilder sb, string indent, string key, IReadOnlyList<FieldSpec> fields)
+    {
+        if (fields.Count == 0)
+        {
+            return;
+        }
+
+        sb.AppendLine($"{indent}{key}:");
+        foreach (var field in fields)
+        {
+            if (field.Rules.Count == 0)
+            {
+                sb.AppendLine($"{indent}  - {field.Name}: {Scalar(field.Type)}");
+                continue;
+            }
+
+            sb.AppendLine($"{indent}  - name: {Scalar(field.Name)}");
+            sb.AppendLine($"{indent}    type: {Scalar(field.Type)}");
+            sb.AppendLine($"{indent}    rules:");
+            foreach (var rule in field.Rules)
+            {
+                sb.AppendLine($"{indent}      - {Scalar(rule)}");
+            }
+        }
+    }
+
+    /// <summary>A plain scalar when it is unambiguous YAML, otherwise a double-quoted one.</summary>
+    private static string Scalar(string value) =>
+        PlainSafe().IsMatch(value) && !value.Contains(": ") && !value.Contains(" #") && !IsYamlKeyword(value)
+            ? value
+            : "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+
+    private static bool IsYamlKeyword(string value) =>
+        value.ToLowerInvariant() is "true" or "false" or "yes" or "no" or "null" or "on" or "off" or "~";
+
+    [GeneratedRegex(@"^[A-Za-z0-9_/(][A-Za-z0-9_ ()<>,.?/{}\[\]=-]*$")]
+    private static partial Regex PlainSafe();
+}

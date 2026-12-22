@@ -22,7 +22,7 @@ namespace ArchitectLuna.Persistence.EfCore;
 /// DbContext in Infrastructure implements it; handlers depend on the interface instead of the
 /// concrete type.
 ///
-/// Handler bodies get the DbContext (or its interface) constructor/method-injected (MediatR via
+/// Handler bodies get the DbContext (or its interface) constructor/method-injected (Mediator via
 /// constructor, Wolverine via an extra static-method parameter), do straightforward
 /// Add/Find/Remove/SaveChanges calls — no repository layer, matching the tool's "simplistic"
 /// generated-code philosophy — and return <c>Result&lt;T&gt;</c> outcomes (NotFound as an

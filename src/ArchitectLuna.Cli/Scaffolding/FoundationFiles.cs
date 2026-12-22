@@ -225,9 +225,11 @@ public static class FoundationFiles
         var registrations = adapterName switch
         {
             // Wolverine's handler discovery is host-level (UseWolverine in Program.cs), so only
-            // the validators register here; MediatR is a plain IServiceCollection registration.
-            "mediatr" =>
-                "        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(ApplicationDependencyInjection).Assembly));\n" +
+            // the validators register here. Mediator's AddMediator is emitted by its source generator
+            // into this assembly (the one holding the handlers). Scoped, not Mediator's Singleton
+            // default, because handlers take scoped dependencies such as a DbContext.
+            "mediator" =>
+                "        services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);\n" +
                 "        services.AddValidatorsFromAssembly(typeof(ApplicationDependencyInjection).Assembly);",
             "wolverine" =>
                 "        services.AddValidatorsFromAssembly(typeof(ApplicationDependencyInjection).Assembly);",

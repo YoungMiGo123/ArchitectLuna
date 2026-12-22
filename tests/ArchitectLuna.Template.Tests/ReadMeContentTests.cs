@@ -14,7 +14,7 @@ public sealed class ReadMeContentTests
     [Fact]
     public void ReadMe_DocumentsApplyModeAndAddFieldWorkflow()
     {
-        var readme = InfrastructureFiles.ReadMe("BillingService", "mediatr", "in-memory", SolutionLayout.CleanArchitecture, DatabaseApplyMode.OnStartup);
+        var readme = InfrastructureFiles.ReadMe("BillingService", "mediator", "in-memory", SolutionLayout.CleanArchitecture, DatabaseApplyMode.OnStartup);
 
         Assert.Contains("database apply mode: `on-startup`", readme);
         Assert.Contains("architect-luna add field Payments PaymentRequest Reference:string", readme);
@@ -25,7 +25,7 @@ public sealed class ReadMeContentTests
     [Fact]
     public void ReadMe_EfCoreSolution_IncludesMigrationCommands()
     {
-        var readme = InfrastructureFiles.ReadMe("BillingService", "mediatr", "efcore-postgres", SolutionLayout.CleanArchitecture);
+        var readme = InfrastructureFiles.ReadMe("BillingService", "mediator", "efcore-postgres", SolutionLayout.CleanArchitecture);
 
         Assert.Contains("dotnet ef migrations add Initial", readme);
         Assert.Contains("--project src/BillingService.Infrastructure", readme);
@@ -37,7 +37,7 @@ public sealed class ReadMeContentTests
     [Fact]
     public void ReadMe_MartenSolution_IncludesSchemaHandlingNote_NotEfCommands()
     {
-        var readme = InfrastructureFiles.ReadMe("BillingService", "mediatr", "marten", SolutionLayout.CleanArchitecture);
+        var readme = InfrastructureFiles.ReadMe("BillingService", "mediator", "marten", SolutionLayout.CleanArchitecture);
 
         Assert.Contains("Marten schema handling", readme);
         Assert.DoesNotContain("dotnet ef migrations add", readme);
@@ -46,7 +46,7 @@ public sealed class ReadMeContentTests
     [Fact]
     public void ReadMe_InMemorySolution_HasNeitherEfNorMartenSection()
     {
-        var readme = InfrastructureFiles.ReadMe("BillingService", "mediatr", "in-memory", SolutionLayout.CleanArchitecture);
+        var readme = InfrastructureFiles.ReadMe("BillingService", "mediator", "in-memory", SolutionLayout.CleanArchitecture);
 
         Assert.DoesNotContain("dotnet ef migrations add", readme);
         Assert.DoesNotContain("Marten schema handling", readme);

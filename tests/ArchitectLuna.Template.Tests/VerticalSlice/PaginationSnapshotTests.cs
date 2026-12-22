@@ -15,7 +15,7 @@ public sealed class PaginationSnapshotTests
     private const string Slice = "src/BillingService.Api/Features/Invoices/GetAllInvoices";
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Message_CarriesPageAndPageSize(string adapter)
     {
@@ -27,8 +27,37 @@ public sealed class PaginationSnapshotTests
         Assert.Contains("int PageSize", message);
     }
 
+    /// <summary>
+    /// Without defaults, `GET /api/invoices` (no `?page=&amp;pageSize=`) failed to bind the
+    /// [AsParameters]/[FromQuery] record ("Required parameter int PageSize was not provided") and
+    /// returned 500, although the docs promise defaults of 1/20.
+    /// </summary>
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
+    [InlineData("wolverine")]
+    public void Message_DefaultsPageAndPageSize_SoTheyAreOptional(string adapter)
+    {
+        var files = GenerationTestHarness.GenerateFeature(
+            GenerationTestHarness.VerticalSliceContext(), adapter, "in-memory", GenerationTestHarness.InvoiceFeature());
+        var message = GenerationTestHarness.ContentOf(files, $"{Slice}/GetAllInvoicesQuery.cs");
+
+        Assert.Contains("int Page = 1, int PageSize = 20)", message);
+    }
+
+    [Theory]
+    [InlineData("mediator")]
+    [InlineData("wolverine")]
+    public void NonPagedMessages_GetNoDefaults(string adapter)
+    {
+        var files = GenerationTestHarness.GenerateFeature(
+            GenerationTestHarness.VerticalSliceContext(), adapter, "in-memory", GenerationTestHarness.InvoiceFeature());
+        var message = GenerationTestHarness.ContentOf(files, "src/BillingService.Api/Features/Invoices/GetInvoiceById/GetInvoiceByIdQuery.cs");
+
+        Assert.DoesNotContain(" = ", message);
+    }
+
+    [Theory]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void ResultType_IsWrappedInPagedResult(string adapter)
     {
@@ -40,7 +69,7 @@ public sealed class PaginationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Route_StaysThePlainCollectionRoute(string adapter)
     {
@@ -53,11 +82,11 @@ public sealed class PaginationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr", "in-memory")]
+    [InlineData("mediator", "in-memory")]
     [InlineData("wolverine", "in-memory")]
-    [InlineData("mediatr", "efcore-postgres")]
+    [InlineData("mediator", "efcore-postgres")]
     [InlineData("wolverine", "efcore-sqlserver")]
-    [InlineData("mediatr", "marten")]
+    [InlineData("mediator", "marten")]
     [InlineData("wolverine", "marten")]
     public void HandlerBody_SkipsAndTakes_WithClampedDefaults(string adapter, string persistence)
     {
@@ -74,7 +103,7 @@ public sealed class PaginationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Endpoint_ProjectsItemsAndPagingMetadata(string adapter)
     {

@@ -3,6 +3,8 @@
 ## Pipeline
 
 ```
+spec file (apply) ─▶ SpecLoader → SpecModelBuilder (via ModelEditor) ─┐
+                                                                       ▼
 .architect/model.yaml → ArchitectModel (IR) → validate → IFrameworkAdapter + IPersistenceGenerator
   → Scriban render → protected-region merge against existing files → write → .architect/manifest.json
 ```
@@ -15,6 +17,15 @@
    ordering/duplicate rules (feature before entity, entity before CRUD, bespoke commands/queries
    allowed without an entity, duplicates rejected without partial mutation) so the CLI and UI are
    thin presenters and the rules are unit-testable in one place.
+
+   **Spec files** (`architect-luna apply`, plan 007) are the human-facing alternative to the
+   command chain: `Core/Spec/SpecLoader` reads the YAML (line-aware errors, unknown keys
+   rejected), `SpecModelBuilder` replays it onto an empty model through the same `ModelEditor`
+   calls, `SpecDiff` compares it with the current model on re-apply, and `SpecExporter`/`SpecWriter`
+   go the other way (`spec export`). `Cli/Scaffolding/SpecApplier` orchestrates: scaffold on the
+   first run, refuse scaffold-fixed setting changes and (unless `--allow-removals`) removals, then
+   run the normal `GenerationRunner`, which can prune files the model no longer produces
+   (`Core/Manifest/ManifestPruner`, backing up hand-edited ones to `.architect/removed/`).
 2. **Entity → CRUD synthesis** — `add entity` is the primary way commands/queries get created.
    `CrudSynthesizer` (`ArchitectLuna.Core/Model/CrudSynthesizer.cs`) expands one `EntityModel`
    into the standard Create/Update/Delete commands and GetById/GetAll queries, so the model is
@@ -24,7 +35,7 @@
 3. **Validation** — `ModelValidator` checks the model before generation (known adapter, no
    duplicate feature/command/query/field names) and fails fast with a readable error list.
 4. **Adapter dispatch** — `IFrameworkAdapter` (`ArchitectLuna.Core/Generation/IFrameworkAdapter.cs`)
-   is the single seam between "what the model says" and "what code gets written." `MediatRAdapter`
+   is the single seam between "what the model says" and "what code gets written." `MediatorAdapter`
    and `WolverineAdapter` both implement it. Given a `FeatureModel` + `CommandModel`/`QueryModel`,
    an adapter returns a list of `GeneratedFile` (relative path + rendered content) — it does no
    file I/O itself. Per operation, an adapter emits the message record, the `{Op}Result` record,
@@ -38,9 +49,13 @@
    shared by both adapters so the same model always produces the same route shape regardless of
    `--adapter`: `POST /api/{feature}` for Create, `PUT`/`DELETE /api/{feature}/{id}` for
    Update/Delete, `GET /api/{feature}/{id}` for a single-id-param query, `GET /api/{feature}` for
-   a zero-param (list) query.
+   a zero-param (list) query. That's the feature's first entity; later entities in the same
+   feature nest as `/api/{feature}/{entity-plural}[/{id}]`, and bespoke (non-entity) operations in
+   a feature with entities add their own kebab name (`PUT /api/{feature}/{id}/{name}`).
+   `RouteInference.FindCollisions` (run by `ModelValidator`) turns any remaining same
+   method + route pair into a validation error before generation.
 6. **Templates** — `.sbn` (Scriban) files embedded as resources in `ArchitectLuna.Templates`.
-   `Templates/MediatR` and `Templates/Wolverine` hold the framework-specific pieces (the message
+   `Templates/Mediator` and `Templates/Wolverine` hold the framework-specific pieces (the message
    record's base interface, the handler shape); `Templates/Shared` holds the command/query
    endpoint and the FluentValidation validator — both adapters render endpoints through the exact
    same templates, so the generated HTTP surface (minimal-API `IEndpointDefinition` mapping, verbs,
@@ -169,12 +184,12 @@ endpoint, and every provider's GetAll binding does `Skip`/`Take` + a total `Coun
 
 | Project | Responsibility |
 |---|---|
-| `ArchitectLuna.Core` | Intent Model, `ModelEditor` (ordering/duplicate rules for all model mutations), naming/route inference, validation, protected-region merge, manifest, `IFrameworkAdapter`/`IPersistenceGenerator` contracts. No knowledge of MediatR/Wolverine/EF Core/Marten/Scriban. |
+| `ArchitectLuna.Core` | Intent Model, `ModelEditor` (ordering/duplicate rules for all model mutations), naming/route inference, validation, protected-region merge, manifest (and `ManifestPruner`), solution spec files (`Spec/`), `IFrameworkAdapter`/`IPersistenceGenerator` contracts. No knowledge of Mediator/Wolverine/EF Core/Marten/Scriban. |
 | `ArchitectLuna.Templates` | Scriban engine wrapper + embedded `.sbn` templates. No knowledge of the CLI or the Intent Model's YAML shape. |
-| `ArchitectLuna.Adapters.MediatR` / `ArchitectLuna.Adapters.Wolverine` | Implement `IFrameworkAdapter`; each depends only on `Core` and `Templates`, not on each other, so a third-party adapter can be added the same way without touching existing ones. |
+| `ArchitectLuna.Adapters.Mediator` / `ArchitectLuna.Adapters.Wolverine` | Implement `IFrameworkAdapter`; each depends only on `Core` and `Templates`, not on each other, so a third-party adapter can be added the same way without touching existing ones. |
 | `ArchitectLuna.Persistence.InMemory` / `ArchitectLuna.Persistence.EfCore` / `ArchitectLuna.Persistence.Marten` | Implement `IPersistenceGenerator`; same independence property as the messaging adapters — a provider only ever adds new files, it never needs to modify another provider or adapter. InMemory is the `new api` default: zero NuGet packages, zero external process, real CRUD backed by a generated in-process store. |
 | `ArchitectLuna.Ui` | Razor Pages app built directly on `Core` (no CLI dependency for model reads/writes, confirming Core's zero-console-I/O boundary is real) plus a runtime-only shell-out to the built CLI for `generate`. |
-| `ArchitectLuna.Cli` | Spectre.Console.Cli entry point (`new`, `add feature/entity/crud/command/query`, `generate`) plus `Scaffolding/` (`SolutionScaffolder` + `ProjectFiles`/`ProgramCsBuilder`/`FoundationFiles`/`InfrastructureFiles`/`TestProjectScaffolder`), which shells out to the real `dotnet` CLI for `.sln`/project creation and package references so version resolution always comes from the live NuGet feed. `AdapterRegistry`/`PersistenceRegistry` resolve `--adapter`/`--persistence` strings to concrete implementations — this is the one place that knows about every adapter and provider by name. |
+| `ArchitectLuna.Cli` | Spectre.Console.Cli entry point (`new`, `add feature/entity/crud/command/query`, `generate`, `apply`, `spec export`) plus `Scaffolding/` (`SpecApplier`, `GenerationRunner`, `SolutionScaffolder` + `ProjectFiles`/`ProgramCsBuilder`/`FoundationFiles`/`InfrastructureFiles`/`TestProjectScaffolder`), which shells out to the real `dotnet` CLI for `.sln`/project creation and package references so version resolution always comes from the live NuGet feed. `AdapterRegistry`/`PersistenceRegistry` resolve `--adapter`/`--persistence` strings to concrete implementations — this is the one place that knows about every adapter and provider by name. |
 
 ## Why Scriban, and a known environment gotcha
 
@@ -201,12 +216,12 @@ considers valid, at the cost of requiring the `dotnet` CLI to be on `PATH` when 
 ## Two more gotchas, found while wiring up persistence
 
 - **A handler with a persistence-backed body must be `async`.** Both `Handler.cs.sbn` templates
-  declare `Handle` as `async Task<T>` unconditionally (not just when persistence is configured),
+  declare `Handle` as `async` unconditionally (`ValueTask<T>` for Mediator, `Task<T>` for Wolverine) (not just when persistence is configured),
   because a `HandlerBinding` body uses `await`/`SaveChangesAsync`, and a non-`async` method can't
   contain `await`. The `--persistence none` placeholder (`throw new NotImplementedException();`)
   still compiles fine inside an `async` method — it just never hits an `await`.
 - **Wolverine's static `Handle` method must declare `CancellationToken cancellationToken`
-  explicitly.** Unlike MediatR (which always passes one), Wolverine only supplies parameters a
+  explicitly.** Unlike Mediator (whose `Handle` signature always includes one), Wolverine only supplies parameters a
   handler method actually declares — omitting it compiles for a `--persistence none` handler
   (nothing references it) and only fails once a `HandlerBinding` body starts calling
   `SaveChangesAsync(cancellationToken)`. Both `Handler.cs.sbn` templates now declare it

@@ -1,0 +1,46 @@
+# Sample spec: a billing API on Mediator, in-memory storage, Clean Architecture.
+# Build it with:   architect-luna apply samples/billing.yaml --output <folder>
+# Edit this file and run the same command again to update the solution.
+solution: BillingService
+adapter: mediator
+persistence: in-memory
+architecture: clean-architecture
+apiStyle: minimal-api
+framework: net10.0
+solutionFormat: slnx
+
+features:
+  - name: Invoices
+    entities:
+      - name: Invoice
+        fields:
+          - CustomerId: Guid
+          - name: AmountCents
+            type: long
+            rules: [GreaterThan(0)]
+          - name: Currency
+            type: string
+            rules: [MaximumLength(3)]
+      - name: LineItem
+        fields:
+          - InvoiceId: Guid
+          - Description: string
+          - Quantity: int
+    commands:
+      - name: VoidInvoice
+        kind: update
+        fields:
+          - Reason: string
+    queries:
+      - name: SearchInvoices
+        params:
+          - CustomerId: Guid
+
+  - name: Customers
+    entities:
+      - name: Customer
+        fields:
+          - Name: string
+          - name: Email
+            type: string
+            rules: [EmailAddress()]

@@ -1,0 +1,27 @@
+# Sprint status for ArchitectLuna (BMAD file-system tracking).
+# Update this file as each story moves. Story files live next to it.
+#
+# Epic status:   backlog | in-progress | done
+# Story status:  backlog | ready-for-dev | in-progress | review | done
+# Retrospective: optional | done
+
+generated: 2026-12-22
+last_updated: 2026-12-22
+project: ArchitectLuna
+project_key: architectluna
+tracking_system: file-system
+story_location: _bmad-output/implementation-artifacts
+current_sprint: 1
+
+development_status:
+  # Epic 1: One spec file in, whole solution out (Sprint 1)
+  epic-1: done
+  1-1-spec-file-format-and-loader: done
+  1-2-spec-to-intent-model: done
+  1-3-apply-builds-new-solution: done
+  1-4-reapply-changed-spec-safely: done
+  1-5-export-spec-from-project: done
+  1-6-sample-solutions-and-docs: done
+  # Added mid-sprint 2026-12-22 (Martin: "Replace MediatR"); done before 1.6 so the samples prove it.
+  1-7-replace-mediatr-with-mediator: done
+  epic-1-retrospective: optional

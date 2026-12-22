@@ -22,7 +22,7 @@ public sealed class CompoundCommandTests
         var workDir = TempWorkspace.CreateUnique();
         try
         {
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "CompoundApi", "--adapter", "mediatr", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "CompoundApi", "--adapter", "mediator", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
             Assert.True(newApi.ExitCode == 0, $"'new api' failed:\n{newApi}");
             var solutionRoot = Path.Combine(workDir, "CompoundApi");
 
@@ -47,7 +47,7 @@ public sealed class CompoundCommandTests
         var workDir = TempWorkspace.CreateUnique();
         try
         {
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "CompoundYesApi", "--adapter", "mediatr", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "CompoundYesApi", "--adapter", "mediator", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
             Assert.True(newApi.ExitCode == 0, $"'new api' failed:\n{newApi}");
             var solutionRoot = Path.Combine(workDir, "CompoundYesApi");
 
@@ -73,7 +73,7 @@ public sealed class CompoundCommandTests
         var workDir = TempWorkspace.CreateUnique();
         try
         {
-            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "CompoundCrudApi", "--adapter", "mediatr", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
+            var newApi = ProcessRunner.RunCli(cliDllPath, workDir, "new", "api", "CompoundCrudApi", "--adapter", "mediator", "--persistence", "none", "--architecture", "vertical-slice", "--no-format");
             Assert.True(newApi.ExitCode == 0, $"'new api' failed:\n{newApi}");
             var solutionRoot = Path.Combine(workDir, "CompoundCrudApi");
 

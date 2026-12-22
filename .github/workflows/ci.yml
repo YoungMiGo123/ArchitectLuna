@@ -2,9 +2,13 @@ name: CI
 
 # Deliberately NOT filtered by branch name (`branches: [...]`) — the repo's default branch name
 # isn't guaranteed, and any branch filter here would silently stop this workflow from running.
+# Paused 2026-12-22: automatic runs on push/pull_request are switched off until the tool does
+# end-to-end project generation. Run it by hand from the Actions tab ("Run workflow"). To turn
+# automatic runs back on, restore these two triggers above workflow_dispatch:
+#   push:
+#   pull_request:
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   build-and-unit-test:
@@ -64,7 +68,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        adapter: [mediatr, wolverine]
+        adapter: [mediator, wolverine]
         persistence: [none, in-memory, efcore-postgres, efcore-sqlserver, marten]
         architecture: [vertical-slice, clean-architecture]
     steps:

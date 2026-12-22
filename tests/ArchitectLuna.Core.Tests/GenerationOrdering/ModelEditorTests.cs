@@ -17,7 +17,7 @@ public sealed class ModelEditorTests
     {
         SolutionName = "TestApi",
         Namespace = "TestApi",
-        Adapter = "mediatr",
+        Adapter = "mediator",
         Features = new List<FeatureModel>(),
     };
 

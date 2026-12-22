@@ -15,7 +15,7 @@ public sealed class ControllerGenerationSnapshotTests
     private const string Features = "src/BillingService.Api/Features/Invoices";
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Controllers_AreGeneratedInsteadOfEndpoints(string adapter)
     {
@@ -31,7 +31,7 @@ public sealed class ControllerGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Controllers_CarryApiControllerAttributeAndCorrectHttpVerbAttributes(string adapter)
     {
@@ -60,7 +60,7 @@ public sealed class ControllerGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Controllers_DeclareProducesResponseTypeForSuccessAndEveryFailureShape(string adapter)
     {
@@ -80,7 +80,7 @@ public sealed class ControllerGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Controllers_UseActionResultExtensions_NotTheMinimalApiOnes(string adapter)
     {
@@ -103,7 +103,7 @@ public sealed class ControllerGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Controllers_ValidationFailures_UseTheActionResultValidationMapper(string adapter)
     {
@@ -117,7 +117,7 @@ public sealed class ControllerGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Routes_AreIdenticalBetweenMinimalApiAndControllersStyles(string adapter)
     {

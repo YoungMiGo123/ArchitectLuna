@@ -19,7 +19,7 @@ public sealed class FeatureGenerationSnapshotTests
     private const string Infrastructure = "src/BillingService.Infrastructure";
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void GeneratedFiles_LandInTheCorrectLayers(string adapter)
     {
@@ -50,7 +50,7 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void DtosNeverLandInDomain(string adapter)
     {
@@ -63,7 +63,7 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void DomainOutput_NeverReferencesDispatcherOrPersistenceFrameworks(string adapter)
     {
@@ -72,7 +72,7 @@ public sealed class FeatureGenerationSnapshotTests
 
         foreach (var file in files.Where(f => f.RelativePath.StartsWith(Domain, StringComparison.Ordinal)))
         {
-            Assert.DoesNotContain("MediatR", file.Content);
+            Assert.DoesNotContain("Mediator", file.Content);
             Assert.DoesNotContain("Wolverine", file.Content);
             Assert.DoesNotContain("EntityFrameworkCore", file.Content);
             Assert.DoesNotContain("Marten", file.Content);
@@ -80,7 +80,7 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void ApplicationHandlers_DependOnTheDbContextInterface_NotTheConcreteType(string adapter)
     {
@@ -98,7 +98,7 @@ public sealed class FeatureGenerationSnapshotTests
     public void BothAdapters_ProduceTheIdenticalFileSet()
     {
         var feature = GenerationTestHarness.InvoiceFeature();
-        var mediatr = GenerationTestHarness.GenerateFeature(GenerationTestHarness.CleanArchitectureContext(), "mediatr", "efcore-postgres", feature)
+        var mediatr = GenerationTestHarness.GenerateFeature(GenerationTestHarness.CleanArchitectureContext(), "mediator", "efcore-postgres", feature)
             .Select(f => f.RelativePath).OrderBy(p => p).ToList();
         var wolverine = GenerationTestHarness.GenerateFeature(GenerationTestHarness.CleanArchitectureContext(), "wolverine", "efcore-postgres", feature)
             .Select(f => f.RelativePath).OrderBy(p => p).ToList();
@@ -107,7 +107,7 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Mappings_BridgeContractsAndApplication(string adapter)
     {
@@ -121,7 +121,7 @@ public sealed class FeatureGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void MartenDocuments_LandInDomainDocuments(string adapter)
     {

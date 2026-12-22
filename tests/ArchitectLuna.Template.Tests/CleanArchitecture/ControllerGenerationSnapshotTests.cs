@@ -15,7 +15,7 @@ public sealed class ControllerGenerationSnapshotTests
     private const string Api = "src/BillingService.Api";
 
     [Theory]
-    [InlineData("mediatr", "efcore-postgres")]
+    [InlineData("mediator", "efcore-postgres")]
     [InlineData("wolverine", "efcore-sqlserver")]
     public void Controllers_AreGeneratedInTheApiProject(string adapter, string persistence)
     {
@@ -31,7 +31,7 @@ public sealed class ControllerGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Controllers_UseContractsDtosAndTheActionResultExtensions(string adapter)
     {
@@ -51,7 +51,7 @@ public sealed class ControllerGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Routes_AreIdenticalBetweenMinimalApiAndControllersStyles(string adapter)
     {

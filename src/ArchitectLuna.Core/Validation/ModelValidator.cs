@@ -1,10 +1,11 @@
 using ArchitectLuna.Core.Model;
+using ArchitectLuna.Core.Naming;
 
 namespace ArchitectLuna.Core.Validation;
 
 public static class ModelValidator
 {
-    private static readonly string[] KnownAdapters = { "mediatr", "wolverine" };
+    private static readonly string[] KnownAdapters = { "mediator", "wolverine" };
 
     public static ValidationResult Validate(ArchitectModel model)
     {
@@ -41,6 +42,8 @@ public static class ModelValidator
             ValidateCommands(feature, errors);
             ValidateQueries(feature, errors);
         }
+
+        errors.AddRange(RouteInference.FindCollisions(model));
 
         return new ValidationResult(errors);
     }

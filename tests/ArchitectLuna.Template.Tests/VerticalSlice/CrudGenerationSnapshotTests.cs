@@ -14,7 +14,7 @@ public sealed class CrudGenerationSnapshotTests
     private const string Features = "src/BillingService.Api/Features/Invoices";
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void AllFiveOperations_AreGenerated(string adapter)
     {
@@ -30,7 +30,7 @@ public sealed class CrudGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Validators_ExistOnlyForCreateAndUpdate(string adapter)
     {
@@ -46,7 +46,7 @@ public sealed class CrudGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Delete_StaysMinimal_NoRequestResponseOrMappings(string adapter)
     {
@@ -62,7 +62,7 @@ public sealed class CrudGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Endpoints_MapResultsToConsistentStatusCodes(string adapter)
     {
@@ -87,7 +87,7 @@ public sealed class CrudGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void NonePersistence_LeavesProtectedPlaceholderHandlers(string adapter)
     {
@@ -100,7 +100,7 @@ public sealed class CrudGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void PersistenceHandlers_ReturnNotFoundResultsInsteadOfThrowing(string adapter)
     {
@@ -113,7 +113,7 @@ public sealed class CrudGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void GetAll_IsPaged_MessageResultAndEndpointAllUsePagedResult(string adapter)
     {
@@ -137,7 +137,7 @@ public sealed class CrudGenerationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void GeneratedEntity_InheritsBaseEntity(string adapter)
     {

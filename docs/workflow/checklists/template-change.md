@@ -1,11 +1,11 @@
 # Checklist: Change a Scriban template (`.sbn`)
 
 Complexity: **M** minimum — template changes alter generated output for every user of the
-affected adapter(s). Templates live in `src/ArchitectLuna.Templates/Templates/{MediatR,Wolverine,Shared}`.
+affected adapter(s). Templates live in `src/ArchitectLuna.Templates/Templates/{Mediator,Wolverine,Shared}`.
 
 ## Steps
 
-- [ ] **Locate the parity twin.** A change in `Templates/MediatR` almost always needs the
+- [ ] **Locate the parity twin.** A change in `Templates/Mediator` almost always needs the
       equivalent in `Templates/Wolverine` (and vice versa). Changes to `Templates/Shared` affect
       both adapters at once — confirm that's intended.
 - [ ] **View-model check**: template variables are `snake_case` renderings of C# view-model

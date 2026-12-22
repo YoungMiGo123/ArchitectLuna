@@ -57,7 +57,7 @@ For **L** changes, copy `docs/workflow/templates/feature-plan.md` to
 A plan is complete when:
 
 1. **Every affected component is named** — use the component map; a plan that says "update the
-   adapters" without listing both `MediatRAdapter` and `WolverineAdapter` is not done.
+   adapters" without listing both `MediatorAdapter` and `WolverineAdapter` is not done.
 2. **Steps are ordered and independently verifiable** — each step names the files it touches and
    how you'll know it worked (a test, a build, a generated-output diff).
 3. **The test plan covers the matrix** — if generated output changes, say which
@@ -84,7 +84,7 @@ continue. The plan must describe what actually happened, not what was hoped.
 1. **Adapter parity.** Both adapters render endpoints/validators from `Templates/Shared`, share
    `RouteInference`, and produce the identical HTTP surface from the same model. A behavior added
    to one adapter must be added to (or consciously excluded from, in the plan) the other.
-2. **Core stays framework-free.** `ArchitectLuna.Core` must not reference MediatR, Wolverine,
+2. **Core stays framework-free.** `ArchitectLuna.Core` must not reference Mediator, Wolverine,
    EF Core, Marten, or Scriban. New knowledge of a concrete framework goes in an adapter/provider
    project; the *name* of every adapter/provider is known only to `AdapterRegistry` /
    `PersistenceRegistry` in `ArchitectLuna.Cli`.

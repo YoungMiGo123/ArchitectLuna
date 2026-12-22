@@ -25,11 +25,11 @@ public sealed class GeneratedSolutionBuildTests
 
     [Theory]
     [Trait("Category", "EndToEnd")]
-    [InlineData("mediatr", "none")]
-    [InlineData("mediatr", "in-memory")]
-    [InlineData("mediatr", "efcore-postgres")]
-    [InlineData("mediatr", "efcore-sqlserver")]
-    [InlineData("mediatr", "marten")]
+    [InlineData("mediator", "none")]
+    [InlineData("mediator", "in-memory")]
+    [InlineData("mediator", "efcore-postgres")]
+    [InlineData("mediator", "efcore-sqlserver")]
+    [InlineData("mediator", "marten")]
     [InlineData("wolverine", "none")]
     [InlineData("wolverine", "in-memory")]
     [InlineData("wolverine", "efcore-postgres")]
@@ -74,7 +74,7 @@ public sealed class GeneratedSolutionBuildTests
 
     [Theory]
     [Trait("Category", "EndToEnd")]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void GeneratedSolution_WithControllersApiStyle_Compiles(string adapter)
     {

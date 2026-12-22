@@ -27,11 +27,11 @@ public sealed class CleanArchitectureBuildTests
 
     [Theory]
     [Trait("Category", "EndToEnd")]
-    [InlineData("mediatr", "efcore-postgres")]
+    [InlineData("mediator", "efcore-postgres")]
     [InlineData("wolverine", "marten")]
-    [InlineData("mediatr", "none")]
+    [InlineData("mediator", "none")]
     [InlineData("wolverine", "in-memory")]
-    [InlineData("mediatr", "efcore-sqlserver")]
+    [InlineData("mediator", "efcore-sqlserver")]
     public void CleanArchitectureSolution_Compiles_WithProperLayering(string adapter, string persistence)
     {
         var cliDllPath = CliLocator.ResolveCliDllPath();

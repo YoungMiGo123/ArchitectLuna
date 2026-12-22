@@ -13,9 +13,9 @@ public sealed class NewApiCommandSettings : CommandSettings
     public required string Name { get; init; }
 
     [CommandOption("--adapter")]
-    [Description("Backend adapter: mediatr or wolverine.")]
-    [DefaultValue("mediatr")]
-    public string Adapter { get; init; } = "mediatr";
+    [Description("Backend adapter: mediator (default; the MIT-licensed Mediator library) or wolverine.")]
+    [DefaultValue("mediator")]
+    public string Adapter { get; init; } = "mediator";
 
     [CommandOption("--persistence")]
     [Description("Persistence provider: in-memory (default), none, efcore-postgres, efcore-sqlserver, or marten.")]
@@ -41,6 +41,16 @@ public sealed class NewApiCommandSettings : CommandSettings
     [Description("How generated endpoints are hosted: minimal-api (default) or controllers.")]
     [DefaultValue("minimal-api")]
     public string ApiStyle { get; init; } = "minimal-api";
+
+    [CommandOption("--framework")]
+    [Description("Target framework for the generated solution: net10.0 (default) or net11.0. .NET 10 is the minimum.")]
+    [DefaultValue(TargetFrameworks.Default)]
+    public string Framework { get; init; } = TargetFrameworks.Default;
+
+    [CommandOption("--solution-format")]
+    [Description("Solution file format: slnx (default, the .NET 10+ format) or sln (classic, for tools that can't read .slnx yet).")]
+    [DefaultValue("slnx")]
+    public string SolutionFormat { get; init; } = "slnx";
 }
 
 public sealed class NewApiCommand : Command<NewApiCommandSettings>
@@ -50,6 +60,12 @@ public sealed class NewApiCommand : Command<NewApiCommandSettings>
 
     protected override int Execute(CommandContext context, NewApiCommandSettings settings, CancellationToken cancellationToken)
     {
+        if (AdapterRegistry.RetiredMessage(settings.Adapter) is { } retired)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{retired}[/]");
+            return 1;
+        }
+
         if (!AdapterRegistry.KnownAdapters.Contains(settings.Adapter))
         {
             AnsiConsole.MarkupLineInterpolated($"[red]Unknown adapter '{settings.Adapter}'. Valid values: {string.Join(", ", AdapterRegistry.KnownAdapters)}.[/]");
@@ -74,6 +90,25 @@ public sealed class NewApiCommand : Command<NewApiCommandSettings>
             return 1;
         }
 
+        if (!TargetFrameworks.IsSupported(settings.Framework))
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]Unsupported framework '{settings.Framework}'. Valid values: {string.Join(", ", TargetFrameworks.Supported)}.[/]");
+            return 1;
+        }
+
+        if (!SolutionFiles.KnownFormats.Contains(settings.SolutionFormat.ToLowerInvariant()))
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]Unknown solution format '{settings.SolutionFormat}'. Valid values: {string.Join(", ", SolutionFiles.KnownFormats)}.[/]");
+            return 1;
+        }
+
+        var missingSdk = TargetFrameworks.MissingSdkError(settings.Framework);
+        if (missingSdk is not null)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{missingSdk}[/]");
+            return 1;
+        }
+
         Core.Model.DatabaseApplyMode applyMode;
         try
         {
@@ -88,8 +123,8 @@ public sealed class NewApiCommand : Command<NewApiCommandSettings>
         var layout = settings.Architecture == "clean-architecture" ? SolutionLayout.CleanArchitecture : SolutionLayout.VerticalSlice;
         var apiStyle = settings.ApiStyle == "controllers" ? ApiStyle.Controllers : ApiStyle.MinimalApi;
 
-        var root = SolutionScaffolder.Scaffold(Directory.GetCurrentDirectory(), settings.Name, settings.Adapter, settings.Persistence, layout, apiStyle, format: !settings.NoFormat, applyMode: applyMode);
-        AnsiConsole.MarkupLineInterpolated($"[green]Created {settings.Name} at {root} (adapter: {settings.Adapter}, persistence: {settings.Persistence}, architecture: {settings.Architecture}, api-style: {settings.ApiStyle}, database apply mode: {settings.DatabaseApplyMode}).[/]");
+        var root = SolutionScaffolder.Scaffold(Directory.GetCurrentDirectory(), settings.Name, settings.Adapter, settings.Persistence, layout, apiStyle, format: !settings.NoFormat, applyMode: applyMode, targetFramework: settings.Framework.ToLowerInvariant(), solutionFormat: SolutionFiles.Parse(settings.SolutionFormat));
+        AnsiConsole.MarkupLineInterpolated($"[green]Created {settings.Name} at {root} (adapter: {settings.Adapter}, persistence: {settings.Persistence}, architecture: {settings.Architecture}, api-style: {settings.ApiStyle}, database apply mode: {settings.DatabaseApplyMode}, framework: {settings.Framework}, solution format: {settings.SolutionFormat}).[/]");
         return 0;
     }
 }

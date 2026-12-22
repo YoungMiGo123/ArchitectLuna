@@ -18,7 +18,7 @@ public sealed class EfCoreDesignTimeFactoryTests
     public void DesignTimeFactory_IsGeneratedAndUsesTheRightProviderCall(string persistence, string expectedProviderCall)
     {
         var files = GenerationTestHarness.GenerateFeature(
-            GenerationTestHarness.CleanArchitectureContext(), "mediatr", persistence, GenerationTestHarness.InvoiceFeature());
+            GenerationTestHarness.CleanArchitectureContext(), "mediator", persistence, GenerationTestHarness.InvoiceFeature());
         var factory = GenerationTestHarness.ContentOf(files, $"{Infrastructure}/Persistence/BillingServiceDbContextFactory.cs");
 
         Assert.Contains("IDesignTimeDbContextFactory<BillingServiceDbContext>", factory);

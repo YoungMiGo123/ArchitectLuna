@@ -12,7 +12,7 @@ public sealed class ArchitectModel
     public required string Namespace { get; init; }
 
     /// <summary>
-    /// The backend adapter that owns code generation for this model: "mediatr" or "wolverine".
+    /// The backend adapter that owns code generation for this model: "mediator" or "wolverine".
     /// </summary>
     public required string Adapter { get; init; }
 
