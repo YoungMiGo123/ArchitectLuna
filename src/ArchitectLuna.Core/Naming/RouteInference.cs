@@ -120,6 +120,37 @@ public static class RouteInference
             .ToList();
     }
 
+    /// <summary>
+    /// The controller class (without the <c>Controller</c> suffix) that holds every command and
+    /// query of a feature in the controllers API style: the feature name itself, e.g.
+    /// <c>Invoices</c> → <c>InvoicesController</c>. Its <c>[Route("api/[controller]")]</c>, with the
+    /// generated kebab-case route-token transformer, resolves to <see cref="ControllerPrefix"/>.
+    /// </summary>
+    public static string ControllerName(FeatureModel feature) => feature.Name;
+
+    /// <summary>The route every action of a feature's controller sits under: <c>/api/{feature-kebab}</c>.</summary>
+    public static string ControllerPrefix(FeatureModel feature) => $"/api/{NamingConventions.ToKebabCase(feature.Name)}";
+
+    /// <summary>
+    /// An action's route template relative to its feature controller's prefix, so the controller's
+    /// absolute URLs equal the Minimal API ones: <c>/api/invoices</c> → <c>""</c>,
+    /// <c>/api/invoices/{id}</c> → <c>"{id}"</c>. A route outside the prefix (an explicit
+    /// <c>route:</c> in the spec) stays absolute (leading <c>/</c>), which ASP.NET treats as
+    /// overriding the controller's prefix.
+    /// </summary>
+    public static string ControllerActionTemplate(FeatureModel feature, string absoluteRoute)
+    {
+        var prefix = ControllerPrefix(feature);
+        if (string.Equals(absoluteRoute.TrimEnd('/'), prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Empty;
+        }
+
+        return absoluteRoute.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase)
+            ? absoluteRoute[(prefix.Length + 1)..]
+            : "/" + absoluteRoute.TrimStart('/');
+    }
+
     public static string HttpMethod(CommandKind kind) => kind switch
     {
         CommandKind.Update => "PUT",

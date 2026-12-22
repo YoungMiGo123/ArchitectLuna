@@ -42,14 +42,11 @@ public sealed class ResponseEnvelopeCentralizationTests
         var files = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.VerticalSliceContext(), adapter, "in-memory", GenerationTestHarness.InvoiceFeature(), ApiStyle.Controllers);
 
-        foreach (var operation in Operations)
-        {
-            var controller = GenerationTestHarness.ContentOf(files, $"{Features}/{operation}/{operation}Controller.cs");
-            Assert.DoesNotContain("new ApiResponse<", controller);
-            Assert.DoesNotContain("Results.Problem(", controller);
-            Assert.DoesNotContain("Results.ValidationProblem(", controller);
-            Assert.DoesNotContain("new ObjectResult(", controller);
-        }
+        var controller = GenerationTestHarness.ContentOf(files, $"{Features}/InvoicesController.cs");
+        Assert.DoesNotContain("new ApiResponse<", controller);
+        Assert.DoesNotContain("Results.Problem(", controller);
+        Assert.DoesNotContain("Results.ValidationProblem(", controller);
+        Assert.DoesNotContain("new ObjectResult(", controller);
     }
 
     [Theory]
@@ -68,9 +65,18 @@ public sealed class ResponseEnvelopeCentralizationTests
         Assert.Contains("Produces<ApiResponse<", update);
         Assert.Contains("ToOkResponse", update);
 
+        Assert.Contains(".ProducesValidationProblem()", create);
+        Assert.Contains(".ProducesProblem(StatusCodes.Status409Conflict)", create);
+
         var delete = GenerationTestHarness.ContentOf(files, $"{Features}/DeleteInvoice/DeleteInvoiceEndpoint.cs");
-        Assert.Contains("Produces<ApiResponse<object>>", delete);
+        Assert.Contains(".Produces(StatusCodes.Status204NoContent)", delete);
+        Assert.Contains(".ProducesProblem(StatusCodes.Status404NotFound)", delete);
         Assert.Contains("ToNoContentResponse", delete);
+
+        foreach (var operation in Operations)
+        {
+            Assert.DoesNotContain("ApiResponse<object>", GenerationTestHarness.ContentOf(files, $"{Features}/{operation}/{operation}Endpoint.cs"));
+        }
     }
 
     [Theory]
@@ -108,12 +114,14 @@ public sealed class ResponseEnvelopeCentralizationTests
         var wolverineFiles = GenerationTestHarness.GenerateFeature(
             GenerationTestHarness.VerticalSliceContext(), "wolverine", "in-memory", GenerationTestHarness.InvoiceFeature(), apiStyle);
 
-        var fileSuffix = apiStyle == ApiStyle.Controllers ? "Controller" : "Endpoint";
+        var paths = apiStyle == ApiStyle.Controllers
+            ? new[] { $"{Features}/InvoicesController.cs" }
+            : Operations.Select(operation => $"{Features}/{operation}/{operation}Endpoint.cs").ToArray();
 
-        foreach (var operation in Operations)
+        foreach (var path in paths)
         {
-            var mediatrContent = GenerationTestHarness.ContentOf(mediatrFiles, $"{Features}/{operation}/{operation}{fileSuffix}.cs");
-            var wolverineContent = GenerationTestHarness.ContentOf(wolverineFiles, $"{Features}/{operation}/{operation}{fileSuffix}.cs");
+            var mediatrContent = GenerationTestHarness.ContentOf(mediatrFiles, path);
+            var wolverineContent = GenerationTestHarness.ContentOf(wolverineFiles, path);
 
             // The dispatcher-specific lines (using/type/param and the actual dispatch call) are
             // allowed to differ; everything else — routes, HTTP attributes, ProducesResponseType/

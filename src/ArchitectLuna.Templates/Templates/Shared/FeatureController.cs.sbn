@@ -1,0 +1,37 @@
+using Microsoft.AspNetCore.Mvc;
+using {{ dispatcher_using }};
+using {{ api_root_namespace }}.Responses;
+using {{ api_root_namespace }}.Results;
+using {{ results_namespace }};
+{{~ for u in usings ~}}
+using {{ u }};
+{{~ end ~}}
+
+namespace {{ namespace }};
+
+/// <summary>
+/// Every command and query of this feature, under {{ route_prefix }}. Validation runs in the
+/// dispatcher pipeline and failures come back as RFC 7807 Problem Details (400).
+/// </summary>
+[ApiController]
+[Route("api/[controller]")]
+public sealed class {{ controller_name }}({{ dispatcher_type }} {{ dispatcher_param }}) : ControllerBase
+{
+{{~ for action in actions ~}}
+    [{{ action.http_attribute }}]
+    {{~ for p in action.produces ~}}
+    [ProducesResponseType({{ p }})]
+    {{~ end ~}}
+    public async Task<IActionResult> {{ action.method_name }}({{ if action.parameters != "" }}{{ action.parameters }}, {{ end }}CancellationToken cancellationToken)
+    {
+        {{~ for statement in action.statements ~}}
+        {{ statement }}
+        {{~ end ~}}
+        var result = await {{ action.dispatch_call }};
+        return {{ action.success_expression }};
+    }
+{{~ if !for.last ~}}
+
+{{~ end ~}}
+{{~ end ~}}
+}
