@@ -33,7 +33,7 @@ public sealed class PaginationSnapshotTests
     /// returned 500, although the docs promise defaults of 1/20.
     /// </summary>
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void Message_DefaultsPageAndPageSize_SoTheyAreOptional(string adapter)
     {
@@ -45,7 +45,7 @@ public sealed class PaginationSnapshotTests
     }
 
     [Theory]
-    [InlineData("mediatr")]
+    [InlineData("mediator")]
     [InlineData("wolverine")]
     public void NonPagedMessages_GetNoDefaults(string adapter)
     {
