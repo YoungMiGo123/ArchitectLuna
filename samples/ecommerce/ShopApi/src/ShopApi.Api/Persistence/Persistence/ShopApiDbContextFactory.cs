@@ -14,7 +14,7 @@ public sealed class ShopApiDbContextFactory : IDesignTimeDbContextFactory<ShopAp
     public ShopApiDbContext CreateDbContext(string[] args)
     {
         var optionsBuilder = new DbContextOptionsBuilder<ShopApiDbContext>();
-        optionsBuilder.UseSqlServer("Server=localhost;Database=ShopApi;Trusted_Connection=True;TrustServerCertificate=True");
+        optionsBuilder.UseSqlServer("Server=localhost,1433;Database=ShopApi;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True");
         return new ShopApiDbContext(optionsBuilder.Options);
     }
 }

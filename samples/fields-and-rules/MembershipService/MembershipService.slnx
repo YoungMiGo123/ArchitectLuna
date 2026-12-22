@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/MembershipService.Api/MembershipService.Api.csproj" />
+    <Project Path="src/MembershipService.AppHost/MembershipService.AppHost.csproj" />
+    <Project Path="src/MembershipService.ServiceDefaults/MembershipService.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MembershipService.Api.Tests/MembershipService.Api.Tests.csproj" />

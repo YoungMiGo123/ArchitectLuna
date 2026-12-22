@@ -99,7 +99,9 @@ on `localhost`.
 
 ### `architecture`
 
-Which projects the code lands in. Default: `clean-architecture`.
+Which projects the code lands in. Default: `clean-architecture`. Either way the solution also gets
+a .NET Aspire `AppHost` project (runs the API, and its database if any, with a dashboard) and a
+`ServiceDefaults` project (OpenTelemetry, health probes, resilience).
 
 | Value | Projects |
 |---|---|

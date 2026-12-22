@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../BillingService.Application/BillingService.Application.csproj" />
     <ProjectReference Include="../BillingService.Infrastructure/BillingService.Infrastructure.csproj" />
+    <ProjectReference Include="../BillingService.ServiceDefaults/BillingService.ServiceDefaults.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/NotesService.Api/NotesService.Api.csproj" />
+    <Project Path="src/NotesService.AppHost/NotesService.AppHost.csproj" />
     <Project Path="src/NotesService.Application/NotesService.Application.csproj" />
     <Project Path="src/NotesService.Domain/NotesService.Domain.csproj" />
     <Project Path="src/NotesService.Infrastructure/NotesService.Infrastructure.csproj" />
+    <Project Path="src/NotesService.ServiceDefaults/NotesService.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NotesService.Api.Tests/NotesService.Api.Tests.csproj" />

@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/TodoApi.Api/TodoApi.Api.csproj" />
+    <Project Path="src/TodoApi.AppHost/TodoApi.AppHost.csproj" />
     <Project Path="src/TodoApi.Application/TodoApi.Application.csproj" />
     <Project Path="src/TodoApi.Domain/TodoApi.Domain.csproj" />
     <Project Path="src/TodoApi.Infrastructure/TodoApi.Infrastructure.csproj" />
+    <Project Path="src/TodoApi.ServiceDefaults/TodoApi.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TodoApi.Api.Tests/TodoApi.Api.Tests.csproj" />

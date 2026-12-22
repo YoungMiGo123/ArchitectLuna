@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../ApprovalsService.Application/ApprovalsService.Application.csproj" />
     <ProjectReference Include="../ApprovalsService.Infrastructure/ApprovalsService.Infrastructure.csproj" />
+    <ProjectReference Include="../ApprovalsService.ServiceDefaults/ApprovalsService.ServiceDefaults.csproj" />
   </ItemGroup>
 
   <ItemGroup>

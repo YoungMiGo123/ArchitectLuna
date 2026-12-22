@@ -78,5 +78,9 @@ the change affects real solutions.
 `architect-luna` commands in the current folder), run `samples/regenerate.sh <name>`, write a
 README like the others, and add the name to the tables above.
 
+If a parallel run reports one sample's build failing with `ASPIRE009`, run that sample again on
+its own (`samples/regenerate.sh --check --build <name>`): the Aspire build step occasionally trips
+when several solutions build at once.
+
 Classic `.sln` files get random project ids each time a solution is created. The script keeps the
 committed `.sln` when only those ids differ, and `--check` ignores them.

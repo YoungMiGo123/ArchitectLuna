@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../ClinicBooking.Application/ClinicBooking.Application.csproj" />
     <ProjectReference Include="../ClinicBooking.Infrastructure/ClinicBooking.Infrastructure.csproj" />
+    <ProjectReference Include="../ClinicBooking.ServiceDefaults/ClinicBooking.ServiceDefaults.csproj" />
   </ItemGroup>
 
   <ItemGroup>

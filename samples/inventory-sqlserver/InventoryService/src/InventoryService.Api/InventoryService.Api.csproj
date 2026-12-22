@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../InventoryService.Application/InventoryService.Application.csproj" />
     <ProjectReference Include="../InventoryService.Infrastructure/InventoryService.Infrastructure.csproj" />
+    <ProjectReference Include="../InventoryService.ServiceDefaults/InventoryService.ServiceDefaults.csproj" />
   </ItemGroup>
 
   <ItemGroup>

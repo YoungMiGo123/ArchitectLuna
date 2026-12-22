@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/BillingService.Api/BillingService.Api.csproj" />
+    <Project Path="src/BillingService.AppHost/BillingService.AppHost.csproj" />
     <Project Path="src/BillingService.Application/BillingService.Application.csproj" />
     <Project Path="src/BillingService.Domain/BillingService.Domain.csproj" />
     <Project Path="src/BillingService.Infrastructure/BillingService.Infrastructure.csproj" />
+    <Project Path="src/BillingService.ServiceDefaults/BillingService.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BillingService.Api.Tests/BillingService.Api.Tests.csproj" />

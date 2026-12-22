@@ -1,13 +1,22 @@
 # Local development
 
+The quickest way to run everything is the .NET Aspire app host:
+
+```bash
+dotnet run --project src/NotesService.AppHost
+```
+
+It starts the API and the Aspire dashboard (open the login link the console prints). No external
+services are required: persistence is in-process.
+
+Without Aspire:
+
 ```bash
 dotnet build NotesService.slnx        # or NotesService.sln, whichever was generated
 dotnet test
 dotnet run --project src/NotesService.Api
 ```
 
-Swagger UI is available at `/swagger` in Development; health checks at `/health`.
+Swagger UI is available at `/swagger` in Development; health checks at `/health` and `/health/ready`.
 
-No external services required — persistence is in-process, so `dotnet run` is enough.
-
-`docker compose up` runs the full stack (API + database when configured).
+`docker compose up` runs the full stack (API + database when configured) as containers.

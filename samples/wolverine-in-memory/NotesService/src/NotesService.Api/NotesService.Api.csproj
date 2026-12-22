@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../NotesService.Application/NotesService.Application.csproj" />
     <ProjectReference Include="../NotesService.Infrastructure/NotesService.Infrastructure.csproj" />
+    <ProjectReference Include="../NotesService.ServiceDefaults/NotesService.ServiceDefaults.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -14,7 +14,7 @@ public sealed class InventoryServiceDbContextFactory : IDesignTimeDbContextFacto
     public InventoryServiceDbContext CreateDbContext(string[] args)
     {
         var optionsBuilder = new DbContextOptionsBuilder<InventoryServiceDbContext>();
-        optionsBuilder.UseSqlServer("Server=localhost;Database=InventoryService;Trusted_Connection=True;TrustServerCertificate=True");
+        optionsBuilder.UseSqlServer("Server=localhost,1433;Database=InventoryService;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True");
         return new InventoryServiceDbContext(optionsBuilder.Options);
     }
 }

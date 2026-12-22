@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../TodoApi.Application/TodoApi.Application.csproj" />
     <ProjectReference Include="../TodoApi.Infrastructure/TodoApi.Infrastructure.csproj" />
+    <ProjectReference Include="../TodoApi.ServiceDefaults/TodoApi.ServiceDefaults.csproj" />
   </ItemGroup>
 
   <ItemGroup>

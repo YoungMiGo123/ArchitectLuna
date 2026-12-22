@@ -4,6 +4,7 @@ using SupportDesk.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
 builder.Host.UseApiLogging(builder.Configuration);
 
 builder.Services
@@ -15,6 +16,7 @@ var app = builder.Build();
 
 app.UseApiMiddleware();
 app.MapApiEndpoints();
+app.MapDefaultEndpoints();
 
 app.Run();
 

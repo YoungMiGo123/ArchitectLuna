@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/EventsApi.Api/EventsApi.Api.csproj" />
+    <Project Path="src/EventsApi.AppHost/EventsApi.AppHost.csproj" />
     <Project Path="src/EventsApi.Application/EventsApi.Application.csproj" />
     <Project Path="src/EventsApi.Domain/EventsApi.Domain.csproj" />
     <Project Path="src/EventsApi.Infrastructure/EventsApi.Infrastructure.csproj" />
+    <Project Path="src/EventsApi.ServiceDefaults/EventsApi.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EventsApi.Api.Tests/EventsApi.Api.Tests.csproj" />
