@@ -129,6 +129,32 @@ public static partial class ProtectedRegionMerger
 
     public static IReadOnlyCollection<string> RegionNames(string content) => ExtractRegions(content).Keys;
 
+    /// <summary>
+    /// <paramref name="content"/> with <paramref name="transform"/> applied to every region's body, and the
+    /// region hashes to record for the result: a hand-edited region keeps its known hash (or none), so it
+    /// still counts as edited (and as stale when the generator's output differs); an untouched one gets the
+    /// hash of its new body, so the next render refreshes it. Used to carry a file's hand-written code to
+    /// the file that replaces it when an entity is renamed.
+    /// </summary>
+    public static TrackedMergeResult TransformRegions(string content, IReadOnlyDictionary<string, string> knownRegionHashes, Func<string, string> transform)
+    {
+        var hashes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var result = RegionPattern().Replace(content, match =>
+        {
+            var name = match.Groups["name"].Value;
+            var body = match.Groups["body"].Value;
+            var newBody = transform(body);
+            if (knownRegionHashes.TryGetValue(name, out var known))
+            {
+                hashes[name] = Matches(known, body) ? Hash(newBody) : known;
+            }
+
+            return $"// <architect:region name=\"{name}\">{newBody}// </architect:region>";
+        });
+
+        return new TrackedMergeResult(result, hashes);
+    }
+
     /// <summary>The file with its markers but without what is between them.</summary>
     public static string WithoutRegionBodies(string content) =>
         RegionPattern().Replace(content, match => $"// <architect:region name=\"{match.Groups["name"].Value}\">// </architect:region>");

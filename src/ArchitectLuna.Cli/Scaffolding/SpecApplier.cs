@@ -80,6 +80,8 @@ public static partial class SpecApplier
 
         public IReadOnlyList<string> Leftovers { get; init; } = Array.Empty<string>();
 
+        public IReadOnlyList<MovedFile> Moved { get; init; } = Array.Empty<MovedFile>();
+
         public MigrationResult? Migration { get; init; }
 
         /// <summary>The assessment's warnings, plus what happened while running (a migration that couldn't be added).</summary>
@@ -243,7 +245,7 @@ public static partial class SpecApplier
 
         if (MigrationsFiles.IsEfCore(persistence))
         {
-            assessment = assessment with { Warnings = assessment.Warnings.Concat(ExistingRowsWarnings(current, built.Model)).ToList() };
+            assessment = assessment with { Warnings = assessment.Warnings.Concat(ExistingRowsWarnings(current, built.Model)).Concat(ColumnSizeWarnings(current, built.Model)).ToList() };
         }
 
         if (current.Database.MigrationsProject && EfMigrations.Pending(root) is { } pending)
@@ -272,7 +274,7 @@ public static partial class SpecApplier
     /// <summary>What decides the database's tables, as text to compare: entities, their behaviours and columns, but not validation rules.</summary>
     private static string Tables(ArchitectModel model) =>
         string.Join('\n', model.Features.SelectMany(f => f.Entities).OrderBy(e => e.Name, StringComparer.Ordinal).Select(e =>
-            $"{e.Name} {string.Join(',', EntityBehaviours.Of(e).Select(b => b.Name))} {string.Join(',', e.Fields.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"{f.Name}:{f.Type}:{f.Unique}:{f.References}"))}"));
+            $"{e.Name} {string.Join(',', EntityBehaviours.Of(e).Select(b => b.Name))} {string.Join(',', e.Fields.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"{f.Name}:{f.Type}:{f.Unique}:{f.References}:{ColumnSizes.MaxLength(f)}"))}"));
 
     /// <summary>What goes with one <see cref="SpecDiff.Removed"/> entry (<c>field Orders.Order.Total</c>), what happens to its data, and how to allow it.</summary>
     private static string RemovalMessage(string removed, ArchitectModel current)
@@ -354,6 +356,7 @@ public static partial class SpecApplier
                 StaleRegions = outcome.StaleRegions,
                 OverwrittenEdits = outcome.OverwrittenEdits,
                 Leftovers = outcome.Leftovers,
+                Moved = outcome.Moved,
                 Migration = outcome.Migration,
             };
         }
@@ -372,30 +375,75 @@ public static partial class SpecApplier
     /// </summary>
     internal static IEnumerable<SpecDiagnostic> ExistingRowsWarnings(ArchitectModel current, ArchitectModel desired)
     {
-        var before = current.Features.SelectMany(f => f.Entities.Select(e => (Feature: f.Name, Entity: e)))
-            .ToDictionary(x => x.Entity.Name, x => x.Entity, StringComparer.Ordinal);
-        foreach (var feature in desired.Features)
+        foreach (var (feature, entity, old) in ExistingEntities(current, desired))
         {
-            foreach (var entity in feature.Entities.Where(e => before.ContainsKey(e.Name)))
+            foreach (var field in entity.Fields.Where(f => !f.Type.TrimEnd().EndsWith('?') && f.Default is null))
             {
-                var old = before[entity.Name];
-                foreach (var field in entity.Fields.Where(f => !f.Type.TrimEnd().EndsWith('?') && f.Default is null))
+                var previous = Previous(old, field);
+                var what = previous is null ? "is a new required field" : previous.Type.TrimEnd().EndsWith('?') ? "was optional and is now required" : null;
+                if (what is null)
                 {
-                    var previous = old.Fields.FirstOrDefault(o => o.Name == (field.RenamedFrom is { } from && old.Fields.All(o => o.Name != field.Name) ? from : field.Name));
-                    var what = previous is null ? "is a new required field" : previous.Type.TrimEnd().EndsWith('?') ? "was optional and is now required" : null;
-                    if (what is null)
-                    {
-                        continue;
-                    }
+                    continue;
+                }
 
-                    var at = $"field {feature.Name}.{entity.Name}.{field.Name} {what}";
-                    yield return new SpecDiagnostic(CliErrorCodes.ExistingRowsFilled, field.References is not null
-                        ? $"{at}: the migration fails if {entity.Name} already has rows, because no {field.References} has an empty id. Make it optional ({field.Type}?), fill it in your own code, then make it required."
-                        : $"{at}: rows that already exist get {FilledValue(field)}{(previous is null ? string.Empty : " where it was empty")}. Give it a 'default:' for another value, or keep it optional.");
+                var at = $"field {feature.Name}.{entity.Name}.{field.Name} {what}";
+                yield return new SpecDiagnostic(CliErrorCodes.ExistingRowsFilled, field.References is not null
+                    ? $"{at}: the migration fails if {entity.Name} already has rows, because no {field.References} has an empty id. Make it optional ({field.Type}?), fill it in your own code, then make it required."
+                    : $"{at}: rows that already exist get {FilledValue(field)}{(previous is null ? string.Empty : " where it was empty")}. Give it a 'default:' for another value, or keep it optional.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// A string column that gets shorter: a maximum length where there was none, or a smaller one. A stored value
+    /// that is longer makes the migration fail (PostgreSQL and SQL Server refuse to cut it), so say so before
+    /// it happens (docs/plans/017, gap 14).
+    /// </summary>
+    internal static IEnumerable<SpecDiagnostic> ColumnSizeWarnings(ArchitectModel current, ArchitectModel desired)
+    {
+        foreach (var (feature, entity, old) in ExistingEntities(current, desired))
+        {
+            foreach (var field in entity.Fields)
+            {
+                var previous = Previous(old, field);
+                if (previous is null || ColumnSizes.MaxLength(field) is not { } size)
+                {
+                    continue;
+                }
+
+                var before = ColumnSizes.MaxLength(previous);
+                if (before is null || before > size)
+                {
+                    yield return new SpecDiagnostic(CliErrorCodes.ColumnShortened,
+                        $"field {feature.Name}.{entity.Name}.{field.Name} {(before is null ? $"gets a maximum length of {size}" : $"goes from a maximum length of {before} to {size}")}: "
+                        + $"the migration sizes its column to {size} and fails if a stored value is longer{(before is null ? " (values saved before the rule existed may be)" : string.Empty)}. "
+                        + "Shorten those values first, or keep the longer limit.");
                 }
             }
         }
     }
+
+    /// <summary>The entities of <paramref name="desired"/> that <paramref name="current"/> already has, with the old one; a renamed one goes by its renamedFrom.</summary>
+    private static IEnumerable<(FeatureModel Feature, EntityModel Entity, EntityModel Old)> ExistingEntities(ArchitectModel current, ArchitectModel desired)
+    {
+        var before = current.Features.SelectMany(f => f.Entities).ToDictionary(e => e.Name, StringComparer.Ordinal);
+        var renamedFrom = SpecDiff.EntityRenames(current, desired).ToDictionary(r => r.Value, r => r.Key, StringComparer.Ordinal);
+        foreach (var feature in desired.Features)
+        {
+            foreach (var entity in feature.Entities)
+            {
+                if (before.TryGetValue(entity.Name, out var old)
+                    || (renamedFrom.TryGetValue(entity.Name, out var from) && before.TryGetValue(from, out old)))
+                {
+                    yield return (feature, entity, old);
+                }
+            }
+        }
+    }
+
+    /// <summary>The field as <paramref name="old"/> had it, by its renamedFrom when it was renamed; null for a new field.</summary>
+    private static FieldModel? Previous(EntityModel old, FieldModel field) =>
+        old.Fields.FirstOrDefault(o => o.Name == (field.RenamedFrom is { } from && old.Fields.All(o => o.Name != field.Name) ? from : field.Name));
 
     private static string FilledValue(FieldModel field) =>
         FieldDefaults.InitialValue(field) is { } initial ? initial

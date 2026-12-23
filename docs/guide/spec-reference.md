@@ -193,6 +193,7 @@ them placeholders for you to fill in (see the [custom-operations sample](../../s
 | `name` | C# name | yes | Class name, singular (`Invoice`). Used in operation names: `CreateInvoice`, `GetAllInvoices`. |
 | `fields` | list of [fields](#fields) | no | The entity's properties. `Id` (a `Guid`) is added for you, and so are the fields of its behaviours; don't list them. |
 | `behaviours` | list | no | Common behaviour, each an interface the entity implements. Default `[audit, correlation]`; `[]` for none. See below. |
+| `renamedFrom` | C# name | no | The entity's previous name, to rename it and keep its rows. See [renaming an entity](#renaming-an-entity). |
 
 | Behaviour | Interface | What it does |
 |---|---|---|
@@ -214,6 +215,29 @@ For each entity you get:
 
 Those URLs are for the feature's first entity. Later entities in the same feature nest under it:
 see [Routes](#routes).
+
+### Renaming an entity
+
+```yaml
+# features/customers.yaml: Customer becomes Client, in the same feature
+name: Customers
+entities:
+  - name: Client
+    renamedFrom: Customer
+    fields: [...]
+# features/vehicles.yaml: links follow the new name in the same edit
+      - { name: CustomerId, type: Guid, references: Client }
+```
+
+`apply` needs no `--allow-removals` and reports `renamed: entity Customers.Customer -> Client`. Its classes and
+operations get the new name (`CreateClient`, `ClientResult`); the routes stay, because they come from the feature.
+The EF Core migration, `RenameCustomerToClient`, renames the table, its primary key and indexes, and the foreign keys
+that point at it, so its rows stay. Hand-written code in the old files' regions moves to the new files with the
+entity's name changed in it, `apply` lists each moved file (`files.moved`) and each region to review, and keeps a copy
+of every old file in `.architect/removed/`. Code of yours outside those files that names the old classes needs the new
+names. A `references:` or `returns:` that still names the old entity is an error that says what to write.
+With Marten the documents stay in the old entity's table, `mt_doc_customer`, and the renamed one starts empty.
+Leaving `renamedFrom` in the spec afterwards is harmless; take it out before you give another entity the old name.
 
 ## fields
 
@@ -239,6 +263,7 @@ fields:
 | `values` | list of names | with `type: enum` | See [enums](#enums). |
 | `default` | a value of the field's type | no | See [default values](#default-values). |
 | `unique` | `true` \| `false` | no | Entity fields only. See [unique fields](#unique-fields). |
+| `renamedFrom` | field name | no | Entity fields only. The field's previous name, to rename it and keep its column and data; keep its type and default for the rename. |
 
 ### Links between entities
 
@@ -360,7 +385,10 @@ Rules are not checked by the tool; a mistake shows up as a compile error in the 
 | a `string` whose name contains `Currency` | `MaximumLength(3)` |
 | an `int`/`long`/`decimal` named `PageSize` or `PageNumber` | `GreaterThan(0)` |
 
-An automatic rule you also write yourself appears once. Validators run in the
+An automatic rule you also write yourself appears once. On an entity's string field, a `MaximumLength(n)` (written or
+automatic) or `Length(min, n)` also sizes the EF Core column: `varchar(n)` on PostgreSQL, `nvarchar(n)` on SQL Server,
+so the database refuses what the validator refuses. Making the limit smaller on an existing field gives the warning
+`column-shortened`: the migration fails if a stored value is longer. Validators run in the
 request pipeline before the handler, in both adapters and both API styles. A failed rule gives a
 400 Problem Details response listing every problem per field:
 

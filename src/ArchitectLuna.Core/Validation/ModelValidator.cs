@@ -227,6 +227,15 @@ public static partial class ModelValidator
         "override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true " +
         "try typeof uint ulong unchecked unsafe ushort using virtual void volatile while").Split(' '), StringComparer.Ordinal);
 
+    /// <summary>
+    /// ", which was renamed to 'Client'" when <paramref name="name"/> is an entity's <c>renamedFrom</c>, so the
+    /// message says what to write instead (docs/plans/017, gap 13).
+    /// </summary>
+    private static string RenamedTo(ArchitectModel model, string name) =>
+        model.Features.SelectMany(f => f.Entities).FirstOrDefault(e => e.RenamedFrom == name) is { } renamed
+            ? $" It was renamed to '{renamed.Name}': write '{renamed.Name}'."
+            : string.Empty;
+
     private static void ValidateReferences(ArchitectModel model, bool isWholeSolution, List<string> errors)
     {
         var entities = model.Features.SelectMany(f => f.Entities).Select(e => e.Name).ToHashSet(StringComparer.Ordinal);
@@ -234,11 +243,18 @@ public static partial class ModelValidator
         {
             foreach (var entity in feature.Entities)
             {
+                if (entity.RenamedFrom is { } from && (from == entity.Name || entities.Contains(from)))
+                {
+                    errors.Add(from == entity.Name
+                        ? $"entity '{feature.Name}.{entity.Name}' is renamedFrom '{from}', its own name. Leave renamedFrom out, or give the entity its new name."
+                        : $"entity '{feature.Name}.{entity.Name}' is renamedFrom '{from}', which is still an entity. Remove '{from}' to rename it, or, if the rename has already been applied, remove renamedFrom.");
+                }
+
                 foreach (var field in entity.Fields.Where(f => f.References is not null))
                 {
                     if (isWholeSolution && !entities.Contains(field.References!))
                     {
-                        errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' references '{field.References}', but '{field.References}' is not an entity in this spec.");
+                        errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' references '{field.References}', but '{field.References}' is not an entity in this spec.{RenamedTo(model, field.References!)}");
                     }
 
                     if (field.Type.Trim() is not ("Guid" or "Guid?"))
@@ -257,7 +273,7 @@ public static partial class ModelValidator
         {
             if (returns is not null && isWholeSolution && !entities.Contains(returns))
             {
-                errors.Add($"{owner}: returns '{returns}', but '{returns}' is not an entity in this spec.");
+                errors.Add($"{owner}: returns '{returns}', but '{returns}' is not an entity in this spec.{RenamedTo(model, returns)}");
             }
 
             foreach (var duplicate in resultFields.GroupBy(f => f.Name, StringComparer.Ordinal).Where(g => g.Count() > 1))

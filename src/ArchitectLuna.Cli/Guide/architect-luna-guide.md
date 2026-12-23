@@ -46,13 +46,14 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 - `validate --json` adds `solution`, `settings`, `summary` (counts), `endpoints`,
   `handlersToWrite`.
 - `plan --json` adds `action` (`create`, `update` or `none`), `wouldApply`, `root`, `settings`,
-  `changes` (`added`/`changed`/`removed`), `endpoints` (`method`, `route`, `feature`, `operation`,
+  `changes` (`added`/`changed`/`renamed`/`removed`), `endpoints` (`method`, `route`, `feature`, `operation`,
   `kind`, `entity`) and `files` (`scaffold`, `create`, `regenerate`, `delete` with `handEdited`,
   `keptRegions`, `staleRegions`, `overwrittenEdits`: files whose edits outside a region would be lost,
-  `leftovers`: files no longer generated that stay because they may hold hand-written code).
+  `leftovers`: files no longer generated that stay because they may hold hand-written code, `moved`: `from`/`to`,
+  hand-edited files of a renamed entity whose regions go to the file with the new name).
 - `apply --json` adds `action`, `root`, `settings`, `changes`, `files` (`generated`: a count;
   `removed`: a list of `path`/`backup`; `staleRegions`: a list; `overwrittenEdits`:
-  a list of `path`/`backup`; `leftovers`), `migration` (the EF Core migration it added: `name`,
+  a list of `path`/`backup`; `leftovers`; `moved`: a list of `from`/`to`/`backup`), `migration` (the EF Core migration it added: `name`,
   `losesData`, `message`; `name` is null when it couldn't be added, and `message` says what to do) and
   `next` (the build and test commands to run).
 - All three list `warnings`, in the same shape as `errors`: things that don't stop anything (exit code
@@ -91,6 +92,7 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 | `database-needs-update` | Warning: the entities change in an EF Core solution from before the Migrations project existed, so nothing updates its tables. |
 | `migration-not-added` | Warning from `apply`: the entities changed but the EF Core migration couldn't be added, usually because the solution doesn't build (a handler of yours). Fix the errors listed, then run `apply` again: it adds the migration then. |
 | `existing-rows-filled` | Warning (EF Core): a new required field, or an optional one made required, on a table that may have rows. The message says what those rows get ('' or 0), or that a required link fails the migration. Give it a `default:`, or keep it optional. |
+| `column-shortened` | Warning (EF Core): a string field gets a `MaximumLength`, or a smaller one, so the migration sizes its column down and fails if a stored value is longer. Shorten those values first, or keep the longer limit. |
 | `migration-pending` | Warning from `plan`/`apply`: an earlier `apply` couldn't add its migration; this run tries again. |
 | `spec-not-found` | The spec file doesn't exist. |
 | `target-exists` | The target folder exists but isn't an ArchitectLuna solution. |
@@ -236,11 +238,22 @@ an `include:` that points at nothing is an error; then validate `solution.yaml`,
   migration renames the column instead of dropping it. Keep the type and default the same for the rename (change them in
   a later `apply`). Leaving `renamedFrom` in the spec afterwards is harmless. Your own code in regions that uses the old
   name needs the new one. With Marten, documents already stored keep the value under the old name.
+- `renamedFrom: <old name>` on an **entity** renames it and keeps its rows: `- name: Client` with `renamedFrom: Customer`.
+  Rename it within its feature (the feature's name and routes stay), and write `references:` and `returns:` with the new
+  name in the same `apply` (`validate` says so when one still names the old entity). `apply` needs no
+  `--allow-removals`, reports `renamed: entity Customers.Customer -> Client`, and the EF Core migration
+  (`Rename<Old>To<New>`) renames the table, its primary key, indexes and the foreign keys to it instead of dropping
+  it. Its classes, operations and files get the new name (`CreateClient`); hand-written code in their regions moves to
+  the new files with the entity's name changed in it (`files.moved`; a copy of each old file is kept in
+  `.architect/removed/`), and `apply` lists those regions to review. Your code elsewhere that names the old classes
+  needs the new names. Leaving `renamedFrom` afterwards is harmless. With Marten, documents stay in the old entity's
+  table (`mt_doc_customer`) and the renamed one starts empty: copy them over yourself if you need them.
 - `unique: true` on an entity's field: no two rows may have the same value (`{ name: SerialNumber,
   type: string, unique: true }`). Create and Update answer 409 for a duplicate, and EF Core and Marten get a
   unique index. Empty values and soft-deleted rows don't count.
 - **rules** are FluentValidation expressions: `NotEmpty()`, `GreaterThan(0)`,
-  `MaximumLength(200)`, `EmailAddress()`, `Matches("^[A-Z]{3}$")`. Quote a rule with a comma inside
+  `MaximumLength(200)`, `EmailAddress()`, `Matches("^[A-Z]{3}$")`. On a string field of an entity, `MaximumLength(n)`
+  (or `Length(min, n)`) also sizes its EF Core column: `varchar(n)` on PostgreSQL, `nvarchar(n)` on SQL Server. Quote a rule with a comma inside
   `[ ]`: `rules: ["InclusiveBetween(1, 10)"]`. Sensible defaults are added for you (for example
   `NotEmpty()` on required strings, Guids and dates). They work on command fields and query `params` too, and
   can compare two of them: `{ name: EndDate, type: DateOnly, rules: [GreaterThan(x => x.StartDate)] }`.
@@ -325,8 +338,8 @@ Write only the operations CRUD doesn't cover.
 - **Fixed settings** (`solution`, `adapter`, `persistence`, `architecture`, `apiStyle`,
   `framework`, `solutionFormat`) can't change on an existing solution; `apply` refuses (exit 2).
   Changing one means a new solution.
-- **Renames**: a field renamed with `renamedFrom` keeps its column and data. Any other rename (a feature,
-  entity, command or query) is a removal plus an addition. Hand-written region code moves only by hand (it is
+- **Renames**: a field or entity renamed with `renamedFrom` keeps its column or table and data. Any other rename (a
+  feature, command or query) is a removal plus an addition. Hand-written region code moves only by hand (it is
   in `.architect/removed/` after an `--allow-removals` apply).
 - **Stale regions**: when `apply` warns that the generator's code for a region you edited has
   changed, merge that region by hand.

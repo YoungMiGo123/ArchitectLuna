@@ -446,8 +446,9 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         var softDelete = EntityBehaviours.IsSoftDeleted(entity) ? "\n        builder.HasQueryFilter(x => !x.IsDeleted);" : string.Empty;
         // The column default is only for rows from before the field was added: without it a migration would
         // give a required enum '', which can't be read. New rows always send their own value.
-        var columns = string.Concat(entity.Fields.Where(f => f.Values is not null || f.Default is not null).Select(f =>
-            $"\n        builder.Property(x => x.{f.Name}){(f.Values is null ? string.Empty : ".HasConversion<string>()")}{(FieldDefaults.InitialValue(f) is { } initial ? $".HasDefaultValue({initial}).ValueGeneratedNever()" : string.Empty)};"));
+        // A string's MaximumLength sizes its column: varchar(n) on PostgreSQL, nvarchar(n) on SQL Server (gap 14).
+        var columns = string.Concat(entity.Fields.Where(f => f.Values is not null || f.Default is not null || ColumnSizes.MaxLength(f) is not null).Select(f =>
+            $"\n        builder.Property(x => x.{f.Name}){(f.Values is null ? string.Empty : ".HasConversion<string>()")}{(ColumnSizes.MaxLength(f) is { } size ? $".HasMaxLength({size})" : string.Empty)}{(FieldDefaults.InitialValue(f) is { } initial ? $".HasDefaultValue({initial}).ValueGeneratedNever()" : string.Empty)};"));
         var foreignKeys = string.Concat(entity.Fields.Where(f => f.References is not null).Select(f =>
             $"\n        builder.HasOne<{f.References}>().WithMany().HasForeignKey(x => x.{f.Name}).OnDelete(DeleteBehavior.Restrict);"));
         var uniqueIndexes = string.Concat(entity.Fields.Where(f => f.Unique).Select(f =>

@@ -79,7 +79,7 @@ public static class AgentFiles
         sb.AppendLine("  are fixed for this solution; `apply` refuses to change them (exit code 2).");
         sb.AppendLine("- When `apply` warns that the generator's code for a region you edited has changed (a new field");
         sb.AppendLine("  your custom code doesn't handle yet, say), merge that region by hand.");
-        sb.AppendLine("- A rename is a removal plus an addition, except a field renamed with `renamedFrom: <OldName>` (same type), which keeps its column and data. Hand-written code doesn't move by itself.");
+        sb.AppendLine("- A rename is a removal plus an addition, except a field or entity renamed with `renamedFrom: <OldName>` (a field keeps its type), which keeps its column or table and data. A renamed entity's hand-written regions move to its renamed files; other code that names it needs the new name.");
         sb.AppendLine();
         sb.AppendLine("## Verify a change");
         sb.AppendLine();

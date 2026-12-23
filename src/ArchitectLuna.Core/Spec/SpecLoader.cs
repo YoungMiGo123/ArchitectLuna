@@ -267,7 +267,8 @@ public static partial class SpecLoader
             }
         }
 
-        return name is null ? null : new EntitySpec(name, fields, behaviours);
+        var renamedFrom = reader.Child(map, "renamedFrom") is not null ? reader.RequiredIdentifier(map, "renamedFrom", path) : null;
+        return name is null ? null : new EntitySpec(name, fields, behaviours, renamedFrom);
     }
 
     private static CommandSpec? ReadCommand(Reader reader, YamlNode node, string path)

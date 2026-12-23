@@ -77,7 +77,12 @@ public static class EfMigrations
             return null;
         }
 
-        var name = changed.Count == 0 && pending is not null && !existing.Contains(pending) ? pending : MigrationName(model, before, changed, existing);
+        // An entity renamed with renamedFrom: EF Core would drop its table and create an empty one. Told that the
+        // snapshot's entity already has the new name, it renames the table, its keys and indexes instead (gap 13).
+        var entityRenames = RenameEntitiesInSnapshot(folder, GenerationRunner.ContextFor(model).EntityTypeNamespace, EntityRenames(model));
+        var name = changed.Count == 0 && pending is not null && !existing.Contains(pending) ? pending
+            : entityRenames.Count == 1 && existing.Count > 0 ? Unique($"Rename{entityRenames[0].From}To{entityRenames[0].To}", existing)
+            : MigrationName(model, before, changed, existing);
         var command = $"dotnet ef migrations add {name} --project {project}";
         var addOutput = string.Empty;
         try
@@ -123,6 +128,49 @@ public static class EfMigrations
             : losesData
                 ? $"Added the EF Core migration '{name}'. EF Core says it may lose data (such as a narrower type): check it in {project}/Migrations before you run it."
                 : $"Added the EF Core migration '{name}'. Apply it with: dotnet run --project {project}");
+    }
+
+    /// <summary>The entities of the model renamed with <c>renamedFrom</c>: (old name, new name).</summary>
+    internal static IReadOnlyList<(string From, string To)> EntityRenames(ArchitectModel model) =>
+        model.Features.SelectMany(f => f.Entities).Where(e => e.RenamedFrom is not null).Select(e => (e.RenamedFrom!, e.Name)).ToList();
+
+    /// <summary>
+    /// For each entity renamed with <c>renamedFrom</c> that the migrations' model snapshot still has under its old
+    /// name (and not yet under its new one), changes that name in the snapshot, so the next `migrations add`
+    /// compares the renamed entity with itself: EF Core then renames its table, primary key, indexes and the
+    /// foreign keys to it, instead of dropping the table WITH ITS ROWS and creating an empty one (docs/plans/017,
+    /// gap 13). The table keeps its old name in the snapshot, which is what the database has. Returns the renames
+    /// it made; none once a rename's migration exists.
+    /// </summary>
+    public static IReadOnlyList<(string From, string To)> RenameEntitiesInSnapshot(string migrationsFolder, string? entityNamespace, IEnumerable<(string From, string To)> renames)
+    {
+        var snapshot = entityNamespace is null || !Directory.Exists(migrationsFolder)
+            ? null
+            : Directory.GetFiles(migrationsFolder, "*ModelSnapshot.cs").FirstOrDefault();
+        if (snapshot is null)
+        {
+            return Array.Empty<(string, string)>();
+        }
+
+        var code = File.ReadAllText(snapshot);
+        var done = new List<(string From, string To)>();
+        foreach (var (from, to) in renames)
+        {
+            var oldName = $"\"{entityNamespace}.{from}\"";
+            var newName = $"\"{entityNamespace}.{to}\"";
+            if (code.Contains(oldName, StringComparison.Ordinal) && !code.Contains(newName, StringComparison.Ordinal))
+            {
+                code = code.Replace(oldName, newName, StringComparison.Ordinal);
+                done.Add((from, to));
+            }
+        }
+
+        if (done.Count > 0)
+        {
+            File.WriteAllText(snapshot, code);
+        }
+
+        return done;
     }
 
     /// <summary>
@@ -228,6 +276,11 @@ public static class EfMigrations
         var name = existing.Count == 0 ? "Initial"
             : touched.Count != 1 ? "UpdateSchema"
             : (before.ContainsKey(touched[0]) ? "Update" : "Add") + Path.GetFileNameWithoutExtension(touched[0]);
+        return Unique(name, existing);
+    }
+
+    private static string Unique(string name, IReadOnlySet<string> existing)
+    {
         var unique = name;
         for (var number = 2; existing.Contains(unique); number++)
         {

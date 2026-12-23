@@ -41,8 +41,11 @@ public sealed record FeatureSpec(
     IReadOnlyList<QuerySpec> Queries,
     string? Module = null);
 
-/// <summary>An entity; null <see cref="Behaviours"/> means the defaults (<see cref="Model.EntityBehaviours"/>).</summary>
-public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields, IReadOnlyList<string>? Behaviours = null);
+/// <summary>
+/// An entity; null <see cref="Behaviours"/> means the defaults (<see cref="Model.EntityBehaviours"/>).
+/// <see cref="RenamedFrom"/> is its previous name, to rename it and keep its table.
+/// </summary>
+public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields, IReadOnlyList<string>? Behaviours = null, string? RenamedFrom = null);
 
 /// <summary>
 /// A field with optional FluentValidation rule expressions (same format as <c>--rule</c>).

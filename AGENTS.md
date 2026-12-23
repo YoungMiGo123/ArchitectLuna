@@ -82,6 +82,7 @@ features:
           - DueDate: DateOnly?                                     # ? = optional
           - { name: Reference, type: string, index: true }         # index: true for a field you search by
           # rename keeping the data: { name: NewName, type: <same>, renamedFrom: OldName }
+          # a string's MaximumLength(n) also sizes its column (varchar(n))
     commands:                       # bespoke only (CRUD comes from entities)
       - { name: VoidInvoice, kind: update, fields: [Reason: string] }   # create | update | delete | action
     queries:
@@ -107,8 +108,10 @@ generated from the same definition the loader uses. Samples: `samples/`.
 - **Don't edit `.architect/model.yaml` or `.architect/manifest.json`** in a spec-driven solution.
 - **Fixed settings** (solution, adapter, persistence, architecture, apiStyle, framework,
   solutionFormat) can't change on an existing solution; a change means a new solution.
-- Rename a field with `renamedFrom: <OldName>` (same type): the migration renames the column. Without it a rename is a
-  removal plus an addition, and the column's data is dropped. Stale-region warnings from `apply` need a manual merge.
+- Rename a field with `renamedFrom: <OldName>` (same type): the migration renames the column. Rename an entity the same
+  way (`- name: NewName` with `renamedFrom: OldName`, in the same feature, with `references:`/`returns:` changed to the
+  new name): the migration renames the table and hand-written regions move to the renamed files. Without it a rename is a
+  removal plus an addition, and the data is dropped. Stale-region warnings from `apply` need a manual merge.
 - In bespoke handlers, build an entity's result with `XResult.From(entity)` / `.Select(XResult.Projection)` so they keep
   compiling when the entity changes. `apply` warns `migration-not-added` when the solution doesn't build; fix it and
   apply again.

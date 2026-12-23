@@ -61,6 +61,11 @@ public static partial class SpecWriter
                 foreach (var entity in feature.Entities)
                 {
                     sb.AppendLine($"      - name: {Scalar(entity.Name)}");
+                    if (entity.RenamedFrom is not null)
+                    {
+                        sb.AppendLine($"        renamedFrom: {Scalar(entity.RenamedFrom)}");
+                    }
+
                     if (entity.Behaviours is not null)
                     {
                         sb.AppendLine($"        behaviours: [{string.Join(", ", entity.Behaviours)}]");
