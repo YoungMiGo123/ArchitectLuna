@@ -69,7 +69,7 @@ public static class SpecDefinition
     public static readonly IReadOnlyList<SpecKey> EntityField = Field.Concat(new SpecKey[]
     {
         new("readOnly", "true for a field only your own command handlers set, such as CancelledAt. It is stored and returned by GetById and GetAll, but Create and Update don't accept it. Default: false."),
-        new("references", "The entity this Guid is the id of, such as Customer. Create and Update answer 400 when it doesn't exist, and EF Core gets a foreign key."),
+        new("references", "The entity this Guid is the id of, such as Customer. Create and Update answer 400 when it doesn't exist, EF Core gets a foreign key, and the entity's list takes it as a filter (?customerId=)."),
         new("unique", "true when no two rows may have the same value, such as a serial number. Create and Update answer 409 for a duplicate, and the database gets a unique index. Empty values and soft-deleted rows don't count. Default: false."),
         new("index", "true for a field you search or sort by, such as a date or a status: the database gets a (non-unique) index on it. A unique field already has one. Default: false."),
         new("renamedFrom", "The field's previous name, to rename it and keep its data: the migration renames the column instead of dropping it. Keep the same type for the rename. Harmless to leave in once applied."),

@@ -120,7 +120,7 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         var resultName = $"{query.Name}Result";
 
         var body = query.IsPaged
-            ? RenderGetAllPagedBody(entity, resultName)
+            ? RenderGetAllPagedBody(entity, resultName, ListFilters.For(entity, query))
             : query.IsCollection
                 ? RenderGetAllBody(entity, resultName)
                 : RenderGetByIdBody(entity, resultName);
@@ -376,14 +376,24 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         return sb.ToString();
     }
 
-    private static string RenderGetAllPagedBody(EntityModel entity, string resultName)
+    private static string RenderGetAllPagedBody(EntityModel entity, string resultName, IReadOnlyList<FieldModel> filters)
     {
         var args = string.Join(", ", new[] { "entity.Id" }.Concat(entity.Fields.Select(f => $"entity.{f.Name}")));
         var sb = new StringBuilder();
         sb.AppendLine("var page = message.Page <= 0 ? 1 : message.Page;");
         // Capped, not just defaulted: an unbounded ?pageSize= is a resource-exhaustion vector.
         sb.AppendLine("var pageSize = message.PageSize <= 0 ? 20 : Math.Min(message.PageSize, 100);");
-        sb.AppendLine($"var all = store.GetAll<{entity.Name}>();");
+        if (filters.Count == 0)
+        {
+            sb.AppendLine($"var all = store.GetAll<{entity.Name}>();");
+        }
+        else
+        {
+            sb.AppendLine($"IEnumerable<{entity.Name}> query = store.GetAll<{entity.Name}>();");
+            sb.Append(ListFilters.Apply(filters, "query"));
+            sb.AppendLine("var all = query.ToList();");
+        }
+
         sb.AppendLine("var totalCount = (long)all.Count;");
         sb.AppendLine($"var items = all.OrderBy(entity => entity.Id).Skip((page - 1) * pageSize).Take(pageSize).Select(entity => new {resultName}({args})).ToList();");
         sb.Append($"return Result<PagedResult<{resultName}>>.Success(new PagedResult<{resultName}>(items, page, pageSize, totalCount));");

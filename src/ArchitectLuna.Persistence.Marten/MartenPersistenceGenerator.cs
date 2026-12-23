@@ -96,7 +96,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         var resultName = $"{query.Name}Result";
 
         var body = query.IsPaged
-            ? RenderGetAllPagedBody(entity, resultName)
+            ? RenderGetAllPagedBody(entity, resultName, ListFilters.For(entity, query))
             : query.IsCollection
                 ? RenderGetAllBody(entity, resultName)
                 : RenderGetByIdBody(entity, resultName);
@@ -454,15 +454,26 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         return sb.ToString();
     }
 
-    private static string RenderGetAllPagedBody(EntityModel entity, string resultName)
+    private static string RenderGetAllPagedBody(EntityModel entity, string resultName, IReadOnlyList<FieldModel> filters)
     {
         var args = string.Join(", ", new[] { "entity.Id" }.Concat(entity.Fields.Select(f => $"entity.{f.Name}")));
         var sb = new StringBuilder();
         sb.AppendLine("var page = message.Page <= 0 ? 1 : message.Page;");
         // Capped, not just defaulted: an unbounded ?pageSize= is a resource-exhaustion vector.
         sb.AppendLine("var pageSize = message.PageSize <= 0 ? 20 : Math.Min(message.PageSize, 100);");
-        sb.AppendLine($"var totalCount = await session.Query<{entity.Name}>(){Filter(entity)}.CountAsync(cancellationToken);");
-        sb.AppendLine($"var entities = await session.Query<{entity.Name}>(){Filter(entity)}.OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);");
+        if (filters.Count == 0)
+        {
+            sb.AppendLine($"var totalCount = await session.Query<{entity.Name}>(){Filter(entity)}.CountAsync(cancellationToken);");
+            sb.AppendLine($"var entities = await session.Query<{entity.Name}>(){Filter(entity)}.OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);");
+        }
+        else
+        {
+            sb.AppendLine($"IQueryable<{entity.Name}> query = session.Query<{entity.Name}>(){Filter(entity)};");
+            sb.Append(ListFilters.Apply(filters, "query"));
+            sb.AppendLine("var totalCount = await query.CountAsync(cancellationToken);");
+            sb.AppendLine("var entities = await query.OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);");
+        }
+
         sb.AppendLine($"var items = entities.Select(entity => new {resultName}({args})).ToList();");
         sb.Append($"return Result<PagedResult<{resultName}>>.Success(new PagedResult<{resultName}>(items, page, pageSize, (long)totalCount));");
         return sb.ToString();

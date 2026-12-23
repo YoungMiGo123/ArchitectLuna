@@ -105,7 +105,7 @@ development_status:
 
   # Epic 8: Business rules in the spec. 8.1 proposed for Sprint 4, track A.
   epic-8: backlog
-  8-1-no-overlapping-periods: ready-for-dev
+  8-1-no-overlapping-periods: in-progress
   epic-8-retrospective: optional
 
   # Epic 9: Evolving a solution safely (Sprint 3, three parallel tracks) — docs/plans/017.
@@ -115,7 +115,7 @@ development_status:
   epic-9: in-progress
   9-1-results-built-from-entities: done
   9-2-number-rules-on-small-types: done
-  9-3-filter-lists-by-link: ready-for-dev
+  9-3-filter-lists-by-link: done
   9-4-retry-a-migration-that-could-not-be-added: done
   9-5-rename-a-field-and-keep-its-data: done
   9-6-warn-about-risky-schema-changes: done

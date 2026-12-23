@@ -1,4 +1,4 @@
-# AutoWorkshop: built from scratch, then grown over five rounds
+# AutoWorkshop: built from scratch, then grown over six rounds
 
 A car-service workshop API (customers, their vehicles, service jobs, parts used on a job, mechanics)
 made with ArchitectLuna alone, on **.NET 11, EF Core and PostgreSQL**, run through the Aspire AppHost.
@@ -9,7 +9,7 @@ handlers that keep building and a database that keeps its data.
 [`recipe.sh`](recipe.sh) does it; [`samples/regenerate.sh`](../regenerate.sh) runs it in an empty folder.
 `solution.yaml` holds the settings and `include: [features]`; each round copies its feature files from
 [`steps/<n>/features/`](steps/) into `features/`, as you would edit them. [`features/`](features/) holds the
-spec as it stands after round 5. The only code not written by the tool
+spec as it stands after round 6. The only code not written by the tool
 is in [`steps/handlers/`](steps/handlers/): the bodies of five bespoke handlers, put in their
 `handler-body` regions.
 
@@ -20,8 +20,9 @@ is in [`steps/handlers/`](steps/handlers/): the bodies of five bespoke handlers,
 | 3 | `Phone` renamed to `MobileNumber` with `renamedFrom: Phone`; `Vehicle.Model` removed; `index: true` on `BookedFor`; Mechanics and an optional `MechanicId` link | the removal needs `--allow-removals`, the rename doesn't; the migration renames the column (data kept) and adds the index |
 | 4 | two optional fields | every handler still builds; one migration per round |
 | 5 | `Mechanic` renamed to `Technician` with `renamedFrom: Mechanic` (`MechanicId` now `references: Technician`); its `FullName` gets `MaximumLength(120)` | no `--allow-removals`; `plan` says `renamed: entity Mechanics.Mechanic -> Technician` and warns `column-shortened`; the migration `RenameMechanicToTechnician` renames the table, its key and the link to it (rows kept) and sizes `FullName` to `varchar(120)`; a hand edit in `CreateMechanicHandler` moves to `CreateTechnicianHandler` |
+| 6 | `ListVehiclesForCustomer` and `ListJobsForVehicle` removed | every list filters by its links (`GET /api/v1/vehicles?customerId=`, `GET /api/v1/service-jobs?vehicleId=`), so the two hand-written queries aren't needed; the removal needs `--allow-removals`, and their handlers are kept in `.architect/removed/`; no table changes, so no migration |
 
-[`AutoWorkshop/`](../../generated-samples/AutoWorkshop/) is the solution after round 5. Run it:
+[`AutoWorkshop/`](../../generated-samples/AutoWorkshop/) is the solution after round 6. Run it:
 
 ```bash
 dotnet run --project generated-samples/AutoWorkshop/src/AutoWorkshop.AppHost   # PostgreSQL in Docker, the migrations, the API
@@ -30,6 +31,6 @@ dotnet run --project generated-samples/AutoWorkshop/src/AutoWorkshop.AppHost   #
 The AppHost runs the Migrations project (all five migrations) before the API starts. Then, for example:
 `POST /api/v1/customers`, `POST /api/v1/vehicles`, `POST /api/v1/service-jobs`,
 `PUT /api/v1/service-jobs/{id}/start-job`, `GET /api/v1/service-jobs/get-job-cost/{id}` and
-`GET /api/v1/customers/{customerId}/vehicles`.
+`GET /api/v1/vehicles?customerId={customerId}`.
 
 Needs the .NET 11 SDK and, to run it, Docker.

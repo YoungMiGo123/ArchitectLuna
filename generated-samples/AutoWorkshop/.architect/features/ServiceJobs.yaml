@@ -282,34 +282,6 @@ queries:
   isPaged: true
   route: 
   entityName: JobPart
-- name: ListJobsForVehicle
-  params:
-  - name: VehicleId
-    type: Guid
-  resultFields:
-  - name: Id
-    type: Guid
-  - name: VehicleId
-    type: Guid
-  - name: Description
-    type: string
-  - name: Notes
-    type: string?
-  - name: BookedFor
-    type: DateTimeOffset
-  - name: LabourCents
-    type: long
-  - name: Status
-    type: enum
-  - name: CompletedAt
-    type: DateTimeOffset?
-  - name: MechanicId
-    type: Guid?
-  returns: ServiceJob
-  isCollection: true
-  isPaged: false
-  route: 
-  entityName: 
 - name: GetJobCost
   params:
   - name: Id
