@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using ArchitectLuna.Cli.Adapters;
 using ArchitectLuna.Cli.Output;
+using ArchitectLuna.Core.Generation;
 using ArchitectLuna.Core.Manifest;
 using ArchitectLuna.Core.Model;
 using ArchitectLuna.Core.Spec;
@@ -80,6 +81,12 @@ public static partial class SpecApplier
         public IReadOnlyList<string> Leftovers { get; init; } = Array.Empty<string>();
 
         public MigrationResult? Migration { get; init; }
+
+        /// <summary>The assessment's warnings, plus what happened while running (a migration that couldn't be added).</summary>
+        public IReadOnlyList<SpecDiagnostic> Warnings =>
+            Migration?.Problem is null
+                ? Assessment.Warnings
+                : Assessment.Warnings.Append(new SpecDiagnostic(CliErrorCodes.MigrationNotAdded, Migration.Message)).ToList();
     }
 
     /// <summary>
@@ -214,6 +221,16 @@ public static partial class SpecApplier
         built.Model!.Database.MigrationsProject = current.Database.MigrationsProject;
         var diff = SpecDiff.Compare(current, built.Model);
         assessment = assessment with { Desired = built.Model, Diff = diff };
+        if (diff.RenameErrors.Count > 0)
+        {
+            return assessment with
+            {
+                ExitCode = ExitCodes.InvalidSpec,
+                Heading = "The spec describes a model that isn't valid:",
+                Errors = SpecModelErrors.Locate(diff.RenameErrors, spec, source),
+            };
+        }
+
         if (MigrationsFiles.IsEfCore(persistence) && !built.Model.Database.MigrationsProject && Tables(current) != Tables(built.Model))
         {
             assessment = assessment with
@@ -221,6 +238,21 @@ public static partial class SpecApplier
                 Warnings = assessment.Warnings.Append(new SpecDiagnostic(
                     CliErrorCodes.DatabaseNeedsUpdate,
                     "the entities change, but this solution has no Migrations project, so nothing updates its existing tables, and the API won't start on outdated ones. Add an EF Core migration of your own, or drop a development database so that it is created again.")).ToList(),
+            };
+        }
+
+        if (MigrationsFiles.IsEfCore(persistence))
+        {
+            assessment = assessment with { Warnings = assessment.Warnings.Concat(ExistingRowsWarnings(current, built.Model)).ToList() };
+        }
+
+        if (current.Database.MigrationsProject && EfMigrations.Pending(root) is { } pending)
+        {
+            assessment = assessment with
+            {
+                Warnings = assessment.Warnings.Append(new SpecDiagnostic(
+                    CliErrorCodes.MigrationPending,
+                    $"an earlier apply couldn't add the EF Core migration '{pending}' (usually because the solution didn't build), so the database is behind the code. This apply tries again.")).ToList(),
             };
         }
 
@@ -331,6 +363,51 @@ public static partial class SpecApplier
             return new ApplyResult(assessment, ExitCodes.Failed, new[] { new SpecDiagnostic(CliErrorCodes.DotnetFailed, message) }, "apply failed:");
         }
     }
+
+    /// <summary>
+    /// A column that becomes required on a table that may already have rows: a new required field, or an
+    /// optional one made required. Without a <c>default</c>, the migration fills existing rows with a value
+    /// nobody chose ('' or 0), which the field's own rules may reject; a required link fails the migration
+    /// outright when the table has rows (docs/plans/017, gap 4).
+    /// </summary>
+    internal static IEnumerable<SpecDiagnostic> ExistingRowsWarnings(ArchitectModel current, ArchitectModel desired)
+    {
+        var before = current.Features.SelectMany(f => f.Entities.Select(e => (Feature: f.Name, Entity: e)))
+            .ToDictionary(x => x.Entity.Name, x => x.Entity, StringComparer.Ordinal);
+        foreach (var feature in desired.Features)
+        {
+            foreach (var entity in feature.Entities.Where(e => before.ContainsKey(e.Name)))
+            {
+                var old = before[entity.Name];
+                foreach (var field in entity.Fields.Where(f => !f.Type.TrimEnd().EndsWith('?') && f.Default is null))
+                {
+                    var previous = old.Fields.FirstOrDefault(o => o.Name == (field.RenamedFrom is { } from && old.Fields.All(o => o.Name != field.Name) ? from : field.Name));
+                    var what = previous is null ? "is a new required field" : previous.Type.TrimEnd().EndsWith('?') ? "was optional and is now required" : null;
+                    if (what is null)
+                    {
+                        continue;
+                    }
+
+                    var at = $"field {feature.Name}.{entity.Name}.{field.Name} {what}";
+                    yield return new SpecDiagnostic(CliErrorCodes.ExistingRowsFilled, field.References is not null
+                        ? $"{at}: the migration fails if {entity.Name} already has rows, because no {field.References} has an empty id. Make it optional ({field.Type}?), fill it in your own code, then make it required."
+                        : $"{at}: rows that already exist get {FilledValue(field)}{(previous is null ? string.Empty : " where it was empty")}. Give it a 'default:' for another value, or keep it optional.");
+                }
+            }
+        }
+    }
+
+    private static string FilledValue(FieldModel field) =>
+        FieldDefaults.InitialValue(field) is { } initial ? initial
+        : field.Type.Trim() switch
+        {
+            "string" => "'' (an empty string)",
+            "bool" => "false",
+            "Guid" => "an empty Guid",
+            "DateTime" or "DateTimeOffset" or "DateOnly" => "0001-01-01",
+            "TimeOnly" or "TimeSpan" => "midnight",
+            _ => "0",
+        };
 
     /// <summary>
     /// Fills in the API version when the spec doesn't set one: an existing solution keeps its own, so

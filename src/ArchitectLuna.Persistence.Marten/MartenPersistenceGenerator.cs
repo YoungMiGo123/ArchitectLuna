@@ -119,6 +119,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
             .DistinctBy(e => e.Entity.Name)
             .Select(e => $"            options.RegisterDocumentType<{e.Entity.Name}>();")
             .Concat(entities.SelectMany(e => UniqueIndexes(e.Entity)))
+            .Concat(entities.SelectMany(e => e.Entity.Fields.Where(f => f.Index && !f.Unique).Select(f => $"            options.Schema.For<{e.Entity.Name}>().Index(x => x.{f.Name});")))
             .ToList();
         if (context.EnumUsings.Count > 0)
         {

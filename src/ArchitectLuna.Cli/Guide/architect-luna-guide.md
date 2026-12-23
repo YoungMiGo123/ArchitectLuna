@@ -89,6 +89,9 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 | `unknown-type` | Warning: a field or param type the tool doesn't know. Fix the typo (`suggestion`), or ignore it if the type is your own. |
 | `unknown-rule` | Warning: not a FluentValidation rule. Fix the typo (`suggestion`), or ignore it if it is your own extension method. |
 | `database-needs-update` | Warning: the entities change in an EF Core solution from before the Migrations project existed, so nothing updates its tables. |
+| `migration-not-added` | Warning from `apply`: the entities changed but the EF Core migration couldn't be added, usually because the solution doesn't build (a handler of yours). Fix the errors listed, then run `apply` again: it adds the migration then. |
+| `existing-rows-filled` | Warning (EF Core): a new required field, or an optional one made required, on a table that may have rows. The message says what those rows get ('' or 0), or that a required link fails the migration. Give it a `default:`, or keep it optional. |
+| `migration-pending` | Warning from `plan`/`apply`: an earlier `apply` couldn't add its migration; this run tries again. |
 | `spec-not-found` | The spec file doesn't exist. |
 | `target-exists` | The target folder exists but isn't an ArchitectLuna solution. |
 | `fixed-setting-changed` | The spec changes a setting fixed at scaffold time (see below). |
@@ -133,7 +136,7 @@ features:
     queries:
       - name: SearchInvoices
         params: [CustomerId: Guid]
-        returns: Invoice                 # an entity, or fields: [Number: string, Total: decimal]
+        returns: Invoice                 # an entity, or a list of fields:  returns: [Number: string, Total: decimal]
         paged: true                      # or  collection: true  for a plain list; leave out for one item
         route: /api/invoices/search      # optional
 ```
@@ -166,7 +169,9 @@ keys are errors, so typos never pass silently.
   database is behind. `on-generate` also runs it after each `apply` (best effort); `manual` and
   `on-startup` don't. (In solutions made before that project, `on-startup` makes the app apply changes.)
 - **After an entity change** with EF Core, `apply` adds the migration itself and names it in its output.
-  Read it before running it, above all when `apply` says it drops data. With Marten, extra SQL
+  Read it before running it, above all when `apply` says it drops or may lose data (`migration.losesData`). Adding the
+  migration builds the solution; if your code doesn't compile, `apply` warns `migration-not-added`, and the next
+  `apply` adds it once the build is fixed. With Marten, extra SQL
   (views, functions, indexes) goes in `src/<Solution>.Migrations/Scripts`, run by grate.
 
 ### Modules and multi-file specs
@@ -224,6 +229,13 @@ an `include:` that points at nothing is an error; then validate `solution.yaml`,
 - `default` (string, bool, number or enum) is used when a create or bespoke request leaves the field out:
   `{ name: Currency, type: string, default: USD }`. A `readOnly` field starts with it. The CRUD Update must
   still send the field (400 otherwise), because PUT replaces the whole row.
+- `index: true` on an entity's field: the database gets a plain (non-unique) index, for a field you search or sort by,
+  such as a date or a status (`{ name: BookedFor, type: DateTimeOffset, index: true }`). EF Core and Marten.
+- `renamedFrom: <old name>` renames a field and keeps its data: `{ name: MobileNumber, type: string, renamedFrom: Phone }`.
+  `apply` needs no `--allow-removals`, reports `renamed: field Customers.Customer.Phone -> MobileNumber`, and the EF Core
+  migration renames the column instead of dropping it. Keep the type and default the same for the rename (change them in
+  a later `apply`). Leaving `renamedFrom` in the spec afterwards is harmless. Your own code in regions that uses the old
+  name needs the new one. With Marten, documents already stored keep the value under the old name.
 - `unique: true` on an entity's field: no two rows may have the same value (`{ name: SerialNumber,
   type: string, unique: true }`). Create and Update answer 409 for a duplicate, and EF Core and Marten get a
   unique index. Empty values and soft-deleted rows don't count.
@@ -265,6 +277,11 @@ Write only the operations CRUD doesn't cover.
   (Mediator). For an extra namespace, add a `global using` to a file of your own in that project.
 - **Results:** say what a bespoke query or command returns with `returns`; only its handler body is then left
   to write. Without it a query repeats its parameters and a command returns the `Id`.
+- **Build an entity's result with `From` and `Projection`.** When the result is an entity (`returns: Vehicle`, and every
+  GetById and GetAll), its record has `XResult.From(entity)` and `XResult.Projection`, which the generator keeps in step
+  with the entity. Use them instead of `new XResult(entity.Id, entity.Make, ...)`, so your handler keeps compiling when
+  fields are added or removed: `return Result<StartJobResult>.Success(StartJobResult.From(job));`, and in a query
+  `.Select(ListJobsForVehicleResult.Projection).ToListAsync(cancellationToken)`.
 - **Indexes and constraints of your own** (EF Core): write them in the `configuration` region of
   `Configurations/<Entity>Configuration.cs`, then add a migration. A request that breaks a unique, foreign
   key, check or exclusion constraint answers 409, with every database. (A solution created by an older

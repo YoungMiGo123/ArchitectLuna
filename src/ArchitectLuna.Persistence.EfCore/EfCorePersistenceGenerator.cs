@@ -451,7 +451,10 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
         var foreignKeys = string.Concat(entity.Fields.Where(f => f.References is not null).Select(f =>
             $"\n        builder.HasOne<{f.References}>().WithMany().HasForeignKey(x => x.{f.Name}).OnDelete(DeleteBehavior.Restrict);"));
         var uniqueIndexes = string.Concat(entity.Fields.Where(f => f.Unique).Select(f =>
-            $"\n        builder.HasIndex(x => x.{f.Name}).IsUnique(){UniqueIndexFilter(entity, f)};"));
+            $"\n        builder.HasIndex(x => x.{f.Name}).IsUnique(){UniqueIndexFilter(entity, f)};"))
+            // index: true. A unique field has its index already, and EF Core indexes a foreign key by itself.
+            + string.Concat(entity.Fields.Where(f => f.Index && !f.Unique && f.References is null).Select(f =>
+                $"\n        builder.HasIndex(x => x.{f.Name});"));
         return $$"""
         using Microsoft.EntityFrameworkCore;
         using Microsoft.EntityFrameworkCore.Metadata.Builders;

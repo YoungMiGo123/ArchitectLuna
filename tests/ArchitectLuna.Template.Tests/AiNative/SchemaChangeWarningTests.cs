@@ -1,0 +1,80 @@
+using ArchitectLuna.Cli.Output;
+using ArchitectLuna.Cli.Scaffolding;
+using ArchitectLuna.Core.Yaml;
+using ArchitectLuna.Template.Tests.Infrastructure;
+using Xunit;
+
+namespace ArchitectLuna.Template.Tests.AiNative;
+
+/// <summary>docs/plans/017, gaps 3 and 4: plan and apply say what a schema change does to rows that already exist.</summary>
+public sealed class SchemaChangeWarningTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("architect-luna-rows").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private static string Yaml(string persistence, string customerFields) => $$"""
+        solution: Shop
+        persistence: {{persistence}}
+        features:
+          - name: Customers
+            entities:
+              - name: Customer
+                fields: [{{customerFields}}]
+          - name: Teams
+            entities:
+              - name: Team
+                fields: [Name: string]
+        """;
+
+    private SpecApplier.Assessment Assess(string persistence, string before, string after)
+    {
+        var root = Path.Combine(_folder, "Shop");
+        Directory.CreateDirectory(Path.Combine(root, ".architect"));
+        ModelSerializer.Save(Path.Combine(root, ".architect", "model.yaml"), GenerationTestHarness.ModelFrom(Yaml(persistence, before)));
+        var spec = Path.Combine(_folder, "spec.yaml");
+        File.WriteAllText(spec, Yaml(persistence, after));
+        return SpecApplier.Assess(spec, null, allowRemovals: false);
+    }
+
+    [Fact]
+    public void RequiredColumnsOnExistingRows_AreNamed()
+    {
+        var a = Assess("efcore-postgres", "Name: string, Phone: string?",
+            "Name: string, Phone: string, Age: int, { name: Tier, type: string, default: Basic }, Nickname: string?, { name: TeamId, type: Guid, references: Team }");
+        var warnings = a.Warnings.Where(w => w.Code == CliErrorCodes.ExistingRowsFilled).Select(w => w.Message).ToList();
+
+        Assert.Equal(0, a.ExitCode);
+        Assert.Equal(3, warnings.Count);
+        Assert.Contains(warnings, w => w.StartsWith("field Customers.Customer.Phone was optional and is now required: rows that already exist get '' (an empty string) where it was empty.", StringComparison.Ordinal));
+        Assert.Contains(warnings, w => w.StartsWith("field Customers.Customer.Age is a new required field: rows that already exist get 0.", StringComparison.Ordinal));
+        Assert.Contains(warnings, w => w.StartsWith("field Customers.Customer.TeamId is a new required field: the migration fails if Customer already has rows", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("marten")]
+    [InlineData("in-memory")]
+    public void OnlyEfCore_Warns(string persistence) =>
+        Assert.DoesNotContain(Assess(persistence, "Name: string", "Name: string, Age: int").Warnings, w => w.Code == CliErrorCodes.ExistingRowsFilled);
+
+    [Fact]
+    public void Rename_NeedsNoFlag()
+    {
+        var a = Assess("efcore-postgres", "Name: string, Phone: string?", "Name: string, { name: Mobile, type: string?, renamedFrom: Phone }");
+
+        Assert.Equal(0, a.ExitCode);
+        Assert.Equal(new[] { "field Customers.Customer.Phone -> Mobile" }, a.Diff!.Renamed);
+        Assert.Empty(a.Diff.Removed);
+    }
+
+    [Fact]
+    public void BadRename_IsAnInvalidSpec_WithItsLine()
+    {
+        var a = Assess("efcore-postgres", "Name: string, Phone: string?", "Name: string, { name: Mobile, type: string, renamedFrom: Phone }");
+
+        Assert.Equal(1, a.ExitCode);
+        var error = Assert.Single(a.Errors);
+        Assert.Contains("changes its type or default", error.Message);
+        Assert.Equal(7, error.Line);
+    }
+}
