@@ -39,7 +39,7 @@ b96d88a7eb9f1a75  (scaffold) src/ApprovalsService.Domain/Common/ICorrelation.cs
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 998c6af0a679c320  (scaffold) README.md
-63ec59483b5fd8e0  (scaffold) AGENTS.md
+9fc9b86d775baeb5  (scaffold) AGENTS.md
 3d28b992c01a4248  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 79dd124a9b017606  src/ApprovalsService.Application/Features/Requests/CreateApprovalRequest/CreateApprovalRequestCommand.cs
@@ -185,7 +185,7 @@ b96d88a7eb9f1a75  (scaffold) src/ApprovalsService.Domain/Common/ICorrelation.cs
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 82537aa35fddb2f9  (scaffold) README.md
-63ec59483b5fd8e0  (scaffold) AGENTS.md
+9fc9b86d775baeb5  (scaffold) AGENTS.md
 3d28b992c01a4248  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 79dd124a9b017606  src/ApprovalsService.Application/Features/Requests/CreateApprovalRequest/CreateApprovalRequestCommand.cs
@@ -317,7 +317,7 @@ ecd23f6761650b60  (scaffold) src/ApprovalsService.Api/Persistence/Common/ICorrel
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 22bf67f13d4ff3ae  (scaffold) README.md
-59ec4bfd82fa6292  (scaffold) AGENTS.md
+146bf09e98d6dc65  (scaffold) AGENTS.md
 504b8bf192d82ae8  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 0e0c2bc9627fcf1c  src/ApprovalsService.Api/Features/Requests/CreateApprovalRequest/CreateApprovalRequestCommand.cs
@@ -463,7 +463,7 @@ ecd23f6761650b60  (scaffold) src/ApprovalsService.Api/Persistence/Common/ICorrel
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 824266463c1f12cd  (scaffold) README.md
-59ec4bfd82fa6292  (scaffold) AGENTS.md
+146bf09e98d6dc65  (scaffold) AGENTS.md
 504b8bf192d82ae8  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 0e0c2bc9627fcf1c  src/ApprovalsService.Api/Features/Requests/CreateApprovalRequest/CreateApprovalRequestCommand.cs
@@ -599,7 +599,7 @@ aebc84f7e1239cd2  (scaffold) src/ApprovalsService.Application/Persistence/IInMem
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 78d27317b6d6fd8e  (scaffold) README.md
-3c0a9eb62bd35b81  (scaffold) AGENTS.md
+b5b3fb11ed9ca010  (scaffold) AGENTS.md
 26ab0514330d8b62  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 59f6fd9008ba66ea  src/ApprovalsService.Domain/Entities/ApprovalRequest.cs
@@ -754,7 +754,7 @@ aebc84f7e1239cd2  (scaffold) src/ApprovalsService.Application/Persistence/IInMem
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 12fc8a2fc41bf05d  (scaffold) README.md
-3c0a9eb62bd35b81  (scaffold) AGENTS.md
+b5b3fb11ed9ca010  (scaffold) AGENTS.md
 26ab0514330d8b62  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 59f6fd9008ba66ea  src/ApprovalsService.Domain/Entities/ApprovalRequest.cs
@@ -893,7 +893,7 @@ bb6679f99fb43f22  (scaffold) src/ApprovalsService.Api/Persistence/PersistenceReg
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 8aa9a464114088ba  (scaffold) README.md
-8afdc44aefdae243  (scaffold) AGENTS.md
+1e7a8cec31cf76d4  (scaffold) AGENTS.md
 04ccaac0a0a6101d  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 a98a75f999063e34  src/ApprovalsService.Api/Persistence/Entities/ApprovalRequest.cs
@@ -1044,7 +1044,7 @@ bb6679f99fb43f22  (scaffold) src/ApprovalsService.Api/Persistence/PersistenceReg
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 c0c48a0a76412ac6  (scaffold) README.md
-8afdc44aefdae243  (scaffold) AGENTS.md
+1e7a8cec31cf76d4  (scaffold) AGENTS.md
 04ccaac0a0a6101d  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 a98a75f999063e34  src/ApprovalsService.Api/Persistence/Entities/ApprovalRequest.cs
@@ -1190,7 +1190,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 033904929b30edfe  (scaffold) README.md
-bdd534c84f53767a  (scaffold) AGENTS.md
+7c83170156d80d79  (scaffold) AGENTS.md
 cb1e5a8a784f4df6  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 59f6fd9008ba66ea  src/ApprovalsService.Domain/Entities/ApprovalRequest.cs
@@ -1355,7 +1355,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 200bf30bf32161d5  (scaffold) README.md
-bdd534c84f53767a  (scaffold) AGENTS.md
+7c83170156d80d79  (scaffold) AGENTS.md
 cb1e5a8a784f4df6  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 59f6fd9008ba66ea  src/ApprovalsService.Domain/Entities/ApprovalRequest.cs
@@ -1503,7 +1503,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 52bcdd6a18aebb15  (scaffold) README.md
-665084616e83eef1  (scaffold) AGENTS.md
+e668ae446d540a2e  (scaffold) AGENTS.md
 4c5dae79a768cc28  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a98a75f999063e34  src/ApprovalsService.Api/Persistence/Entities/ApprovalRequest.cs
@@ -1662,7 +1662,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 566472f425d093b1  (scaffold) README.md
-665084616e83eef1  (scaffold) AGENTS.md
+e668ae446d540a2e  (scaffold) AGENTS.md
 4c5dae79a768cc28  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a98a75f999063e34  src/ApprovalsService.Api/Persistence/Entities/ApprovalRequest.cs
@@ -1810,7 +1810,7 @@ da2ea2201f9ea2d0  (scaffold) src/ApprovalsService.AppHost/AppHost.cs
 ab14e4a5e54b455a  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 783df84cb118ba36  (scaffold) README.md
-87fa47d00dd2e0b5  (scaffold) AGENTS.md
+9f8fd1f3116ccdda  (scaffold) AGENTS.md
 225482329b37eeba  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 59f6fd9008ba66ea  src/ApprovalsService.Domain/Entities/ApprovalRequest.cs
@@ -1975,7 +1975,7 @@ da2ea2201f9ea2d0  (scaffold) src/ApprovalsService.AppHost/AppHost.cs
 ab14e4a5e54b455a  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 f6abc5a47f3686ee  (scaffold) README.md
-87fa47d00dd2e0b5  (scaffold) AGENTS.md
+9f8fd1f3116ccdda  (scaffold) AGENTS.md
 225482329b37eeba  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 59f6fd9008ba66ea  src/ApprovalsService.Domain/Entities/ApprovalRequest.cs
@@ -2123,7 +2123,7 @@ da2ea2201f9ea2d0  (scaffold) src/ApprovalsService.AppHost/AppHost.cs
 ab14e4a5e54b455a  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 05c441a15eaea20f  (scaffold) README.md
-37e0eacb24d24c39  (scaffold) AGENTS.md
+50f29096cd4c2b2b  (scaffold) AGENTS.md
 8890b1dea454413a  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a98a75f999063e34  src/ApprovalsService.Api/Persistence/Entities/ApprovalRequest.cs
@@ -2282,7 +2282,7 @@ da2ea2201f9ea2d0  (scaffold) src/ApprovalsService.AppHost/AppHost.cs
 ab14e4a5e54b455a  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 2bcc103d07db47ba  (scaffold) README.md
-37e0eacb24d24c39  (scaffold) AGENTS.md
+50f29096cd4c2b2b  (scaffold) AGENTS.md
 8890b1dea454413a  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a98a75f999063e34  src/ApprovalsService.Api/Persistence/Entities/ApprovalRequest.cs
@@ -2426,7 +2426,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 b74fa16296d1605a  (scaffold) README.md
-960f66aa8b352bb6  (scaffold) AGENTS.md
+9616e43512e83a89  (scaffold) AGENTS.md
 d4b387c418ce2e4d  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a95a8666858949bc  src/ApprovalsService.Domain/Documents/ApprovalRequest.cs
@@ -2583,7 +2583,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 a8eac202b3d4985a  (scaffold) README.md
-960f66aa8b352bb6  (scaffold) AGENTS.md
+9616e43512e83a89  (scaffold) AGENTS.md
 d4b387c418ce2e4d  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a95a8666858949bc  src/ApprovalsService.Domain/Documents/ApprovalRequest.cs
@@ -2726,7 +2726,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 69b7abb9a3d00765  (scaffold) README.md
-2eb42b58023466b8  (scaffold) AGENTS.md
+babc3122b394dfa8  (scaffold) AGENTS.md
 cd49af2ae8f7dc46  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a0586bb2ca58a684  src/ApprovalsService.Api/Persistence/Documents/ApprovalRequest.cs
@@ -2883,7 +2883,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 1f222040c4c8a733  (scaffold) README.md
-2eb42b58023466b8  (scaffold) AGENTS.md
+babc3122b394dfa8  (scaffold) AGENTS.md
 cd49af2ae8f7dc46  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a0586bb2ca58a684  src/ApprovalsService.Api/Persistence/Documents/ApprovalRequest.cs
@@ -3018,7 +3018,7 @@ b96d88a7eb9f1a75  (scaffold) src/ApprovalsService.Domain/Common/ICorrelation.cs
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 83abfd55129eb05e  (scaffold) README.md
-4d31f54bbd42bb40  (scaffold) AGENTS.md
+5af0704564c22401  (scaffold) AGENTS.md
 e0495cd1de62da2c  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 cd966f216b259bda  src/ApprovalsService.Application/Features/Requests/CreateApprovalRequest/CreateApprovalRequestCommand.cs
@@ -3163,7 +3163,7 @@ b96d88a7eb9f1a75  (scaffold) src/ApprovalsService.Domain/Common/ICorrelation.cs
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 7bad15d0221843b9  (scaffold) README.md
-4d31f54bbd42bb40  (scaffold) AGENTS.md
+5af0704564c22401  (scaffold) AGENTS.md
 e0495cd1de62da2c  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 cd966f216b259bda  src/ApprovalsService.Application/Features/Requests/CreateApprovalRequest/CreateApprovalRequestCommand.cs
@@ -3294,7 +3294,7 @@ ecd23f6761650b60  (scaffold) src/ApprovalsService.Api/Persistence/Common/ICorrel
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 85826be3179e6b49  (scaffold) README.md
-600faee59ef1f3d7  (scaffold) AGENTS.md
+d9b69a6a4449a541  (scaffold) AGENTS.md
 4d9c6853bdbdf4b3  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 23448bbde8a3d348  src/ApprovalsService.Api/Features/Requests/CreateApprovalRequest/CreateApprovalRequestCommand.cs
@@ -3439,7 +3439,7 @@ ecd23f6761650b60  (scaffold) src/ApprovalsService.Api/Persistence/Common/ICorrel
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 d15ceab4a4373246  (scaffold) README.md
-600faee59ef1f3d7  (scaffold) AGENTS.md
+d9b69a6a4449a541  (scaffold) AGENTS.md
 4d9c6853bdbdf4b3  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 23448bbde8a3d348  src/ApprovalsService.Api/Features/Requests/CreateApprovalRequest/CreateApprovalRequestCommand.cs
@@ -3574,7 +3574,7 @@ aebc84f7e1239cd2  (scaffold) src/ApprovalsService.Application/Persistence/IInMem
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 0527e38f0dce2369  (scaffold) README.md
-6eb120746164a2dc  (scaffold) AGENTS.md
+5116f9745377faeb  (scaffold) AGENTS.md
 7afc3d7cfa2340ca  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 59f6fd9008ba66ea  src/ApprovalsService.Domain/Entities/ApprovalRequest.cs
@@ -3728,7 +3728,7 @@ aebc84f7e1239cd2  (scaffold) src/ApprovalsService.Application/Persistence/IInMem
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 28a135ed120fd327  (scaffold) README.md
-6eb120746164a2dc  (scaffold) AGENTS.md
+5116f9745377faeb  (scaffold) AGENTS.md
 7afc3d7cfa2340ca  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 59f6fd9008ba66ea  src/ApprovalsService.Domain/Entities/ApprovalRequest.cs
@@ -3866,7 +3866,7 @@ bb6679f99fb43f22  (scaffold) src/ApprovalsService.Api/Persistence/PersistenceReg
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 16dc3fc3a832c803  (scaffold) README.md
-f4abe61c06ff5d19  (scaffold) AGENTS.md
+b85515a2ed0bebb7  (scaffold) AGENTS.md
 0a42167dfd5625a1  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 a98a75f999063e34  src/ApprovalsService.Api/Persistence/Entities/ApprovalRequest.cs
@@ -4016,7 +4016,7 @@ bb6679f99fb43f22  (scaffold) src/ApprovalsService.Api/Persistence/PersistenceReg
 dce301c70353d180  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 607e03a804b8fb52  (scaffold) README.md
-f4abe61c06ff5d19  (scaffold) AGENTS.md
+b85515a2ed0bebb7  (scaffold) AGENTS.md
 0a42167dfd5625a1  (scaffold) docs/architecture.md
 02a726f694fc17a5  (scaffold) docs/local-development.md
 a98a75f999063e34  src/ApprovalsService.Api/Persistence/Entities/ApprovalRequest.cs
@@ -4161,7 +4161,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 988b63cbaaa9b856  (scaffold) README.md
-ca94a4244b6cea21  (scaffold) AGENTS.md
+dbdaa386ebf36d82  (scaffold) AGENTS.md
 a41eeea96abf9a57  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 59f6fd9008ba66ea  src/ApprovalsService.Domain/Entities/ApprovalRequest.cs
@@ -4325,7 +4325,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 835ad6c796864fc6  (scaffold) README.md
-ca94a4244b6cea21  (scaffold) AGENTS.md
+dbdaa386ebf36d82  (scaffold) AGENTS.md
 a41eeea96abf9a57  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 59f6fd9008ba66ea  src/ApprovalsService.Domain/Entities/ApprovalRequest.cs
@@ -4472,7 +4472,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 beea4a2d8b3fbbae  (scaffold) README.md
-a3b67448cec04c76  (scaffold) AGENTS.md
+fe22ad0fa2b4efce  (scaffold) AGENTS.md
 d57bafd80969d6d1  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a98a75f999063e34  src/ApprovalsService.Api/Persistence/Entities/ApprovalRequest.cs
@@ -4630,7 +4630,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 a6cae19a7f010d36  (scaffold) README.md
-a3b67448cec04c76  (scaffold) AGENTS.md
+fe22ad0fa2b4efce  (scaffold) AGENTS.md
 d57bafd80969d6d1  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a98a75f999063e34  src/ApprovalsService.Api/Persistence/Entities/ApprovalRequest.cs
@@ -4777,7 +4777,7 @@ da2ea2201f9ea2d0  (scaffold) src/ApprovalsService.AppHost/AppHost.cs
 ab14e4a5e54b455a  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 ba3dc3c6485c8a42  (scaffold) README.md
-cc24744a53cee425  (scaffold) AGENTS.md
+d9e53be9aa87c3ee  (scaffold) AGENTS.md
 a87c48874efeb2cc  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 59f6fd9008ba66ea  src/ApprovalsService.Domain/Entities/ApprovalRequest.cs
@@ -4941,7 +4941,7 @@ da2ea2201f9ea2d0  (scaffold) src/ApprovalsService.AppHost/AppHost.cs
 ab14e4a5e54b455a  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 a866a52ad09c94aa  (scaffold) README.md
-cc24744a53cee425  (scaffold) AGENTS.md
+d9e53be9aa87c3ee  (scaffold) AGENTS.md
 a87c48874efeb2cc  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 59f6fd9008ba66ea  src/ApprovalsService.Domain/Entities/ApprovalRequest.cs
@@ -5088,7 +5088,7 @@ da2ea2201f9ea2d0  (scaffold) src/ApprovalsService.AppHost/AppHost.cs
 ab14e4a5e54b455a  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 616919d8f86e24fb  (scaffold) README.md
-61b467d2f37b46ea  (scaffold) AGENTS.md
+0035559eebf85d1f  (scaffold) AGENTS.md
 83dcf60673a36c3e  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a98a75f999063e34  src/ApprovalsService.Api/Persistence/Entities/ApprovalRequest.cs
@@ -5246,7 +5246,7 @@ da2ea2201f9ea2d0  (scaffold) src/ApprovalsService.AppHost/AppHost.cs
 ab14e4a5e54b455a  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 030b210cfdfc9b22  (scaffold) README.md
-61b467d2f37b46ea  (scaffold) AGENTS.md
+0035559eebf85d1f  (scaffold) AGENTS.md
 83dcf60673a36c3e  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a98a75f999063e34  src/ApprovalsService.Api/Persistence/Entities/ApprovalRequest.cs
@@ -5389,7 +5389,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 fed00ee1044110c3  (scaffold) README.md
-62b919dffffd2dbf  (scaffold) AGENTS.md
+fa5e616c3b8dfd94  (scaffold) AGENTS.md
 1e8471f3b019c07f  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a95a8666858949bc  src/ApprovalsService.Domain/Documents/ApprovalRequest.cs
@@ -5545,7 +5545,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 3728671338af8860  (scaffold) README.md
-62b919dffffd2dbf  (scaffold) AGENTS.md
+fa5e616c3b8dfd94  (scaffold) AGENTS.md
 1e8471f3b019c07f  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a95a8666858949bc  src/ApprovalsService.Domain/Documents/ApprovalRequest.cs
@@ -5687,7 +5687,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 6ee9dbbbd1366b51  (scaffold) README.md
-b81d903d731dab92  (scaffold) AGENTS.md
+52877887a0b9c919  (scaffold) AGENTS.md
 da84e8f64f313ea3  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a0586bb2ca58a684  src/ApprovalsService.Api/Persistence/Documents/ApprovalRequest.cs
@@ -5843,7 +5843,7 @@ c80ddb2efd6f0001  (scaffold) src/ApprovalsService.AppHost/appsettings.json
 e64ce344c20951e7  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 6c1c29d56ba773b7  (scaffold) README.md
-b81d903d731dab92  (scaffold) AGENTS.md
+52877887a0b9c919  (scaffold) AGENTS.md
 da84e8f64f313ea3  (scaffold) docs/architecture.md
 3a7a045fcc87addf  (scaffold) docs/local-development.md
 a0586bb2ca58a684  src/ApprovalsService.Api/Persistence/Documents/ApprovalRequest.cs

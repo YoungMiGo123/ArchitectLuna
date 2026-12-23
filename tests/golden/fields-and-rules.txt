@@ -39,7 +39,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 8a3d07d6ebdd535f  (scaffold) README.md
-023a249ebcb0f6db  (scaffold) AGENTS.md
+4c0cda1d30c06725  (scaffold) AGENTS.md
 1d43c7fc17551b60  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
@@ -129,7 +129,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 2b2ce5cdbb5323de  (scaffold) README.md
-023a249ebcb0f6db  (scaffold) AGENTS.md
+4c0cda1d30c06725  (scaffold) AGENTS.md
 1d43c7fc17551b60  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
@@ -212,7 +212,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 b4add77a80f41da6  (scaffold) README.md
-c85f6895af7723e0  (scaffold) AGENTS.md
+af84a0c9ecb529e5  (scaffold) AGENTS.md
 3071f4a1390d0e93  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
@@ -302,7 +302,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 1d240fa2a22fc3f4  (scaffold) README.md
-c85f6895af7723e0  (scaffold) AGENTS.md
+af84a0c9ecb529e5  (scaffold) AGENTS.md
 3071f4a1390d0e93  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
@@ -389,7 +389,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 bb1bd226c66ba614  (scaffold) README.md
-822ad03518d93423  (scaffold) AGENTS.md
+e72984847d529769  (scaffold) AGENTS.md
 e290ef961b9d4456  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
@@ -488,7 +488,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 8ca028406e1c223b  (scaffold) README.md
-822ad03518d93423  (scaffold) AGENTS.md
+e72984847d529769  (scaffold) AGENTS.md
 e290ef961b9d4456  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
@@ -578,7 +578,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 c9501dfa1d088899  (scaffold) README.md
-af31c9accc871a6e  (scaffold) AGENTS.md
+428b839f3073027a  (scaffold) AGENTS.md
 abed65c2482da546  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
@@ -673,7 +673,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 708e26797cae43da  (scaffold) README.md
-af31c9accc871a6e  (scaffold) AGENTS.md
+428b839f3073027a  (scaffold) AGENTS.md
 abed65c2482da546  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
@@ -770,12 +770,12 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 35285afefe4e4ff8  (scaffold) README.md
-99f6689f058b49d7  (scaffold) AGENTS.md
+8af48e8957d8cbcb  (scaffold) AGENTS.md
 9dbad0a92a91e4da  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
 dfd54f24a570e021  src/MembershipService.Domain/Entities/Member.cs
-44a471be71e960da  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
+be7eefc9814e394f  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
 42f66cf0ad3b0681  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberCommand.cs
 78e830ed4674b110  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberResult.cs
 6d30f2198e60d3fc  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -879,12 +879,12 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 bd28679bd32bc802  (scaffold) README.md
-99f6689f058b49d7  (scaffold) AGENTS.md
+8af48e8957d8cbcb  (scaffold) AGENTS.md
 9dbad0a92a91e4da  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
 dfd54f24a570e021  src/MembershipService.Domain/Entities/Member.cs
-44a471be71e960da  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
+be7eefc9814e394f  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
 42f66cf0ad3b0681  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberCommand.cs
 78e830ed4674b110  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberResult.cs
 6d30f2198e60d3fc  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -978,12 +978,12 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 b69acce54a797983  (scaffold) README.md
-f415a9e69553cbdc  (scaffold) AGENTS.md
+cbadca567254b62a  (scaffold) AGENTS.md
 71fdbe64f24ff363  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
 4cab7a0cbcd68029  src/MembershipService.Api/Persistence/Entities/Member.cs
-c86d52835ad31e28  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
+896d7aa17b3ab884  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
 bee7909e7853b711  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberCommand.cs
 1e531ad207e1d32e  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberResult.cs
 c9e1c654427b293d  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -1081,12 +1081,12 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 c36c864e05dbb6e3  (scaffold) README.md
-f415a9e69553cbdc  (scaffold) AGENTS.md
+cbadca567254b62a  (scaffold) AGENTS.md
 71fdbe64f24ff363  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
 4cab7a0cbcd68029  src/MembershipService.Api/Persistence/Entities/Member.cs
-c86d52835ad31e28  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
+896d7aa17b3ab884  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
 bee7909e7853b711  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberCommand.cs
 1e531ad207e1d32e  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberResult.cs
 c9e1c654427b293d  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -1180,12 +1180,12 @@ dc2028860aa11f66  (scaffold) src/MembershipService.AppHost/AppHost.cs
 6fe4cbea5ca5ac99  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 106fc1a95997e0b2  (scaffold) README.md
-435a2a2341b63e80  (scaffold) AGENTS.md
+3310b86a0bc9d7cc  (scaffold) AGENTS.md
 c3c852499184c414  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
 dfd54f24a570e021  src/MembershipService.Domain/Entities/Member.cs
-44a471be71e960da  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
+be7eefc9814e394f  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
 42f66cf0ad3b0681  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberCommand.cs
 78e830ed4674b110  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberResult.cs
 6d30f2198e60d3fc  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -1289,12 +1289,12 @@ dc2028860aa11f66  (scaffold) src/MembershipService.AppHost/AppHost.cs
 6fe4cbea5ca5ac99  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 10af7099353b9d01  (scaffold) README.md
-435a2a2341b63e80  (scaffold) AGENTS.md
+3310b86a0bc9d7cc  (scaffold) AGENTS.md
 c3c852499184c414  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
 dfd54f24a570e021  src/MembershipService.Domain/Entities/Member.cs
-44a471be71e960da  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
+be7eefc9814e394f  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
 42f66cf0ad3b0681  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberCommand.cs
 78e830ed4674b110  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberResult.cs
 6d30f2198e60d3fc  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -1388,12 +1388,12 @@ dc2028860aa11f66  (scaffold) src/MembershipService.AppHost/AppHost.cs
 6fe4cbea5ca5ac99  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 1220c1ea0dd69997  (scaffold) README.md
-4c7b244454574124  (scaffold) AGENTS.md
+f677300d2e6376d5  (scaffold) AGENTS.md
 48a2c4b7002de9a5  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
 4cab7a0cbcd68029  src/MembershipService.Api/Persistence/Entities/Member.cs
-c86d52835ad31e28  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
+896d7aa17b3ab884  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
 bee7909e7853b711  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberCommand.cs
 1e531ad207e1d32e  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberResult.cs
 c9e1c654427b293d  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -1491,12 +1491,12 @@ dc2028860aa11f66  (scaffold) src/MembershipService.AppHost/AppHost.cs
 6fe4cbea5ca5ac99  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 1801ad13c1360da1  (scaffold) README.md
-4c7b244454574124  (scaffold) AGENTS.md
+f677300d2e6376d5  (scaffold) AGENTS.md
 48a2c4b7002de9a5  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
 4cab7a0cbcd68029  src/MembershipService.Api/Persistence/Entities/Member.cs
-c86d52835ad31e28  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
+896d7aa17b3ab884  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
 bee7909e7853b711  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberCommand.cs
 1e531ad207e1d32e  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberResult.cs
 c9e1c654427b293d  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -1586,7 +1586,7 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 ea789a38ea4a9bb6  (scaffold) README.md
-6745be74b82b8dce  (scaffold) AGENTS.md
+43fce899b9f8b490  (scaffold) AGENTS.md
 12c0ab985f5fcf2a  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
@@ -1687,7 +1687,7 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 8bf3a827dabf9303  (scaffold) README.md
-6745be74b82b8dce  (scaffold) AGENTS.md
+43fce899b9f8b490  (scaffold) AGENTS.md
 12c0ab985f5fcf2a  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
@@ -1781,7 +1781,7 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 f1ee6ce88f52a8c5  (scaffold) README.md
-a6b3f15787eb617f  (scaffold) AGENTS.md
+ab1ebc078f2be335  (scaffold) AGENTS.md
 9ff1bd84d189e3f1  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
@@ -1882,7 +1882,7 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 a129de762db6f5e8  (scaffold) README.md
-a6b3f15787eb617f  (scaffold) AGENTS.md
+ab1ebc078f2be335  (scaffold) AGENTS.md
 9ff1bd84d189e3f1  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
@@ -1968,7 +1968,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 e3fba6ae6e37a17f  (scaffold) README.md
-32acc5224c878540  (scaffold) AGENTS.md
+13a3f0191d61e2a7  (scaffold) AGENTS.md
 37abefddc060b149  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
@@ -2057,7 +2057,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 0e4a071e94d7a7fb  (scaffold) README.md
-32acc5224c878540  (scaffold) AGENTS.md
+13a3f0191d61e2a7  (scaffold) AGENTS.md
 37abefddc060b149  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
@@ -2139,7 +2139,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 2532fd124f04baeb  (scaffold) README.md
-6a301e6fd0dbe35f  (scaffold) AGENTS.md
+468c258bdde966a3  (scaffold) AGENTS.md
 e0340d03dd1ab7a5  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
@@ -2228,7 +2228,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 cdad78067a7dbd12  (scaffold) README.md
-6a301e6fd0dbe35f  (scaffold) AGENTS.md
+468c258bdde966a3  (scaffold) AGENTS.md
 e0340d03dd1ab7a5  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
@@ -2314,7 +2314,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 3c7bd3b2fc862af2  (scaffold) README.md
-b63aead68200b608  (scaffold) AGENTS.md
+a074b2ed41f24b94  (scaffold) AGENTS.md
 98ab75673199c53f  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
@@ -2412,7 +2412,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 cc6ceb28d7c3b824  (scaffold) README.md
-b63aead68200b608  (scaffold) AGENTS.md
+a074b2ed41f24b94  (scaffold) AGENTS.md
 98ab75673199c53f  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
@@ -2501,7 +2501,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 92b6bb3861cb7125  (scaffold) README.md
-083093d27887fa55  (scaffold) AGENTS.md
+8cae3e20f9a02653  (scaffold) AGENTS.md
 ce39b0a903d19a37  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
@@ -2595,7 +2595,7 @@ f610917786b6e33a  (scaffold) src/MembershipService.AppHost/AppHost.cs
 4eafcc07625f6a79  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 00defea4e2e20bb8  (scaffold) README.md
-083093d27887fa55  (scaffold) AGENTS.md
+8cae3e20f9a02653  (scaffold) AGENTS.md
 ce39b0a903d19a37  (scaffold) docs/architecture.md
 9130dbfc602466fd  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
@@ -2691,12 +2691,12 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 89a66756c4134819  (scaffold) README.md
-032d2a6bfd96ef2b  (scaffold) AGENTS.md
+c6f97c319edd7e2a  (scaffold) AGENTS.md
 3c779f28d8f87f88  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
 dfd54f24a570e021  src/MembershipService.Domain/Entities/Member.cs
-44a471be71e960da  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
+be7eefc9814e394f  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
 81585d5350fce5e4  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberCommand.cs
 78e830ed4674b110  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberResult.cs
 2851994068a06cb5  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -2799,12 +2799,12 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 a02b41fe756187c8  (scaffold) README.md
-032d2a6bfd96ef2b  (scaffold) AGENTS.md
+c6f97c319edd7e2a  (scaffold) AGENTS.md
 3c779f28d8f87f88  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
 dfd54f24a570e021  src/MembershipService.Domain/Entities/Member.cs
-44a471be71e960da  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
+be7eefc9814e394f  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
 81585d5350fce5e4  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberCommand.cs
 78e830ed4674b110  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberResult.cs
 2851994068a06cb5  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -2897,12 +2897,12 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 3259d754af7170ff  (scaffold) README.md
-3d8e324f6812c118  (scaffold) AGENTS.md
+651d692dba94b0a3  (scaffold) AGENTS.md
 713dceae8189145c  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
 4cab7a0cbcd68029  src/MembershipService.Api/Persistence/Entities/Member.cs
-c86d52835ad31e28  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
+896d7aa17b3ab884  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
 83596124315b325e  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberCommand.cs
 1e531ad207e1d32e  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberResult.cs
 80cba90203b5a2c3  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -2999,12 +2999,12 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 de9c1fe09b986882  (scaffold) README.md
-3d8e324f6812c118  (scaffold) AGENTS.md
+651d692dba94b0a3  (scaffold) AGENTS.md
 713dceae8189145c  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
 4cab7a0cbcd68029  src/MembershipService.Api/Persistence/Entities/Member.cs
-c86d52835ad31e28  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
+896d7aa17b3ab884  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
 83596124315b325e  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberCommand.cs
 1e531ad207e1d32e  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberResult.cs
 80cba90203b5a2c3  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -3097,12 +3097,12 @@ dc2028860aa11f66  (scaffold) src/MembershipService.AppHost/AppHost.cs
 6fe4cbea5ca5ac99  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 2c2b763c9f93f4ad  (scaffold) README.md
-8c0067f8c58be90b  (scaffold) AGENTS.md
+826e87b3f1f530f0  (scaffold) AGENTS.md
 bd4c7b54ae8e5a09  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
 dfd54f24a570e021  src/MembershipService.Domain/Entities/Member.cs
-44a471be71e960da  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
+be7eefc9814e394f  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
 81585d5350fce5e4  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberCommand.cs
 78e830ed4674b110  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberResult.cs
 2851994068a06cb5  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -3205,12 +3205,12 @@ dc2028860aa11f66  (scaffold) src/MembershipService.AppHost/AppHost.cs
 6fe4cbea5ca5ac99  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 3c14b07ba7d8bd24  (scaffold) README.md
-8c0067f8c58be90b  (scaffold) AGENTS.md
+826e87b3f1f530f0  (scaffold) AGENTS.md
 bd4c7b54ae8e5a09  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
 dfd54f24a570e021  src/MembershipService.Domain/Entities/Member.cs
-44a471be71e960da  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
+be7eefc9814e394f  src/MembershipService.Infrastructure/Configurations/MemberConfiguration.cs
 81585d5350fce5e4  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberCommand.cs
 78e830ed4674b110  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberResult.cs
 2851994068a06cb5  src/MembershipService.Application/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -3303,12 +3303,12 @@ dc2028860aa11f66  (scaffold) src/MembershipService.AppHost/AppHost.cs
 6fe4cbea5ca5ac99  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 51f3b9f76ee0978f  (scaffold) README.md
-1ced8b0d3866ffa0  (scaffold) AGENTS.md
+a3031076c07fbc6d  (scaffold) AGENTS.md
 ebcd186acd7ef5ff  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
 4cab7a0cbcd68029  src/MembershipService.Api/Persistence/Entities/Member.cs
-c86d52835ad31e28  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
+896d7aa17b3ab884  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
 83596124315b325e  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberCommand.cs
 1e531ad207e1d32e  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberResult.cs
 80cba90203b5a2c3  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -3405,12 +3405,12 @@ dc2028860aa11f66  (scaffold) src/MembershipService.AppHost/AppHost.cs
 6fe4cbea5ca5ac99  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 69d6ffb1beece2f9  (scaffold) README.md
-1ced8b0d3866ffa0  (scaffold) AGENTS.md
+a3031076c07fbc6d  (scaffold) AGENTS.md
 ebcd186acd7ef5ff  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
 4cab7a0cbcd68029  src/MembershipService.Api/Persistence/Entities/Member.cs
-c86d52835ad31e28  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
+896d7aa17b3ab884  src/MembershipService.Api/Persistence/Configurations/MemberConfiguration.cs
 83596124315b325e  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberCommand.cs
 1e531ad207e1d32e  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberResult.cs
 80cba90203b5a2c3  src/MembershipService.Api/Features/Members/CreateMember/CreateMemberHandler.cs
@@ -3499,7 +3499,7 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 e64e7e36a28f4083  (scaffold) README.md
-f1cd7b1b441a4bdd  (scaffold) AGENTS.md
+27281591062a82fb  (scaffold) AGENTS.md
 4aec0d324d2d8c41  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
@@ -3599,7 +3599,7 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 d8ddbb18394825df  (scaffold) README.md
-f1cd7b1b441a4bdd  (scaffold) AGENTS.md
+27281591062a82fb  (scaffold) AGENTS.md
 4aec0d324d2d8c41  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 fdf020af9c5b84ba  src/MembershipService.Domain/Enums/MemberTier.cs
@@ -3692,7 +3692,7 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 e7042de6f1d639e9  (scaffold) README.md
-7cf3e22f1fe3f741  (scaffold) AGENTS.md
+dfea5275419ae16b  (scaffold) AGENTS.md
 359945181d4bdc5b  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
@@ -3792,7 +3792,7 @@ c80ddb2efd6f0001  (scaffold) src/MembershipService.AppHost/appsettings.json
 5dcdc20e9d42e0f2  (scaffold) docker-compose.yml
 50a0f7b6a8e5203f  (scaffold) .editorconfig
 01b066b11a93e2ff  (scaffold) README.md
-7cf3e22f1fe3f741  (scaffold) AGENTS.md
+dfea5275419ae16b  (scaffold) AGENTS.md
 359945181d4bdc5b  (scaffold) docs/architecture.md
 d4acdd65a0bd021a  (scaffold) docs/local-development.md
 0b0bba33c7746a60  src/MembershipService.Api/Persistence/Enums/MemberTier.cs
