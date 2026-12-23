@@ -737,6 +737,11 @@ As a developer, I want `MaximumLength(n)` to size the column, so that the databa
 - **Given** `RemovalMessageTests.Plan_AsksForTheFlag_OnlyWhenApplyWouldRefuse`, **then** it passes on master. Today both cases fail (the recorded console output doesn't hold "1 to delete"), so the Template suite is 729 of 731.
 - The test checks the printed plan without relying on the shared console recording.
 
+### Story 9.14: Rules without brackets
+
+- **Given** a rule that takes nothing written without brackets (`rules: [NotEmpty]`), **then** the brackets are added and the solution builds.
+- **Given** any other rule that doesn't end in a call (`GreaterThan`, `NotEmpty().WithMessage`), **then** `validate` reports `invalid-value` with line, column and an example, instead of a validator that doesn't build (found by the demo thread, 2026-12-23).
+
 ## Epic 10: Proven on every database and platform it claims
 
 The tool builds code for options it has never run. Covers what was built but not proven at runtime.

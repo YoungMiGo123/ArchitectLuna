@@ -34,8 +34,8 @@ Run against SQL Server 2022 through its AppHost (`dotnet run --project src/Inven
 2026-12-23 (Story 10.1): the Migrations project created the tables, then create, read, list, update and
 delete answered as expected, a negative quantity got 400, and the warehouse was still there after a
 restart. `AdjustStock` answers 500 until its handler body is written. The AutoWorkshop sample was run the
-same way on SQL Server, in both layouts and through all four rounds (links, unique fields, enums,
-hand-written handlers, a field rename that kept its data and a removal).
+same way on SQL Server, in both layouts and through all five rounds (links, unique fields, enums,
+hand-written handlers, a field rename and an entity rename that kept their data, and a removal).
 
 ## What to look at
 
