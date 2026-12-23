@@ -3,7 +3,8 @@
 - **Status:** Proposed 2026-12-23 (Martin set the direction). Next sprint after Sprint 4: Sprint 5.
 - **Complexity:** L (roadmap; each story that is L gets its own plan before it starts)
 - **Replaces for now:** the order of work in [plan 016](016-reusable-modules-and-languages.md) and the
-  template-packs design on branch `claude/project-thread-bupy9l` (both parked, not deleted)
+  template-packs design on branch `claude/project-thread-bupy9l` (plan 016 parked; the packs design
+  brought back, C# only, as plan 019)
 - **Stories:** Epics 11, 12, 13 (new), Epic 6 and Epic 7 (existing), in
   `_bmad-output/planning-artifacts/epics.md`
 
@@ -34,9 +35,8 @@ Martin's decisions. Neither waits on anything now:
 | Modules from a core repo (Epic 5) | **Parked**; revisit after the day-to-day pilot |
 | Markers for generated code (6.1–6.4) | **Scheduled**, Sprint 5 track C |
 | Markers in every language (6.5) | Folded into plumbing: the marker writer takes the comment syntax as a setting (13.4) |
-| Render every file, then write (packs design 3.4) | **Scheduled** as 13.1: a failing template no longer leaves a half-written solution |
-| Template lookup by id, with a team override folder (packs design 3.3, 3.14) | **Scheduled** as 13.2: teams change generated code without forking the tool |
-| One language seam behind which today's C# code sits (3.4, 3.5) | **Plumbing**, 13.4, Sprint 6: C# only, no second language, no behaviour change |
+| Render every file, then write (packs design 3.4) | **Scheduled** as 13.1, Sprint 5 track D |
+| The template-packs design as a whole (C# only) | **Brought back 2026-12-23** at Martin's ask as Epic 14, [plan 019](019-packs-extensible-generation.md): foundation in Sprint 5 track D, the rest in Sprint 6. Absorbs 13.2 (team overrides) and 13.4 (the language seam: C# becomes the built-in pack) |
 | Versions and upgrades (Epic 7) | **Scheduled** 7.1–7.5 in Sprint 6: needed to keep real solutions current |
 
 The four decisions at the end of plan 016 and the six of the packs design are no longer needed for
@@ -63,26 +63,25 @@ builds on those:
 Spec keys (names settled in story 11.4's plan): `deploy: azure-container-apps | none`,
 `ci: github-actions | azure-devops | none`.
 
-## Sprint 5 (three parallel tracks, one thread each)
+## Sprint 5 (four parallel tracks, one thread each)
 
 | Track | Stories |
 |---|---|
 | A: Run and deploy | 11.1 integration tests on a real database, 11.2 migrations as a deploy step, 11.3 generated CI pipeline, 11.4 deploy to Azure Container Apps |
 | B: Production hardening | 12.1 authentication and authorization, 12.2 rate limits, CORS and security headers, 12.3 optimistic concurrency and timeouts |
-| C: Extend safely | 13.1 render every file, then write; 6.1 header on generated files; 6.2 record where each file came from; 6.3 markers tools understand; 6.4 warn before generated code is edited |
+| C: Markers | 6.1 header on generated files; 6.2 record where each file came from; 6.3 markers tools understand; 6.4 warn before generated code is edited |
+| D: Pack foundation (plan 019) | 14.1 golden corpus; 13.1 render every file, then write; 14.2 pack manifest; 14.3 template lookup by id, hooks and overrides; 14.4 packs in the spec and a lock |
 
 A and B both change the generated Api project and its samples: merge one, regenerate the samples on
 top of it, then merge the other.
 
 ## Sprint 6 (proposed)
 
-- **Upgrades:** 7.1–7.5 (record the version, rules and changelog, `upgrade`, steps for files written
-  once, the first steps).
-- **Extend:** 13.2 team template overrides, 13.3 extension points outside generated files.
-- **Plumbing:** 13.4 one language seam for C#, comment syntax as a setting.
-- **Prove it:** 11.5 deploy AutoWorkshop to a real Azure environment and tear it down (needs an
-  Azure subscription from Martin), 12.4 observability checked end to end, 13.5 day-to-day pilot: one
-  real service built and run with the tool.
+- **E, C# becomes the built-in pack** (14.5–14.9, plan 019): the language plumbing, output unchanged.
+- **F, build on top** (14.10 patterns, 14.11 mapping, 14.12 architecture packs, 14.15, 14.16, 13.3).
+- **G, upgrades and sharing:** 7.1–7.5, and 14.14 packs from git.
+- **H, prove it:** 11.5 deploy AutoWorkshop to a real Azure environment and tear it down (needs an
+  Azure subscription from Martin), 12.4 observability end to end, 13.5 day-to-day pilot.
 
 ## Invariant check
 

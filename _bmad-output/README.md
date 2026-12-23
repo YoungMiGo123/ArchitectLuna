@@ -35,5 +35,6 @@ Statuses used in `sprint-status.yaml`:
 
 ## Direction
 
-Since 2026-12-23: C# production ready first (run, deploy, harden, extend safely), languages and
-modules parked. See `docs/plans/018-csharp-production-ready.md`.
+Since 2026-12-23: C# production ready first (run, deploy, harden, extend safely) and packs that make
+generation extensible (C# only); other languages and business modules parked. See
+`docs/plans/018-csharp-production-ready.md` and `docs/plans/019-packs-extensible-generation.md`.

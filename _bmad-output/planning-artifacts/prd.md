@@ -277,3 +277,25 @@ languages is built (FR57). Design: `docs/plans/018-csharp-production-ready.md`. 
 - An existing solution that sets none of the new keys is unchanged by `apply`, except where a story's pull request says so.
 - No secrets in generated files or pipelines: OpenID Connect and Key Vault.
 
+# Initiative 9: Packs: extensible generation (C# only)
+
+Martin, 2026-12-23: "I want to be able to let the generation be extendable. I also want teams to be
+able to setup like project templates that will define how their code should be generated." Design:
+`docs/plans/019-packs-extensible-generation.md`. Stories: Epic 14.
+
+## Functional requirements
+
+- **FR58** A team can build a pack (templates, hooks, options, spec keys) without forking the tool.
+- **FR59** A solution imports packs from a local folder or git, pinned in a lock file with a content hash.
+- **FR60** A pack can add spec keys for a pattern (saga, chain of responsibility) and generate code for each use.
+- **FR61** Mapping is a choice: the stock mapping by default, or a mapping pack.
+- **FR62** An architecture pack defines the projects, folders and layering code is generated into.
+- **FR63** Today's C# output is the built-in pack, byte for byte unchanged.
+- **FR64** Pack authors can create, test and check packs with the CLI.
+- **FR65** Packs can be listed, added and updated from the MCP server and the Claude skill.
+
+## Non-functional requirements
+
+- Packs carry no executable code; `apply` never runs code from a pack.
+- Same spec, lock and tool version give the same files; a solution with no packs is unchanged.
+

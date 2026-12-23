@@ -36,3 +36,4 @@ See Story 6.2 in `../planning-artifacts/epics.md` (Epic 6) — kept there as the
 |---|---|
 | 2026-12-22 | Story created (backlog) |
 | 2026-12-23 | Scheduled for Sprint 5, track C (plan 018) |
+| 2026-12-23 | Also records the pack and template id per file (plan 019); coordinate with track D |
