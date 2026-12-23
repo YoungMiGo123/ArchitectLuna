@@ -50,5 +50,24 @@ public sealed class ArchitectModel
     [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
     public int ApiVersion { get; init; }
 
+    /// <summary>
+    /// Packs that change what is generated, in layer order (docs/plans/020-packs-foundation.md). A
+    /// folder source is relative to the solution root. Null (left out of model.yaml) for none.
+    /// </summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
+    public List<PackReference>? Packs { get; set; }
+
     public List<FeatureModel> Features { get; init; } = new();
+}
+
+/// <summary>A pack the solution uses: where it comes from, the SHA-256 a downloaded file must have, and option values.</summary>
+public sealed class PackReference
+{
+    public string Source { get; set; } = string.Empty;
+
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
+    public string? Sha256 { get; set; }
+
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
+    public Dictionary<string, string>? Options { get; set; }
 }

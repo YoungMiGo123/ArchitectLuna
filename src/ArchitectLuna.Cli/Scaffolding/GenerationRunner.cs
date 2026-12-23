@@ -1,9 +1,11 @@
 using ArchitectLuna.Cli.Adapters;
+using ArchitectLuna.Cli.Packs;
 using ArchitectLuna.Core.Generation;
 using ArchitectLuna.Core.Manifest;
 using ArchitectLuna.Core.Model;
 using ArchitectLuna.Core.Validation;
 using ArchitectLuna.Core.Yaml;
+using ArchitectLuna.Templates;
 using Spectre.Console;
 
 namespace ArchitectLuna.Cli.Scaffolding;
@@ -23,7 +25,8 @@ public static class GenerationRunner
     /// Delete generated files this run no longer produces (see <see cref="ManifestPruner"/>),
     /// backing up hand-edited ones first. Only `apply --allow-removals` asks for this.
     /// </param>
-    public sealed record Options(bool Format, bool PruneStaleFiles = false, bool PruneUneditedFiles = false);
+    /// <param name="Packs">The packs to render with, already loaded (apply); null loads the ones the model lists.</param>
+    public sealed record Options(bool Format, bool PruneStaleFiles = false, bool PruneUneditedFiles = false, PackSet? Packs = null);
 
     /// <summary>How many generated files are merged and written at once.</summary>
     internal static readonly int WriteParallelism = Math.Clamp(Environment.ProcessorCount, 2, 8);
@@ -73,16 +76,54 @@ public static class GenerationRunner
             return new Outcome(false, 0, Array.Empty<PrunedFile>());
         }
 
+        var packs = options.Packs;
+        if (packs is null)
+        {
+            (packs, var packErrors) = PackSet.ForModel(model, root);
+            if (packs is null)
+            {
+                AnsiConsole.MarkupLine("[red]The packs in model.yaml can't be used:[/]");
+                foreach (var error in packErrors)
+                {
+                    AnsiConsole.MarkupLineInterpolated($"  [red]- {error}[/]");
+                }
+
+                return new Outcome(false, 0, Array.Empty<PrunedFile>());
+            }
+        }
+
         var manifest = ManifestStore.Load(manifestPath);
 
         var fileCount = 0;
         var produced = new HashSet<string>(StringComparer.Ordinal);
         var staleRegions = new List<string>();
 
-        // Render everything first (in memory), then merge and write it all in one parallel pass.
+        // Render everything first (in memory), then merge and write it all in one parallel pass. A
+        // template that fails stops the run here, before anything is written (story 13.1).
         var renderTimer = System.Diagnostics.Stopwatch.StartNew();
-        var files = Produce(model);
+        IReadOnlyList<GeneratedFile> files;
+        try
+        {
+            files = Produce(model, packs);
+        }
+        catch (TemplateRenderException ex)
+        {
+            AnsiConsole.MarkupLine("[red]Nothing was written: a template failed.[/]");
+            AnsiConsole.MarkupLineInterpolated($"  [red]- {ex.Message}[/]");
+            return new Outcome(false, 0, Array.Empty<PrunedFile>());
+        }
+
         Timings.Report($"render {files.Count} file(s)", renderTimer.Elapsed);
+
+        // A pack's 'ownership: once' file is the team's as soon as it exists: still planned (so it is
+        // never pruned), but not written again.
+        var keptAsTheirs = files.Where(f => f.WriteOnce && File.Exists(Path.Combine(root, f.RelativePath.Replace('/', Path.DirectorySeparatorChar)))).ToList();
+        foreach (var file in keptAsTheirs)
+        {
+            produced.Add(file.RelativePath);
+        }
+
+        files = files.Except(keptAsTheirs).ToList();
 
         var schemaBefore = EfMigrations.ReadSchemaFiles(root, model);
 
@@ -188,10 +229,13 @@ public static class GenerationRunner
     /// persistence, commands and queries per feature, then solution-wide persistence. <see cref="Run"/>
     /// writes these; `plan` compares them with what is on disk.
     /// </summary>
-    public static IReadOnlyList<GeneratedFile> Produce(ArchitectModel model)
+    /// <param name="packs">The packs to render with; null for the built-in templates only.</param>
+    /// <exception cref="TemplateRenderException">A template failed, or two templates write one path. Nothing has been written.</exception>
+    public static IReadOnlyList<GeneratedFile> Produce(ArchitectModel model, PackSet? packs = null)
     {
+        var catalog = (packs ?? PackSet.None).Catalog;
         var persistence = PersistenceRegistry.Resolve(model.Persistence);
-        var adapter = AdapterRegistry.Resolve(model.Adapter, persistence);
+        var adapter = AdapterRegistry.Resolve(model.Adapter, persistence, catalog);
         var generationContext = ContextFor(model);
         var files = new List<GeneratedFile>(EnumTypes.Files(generationContext, model));
         if (files.Count > 0)
@@ -212,25 +256,83 @@ public static class GenerationRunner
 
             foreach (var command in feature.Commands)
             {
-                files.AddRange(adapter.GenerateCommand(generationContext, feature, command, model.ApiStyle));
+                files.AddRange(Naming($"command {command.Name} in feature {feature.Name}", () => adapter.GenerateCommand(generationContext, feature, command, model.ApiStyle)));
             }
 
             foreach (var query in feature.Queries)
             {
-                files.AddRange(adapter.GenerateQuery(generationContext, feature, query, model.ApiStyle));
+                files.AddRange(Naming($"query {query.Name} in feature {feature.Name}", () => adapter.GenerateQuery(generationContext, feature, query, model.ApiStyle)));
             }
 
             if (model.ApiStyle == ApiStyle.Controllers)
             {
-                files.AddRange(adapter.GenerateControllers(generationContext, feature));
+                files.AddRange(Naming($"the controllers of feature {feature.Name}", () => adapter.GenerateControllers(generationContext, feature)));
             }
         }
 
         files.AddRange(persistence.GenerateSolutionPersistence(generationContext, allEntities, model.Database.ApplyMode));
+        if (!catalog.HasPacks)
+        {
+            return files;
+        }
+
+        for (var i = 0; i < files.Count; i++)
+        {
+            if (catalog.PacksOf(files[i].Content) is { Count: > 0 } shapedBy)
+            {
+                files[i] = files[i] with { Packs = shapedBy };
+            }
+        }
+
+        var added = catalog.RenderAddedFiles(model, generationContext, SolutionVariables(model));
+        var builtIn = files.Select(f => f.RelativePath).ToHashSet(StringComparer.Ordinal);
+        var addedBy = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in added)
+        {
+            var pack = file.Packs[0];
+            if (builtIn.Contains(file.RelativePath))
+            {
+                throw new TemplateRenderException($"{pack} adds {file.RelativePath}, which the built-in templates already write. Override the built-in template instead, or pick another output path.");
+            }
+
+            if (addedBy.TryGetValue(file.RelativePath, out var first))
+            {
+                throw new TemplateRenderException($"{file.RelativePath} is written by two templates ({first} and {pack}). Give each its own output path, or override the first template.");
+            }
+
+            addedBy[file.RelativePath] = pack;
+        }
+
+        files.AddRange(added);
         return files;
     }
 
-    internal static GenerationContext ContextFor(ArchitectModel model)
+    /// <summary>Runs one element's generation; a template that fails says which element it was rendering (story 13.1).</summary>
+    private static IReadOnlyList<GeneratedFile> Naming(string element, Func<IReadOnlyList<GeneratedFile>> generate)
+    {
+        try
+        {
+            return generate();
+        }
+        catch (TemplateRenderException ex)
+        {
+            throw new TemplateRenderException($"{ex.Message} (while generating {element})", ex);
+        }
+    }
+
+    /// <summary>The solution settings pack templates see as <c>solution.*</c>, named as the spec names them.</summary>
+    public static IReadOnlyDictionary<string, object?> SolutionVariables(ArchitectModel model) => new Dictionary<string, object?>(StringComparer.Ordinal)
+    {
+        ["name"] = model.SolutionName,
+        ["namespace"] = model.Namespace,
+        ["adapter"] = model.Adapter,
+        ["persistence"] = SpecApplier.PersistenceName(model.Persistence),
+        ["architecture"] = ArchitectLuna.Core.Spec.SpecModelBuilder.ToSpecValue(model.Layout),
+        ["api_style"] = ArchitectLuna.Core.Spec.SpecModelBuilder.ToSpecValue(model.ApiStyle),
+        ["api_version"] = model.ApiVersion,
+    };
+
+    public static GenerationContext ContextFor(ArchitectModel model)
     {
         var context = (model.Layout == SolutionLayout.CleanArchitecture
             ? GenerationContext.ForCleanArchitecture(

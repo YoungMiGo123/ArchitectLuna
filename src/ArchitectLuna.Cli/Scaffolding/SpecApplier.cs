@@ -1,9 +1,11 @@
 using System.Text.RegularExpressions;
 using ArchitectLuna.Cli.Adapters;
 using ArchitectLuna.Cli.Output;
+using ArchitectLuna.Cli.Packs;
 using ArchitectLuna.Core.Generation;
 using ArchitectLuna.Core.Manifest;
 using ArchitectLuna.Core.Model;
+using ArchitectLuna.Core.Packs;
 using ArchitectLuna.Core.Spec;
 using ArchitectLuna.Core.Yaml;
 
@@ -30,7 +32,11 @@ public static partial class SpecApplier
         Framework: new SpecOption(TargetFrameworks.Supported, TargetFrameworks.Default),
         SolutionFormat: new SpecOption(SolutionFiles.KnownFormats, "slnx"));
 
-    public sealed record Options(string SpecPath, string? OutputDirectory, bool AllowRemovals, bool Format);
+    public sealed record Options(string SpecPath, string? OutputDirectory, bool AllowRemovals, bool Format)
+    {
+        /// <summary>Stop when a pack differs from .architect/packs.lock (CI).</summary>
+        public bool Locked { get; init; }
+    }
 
     /// <summary>What `apply` would do with a spec, decided without writing anything.</summary>
     public sealed record Assessment
@@ -62,6 +68,12 @@ public static partial class SpecApplier
 
         public bool AllowRemovals { get; init; }
 
+        /// <summary>The packs the spec lists, loaded and layered; <see cref="PackSet.None"/> when it lists none.</summary>
+        public PackSet Packs { get; init; } = PackSet.None;
+
+        /// <summary>How the packs differ from .architect/packs.lock: added, changed, removed. Empty when they match.</summary>
+        public IReadOnlyList<PackChange> PackChanges { get; init; } = Array.Empty<PackChange>();
+
         public bool CanProceed => ExitCode == ExitCodes.Ok;
 
         public string SpecFileName => Path.GetFileName(SpecPath);
@@ -84,6 +96,9 @@ public static partial class SpecApplier
 
         public MigrationResult? Migration { get; init; }
 
+        /// <summary>How the packs differ from the lock, with the files each one shapes (filled in once rendered).</summary>
+        public IReadOnlyList<PackChange> PackChanges { get; init; } = Array.Empty<PackChange>();
+
         /// <summary>The assessment's warnings, plus what happened while running (a migration that couldn't be added).</summary>
         public IReadOnlyList<SpecDiagnostic> Warnings =>
             Migration?.Problem is null
@@ -96,7 +111,7 @@ public static partial class SpecApplier
     /// whether it must stop (invalid spec, fixed settings changed, removals without
     /// <paramref name="allowRemovals"/>, target folder taken, SDK missing). Writes nothing.
     /// </summary>
-    public static Assessment Assess(string specPath, string? outputDirectory, bool allowRemovals)
+    public static Assessment Assess(string specPath, string? outputDirectory, bool allowRemovals, bool locked = false)
     {
         var fullPath = Path.GetFullPath(specPath);
         var assessment = new Assessment { SpecPath = fullPath, AllowRemovals = allowRemovals };
@@ -128,10 +143,64 @@ public static partial class SpecApplier
         spec = WithApiVersion(spec, root);
         assessment = assessment with { Spec = spec, Root = root, Warnings = SpecWarnings.Check(spec, loaded.Source) };
 
-        return File.Exists(modelPath)
-            ? AssessUpdate(assessment, modelPath, spec, loaded.Source, persistence, allowRemovals)
-            : AssessCreate(assessment, spec, loaded.Source, persistence);
+        var packed = AssessPacks(assessment, spec, Path.GetDirectoryName(fullPath)!, root, locked);
+        if (!packed.CanProceed)
+        {
+            return packed;
+        }
+
+        assessment = File.Exists(modelPath)
+            ? AssessUpdate(packed, modelPath, spec, loaded.Source, persistence, allowRemovals)
+            : AssessCreate(packed, spec, loaded.Source, persistence);
+        if (assessment.Desired is { } desired)
+        {
+            desired.Packs = PackSet.ToModel(spec.Packs, Path.GetDirectoryName(fullPath)!, root);
+        }
+
+        return assessment;
     }
+
+    /// <summary>
+    /// Loads and layers the spec's packs and compares them with .architect/packs.lock (plan 020).
+    /// Stops on a pack that can't be used, and with <paramref name="locked"/> on any difference from the lock.
+    /// </summary>
+    private static Assessment AssessPacks(Assessment assessment, SolutionSpec spec, string specDirectory, string root, bool locked)
+    {
+        var existingLock = PackLock.Load(root);
+        var (packs, errors) = PackSet.Resolve(spec.Packs, specDirectory, root, existingLock);
+        if (packs is null)
+        {
+            return assessment with
+            {
+                ExitCode = ExitCodes.InvalidSpec,
+                Heading = "The spec's packs can't be used. Nothing was written:",
+                Errors = errors.Select(e => new SpecDiagnostic(CliErrorCodes.PackInvalid, e, "spec.packs")).ToList(),
+            };
+        }
+
+        IReadOnlyList<PackChange> changes = !packs.HasPacks && existingLock is null
+            ? Array.Empty<PackChange>()
+            : PackChange.Compare(existingLock, packs.Entries).Where(c => existingLock is not null || c.Id != PackEngine.BuiltInPackId).ToList();
+        assessment = assessment with { Packs = packs, PackChanges = changes };
+        if (locked && changes.Count > 0)
+        {
+            return assessment with
+            {
+                ExitCode = ExitCodes.Refused,
+                Heading = "--locked: the packs differ from .architect/packs.lock, so nothing was written. Run 'architect-luna packs update' to accept the change on purpose:",
+                Errors = changes.Select(c => new SpecDiagnostic(CliErrorCodes.PacksNotLocked, c.Describe(), "spec.packs")).ToList(),
+            };
+        }
+
+        return assessment;
+    }
+
+    /// <summary>Fills in, for each pack change, the files that pack shapes in <paramref name="files"/>.</summary>
+    public static IReadOnlyList<PackChange> WithFiles(IReadOnlyList<PackChange> changes, IReadOnlyList<GeneratedFile> files) =>
+        changes.Select(c => c with
+        {
+            Files = files.Where(f => f.Packs.Contains(c.Id, StringComparer.Ordinal)).Select(f => f.RelativePath).Distinct(StringComparer.Ordinal).ToList(),
+        }).ToList();
 
     private static Assessment AssessCreate(Assessment assessment, SolutionSpec spec, SpecSource source, PersistenceProvider persistence)
     {
@@ -310,7 +379,7 @@ public static partial class SpecApplier
     /// <summary>Assesses, then (if nothing stops it) scaffolds/saves/generates.</summary>
     public static ApplyResult Apply(Options options)
     {
-        var assessment = Assess(options.SpecPath, options.OutputDirectory, options.AllowRemovals);
+        var assessment = Assess(options.SpecPath, options.OutputDirectory, options.AllowRemovals, options.Locked);
         if (!assessment.CanProceed)
         {
             return new ApplyResult(assessment, assessment.ExitCode, assessment.Errors, assessment.Heading);
@@ -320,6 +389,21 @@ public static partial class SpecApplier
         var spec = assessment.Spec!;
         var model = assessment.Desired!;
         var modelPath = Path.Combine(root, ".architect", "model.yaml");
+
+        // Render every file in memory first (story 13.1): a failing template, or two templates writing
+        // one path, stops apply here, before the solution is scaffolded or any file is written.
+        IReadOnlyList<GeneratedFile> rendered;
+        try
+        {
+            rendered = GenerationRunner.Produce(model, assessment.Packs);
+        }
+        catch (ArchitectLuna.Templates.TemplateRenderException ex)
+        {
+            var heading = "A template failed, so nothing was written:";
+            return new ApplyResult(assessment, ExitCodes.Failed, new[] { new SpecDiagnostic(CliErrorCodes.TemplateFailed, ex.Message) }, heading);
+        }
+
+        var packChanges = WithFiles(assessment.PackChanges, rendered);
         try
         {
             if (assessment.Action == "create")
@@ -342,15 +426,21 @@ public static partial class SpecApplier
             var outcome = GenerationRunner.Run(
                 root,
                 modelPath,
-                new GenerationRunner.Options(options.Format, PruneStaleFiles: assessment.Action == "update" && options.AllowRemovals, PruneUneditedFiles: assessment.Action == "update"));
+                new GenerationRunner.Options(options.Format, PruneStaleFiles: assessment.Action == "update" && options.AllowRemovals, PruneUneditedFiles: assessment.Action == "update", Packs: assessment.Packs));
             if (!outcome.Success)
             {
                 var message = "Generation failed; see the messages above.";
                 return new ApplyResult(assessment, ExitCodes.Failed, new[] { new SpecDiagnostic(CliErrorCodes.GenerationFailed, message) }, message);
             }
 
+            if (assessment.Packs.HasPacks || PackLock.Load(root) is not null)
+            {
+                assessment.Packs.ToLock().Save(root);
+            }
+
             return new ApplyResult(assessment, ExitCodes.Ok, Array.Empty<SpecDiagnostic>(), null)
             {
+                PackChanges = packChanges,
                 FileCount = outcome.FileCount,
                 Pruned = outcome.Pruned,
                 StaleRegions = outcome.StaleRegions,

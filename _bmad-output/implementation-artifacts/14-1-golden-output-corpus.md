@@ -1,6 +1,6 @@
 # Story 14.1: Golden output corpus
 
-Status: ready-for-dev
+Status: done
 
 ## Acceptance Criteria
 
@@ -8,9 +8,9 @@ See Story 14.1 in `../planning-artifacts/epics.md` (Epic 14) — kept there as t
 
 ## Tasks / Subtasks
 
-- [ ] In-memory render of every option combination, no `dotnet` calls
-- [ ] Hash file per combination in `tests/golden/`, update script
-- [ ] Fast-suite test that names combination, file and first differing line
+- [x] In-memory render of every option combination, no `dotnet` calls
+- [x] Hash file per combination in `tests/golden/`, update script
+- [x] Fast-suite test that names combination, file and first differing line
 
 ## Dev Notes
 
@@ -23,12 +23,19 @@ See Story 14.1 in `../planning-artifacts/epics.md` (Epic 14) — kept there as t
 
 ### Agent Model Used
 
+Claude Opus 5.5
+
 ### Completion Notes
 
+tests/golden/<spec>.txt (hash per file per combination) + <spec>.blobs.gz (each distinct content once) for auto-workshop, custom-operations, fields-and-rules × 2 adapters × 5 persistence × 2 architectures × 2 API styles; failures name the combination, file and first differing line; tests/golden/update.sh accepts a change. Covers Produce plus the in-memory scaffold files; project and solution files come with 14.9.
+
 ### File List
+
+tests/ArchitectLuna.Template.Tests/Golden/*, tests/golden/*
 
 ## Change Log
 
 | Date | Change |
 |---|---|
 | 2026-12-23 | Story created for Sprint 5 |
+| 2026-12-23 | Done (plan 020, PR #31) |

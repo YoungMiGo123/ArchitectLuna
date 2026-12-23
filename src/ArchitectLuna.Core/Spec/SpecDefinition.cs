@@ -24,6 +24,14 @@ public static class SpecDefinition
         new("database", "Database settings. Can change on an existing solution."),
         new("include", "Files or folders inside the spec's folder that hold more features, one feature per file. A folder means every *.yaml/*.yml file beneath it."),
         new("features", "The solution's features. Each feature is a group of entities, commands and queries that share a route prefix and a folder."),
+        new("packs", "Packs that change what is generated: templates that replace built-in ones, fill hooks or add files. Each is a folder (relative to the spec, read fresh on every apply) or an https address of a zipped pack. Pinned in .architect/packs.lock."),
+    };
+
+    public static readonly IReadOnlyList<SpecKey> Pack = new SpecKey[]
+    {
+        new("source", "A pack folder, relative to the spec (../packs/house-rules) or absolute, or an https address of a .zip or .tar.gz pack.", Required: true),
+        new("sha256", "For a URL: the SHA-256 the downloaded file must have (what 'architect-luna packs pack' prints). A different file stops apply before anything is written."),
+        new("options", "Values for the pack's options, e.g. { auditing: true }. Each must be one the pack declares."),
     };
 
     public static readonly IReadOnlyList<SpecKey> Database = new SpecKey[]

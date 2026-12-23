@@ -94,6 +94,21 @@ public sealed class ArchitectLunaTools(ArchitectLunaService service)
         CancellationToken cancellationToken = default) =>
         ToResult(await service.ExportSpecAsync(solutionDirectory, N(path), overwrite, cancellationToken));
 
+    [McpServerTool(Name = "list_packs", Title = "List a solution's packs", ReadOnly = true, Idempotent = true, OpenWorld = true)]
+    [Description("The packs a solution uses (the built-in dotnet-api first): version, source, content hash, what each one overrides, fills and adds, and whether it matches .architect/packs.lock. Packs are listed in the spec's 'packs:' (a folder or an https address of a zipped pack); apply reports which pack changed and which files it shapes.")]
+    public async Task<CallToolResult> ListPacks(
+        [Description("The solution's root folder (the one holding .architect/model.yaml).")] string solutionDirectory,
+        CancellationToken cancellationToken = default) =>
+        ToResult(await service.ListPacksAsync(solutionDirectory, cancellationToken));
+
+    [McpServerTool(Name = "update_packs", Title = "Accept pack changes in the lock", Destructive = false, Idempotent = true, OpenWorld = true)]
+    [Description("Re-reads the solution's packs (downloads URL packs again) and rewrites .architect/packs.lock, accepting their changes on purpose, as 'apply --locked' (CI) requires. Doesn't regenerate: run apply afterwards. Only when the person asked to accept the change.")]
+    public async Task<CallToolResult> UpdatePacks(
+        [Description("The solution's root folder (the one holding .architect/model.yaml).")] string solutionDirectory,
+        [Description("Only this pack id (default: all).")] string id = "",
+        CancellationToken cancellationToken = default) =>
+        ToResult(await service.UpdatePacksAsync(solutionDirectory, N(id), cancellationToken));
+
     [McpServerTool(Name = "build_solution", Title = "Build (and test) a generated solution", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Runs 'dotnet build' (and 'dotnet test' with runTests) in a generated solution's folder and returns the errors and the end of the output. Use it after apply when you can't run commands yourself.")]
     public async Task<CallToolResult> BuildSolution(

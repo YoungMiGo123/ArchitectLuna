@@ -15,7 +15,7 @@ public sealed class StdioProtocolTests
     private static readonly string[] ExpectedTools =
     [
         "get_guide", "get_schema", "list_samples", "get_sample", "init_spec", "write_spec",
-        "validate_spec", "plan", "apply", "export_spec", "build_solution",
+        "validate_spec", "plan", "apply", "export_spec", "list_packs", "update_packs", "build_solution",
     ];
 
     [Fact]

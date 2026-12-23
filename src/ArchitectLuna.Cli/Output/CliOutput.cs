@@ -51,6 +51,15 @@ public static class CliErrorCodes
     public const string ColumnShortened = "column-shortened";
     public const string FileExists = "file-exists";
     public const string Usage = "usage";
+
+    /// <summary>A pack couldn't be loaded or layered (bad pack.yaml, unknown id, download or checksum problem).</summary>
+    public const string PackInvalid = "pack-invalid";
+
+    /// <summary>--locked: a pack differs from .architect/packs.lock.</summary>
+    public const string PacksNotLocked = "packs-not-locked";
+
+    /// <summary>A template failed to render, or two templates write one path; nothing was written.</summary>
+    public const string TemplateFailed = "template-failed";
     public const string Unexpected = "unexpected";
 }
 

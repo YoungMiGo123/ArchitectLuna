@@ -37,12 +37,12 @@ first (14.3 can start from plan 019).
 | 6.2 | Record where each file came from | C | ready-for-dev |
 | 6.3 | Markers that Git, reviews and coverage understand | C | ready-for-dev |
 | 6.4 | Warn before generated code is edited | C | ready-for-dev |
-| 14.1 | Golden output corpus | D | ready-for-dev |
-| 13.1 | Render every file, then write | D | ready-for-dev |
-| 14.2 | Pack manifest and loader | D | ready-for-dev |
-| 14.3 | Template lookup by id, hooks and team overrides | D | ready-for-dev |
-| 14.4 | Packs in the spec, a lock file and the local prototype loop | D | ready-for-dev |
-| 14.17 | Packs from a URL | D | ready-for-dev |
+| 14.1 | Golden output corpus | D | done |
+| 13.1 | Render every file, then write | D | done |
+| 14.2 | Pack manifest and loader | D | done |
+| 14.3 | Template lookup by id, hooks and team overrides | D | done |
+| 14.4 | Packs in the spec, a lock file and the local prototype loop | D | done |
+| 14.17 | Packs from a URL | D | done |
 
 ## Sprint 6 (proposed)
 
@@ -63,3 +63,5 @@ Epic 3 (languages) and Epic 5 (modules from a core repo), until the pilot shows 
 
 | Story | Commit | Notes |
 |---|---|---|
+| 14.1 | 59c4d23 (PR #31) | Golden corpus: 3 sample specs × 40 combinations in `tests/golden/`, `update.sh`. Moved ahead of the rest of Sprint 5 at Martin's ask. |
+| 13.1, 14.2, 14.3, 14.4, 14.17 | c9aa14f, ca4a058 (PR #31) | Plan 020. Pack manifest and loader, `TemplateCatalog` (ids, 7 hooks, overrides, added files, strict mode), `packs:` in the spec, lock with `--locked`, folder and URL sources with a cache, `packs list/update/pack`, MCP `list_packs`/`update_packs`, render before write. Example `packs/examples/house-rules`. |

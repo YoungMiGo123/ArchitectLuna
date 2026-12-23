@@ -1,0 +1,175 @@
+using System.ComponentModel;
+using ArchitectLuna.Cli.Output;
+using ArchitectLuna.Cli.Packs;
+using Spectre.Console;
+using Spectre.Console.Cli;
+
+namespace ArchitectLuna.Cli.Commands;
+
+public class PacksJsonSettings : CommandSettings
+{
+    [CommandOption("--json")]
+    [Description("Print one JSON result on stdout.")]
+    [DefaultValue(false)]
+    public bool Json { get; init; }
+}
+
+/// <summary>`packs list`: the packs this solution uses, the built-in one first, and whether each matches .architect/packs.lock.</summary>
+public sealed class PacksListCommand : Command<PacksJsonSettings>
+{
+    protected override int Execute(CommandContext context, PacksJsonSettings settings, CancellationToken cancellationToken)
+    {
+        if (settings.Json)
+        {
+            CliOutput.UseJson();
+        }
+
+        if (!WorkspaceGuard.TryLocateModelPath(out var modelPath))
+        {
+            return ExitCodes.InvalidSpec;
+        }
+
+        var result = PackOperations.List(Path.GetDirectoryName(Path.GetDirectoryName(modelPath))!);
+        if (settings.Json)
+        {
+            CliOutput.WriteJson(PackOperations.ListJson(result));
+            return result.ExitCode;
+        }
+
+        foreach (var error in result.Errors)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{error}[/]");
+        }
+
+        foreach (var pack in result.Packs)
+        {
+            var entry = pack.Entry;
+            AnsiConsole.MarkupLineInterpolated($"[bold]{entry.Id} {entry.Version}[/]  {entry.Source}  {Core.Packs.PackHash.Short(entry.ContentHash)}  ({pack.LockStatus})");
+            foreach (var (label, items) in new[] { ("overrides", pack.Overrides), ("fills", pack.Fills), ("adds", pack.Adds) })
+            {
+                if (items.Count > 0)
+                {
+                    AnsiConsole.MarkupLineInterpolated($"  {label}: {string.Join(", ", items)}");
+                }
+            }
+        }
+
+        return result.ExitCode;
+    }
+}
+
+public sealed class PacksUpdateSettings : PacksJsonSettings
+{
+    [CommandArgument(0, "[id]")]
+    [Description("Only these packs (default: all). A URL pack named here is downloaded again.")]
+    public string[] Ids { get; init; } = Array.Empty<string>();
+}
+
+/// <summary>`packs update`: accept pack changes on purpose by rewriting .architect/packs.lock.</summary>
+public sealed class PacksUpdateCommand : Command<PacksUpdateSettings>
+{
+    protected override int Execute(CommandContext context, PacksUpdateSettings settings, CancellationToken cancellationToken)
+    {
+        if (settings.Json)
+        {
+            CliOutput.UseJson();
+        }
+
+        if (!WorkspaceGuard.TryLocateModelPath(out var modelPath))
+        {
+            return ExitCodes.InvalidSpec;
+        }
+
+        var result = PackOperations.Update(Path.GetDirectoryName(Path.GetDirectoryName(modelPath))!, settings.Ids);
+        if (settings.Json)
+        {
+            var json = CliOutput.Envelope("packs update", result.ExitCode);
+            json["changes"] = new System.Text.Json.Nodes.JsonArray(result.Changes.Select(c => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+            {
+                ["id"] = c.Id,
+                ["kind"] = c.Kind,
+                ["before"] = c.Before,
+                ["after"] = c.After,
+            }).ToArray());
+            json["errors"] = CliOutput.Strings(result.Errors);
+            CliOutput.WriteJson(json);
+            return result.ExitCode;
+        }
+
+        foreach (var error in result.Errors)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{error}[/]");
+        }
+
+        if (result.ExitCode == ExitCodes.Ok)
+        {
+            AnsiConsole.MarkupLine(result.Changes.Count == 0
+                ? "[green].architect/packs.lock already matches the packs.[/]"
+                : "[green]Updated .architect/packs.lock:[/]");
+            foreach (var change in result.Changes)
+            {
+                AnsiConsole.MarkupLineInterpolated($"  {change.Describe()}");
+            }
+
+            if (result.Changes.Count > 0)
+            {
+                AnsiConsole.MarkupLine("Run 'architect-luna apply <spec>' (or 'generate') to regenerate with them.");
+            }
+        }
+
+        return result.ExitCode;
+    }
+}
+
+public sealed class PacksPackSettings : PacksJsonSettings
+{
+    [CommandArgument(0, "<folder>")]
+    [Description("The pack folder (the one with pack.yaml).")]
+    public required string Folder { get; init; }
+
+    [CommandOption("-o|--output")]
+    [Description("Where to write the .zip and its .sha256 (default: the current folder).")]
+    public string? Output { get; init; }
+}
+
+/// <summary>`packs pack`: zip a pack folder, ready to put on any web server or release page, with its SHA-256.</summary>
+public sealed class PacksPackCommand : Command<PacksPackSettings>
+{
+    protected override int Execute(CommandContext context, PacksPackSettings settings, CancellationToken cancellationToken)
+    {
+        if (settings.Json)
+        {
+            CliOutput.UseJson();
+        }
+
+        var result = PackOperations.Pack(settings.Folder, settings.Output);
+        if (settings.Json)
+        {
+            var json = CliOutput.Envelope("packs pack", result.ExitCode);
+            json["id"] = result.Id;
+            json["version"] = result.Version;
+            json["archive"] = result.ArchivePath;
+            json["sha256"] = result.Sha256;
+            json["errors"] = CliOutput.Strings(result.Errors);
+            CliOutput.WriteJson(json);
+            return result.ExitCode;
+        }
+
+        if (result.ExitCode != ExitCodes.Ok)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{settings.Folder} can't be packed:[/]");
+            foreach (var error in result.Errors)
+            {
+                AnsiConsole.MarkupLineInterpolated($"  [red]- {error}[/]");
+            }
+
+            return result.ExitCode;
+        }
+
+        AnsiConsole.MarkupLineInterpolated($"[green]Wrote {result.ArchivePath} ({result.Id} {result.Version}).[/]");
+        AnsiConsole.MarkupLineInterpolated($"SHA-256: {result.Sha256}");
+        AnsiConsole.MarkupLine("Put it on any web server or release page, then in the spec:");
+        AnsiConsole.MarkupLineInterpolated($"  packs:\n    - source: https://<host>/{Path.GetFileName(result.ArchivePath!)}\n      sha256: {result.Sha256}");
+        return ExitCodes.Ok;
+    }
+}

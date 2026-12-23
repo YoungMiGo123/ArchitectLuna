@@ -102,6 +102,9 @@ comes from the spec file, `path` (like `features[0].entities[1].fields[2]`), `li
 | `sdk-missing` | The .NET SDK for the spec's `framework` isn't installed (a warning in `validate`). |
 | `dotnet-failed` | A `dotnet` command failed while scaffolding. |
 | `generation-failed` | Generation stopped; see stderr. |
+| `pack-invalid` | A pack in `packs:` can't be used: a bad `pack.yaml`, an id it may not override or fill, an option it doesn't have, a failed download or a SHA-256 that doesn't match. Nothing was written. |
+| `packs-not-locked` | `--locked`: a pack differs from `.architect/packs.lock`. Run `packs update` to accept it on purpose. |
+| `template-failed` | A template failed to render (the message names the pack, file, line and element), or two templates write one path. Nothing was written. |
 
 ## The spec file
 
@@ -326,6 +329,32 @@ Write only the operations CRUD doesn't cover.
 - An existing solution built step by step can switch to the spec workflow with
   `architect-luna spec export` (writes `architect.yaml` in the solution root).
 
+## Packs: change what is generated
+
+A pack is a folder with `pack.yaml` and Scriban templates. It can replace a built-in template by
+id, fill a hook inside one (whole lines inserted at that spot) and add files once per solution,
+feature, entity, command or query. Packs hold templates and settings only; nothing in them runs.
+List them in the spec, in layer order (later packs win):
+
+```yaml
+packs:
+  - source: ../packs/house-rules            # a folder, relative to the spec: read fresh every apply
+  - source: https://example.com/acme-saga-1.2.0.zip   # a zipped pack, downloaded once and cached
+    sha256: 0f355aee...                     # optional: the download must have this SHA-256
+    options: { auditLog: false }            # values for the pack's options
+```
+
+- `apply` and `plan` say which pack is new, changed or removed since `.architect/packs.lock`, and
+  which files each one shapes. `apply` rewrites the lock; `apply --locked` (CI) stops instead.
+- `packs list` shows each pack and what it changes; `packs update [id]` accepts changes on purpose;
+  `packs pack <folder>` writes `<id>-<version>.zip` and its SHA-256 for sharing from a URL.
+- Built-in template ids: `mediator/handler`, `mediator/message`, `wolverine/handler`,
+  `wolverine/message`, `shared/validator`, `shared/command-endpoint`, `shared/query-endpoint`,
+  `shared/feature-controller`, `shared/record`, `shared/mappings`. Hooks: `handler.usings`,
+  `handler.members`, `handler.before-body`, `validator.rules`, `endpoint.metadata`,
+  `controller.attributes`, `mappings.members`.
+- A template that fails stops `apply` before anything is written. Authoring guide: `docs/packs.md`.
+
 ## Guardrails
 
 - **Removals** (a feature, entity, field, command or query that left the spec) are refused with
@@ -366,7 +395,8 @@ Ports come from the solution's name, so several solutions can run at once; the `
 | `schema [--output file]` | Print or write the JSON Schema. |
 | `new api <Name>` | Scaffold an empty solution (step-by-step workflow). |
 | `add feature/entity/crud/command/query/field` | Change the model of the solution in the current folder. |
-| `generate` | Render the model to code. |
+| `generate` | Render the model to code (with the packs the model lists). |
+| `packs list`, `packs update [id]`, `packs pack <folder>` | Packs in the solution, accept their changes, zip one for a URL. |
 | `sync entity`, `update entity`, `config set` | Smaller model edits. |
 
 Every command takes `--help` with examples. Editor autocomplete: keep the

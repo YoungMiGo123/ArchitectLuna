@@ -28,6 +28,11 @@ public class SpecTargetSettings : SpecCommandSettings
     [Description("Let the spec remove features, entities, fields, commands or queries. Generated files that are no longer produced are deleted; ones with hand-edited code are copied to .architect/removed/ first.")]
     [DefaultValue(false)]
     public bool AllowRemovals { get; init; }
+
+    [CommandOption("--locked")]
+    [Description("For CI: stop when any pack differs from .architect/packs.lock (a changed local pack, a new or removed pack). 'architect-luna packs update' accepts the change on purpose.")]
+    [DefaultValue(false)]
+    public bool Locked { get; init; }
 }
 
 public sealed class ApplyCommandSettings : SpecTargetSettings
@@ -59,10 +64,10 @@ public sealed class ApplyCommand : Command<ApplyCommandSettings>
 
         if (settings.DryRun)
         {
-            return PlanCommand.Run(settings.Spec, settings.Output, settings.AllowRemovals, settings.Json);
+            return PlanCommand.Run(settings.Spec, settings.Output, settings.AllowRemovals, settings.Json, settings.Locked);
         }
 
-        var result = SpecApplier.Apply(new SpecApplier.Options(settings.Spec, settings.Output, settings.AllowRemovals, Format: !settings.NoFormat));
+        var result = SpecApplier.Apply(new SpecApplier.Options(settings.Spec, settings.Output, settings.AllowRemovals, Format: !settings.NoFormat) { Locked = settings.Locked });
         if (settings.Json)
         {
             CliOutput.WriteJson(SpecReports.ApplyJson(result));

@@ -31,7 +31,16 @@ public sealed record SolutionSpec(
     /// then gets <see cref="DefaultApiVersion"/> and an existing one keeps what it has.
     /// </summary>
     public int? ApiVersion { get; init; }
+
+    /// <summary>Packs that change what is generated (docs/plans/020-packs-foundation.md), in layer order. Empty for none.</summary>
+    public IReadOnlyList<PackSpec> Packs { get; init; } = Array.Empty<PackSpec>();
 }
+
+/// <summary>
+/// One <c>packs:</c> entry: a folder (relative to the spec, or absolute) or an https address of a
+/// zipped pack, the SHA-256 a downloaded file must have, and values for the pack's options.
+/// </summary>
+public sealed record PackSpec(string Source, string? Sha256 = null, IReadOnlyDictionary<string, string>? Options = null);
 
 /// <summary>A feature; <see cref="Module"/> is its bounded context, or null for none.</summary>
 public sealed record FeatureSpec(
