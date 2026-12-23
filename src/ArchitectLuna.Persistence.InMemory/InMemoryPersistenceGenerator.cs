@@ -100,7 +100,8 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
 
         var links = EntityLinks.TargetChecks(context, feature, entity, resultName, (target, id) =>
             $"store.Find<{target.Name}>({id}) is null")
-            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"store.GetAll<{entity.Name}>().Any({match})");
+            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"store.GetAll<{entity.Name}>().Any({match})")
+            + NoOverlap.Checks(entity, command.Kind, resultName, match => $"store.GetAll<{entity.Name}>().FirstOrDefault({match})");
         var usages = EntityLinks.UsageChecks(context, feature, entity, resultName, (user, field) =>
             $"store.GetAll<{user.Name}>().Any(x => x.{field.Name} == message.Id)");
 
@@ -111,6 +112,12 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
             CommandKind.Delete => RenderDeleteBody(entity, resultName, usages),
             _ => "throw new NotImplementedException();",
         };
+
+        if (entity.NoOverlap is not null && command.Kind is CommandKind.Create or CommandKind.Update)
+        {
+            // noOverlap: one check-and-save at a time, so two overlapping requests can't both pass the check.
+            body = $"lock (typeof({entity.Name}))\n{{\n{Indent(body)}\n}}";
+        }
 
         return Bind(context, feature, body);
     }
@@ -399,4 +406,7 @@ public sealed class InMemoryPersistenceGenerator : IPersistenceGenerator
         sb.Append($"return Result<PagedResult<{resultName}>>.Success(new PagedResult<{resultName}>(items, page, pageSize, totalCount));");
         return sb.ToString();
     }
+
+    private static string Indent(string code) =>
+        string.Join("\n", code.Split('\n').Select(line => line.Length == 0 ? line : "    " + line));
 }

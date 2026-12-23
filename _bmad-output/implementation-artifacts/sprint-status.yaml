@@ -104,8 +104,8 @@ development_status:
   epic-7-retrospective: optional
 
   # Epic 8: Business rules in the spec. 8.1 proposed for Sprint 4, track A.
-  epic-8: backlog
-  8-1-no-overlapping-periods: in-progress
+  epic-8: done
+  8-1-no-overlapping-periods: done
   epic-8-retrospective: optional
 
   # Epic 9: Evolving a solution safely (Sprint 3, three parallel tracks) — docs/plans/017.

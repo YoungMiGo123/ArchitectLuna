@@ -31,7 +31,7 @@ public static class SpecExporter
     private static FeatureSpec ExportFeature(FeatureModel feature) =>
         new(
             feature.Name,
-            feature.Entities.Select(e => new EntitySpec(e.Name, e.Fields.Select(ToFieldSpec).ToList(), e.Behaviours)).ToList(),
+            feature.Entities.Select(e => new EntitySpec(e.Name, e.Fields.Select(ToFieldSpec).ToList(), e.Behaviours, NoOverlap: e.NoOverlap is { } o ? new NoOverlapSpec(o.From, o.To, o.Per, o.EndTaken) : null)).ToList(),
             feature.Commands.Where(c => c.EntityName is null).Select(ExportCommand).ToList(),
             feature.Queries.Where(q => q.EntityName is null)
                 .Select(q => new QuerySpec(

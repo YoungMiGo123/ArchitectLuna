@@ -30,6 +30,9 @@ public sealed class SpecModelErrorsTests
     [InlineData("Page and PageSize", "  - name: Orders\n    entities: [{ name: Order }]\n    queries:\n      - name: Late\n        returns: Order\n        paged: true\n        params:\n          - Page: int # here")]
     [InlineData("route clash", "  - name: Orders\n    commands:\n      - name: Ship\n        route: /api/x\n      - name: Send\n        route: /api/x # here")]
     [InlineData("route clash", "  - name: Orders\n    commands:\n      - name: Ship\n        route: /api/v1/orders # here\n    entities:\n      - name: Order")]
+    [InlineData("noOverlap.from 'Start' is not one", "  - name: Bookings\n    entities:\n      - name: Booking\n        noOverlap:\n          from: Start # here\n          to: End\n        fields:\n          - Begin: DateOnly\n          - End: DateOnly")]
+    [InlineData("give both the same type", "  - name: Bookings\n    entities:\n      - name: Booking\n        noOverlap:\n          from: Start\n          to: End # here\n        fields:\n          - Start: DateOnly\n          - End: DateTime")]
+    [InlineData("must be required", "  - name: Bookings\n    entities:\n      - name: Booking\n        noOverlap: { from: Start, to: End } # here\n        fields:\n          - Start: DateOnly?\n          - End: DateOnly")]
     public void EveryModelError_HasTheLineItIsAbout(string expected, string features)
     {
         var yaml = Head + features;

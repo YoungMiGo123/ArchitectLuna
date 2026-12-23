@@ -57,6 +57,8 @@ Things the request implies but the spec can't say directly (see the guide's *Wha
 - Links between entities are `Guid` `<Entity>Id` fields with `references: <Entity>` (existence is checked).
   Each link is also a filter on the entity's list (`GET /api/v1/vehicles?customerId=...`), so don't add a
   "list X for Y" query.
+- Bookings, rentals, shifts and the like that must not overlap: `noOverlap: { from: StartsAt, to: EndsAt, per: <Group>Id }`
+  on the entity (`endTaken: true` for whole days). Don't write the overlap check or constraint by hand.
 - "Starts as / unless stated otherwise": `default: Open` on the field; add `readOnly: true` when clients may not set it.
 - A fixed set of values (a status, a type): `{ name: Status, type: enum, values: [Open, Closed] }`; elsewhere use it as `<Entity>Status`.
 

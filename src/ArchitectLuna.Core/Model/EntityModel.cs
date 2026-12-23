@@ -22,4 +22,8 @@ public sealed class EntityModel
     /// </summary>
     [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
     public string? RenamedFrom { get; init; }
+
+    /// <summary>Periods of this entity that may not overlap; null for none.</summary>
+    [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitNull)]
+    public NoOverlapModel? NoOverlap { get; init; }
 }

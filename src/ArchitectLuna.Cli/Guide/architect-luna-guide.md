@@ -307,6 +307,12 @@ Write only the operations CRUD doesn't cover.
   customer doesn't exist (or is soft-deleted), and deleting a row that others still use answers 409.
   EF Core also gets a foreign key. An empty optional link isn't checked, and without `references`
   nothing is. There are no navigation properties.
+- **No double bookings:** `noOverlap: { from: StartsAt, to: EndsAt, per: MachineId }` on an entity keeps two rows'
+  periods apart (DateOnly, DateTime or DateTimeOffset; an optional `to` means no end). Create and Update answer 409
+  naming the row in the way, and 400 when `to` is before `from`; soft-deleted rows don't count. Add
+  `endTaken: true` for whole days, where a rental until the 5th takes the 5th. It holds under load with every
+  provider: EF Core on PostgreSQL gets an exclusion constraint in its migration, the others a lock. Don't write
+  this check or constraint by hand.
 - **Lists filter by their links.** Every `references` field is also an optional filter on the entity's list:
   `GET /api/v1/vehicles?customerId=<id>` lists one customer's vehicles, with paging and the total count of
   what matches; several filters combine (`?customerId=...&mechanicId=...`). So don't write a "list X for Y"

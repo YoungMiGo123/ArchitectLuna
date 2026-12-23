@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using ArchitectLuna.Core.Model;
+using ArchitectLuna.Core.Generation;
 
 namespace ArchitectLuna.Cli.Scaffolding;
 
@@ -120,6 +121,11 @@ public static class EfMigrations
             File.WriteAllText(file, RenameColumns(File.ReadAllText(file), renames));
         }
 
+        if (model.Persistence == PersistenceProvider.EfCorePostgres)
+        {
+            File.WriteAllText(file, ExclusionConstraints(File.ReadAllText(file), model));
+        }
+
         var up = File.ReadAllText(file).Split("protected override void Down")[0];
         var drops = up.Contains(".DropColumn(", StringComparison.Ordinal) || up.Contains(".DropTable(", StringComparison.Ordinal);
         var losesData = drops || addOutput.Contains("may result in the loss of data", StringComparison.OrdinalIgnoreCase);
@@ -222,6 +228,59 @@ public static class EfMigrations
         return drop.Index > add.Index
             ? code.Remove(drop.Index, drop.Length).Insert(drop.Index, rename).Remove(add.Index, add.Length)
             : code.Remove(add.Index, add.Length).Remove(drop.Index, drop.Length).Insert(drop.Index, rename);
+    }
+
+    /// <summary>
+    /// noOverlap on PostgreSQL (docs/plans/019). EF Core has no exclusion constraints, so the entity's configuration
+    /// declares an index under the constraint's name (<c>EX_&lt;Table&gt;_NoOverlap</c>); a new rule, a changed group
+    /// or a removed one then adds a migration. Here each CreateIndex of such an index becomes the SQL that adds
+    /// the constraint (which brings its own index), each DropIndex drops the constraint, and a rename between
+    /// the two variants (end taken or not) drops one and adds the other. Other code comes back as it was.
+    /// </summary>
+    public static string ExclusionConstraints(string migration, ArchitectModel model)
+    {
+        var name = $@"{NoOverlap.IndexPrefix}(?<table>\w+)_NoOverlap(?<taken>{NoOverlap.EndTakenSuffix})?";
+        migration = Regex.Replace(
+            migration,
+            @"(?<indent>[ \t]*)migrationBuilder\.CreateIndex\(\s*name: ""(?<name>" + name + @")"",\s*table: ""(?<on>[^""]+)"",\s*columns: new\[\] \{ (?<columns>[^}]*) \}[^;]*?\);",
+            m => Sql(m.Groups["indent"].Value, NoOverlap.ConstraintSql(
+                m.Groups["on"].Value,
+                m.Groups["name"].Value,
+                m.Groups["columns"].Value.Split(',').Select(c => c.Trim().Trim('"')).ToList(),
+                m.Groups["taken"].Success)));
+        migration = Regex.Replace(
+            migration,
+            @"(?<indent>[ \t]*)migrationBuilder\.DropIndex\(\s*name: ""(?<name>" + name + @")"",\s*table: ""(?<on>[^""]+)""[^;]*?\);",
+            m => Sql(m.Groups["indent"].Value, NoOverlap.DropConstraintSql(m.Groups["on"].Value, m.Groups["name"].Value)));
+        return Regex.Replace(
+            migration,
+            @"(?<indent>[ \t]*)migrationBuilder\.RenameIndex\(\s*name: ""(?<old>" + name.Replace("<table>", "<oldTable>").Replace("<taken>", "<oldTaken>") + @")"",\s*table: ""(?<on>[^""]+)"",\s*newName: ""(?<new>" + name + @")""[^;]*?\);",
+            m =>
+            {
+                // Same variant: only the table's name changed, and renaming the index renames the constraint.
+                if (m.Groups["oldTaken"].Success == m.Groups["taken"].Success)
+                {
+                    return m.Value;
+                }
+
+                var entity = model.Features.SelectMany(f => f.Entities).FirstOrDefault(e => e.NoOverlap is not null && NoOverlap.IndexName(e) is var n && (n == m.Groups["new"].Value || n == m.Groups["old"].Value));
+                if (entity is null)
+                {
+                    return m.Value;
+                }
+
+                var columns = NoOverlap.IndexColumns(entity.NoOverlap!);
+                var indent = m.Groups["indent"].Value;
+                return Sql(indent, NoOverlap.DropConstraintSql(m.Groups["on"].Value, m.Groups["old"].Value)) + "\n\n"
+                    + Sql(indent, NoOverlap.ConstraintSql(m.Groups["on"].Value, m.Groups["new"].Value, columns, m.Groups["taken"].Success));
+            });
+    }
+
+    /// <summary>A <c>migrationBuilder.Sql</c> call with the SQL in a raw string literal, at the indentation it replaces.</summary>
+    private static string Sql(string indent, string sql)
+    {
+        var lines = sql.Replace("\r\n", "\n").TrimEnd().Split('\n').Select(l => l.Length == 0 ? l : indent + "    " + l);
+        return $"{indent}migrationBuilder.Sql(\n{indent}    \"\"\"\"\n{string.Join("\n", lines)}\n{indent}    \"\"\"\");";
     }
 
     private static void ClearPending(string root)

@@ -320,6 +320,33 @@
         "renamedFrom": {
           "description": "The entity's previous name, to rename it and keep its rows: the migration renames the table (and its keys and indexes) instead of dropping it. Rename it within its feature, and change references to it in the same apply. Harmless to leave in once applied.",
           "$ref": "#/$defs/identifier"
+        },
+        "noOverlap": {
+          "description": "Two rows' periods may not overlap, such as two bookings of one machine: { from: StartsAt, to: EndsAt, per: MachineId }. Create and Update answer 409 and say which row overlaps; the database guarantees it under load too. Soft-deleted rows don't count.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "to"
+          ],
+          "properties": {
+            "from": {
+              "description": "The field the period starts at: a required DateOnly, DateTime or DateTimeOffset.",
+              "$ref": "#/$defs/identifier"
+            },
+            "to": {
+              "description": "The field the period ends at, of the same type. Optional (DateOnly? and the like) means an empty end is no end. Create and Update answer 400 when it is before 'from'.",
+              "$ref": "#/$defs/identifier"
+            },
+            "per": {
+              "description": "The field that groups rows, such as MachineId: only rows with the same value can clash. Leave it out to compare every row.",
+              "$ref": "#/$defs/identifier"
+            },
+            "endTaken": {
+              "description": "true when the end itself is taken, so a booking until the 5th and one from the 5th clash. Default: false, so back-to-back periods are fine.",
+              "type": "boolean"
+            }
+          }
         }
       }
     },

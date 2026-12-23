@@ -131,7 +131,8 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
 
         var links = EntityLinks.TargetChecks(context, feature, entity, resultName, (target, id) =>
             $"!await dbContext.{NamingConventions.Pluralize(target.Name)}.AnyAsync(x => x.Id == {id}, cancellationToken)")
-            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"await dbContext.{dbSetName}.AnyAsync({match}, cancellationToken)");
+            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"await dbContext.{dbSetName}.AnyAsync({match}, cancellationToken)")
+            + NoOverlap.Checks(entity, command.Kind, resultName, match => $"await dbContext.{dbSetName}.AsNoTracking().Where({match}).FirstOrDefaultAsync(cancellationToken)");
         var usages = EntityLinks.UsageChecks(context, feature, entity, resultName, (user, field) =>
             $"await dbContext.{NamingConventions.Pluralize(user.Name)}{(EntityBehaviours.IsSoftDeleted(user) ? ".IgnoreQueryFilters()" : string.Empty)}.AnyAsync(x => x.{field.Name} == message.Id, cancellationToken)");
 
@@ -143,8 +144,33 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
             _ => "throw new NotImplementedException();",
         };
 
+        if (entity.NoOverlap is not null && command.Kind is CommandKind.Create or CommandKind.Update && _kind == EfCoreProviderKind.SqlServer)
+        {
+            body = LockedForNoOverlap(entity, body);
+        }
+
         return Bind(context, feature, body);
     }
+
+    /// <summary>
+    /// SQL Server has no exclusion constraint, so a noOverlap check and its save run inside the DbContext's
+    /// <c>RunLockedAsync</c>: one transaction holding an application lock on the group (<c>Booking:&lt;MachineId&gt;</c>),
+    /// so a second request for the same group waits, then sees the first one's row (docs/plans/019).
+    /// </summary>
+    private static string LockedForNoOverlap(EntityModel entity, string body)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("// noOverlap: the check and the save hold a lock on the group until they commit.");
+        sb.AppendLine($"return await dbContext.RunLockedAsync({NoOverlap.LockKey(entity)}, async () =>");
+        sb.AppendLine("{");
+        sb.AppendLine(string.Join("\n", body.TrimEnd().Split('\n').Select(line => line.Length == 0 ? line : "    " + line)));
+        sb.Append("}, cancellationToken);");
+        return sb.ToString();
+    }
+
+    /// <summary>The DbContext member <see cref="LockedForNoOverlap"/> calls; only SQL Server with a noOverlap entity has it.</summary>
+    private bool NeedsRunLocked(IReadOnlyList<EntityReference> entities) =>
+        _kind == EfCoreProviderKind.SqlServer && entities.Any(e => e.Entity.NoOverlap is not null);
 
     public HandlerBinding BindQueryHandler(GenerationContext context, FeatureModel feature, EntityModel entity, QueryModel query)
     {
@@ -455,7 +481,8 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
             $"\n        builder.HasIndex(x => x.{f.Name}).IsUnique(){UniqueIndexFilter(entity, f)};"))
             // index: true. A unique field has its index already, and EF Core indexes a foreign key by itself.
             + string.Concat(entity.Fields.Where(f => f.Index && !f.Unique && f.References is null).Select(f =>
-                $"\n        builder.HasIndex(x => x.{f.Name});"));
+                $"\n        builder.HasIndex(x => x.{f.Name});"))
+            + NoOverlapIndex(entity);
         return $$"""
         using Microsoft.EntityFrameworkCore;
         using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -478,6 +505,24 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     }
 
     /// <summary>
+    /// noOverlap (docs/plans/019). On PostgreSQL an index under the name of the exclusion constraint, which `apply`
+    /// turns into that constraint in the migration (EF Core has no exclusion constraints of its own); on SQL
+    /// Server a plain index for the overlap check.
+    /// </summary>
+    private string NoOverlapIndex(EntityModel entity)
+    {
+        if (entity.NoOverlap is not { } rule)
+        {
+            return string.Empty;
+        }
+
+        var columns = string.Join(", ", NoOverlap.IndexColumns(rule).Select(c => $"x.{c}"));
+        return _kind == EfCoreProviderKind.Postgres
+            ? $"\n        builder.HasIndex(x => new {{ {columns} }}).HasDatabaseName(\"{NoOverlap.IndexName(entity)}\"); // noOverlap: the migration makes this an exclusion constraint"
+            : $"\n        builder.HasIndex(x => new {{ {columns} }}); // noOverlap: for the overlap check";
+    }
+
+    /// <summary>
     /// Leaves soft-deleted rows out of a unique index. SQL Server allows only one NULL in one; EF Core
     /// filters those out by itself, but not when there is a filter already.
     /// </summary>
@@ -493,7 +538,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
             : $".HasFilter(\"[IsDeleted] = 0{(field.Type.EndsWith('?') ? $" AND [{field.Name}] IS NOT NULL" : string.Empty)}\")";
     }
 
-    private static string RenderDbContextInterface(GenerationContext context, IReadOnlyList<EntityReference> entities)
+    private string RenderDbContextInterface(GenerationContext context, IReadOnlyList<EntityReference> entities)
     {
         var sb = new StringBuilder();
         sb.AppendLine("using Microsoft.EntityFrameworkCore;");
@@ -519,6 +564,13 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
 
         sb.AppendLine();
         sb.AppendLine("    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);");
+        if (NeedsRunLocked(entities))
+        {
+            sb.AppendLine();
+            sb.AppendLine("    /// <summary>Runs <paramref name=\"work\"/> in one transaction holding an exclusive lock on <paramref name=\"key\"/> (noOverlap).</summary>");
+            sb.AppendLine("    Task<T> RunLockedAsync<T>(string key, Func<Task<T>> work, CancellationToken cancellationToken = default);");
+        }
+
         sb.Append('}');
         return sb.ToString();
     }
@@ -629,6 +681,29 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
                         {
                         }
                     }
+                """);
+            sb.AppendLine();
+        }
+
+        if (NeedsRunLocked(entities))
+        {
+            sb.AppendLine("""
+                    /// <summary>
+                    /// Runs <paramref name="work"/> in one transaction that holds an exclusive application lock on
+                    /// <paramref name="key"/> until it commits, so two requests for the same key take turns (noOverlap).
+                    /// Through the execution strategy, which retries the whole unit after a transient failure.
+                    /// </summary>
+                    public Task<T> RunLockedAsync<T>(string key, Func<Task<T>> work, CancellationToken cancellationToken = default) =>
+                        Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+                        {
+                            await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+                            await Database.ExecuteSqlAsync(
+                                $"DECLARE @result int; EXEC @result = sp_getapplock @Resource = {key}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000; IF @result < 0 THROW 50000, 'Timed out waiting for another request on the same period.', 1;",
+                                cancellationToken);
+                            var result = await work();
+                            await transaction.CommitAsync(cancellationToken);
+                            return result;
+                        });
                 """);
             sb.AppendLine();
         }
