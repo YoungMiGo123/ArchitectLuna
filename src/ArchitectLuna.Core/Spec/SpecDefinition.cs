@@ -127,6 +127,12 @@ public static class SpecDefinition
         "WithMessage", "WithName", "WithErrorCode", "WithSeverity", "WithState", "OverridePropertyName",
     };
 
+    /// <summary>Rules that take no arguments, so a spec may leave off their brackets (<c>NotEmpty</c>).</summary>
+    public static readonly IReadOnlySet<string> RulesWithoutArguments = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "NotEmpty", "NotNull", "Empty", "Null", "EmailAddress", "CreditCard", "IsInEnum",
+    };
+
     /// <summary>FluentValidation rule examples offered for autocomplete. Any rule expression is accepted.</summary>
     public static readonly IReadOnlyList<string> RuleExamples = new[]
     {
