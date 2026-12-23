@@ -35,6 +35,10 @@ public sealed class SpecInitCommandSettings : CommandSettings
     [Description("minimal-api (default) or controllers.")]
     public string? ApiStyle { get; init; }
 
+    [CommandOption("--framework")]
+    [Description("net10.0 (default) or net11.0. The .NET SDK for it must be installed to apply the spec.")]
+    public string? Framework { get; init; }
+
     [CommandOption("--force")]
     [Description("Overwrite the file if it already exists.")]
     [DefaultValue(false)]
@@ -62,7 +66,7 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
         }
 
         var solution = settings.Solution ?? SolutionNameFrom(System.IO.Path.GetDirectoryName(target)!);
-        var text = Starter(solution, settings.Adapter, settings.Persistence, settings.Architecture, settings.ApiStyle, writeSchemaHint: !settings.NoSchema);
+        var text = Starter(solution, settings.Adapter, settings.Persistence, settings.Architecture, settings.ApiStyle, writeSchemaHint: !settings.NoSchema, framework: settings.Framework);
 
         // Never write a starter that doesn't load: a bad option value fails here with the loader's message.
         var loaded = CheckStarter(text);
@@ -98,7 +102,7 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
     }
 
     /// <summary>A starter spec: options with their valid values in comments, features included from a folder.</summary>
-    public static string Starter(string solution, string? adapter, string? persistence, string? architecture, string? apiStyle, bool writeSchemaHint)
+    public static string Starter(string solution, string? adapter, string? persistence, string? architecture, string? apiStyle, bool writeSchemaHint, string? framework = null)
     {
         var v = SpecApplier.Vocabulary;
         string Values(SpecOption option) => string.Join(" | ", option.Allowed);
@@ -118,7 +122,7 @@ public sealed partial class SpecInitCommand : Command<SpecInitCommandSettings>
         sb.AppendLine($"architecture: {architecture ?? SpecVocabulary.Architecture.Default,-19}# {Values(SpecVocabulary.Architecture)}");
         sb.AppendLine($"apiStyle: {apiStyle ?? SpecVocabulary.ApiStyle.Default,-23}# {Values(SpecVocabulary.ApiStyle)}");
         sb.AppendLine($"apiVersion: {SolutionSpec.DefaultApiVersion,-21}# in every route: /api/v1/... (or none)");
-        sb.AppendLine($"framework: {v.Framework.Default,-22}# {Values(v.Framework)}");
+        sb.AppendLine($"framework: {framework ?? v.Framework.Default,-22}# {Values(v.Framework)}");
         sb.AppendLine($"solutionFormat: {v.SolutionFormat.Default,-17}# {Values(v.SolutionFormat)}");
         sb.AppendLine("database:");
         sb.AppendLine($"  applyMode: {SpecVocabulary.DatabaseApplyMode.Default,-20}# {Values(SpecVocabulary.DatabaseApplyMode)}");
