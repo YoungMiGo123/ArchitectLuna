@@ -306,6 +306,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
             ? $"Run: dotnet run --project {migrations}"
             : "Update it with an EF Core migration (dotnet ef migrations add).";
         return $$"""
+        using System.Data;
         using System.Data.Common;
         using Microsoft.EntityFrameworkCore;
         using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -339,13 +340,12 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
 
             public static async Task EnsureUpToDateAsync(DbContext dbContext, CancellationToken cancellationToken)
             {
-                if (!await dbContext.Database.CanConnectAsync(cancellationToken))
+                if (!await CanConnectNowAsync(dbContext, cancellationToken))
                 {
                     return;
                 }
 
                 var sql = dbContext.GetService<ISqlGenerationHelper>();
-                await dbContext.Database.OpenConnectionAsync(cancellationToken);
                 foreach (var table in dbContext.Model.GetRelationalModel().Tables)
                 {
                     await using var command = dbContext.Database.GetDbConnection().CreateCommand();
@@ -365,6 +365,30 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
 
             public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
+            /// <summary>
+            /// Whether the database answers now: one try, leaving its connection open. Not
+            /// Database.CanConnectAsync, which goes through the connection resilience and retries for about
+            /// a minute when nothing is listening; that held up every start (and test) without a database.
+            /// </summary>
+            public static async Task<bool> CanConnectNowAsync(DbContext dbContext, CancellationToken cancellationToken)
+            {
+                var connection = dbContext.Database.GetDbConnection();
+                if (connection.State == ConnectionState.Open)
+                {
+                    return true;
+                }
+
+                try
+                {
+                    await connection.OpenAsync(cancellationToken);
+                    return true;
+                }
+                catch (DbException)
+                {
+                    return false;
+                }
+            }
+
             public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
             public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -381,7 +405,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
 
         namespace {{context.Infrastructure.RootNamespace}};
 
-        /// <summary>Readiness check: reports Unhealthy until the database is reachable.</summary>
+        /// <summary>Readiness check: reports Unhealthy until the database is reachable (one try per check, no retries).</summary>
         public sealed class DatabaseHealthCheck : IHealthCheck
         {
             private readonly IDbContextFactory<{{DbContextName(context)}}> _dbContextFactory;
@@ -394,7 +418,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
             public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
             {
                 await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-                return await dbContext.Database.CanConnectAsync(cancellationToken)
+                return await DatabaseSchemaCheck.CanConnectNowAsync(dbContext, cancellationToken)
                     ? HealthCheckResult.Healthy()
                     : HealthCheckResult.Unhealthy("The database is not reachable.");
             }
