@@ -26,7 +26,7 @@
 # code in this checkout rather than whatever version is installed globally.
 #
 # Two things differ on every run: the random project ids in a classic .sln, and the time in an EF Core
-# migration's name. Output that differs only in those keeps the committed copy's, and --check ignores them.
+# migration's name (and, from EF Core 11, its class name and the snapshot's LastMigrationId). Output that differs only in those keeps the committed copy's, and --check ignores them.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -118,16 +118,24 @@ run_one() {
       done < <(find "$out" -name '*.sln' -print0)
     fi
 
-    # Give a new migration the committed one's time, in its file name and its [Migration] attribute.
+    # Give a new migration the committed one's time: in its file name, its [Migration] attribute, its
+    # class name (EF Core 11 puts the time there too) and the snapshot's LastMigrationId.
     if [[ -d "$committed" ]]; then
       while IFS= read -r -d '' migration; do
         local folder="$out/${migration#"$committed"/}"; folder="${folder%/*}"
         local old="${migration##*/}"
+        local time="${old%%_*}"
+        local id="${old#*_}"; id="${id%.cs}"; id="${id%.Designer}"
         for fresh in "$folder"/[0-9]*_"${old#*_}"; do
           [[ -f "$fresh" ]] || continue
-          sed -E "s/\"[0-9]{14}_/\"${old%%_*}_/" "$fresh" > "$work/migration.cs"
+          sed -E -e "s/\"[0-9]{14}_/\"${time}_/" -e "s/_[0-9]{14}_${id}( |$)/_${time}_${id}\1/" "$fresh" > "$work/migration.cs"
           rm "$fresh"
           mv "$work/migration.cs" "$folder/$old"
+        done
+        for snapshot in "$folder"/*ModelSnapshot.cs; do
+          [[ -f "$snapshot" ]] || continue
+          sed -E "s/\"[0-9]{14}_${id}\"/\"${time}_${id}\"/" "$snapshot" > "$work/snapshot.cs"
+          mv "$work/snapshot.cs" "$snapshot"
         done
       done < <(find "$committed" -path '*/Migrations/*' -name '[0-9]*_*.cs' -not -path '*/obj/*' -not -path '*/bin/*' -print0)
     fi

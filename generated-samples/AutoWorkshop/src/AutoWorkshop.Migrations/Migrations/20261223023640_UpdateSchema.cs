@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace AutoWorkshop.Migrations.Migrations;
 
 /// <inheritdoc />
-public partial class _20261223024945_UpdateSchema : Migration
+public partial class _20261223023640_UpdateSchema : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

@@ -13,7 +13,7 @@ namespace AutoWorkshop.Migrations.Migrations;
 
 [DbContext(typeof(AutoWorkshopDbContext))]
 [Migration("20261223023616_Initial")]
-partial class _20261223024921_Initial
+partial class _20261223023616_Initial
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

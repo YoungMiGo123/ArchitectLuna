@@ -13,7 +13,7 @@ namespace AutoWorkshop.Migrations.Migrations;
 
 [DbContext(typeof(AutoWorkshopDbContext))]
 [Migration("20261223023704_UpdateSchema2")]
-partial class _20261223025010_UpdateSchema2
+partial class _20261223023704_UpdateSchema2
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
