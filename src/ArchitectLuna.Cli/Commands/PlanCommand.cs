@@ -22,12 +22,12 @@ public sealed class PlanCommand : Command<PlanCommandSettings>
             CliOutput.UseJson();
         }
 
-        return Run(settings.Spec, settings.Output, settings.AllowRemovals, settings.Json);
+        return Run(settings.Spec, settings.Output, settings.AllowRemovals, settings.Json, settings.Locked);
     }
 
-    public static int Run(string spec, string? output, bool allowRemovals, bool json)
+    public static int Run(string spec, string? output, bool allowRemovals, bool json, bool locked = false)
     {
-        var assessment = SpecApplier.Assess(spec, output, allowRemovals);
+        var assessment = SpecApplier.Assess(spec, output, allowRemovals, locked);
         var files = SpecPlanner.Files(assessment);
         var endpoints = SpecPlanner.Endpoints(assessment);
         if (json)
@@ -39,6 +39,6 @@ public sealed class PlanCommand : Command<PlanCommandSettings>
             SpecReports.PrintPlan(assessment, files, endpoints, allowRemovals);
         }
 
-        return assessment.ExitCode;
+        return files?.RenderError is not null && assessment.CanProceed ? ExitCodes.Failed : assessment.ExitCode;
     }
 }

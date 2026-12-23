@@ -1,0 +1,2 @@
+            .WithName("{{ endpoint_name }}")
+            .WithDescription("House rules apply.")

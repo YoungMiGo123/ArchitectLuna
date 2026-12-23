@@ -87,6 +87,21 @@ app.Configure(config =>
             .WithExample("spec", "export", "architect.yaml", "--force");
     });
 
+    config.AddBranch("packs", packsBranch =>
+    {
+        packsBranch.SetDescription("Packs: templates that replace built-in ones, fill hooks or add files (docs/packs.md).");
+        packsBranch.AddCommand<PacksListCommand>("list")
+            .WithDescription("List the packs this solution uses, what each one changes, and whether it matches .architect/packs.lock.")
+            .WithExample("packs", "list");
+        packsBranch.AddCommand<PacksUpdateCommand>("update")
+            .WithDescription("Accept pack changes on purpose: re-read the packs (download URL packs again) and rewrite .architect/packs.lock.")
+            .WithExample("packs", "update")
+            .WithExample("packs", "update", "acme/house-rules");
+        packsBranch.AddCommand<PacksPackCommand>("pack")
+            .WithDescription("Zip a pack folder into <id>-<version>.zip with its SHA-256, ready to share from a URL.")
+            .WithExample("packs", "pack", "./packs/house-rules", "--output", "./dist");
+    });
+
     config.AddCommand<SchemaCommand>("schema")
         .WithDescription("Print the JSON Schema for spec files, or write it with --output.")
         .WithExample("schema")

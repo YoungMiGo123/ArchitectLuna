@@ -11,5 +11,6 @@ public sealed class {{ validator_name }} : AbstractValidator<{{ message_name }}>
         RuleFor(x => x.{{ field.name }}){{ for rule in field.rules }}.{{ rule }}{{ end }};
         {{~ end ~}}
         {{~ end ~}}
+        {{~ hook "validator.rules" ~}}
     }
 }

@@ -37,6 +37,7 @@ public static partial class SpecLoader
     private static readonly string[] QueryKeys = SpecDefinition.Names(SpecDefinition.Query);
     private static readonly string[] ParamKeys = SpecDefinition.Names(SpecDefinition.Param);
     private static readonly string[] ResultFieldKeys = SpecDefinition.Names(SpecDefinition.ResultField);
+    private static readonly string[] PackKeys = SpecDefinition.Names(SpecDefinition.Pack);
 
     public static SpecLoadResult LoadFile(string path, SpecVocabulary vocabulary) =>
         Load(File.ReadAllText(path), vocabulary, Path.GetDirectoryName(Path.GetFullPath(path)));
@@ -132,13 +133,17 @@ public static partial class SpecLoader
             }
         }
 
+        var packs = reader.Child(root, "packs") is { } packsNode && reader.AsSequence(packsNode, "spec.packs") is { } packItems
+            ? packItems.Children.Select((node, i) => ReadPack(reader, node, $"packs[{i}]")).OfType<PackSpec>().ToList()
+            : new List<PackSpec>();
+
         if (errors.Count > 0)
         {
             return new SpecLoadResult(null, errors);
         }
 
         return new SpecLoadResult(
-            new SolutionSpec(solution, adapter, persistence, architecture, apiStyle, framework, solutionFormat, applyMode, features) { ApiVersion = apiVersion },
+            new SolutionSpec(solution, adapter, persistence, architecture, apiStyle, framework, solutionFormat, applyMode, features) { ApiVersion = apiVersion, Packs = packs },
             Array.Empty<SpecDiagnostic>())
         {
             Source = source,
@@ -402,6 +407,51 @@ public static partial class SpecLoader
 
     [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*$")]
     private static partial Regex IdentifierPattern();
+
+    /// <summary>A <c>packs:</c> entry: a source string (shorthand) or a mapping with source, sha256 and options.</summary>
+    private static PackSpec? ReadPack(Reader reader, YamlNode node, string path)
+    {
+        if (node is YamlScalarNode { Value: { Length: > 0 } shorthand })
+        {
+            return new PackSpec(shorthand.Trim());
+        }
+
+        if (reader.AsMapping(node, path) is not { } map)
+        {
+            return null;
+        }
+
+        reader.CheckKeys(map, path, PackKeys);
+        var source = reader.RequiredString(map, "source", path);
+        var sha256 = reader.OptionalString(map, "sha256", path);
+        if (sha256 is not null && !Sha256Pattern().IsMatch(sha256))
+        {
+            reader.Error(reader.Child(map, "sha256")!, $"{path}.sha256", SpecErrorCodes.InvalidValue, $"'{sha256}' should be a SHA-256: 64 hexadecimal digits, as 'architect-luna packs pack' prints it.");
+            sha256 = null;
+        }
+
+        Dictionary<string, string>? options = null;
+        if (reader.Child(map, "options") is { } optionsNode && reader.AsMapping(optionsNode, $"{path}.options") is { } optionsMap)
+        {
+            options = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (key, value) in optionsMap.Children)
+            {
+                if (key is YamlScalarNode { Value: { } name } && value is YamlScalarNode { Value: { } text })
+                {
+                    options[name] = text;
+                }
+                else
+                {
+                    reader.Error(value, $"{path}.options", SpecErrorCodes.WrongShape, "each option is 'name: value' with a plain value.");
+                }
+            }
+        }
+
+        return source is null ? null : new PackSpec(source, sha256?.ToLowerInvariant(), options);
+    }
+
+    [GeneratedRegex("^[0-9a-fA-F]{64}$")]
+    private static partial Regex Sha256Pattern();
 
     /// <summary>Small helper that turns node lookups into values plus path-and-line errors.</summary>
     private sealed class Reader(List<SpecDiagnostic> errors, SpecSource source)

@@ -158,7 +158,7 @@ development_status:
   # Epic 13: Extend existing solutions safely. 13.1 Sprint 5 track D (moved from C, plan 019);
   # 13.2 and 13.4 superseded by Epic 14 (14.3; 14.5-14.9); 13.3 and 13.5 Sprint 6.
   epic-13: backlog
-  13-1-render-every-file-then-write: ready-for-dev
+  13-1-render-every-file-then-write: done
   13-2-team-template-overrides: backlog   # superseded by 14.3
   13-3-extension-points-outside-generated-files: backlog
   13-4-language-plumbing-one-seam-for-csharp: backlog   # superseded by 14.5-14.9
@@ -168,12 +168,12 @@ development_status:
   # Epic 14: Packs: extensible generation, C# only (docs/plans/019). Martin 2026-12-23.
   # Sprint 5 track D: 14.1-14.4, 14.17 (+13.1). Sprint 6 track E: 14.5-14.9; F: 14.10-14.12, 14.15, 14.16; G: 14.14.
   # Martin 2026-12-23: packs from local folders or a URL, so teams can prototype, import and build quickly.
-  epic-14: backlog
-  14-1-golden-output-corpus: ready-for-dev
-  14-2-pack-manifest-and-loader: ready-for-dev
-  14-3-template-lookup-by-id-hooks-and-overrides: ready-for-dev
-  14-4-packs-in-the-spec-and-a-lock-file: ready-for-dev   # includes the local prototype loop
-  14-17-packs-from-a-url: ready-for-dev
+  epic-14: in-progress   # track D (foundation) done 2026-12-23, plan 020
+  14-1-golden-output-corpus: done
+  14-2-pack-manifest-and-loader: done
+  14-3-template-lookup-by-id-hooks-and-overrides: done
+  14-4-packs-in-the-spec-and-a-lock-file: done   # includes the local prototype loop
+  14-17-packs-from-a-url: done
   14-5-built-in-dotnet-api-pack: backlog
   14-6-foundation-and-project-files-as-templates: backlog
   14-7-persistence-code-as-templates: backlog

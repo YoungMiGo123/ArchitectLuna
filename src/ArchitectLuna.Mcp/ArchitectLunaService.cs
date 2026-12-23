@@ -258,6 +258,36 @@ public sealed class ArchitectLunaService(WorkspaceRoots roots)
             return json;
         }, cancellationToken);
 
+    // ---------- packs ----------
+
+    public Task<JsonObject> ListPacksAsync(string solutionDirectory, CancellationToken cancellationToken) =>
+        RunAsync("list_packs", () =>
+        {
+            var root = roots.Resolve(solutionDirectory, "Solution folder");
+            if (!File.Exists(Path.Combine(root, ".architect", "model.yaml")))
+            {
+                return Failure("list_packs", ExitCodes.InvalidSpec, NotASolutionCode, $"'{root}' is not an ArchitectLuna solution (no .architect/model.yaml).");
+            }
+
+            return ArchitectLuna.Cli.Packs.PackOperations.ListJson(ArchitectLuna.Cli.Packs.PackOperations.List(root));
+        }, cancellationToken);
+
+    public Task<JsonObject> UpdatePacksAsync(string solutionDirectory, string? id, CancellationToken cancellationToken) =>
+        RunAsync("update_packs", () =>
+        {
+            var root = roots.Resolve(solutionDirectory, "Solution folder");
+            if (!File.Exists(Path.Combine(root, ".architect", "model.yaml")))
+            {
+                return Failure("update_packs", ExitCodes.InvalidSpec, NotASolutionCode, $"'{root}' is not an ArchitectLuna solution (no .architect/model.yaml).");
+            }
+
+            var result = ArchitectLuna.Cli.Packs.PackOperations.Update(root, id is null ? Array.Empty<string>() : new[] { id });
+            var json = CliOutput.Envelope("update_packs", result.ExitCode);
+            json["changes"] = new JsonArray(result.Changes.Select(c => (JsonNode)new JsonObject { ["id"] = c.Id, ["kind"] = c.Kind, ["before"] = c.Before, ["after"] = c.After }).ToArray());
+            json["errors"] = CliOutput.Strings(result.Errors);
+            return json;
+        }, cancellationToken);
+
     // ---------- plan / apply ----------
 
     public Task<JsonObject> PlanAsync(string specPath, string? outputDirectory, bool allowRemovals, CancellationToken cancellationToken) =>

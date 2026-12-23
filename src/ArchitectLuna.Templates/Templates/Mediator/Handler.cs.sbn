@@ -6,6 +6,7 @@ using Mediator;
 {{~ for u in handler_usings ~}}
 using {{ u }};
 {{~ end ~}}
+{{~ hook "handler.usings" ~}}
 {{~ if is_bespoke ~}}
 #pragma warning restore IDE0005
 {{~ end ~}}
@@ -42,12 +43,14 @@ public sealed class {{ handler_name }} : IRequestHandler<{{ message_name }}, {{ 
     // </architect:region>
 
     {{~ end ~}}
+    {{~ hook "handler.members" ~}}
     public async ValueTask<{{ result_type }}> Handle({{ message_name }} message, CancellationToken cancellationToken)
     {
         {{~ if handler_open ~}}
         {{ handler_open }}
 
         {{~ end ~}}
+        {{~ hook "handler.before-body" ~}}
         // <architect:region name="handler-body">
         {{ handler_body }}
         // </architect:region>

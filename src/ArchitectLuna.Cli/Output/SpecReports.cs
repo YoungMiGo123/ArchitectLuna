@@ -190,6 +190,8 @@ public static class SpecReports
             ["leftovers"] = CliOutput.Strings(files.Leftovers),
             ["moved"] = new JsonArray(files.Moved.Select(m => (JsonNode)new JsonObject { ["from"] = m.From, ["to"] = m.To }).ToArray()),
         };
+        json["packs"] = PacksJson(a, files?.PackChanges ?? a.PackChanges);
+        json["renderError"] = files?.RenderError;
         json["errors"] = CliOutput.Diagnostics(a.Errors);
         json["warnings"] = CliOutput.Diagnostics(a.Warnings);
         return json;
@@ -213,6 +215,14 @@ public static class SpecReports
         AnsiConsole.MarkupLineInterpolated($"[bold]Plan for {file}:[/] {verb} {a.Spec.Solution} at {a.Root}");
         AnsiConsole.MarkupLineInterpolated($"  {SettingsLine(a.Spec)}");
         CliOutput.PrintWarnings(a.Warnings, file);
+
+        if (files?.RenderError is { } renderError)
+        {
+            AnsiConsole.MarkupLine("[red]A template fails, so apply would write nothing:[/]");
+            AnsiConsole.MarkupLineInterpolated($"  [red]- {renderError}[/]");
+        }
+
+        PrintPacks(a, files?.PackChanges ?? a.PackChanges);
 
         if (a.Diff is { } diff)
         {
@@ -307,6 +317,61 @@ public static class SpecReports
         }
     }
 
+    // ---------- packs ----------
+
+    /// <summary>The packs in use and how they differ from .architect/packs.lock, with the files each change touches.</summary>
+    public static JsonObject PacksJson(SpecApplier.Assessment a, IReadOnlyList<ArchitectLuna.Core.Packs.PackChange> changes) => new()
+    {
+        ["inUse"] = new JsonArray(a.Packs.Entries.Select(e => (JsonNode)new JsonObject
+        {
+            ["id"] = e.Id,
+            ["version"] = e.Version,
+            ["source"] = e.Source,
+            ["contentHash"] = e.ContentHash,
+            ["archiveSha256"] = e.ArchiveSha256,
+        }).ToArray()),
+        ["changes"] = new JsonArray(changes.Select(c => (JsonNode)new JsonObject
+        {
+            ["id"] = c.Id,
+            ["kind"] = c.Kind,
+            ["before"] = c.Before,
+            ["after"] = c.After,
+            ["files"] = CliOutput.Strings(c.Files),
+        }).ToArray()),
+    };
+
+    /// <summary>One line per pack that differs from the lock, and the files it shapes (the first few).</summary>
+    public static void PrintPacks(SpecApplier.Assessment a, IReadOnlyList<ArchitectLuna.Core.Packs.PackChange> changes)
+    {
+        if (!a.Packs.HasPacks && changes.Count == 0)
+        {
+            return;
+        }
+
+        var names = string.Join(", ", a.Packs.Entries.Skip(1).Select(e => $"{e.Id} {e.Version}"));
+        AnsiConsole.MarkupLineInterpolated($"[bold]Packs:[/] {(names.Length == 0 ? "none" : names)}{(changes.Count == 0 ? " (match .architect/packs.lock)" : string.Empty)}");
+        foreach (var change in changes)
+        {
+            AnsiConsole.MarkupLineInterpolated($"  {change.Describe()}");
+            if (change.Kind == ArchitectLuna.Core.Packs.PackChange.Removed)
+            {
+                continue;
+            }
+
+            AnsiConsole.MarkupLineInterpolated($"    files it shapes ({change.Files.Count}){(change.Files.Count == 0 ? "." : ":")}");
+            const int cap = 15;
+            foreach (var path in change.Files.Take(cap))
+            {
+                AnsiConsole.MarkupLineInterpolated($"      {path}");
+            }
+
+            if (change.Files.Count > cap)
+            {
+                AnsiConsole.MarkupLineInterpolated($"      ... and {change.Files.Count - cap} more ('--json' lists every file).");
+            }
+        }
+    }
+
     // ---------- apply ----------
 
     public static JsonObject ApplyJson(SpecApplier.ApplyResult r)
@@ -325,6 +390,7 @@ public static class SpecReports
             ["leftovers"] = CliOutput.Strings(r.Leftovers),
             ["moved"] = new JsonArray(r.Moved.Select(m => (JsonNode)new JsonObject { ["from"] = m.From, ["to"] = m.To, ["backup"] = m.BackupPath }).ToArray()),
         };
+        json["packs"] = PacksJson(a, r.PackChanges);
         json["migration"] = r.Migration is null ? null : new JsonObject
         {
             ["name"] = r.Migration.Name,
@@ -373,6 +439,7 @@ public static class SpecReports
             }
         }
 
+        PrintPacks(a, r.PackChanges);
         PrintHandlersToWrite(SpecPlanner.HandlersToWrite(model, a.Root));
         AnsiConsole.MarkupLineInterpolated($"Next: dotnet build \"{a.Root}\" && dotnet test \"{a.Root}\"");
     }

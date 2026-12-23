@@ -124,6 +124,24 @@
       "items": {
         "$ref": "#/$defs/feature"
       }
+    },
+    "packs": {
+      "description": "Packs that change what is generated: templates that replace built-in ones, fill hooks or add files. Each is a folder (relative to the spec, read fresh on every apply) or an https address of a zipped pack. Pinned in .architect/packs.lock.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "$ref": "#/$defs/pack"
+          }
+        ]
+      }
     }
   },
   "$defs": {
@@ -186,6 +204,36 @@
         "InclusiveBetween(1, 10)",
         "Matches(\"^[A-Z]{3}$\")"
       ]
+    },
+    "pack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "description": "A pack folder, relative to the spec (../packs/house-rules) or absolute, or an https address of a .zip or .tar.gz pack.",
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "description": "For a URL: the SHA-256 the downloaded file must have (what 'architect-luna packs pack' prints). A different file stops apply before anything is written.",
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "options": {
+          "description": "Values for the pack's options, e.g. { auditing: true }. Each must be one the pack declares.",
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "boolean",
+              "number"
+            ]
+          }
+        }
+      }
     },
     "feature": {
       "type": "object",

@@ -488,6 +488,25 @@ usage guide; `AGENTS.md` (Part 1) is the agent's entry point; in Claude Code, th
 `architect-luna` skill (`.claude/skills/architect-luna/`) turns a plain-language description into
 a spec and a building solution. Every generated solution has its own `AGENTS.md` and `CLAUDE.md`.
 
+## Packs: make generation yours
+
+A pack is a folder of templates (with a `pack.yaml`) that replaces built-in templates, fills hooks
+inside them, or adds files per solution, feature, entity, command or query, so a team's patterns
+and conventions are generated everywhere without forking the tool. List packs in the spec, from a
+local folder (read fresh on every `apply`, so you can prototype) or an https address of a zipped
+pack; `.architect/packs.lock` pins them, and `apply` says which pack changed and which files it
+shapes. Packs hold templates and settings only; nothing in them runs.
+
+```yaml
+packs:
+  - source: ./packs/house-rules
+  - source: https://packs.example.com/acme-saga-1.2.0.zip
+    sha256: 0f355aee...
+```
+
+`architect-luna packs list | update | pack`. Guide: [docs/packs.md](docs/packs.md); example:
+[packs/examples/house-rules](packs/examples/house-rules).
+
 ## What `generate` produces
 
 For an `Invoice` entity in an `Invoices` feature, `generate` renders (per adapter) one vertical

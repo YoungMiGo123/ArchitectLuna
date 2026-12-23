@@ -17,4 +17,5 @@ public static class {{ mappings_name }}
     public static {{ response_name }} ToResponse(this {{ result_name }} result) =>
         new({{ to_response_args }});
     {{~ end ~}}
+    {{~ hook "mappings.members" ~}}
 }

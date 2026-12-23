@@ -1,6 +1,6 @@
 # Story 13.1: Render every file, then write
 
-Status: ready-for-dev
+Status: done
 
 ## Acceptance Criteria
 
@@ -8,9 +8,9 @@ See Story 13.1 in `../planning-artifacts/epics.md` (Epic 13) — kept there as t
 
 ## Tasks / Subtasks
 
-- [ ] Plan all files, render all, then write
-- [ ] A failing template writes nothing and names the template and entity
-- [ ] Tests for a failing template mid-way
+- [x] Plan all files, render all, then write
+- [x] A failing template writes nothing and names the template and entity
+- [x] Tests for a failing template mid-way
 
 ## Dev Notes
 
@@ -22,9 +22,15 @@ See Story 13.1 in `../planning-artifacts/epics.md` (Epic 13) — kept there as t
 
 ### Agent Model Used
 
+Claude Opus 5.5
+
 ### Completion Notes
 
+Render every file in memory first: `apply` calls `GenerationRunner.Produce` before scaffolding, `Run` renders before its first write; `TemplateRenderException` names pack, file, line, variable and the element (command/query/feature/entity). Tests: PackApplyTests (nothing written, not even the solution folder; existing files untouched).
+
 ### File List
+
+src/ArchitectLuna.Cli/Scaffolding/{SpecApplier,GenerationRunner,SpecPlanner}.cs, src/ArchitectLuna.Templates/TemplateCatalog.cs
 
 ## Change Log
 
@@ -32,3 +38,4 @@ See Story 13.1 in `../planning-artifacts/epics.md` (Epic 13) — kept there as t
 |---|---|
 | 2026-12-23 | Story created for Sprint 5 |
 | 2026-12-23 | Moved to Sprint 5 track D (pack foundation) |
+| 2026-12-23 | Done (plan 020, PR #31) |

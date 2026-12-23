@@ -13,6 +13,7 @@ namespace {{ namespace }};
 /// Every command and query under {{ route_prefix }}. Validation runs in the
 /// dispatcher pipeline and failures come back as RFC 7807 Problem Details (400).
 /// </summary>
+{{~ hook "controller.attributes" ~}}
 [ApiController]
 [Route("{{ route_template }}")]
 public sealed class {{ controller_name }} : ControllerBase

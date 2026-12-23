@@ -1,6 +1,6 @@
 # Plan 019: Packs: extensible generation, C# only
 
-- **Status:** Proposed 2026-12-23. Foundation in Sprint 5 (track D), the rest in Sprint 6 (tracks E and F).
+- **Status:** Foundation (Sprint 5 track D) done 2026-12-23, see [plan 020](020-packs-foundation.md); the rest in Sprint 6 (tracks E, F and G).
 - **Complexity:** L (generation pipeline, template host, spec, manifest; each L story plans first)
 - **Builds on:** the template-packs design of 2026-12-22, kept in
   [019-packs-background-design.md](019-packs-background-design.md), and

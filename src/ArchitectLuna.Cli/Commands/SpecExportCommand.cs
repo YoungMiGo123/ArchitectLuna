@@ -65,6 +65,7 @@ public sealed class SpecExportCommand : Command<SpecExportCommandSettings>
             SpecApplier.PersistenceName(model.Persistence),
             SpecApplier.CurrentFramework(root) ?? TargetFrameworks.Default,
             solutionFile is null ? "slnx" : System.IO.Path.GetExtension(solutionFile).TrimStart('.'));
+        spec = spec with { Packs = Packs.PackSet.ForSpec(model.Packs, root, System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(target))!) };
 
         var yaml = SpecWriter.Write(spec, $"Spec for {model.SolutionName}, exported by architect-luna.\nEdit it, check it with 'architect-luna validate {System.IO.Path.GetFileName(target)}', then run 'architect-luna apply {System.IO.Path.GetFileName(target)}' to update the solution.");
         if (writeSchema)

@@ -54,6 +54,7 @@ public sealed class {{ endpoint_name }} : IEndpointDefinition
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status500InternalServerError)
+            {{~ hook "endpoint.metadata" ~}}
             .WithTags("{{ tag }}");
     }
 }
