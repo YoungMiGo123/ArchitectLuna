@@ -1,0 +1,12 @@
+name: Customers
+entities:
+  - name: Customer
+    fields:
+      - name: FullName
+        type: string
+        rules: [MaximumLength(200)]
+      - name: Email
+        type: string
+        unique: true
+        rules: [EmailAddress()]
+      - Phone: string?

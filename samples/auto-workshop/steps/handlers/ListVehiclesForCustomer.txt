@@ -1,0 +1,9 @@
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // Projection is generated and follows Vehicle's fields, so this keeps compiling when they change.
+        var vehicles = await dbContext.Vehicles.AsNoTracking()
+            .Where(v => v.CustomerId == message.CustomerId)
+            .OrderBy(v => v.Registration)
+            .Select(ListVehiclesForCustomerResult.Projection)
+            .ToListAsync(cancellationToken);
+        return Result<IReadOnlyList<ListVehiclesForCustomerResult>>.Success(vehicles);

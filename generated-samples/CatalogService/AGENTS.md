@@ -59,7 +59,7 @@ Add `--json` to `validate`, `plan` or `apply` to get one JSON document on stdout
   are fixed for this solution; `apply` refuses to change them (exit code 2).
 - When `apply` warns that the generator's code for a region you edited has changed (a new field
   your custom code doesn't handle yet, say), merge that region by hand.
-- A rename is a removal plus an addition: data and hand-written code don't move by themselves.
+- A rename is a removal plus an addition, except a field renamed with `renamedFrom: <OldName>` (same type), which keeps its column and data. Hand-written code doesn't move by itself.
 
 ## Verify a change
 

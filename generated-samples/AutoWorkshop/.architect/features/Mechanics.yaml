@@ -1,0 +1,72 @@
+name: Mechanics
+module: 
+entities:
+- name: Mechanic
+  fields:
+  - name: FullName
+    type: string
+    rules: []
+  - name: HourlyRateCents
+    type: long
+    rules:
+    - GreaterThan(0)
+  behaviours: 
+commands:
+- name: CreateMechanic
+  kind: Create
+  fields:
+  - name: FullName
+    type: string
+    rules: []
+  - name: HourlyRateCents
+    type: long
+    rules:
+    - GreaterThan(0)
+  route: 
+  entityName: Mechanic
+- name: UpdateMechanic
+  kind: Update
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  - name: FullName
+    type: string
+    rules: []
+  - name: HourlyRateCents
+    type: long
+    rules:
+    - GreaterThan(0)
+  route: 
+  entityName: Mechanic
+- name: DeleteMechanic
+  kind: Delete
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  route: 
+  entityName: Mechanic
+queries:
+- name: GetMechanicById
+  params:
+  - &o0
+    name: Id
+    type: Guid
+  resultFields: &o1
+  - *o0
+  - name: FullName
+    type: string
+  - name: HourlyRateCents
+    type: long
+  isCollection: false
+  isPaged: false
+  route: 
+  entityName: Mechanic
+- name: GetAllMechanics
+  params: []
+  resultFields: *o1
+  isCollection: true
+  isPaged: true
+  route: 
+  entityName: Mechanic

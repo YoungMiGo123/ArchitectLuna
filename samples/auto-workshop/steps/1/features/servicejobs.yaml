@@ -1,0 +1,18 @@
+name: ServiceJobs
+entities:
+  - name: ServiceJob
+    fields:
+      - { name: VehicleId, type: Guid, references: Vehicle }
+      - Description: string
+      - BookedFor: DateTimeOffset
+      - { name: LabourCents, type: long, rules: [GreaterThanOrEqualTo(0)] }
+      - { name: Status, type: enum, values: [Booked, InProgress, Completed, Cancelled], default: Booked, readOnly: true }
+      - { name: CompletedAt, type: DateTimeOffset?, readOnly: true }
+commands:
+  - { name: StartJob, kind: update, returns: ServiceJob }
+  - { name: CompleteJob, kind: update, returns: ServiceJob }
+queries:
+  - name: ListJobsForVehicle
+    params: [VehicleId: Guid]
+    returns: ServiceJob
+    collection: true

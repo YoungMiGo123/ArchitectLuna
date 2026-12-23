@@ -100,15 +100,15 @@ development_status:
 
   # Epic 9: Evolving a solution safely (Sprint 3, three parallel tracks) — docs/plans/017.
   # Found by building samples/auto-workshop from scratch (Martin, 2026-12-23).
-  # Track A (generation): 9.1, 9.2, 9.3, 9.9. Track B (migrations): 9.4, 9.5, 9.6. Track C (small fixes): 9.7, 9.8.
+  # Planned as three tracks; ran in one thread (sprint-3.md). 9.3 moved to the backlog.
   epic-9: in-progress
-  9-1-results-built-from-entities: in-progress
-  9-2-number-rules-on-small-types: in-progress
-  9-3-filter-lists-by-link: ready-for-dev
-  9-4-retry-a-migration-that-could-not-be-added: in-progress
-  9-5-rename-a-field-and-keep-its-data: in-progress
-  9-6-warn-about-risky-schema-changes: in-progress
-  9-7-index-a-field: in-progress
-  9-8-small-fixes-net11-spec-init-guide: in-progress
-  9-9-auto-workshop-sample: ready-for-dev
+  9-1-results-built-from-entities: done
+  9-2-number-rules-on-small-types: done
+  9-3-filter-lists-by-link: backlog
+  9-4-retry-a-migration-that-could-not-be-added: done
+  9-5-rename-a-field-and-keep-its-data: done
+  9-6-warn-about-risky-schema-changes: done
+  9-7-index-a-field: done
+  9-8-small-fixes-net11-spec-init-guide: done
+  9-9-auto-workshop-sample: done
   epic-9-retrospective: optional

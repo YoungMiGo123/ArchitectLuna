@@ -50,6 +50,9 @@ Things the request implies but the spec can't say directly (see the guide's *Wha
   a REST-style `route`, e.g. `/api/v1/appointments/by-practitioner/{practitionerId}`.
 - A calculation that stores nothing ("quote a price"): a command with `kind: action` and `returns`.
 - "No two may have the same" (serial numbers, usernames): `unique: true` on the field; a duplicate answers 409.
+- A field they search or sort by (a date, a status): `index: true`.
+- "Rename X to Y" on an existing field: `{ name: Y, type: <same type>, renamedFrom: X }`, never a removal plus an addition (that drops the column with its data).
+- In a handler you write, build an entity's result with `XResult.From(entity)` or `.Select(XResult.Projection)`, not `new XResult(...)`, so it survives field changes.
 - Links between entities are `Guid` `<Entity>Id` fields with `references: <Entity>` (existence is checked).
 - "Starts as / unless stated otherwise": `default: Open` on the field; add `readOnly: true` when clients may not set it.
 - A fixed set of values (a status, a type): `{ name: Status, type: enum, values: [Open, Closed] }`; elsewhere use it as `<Entity>Status`.

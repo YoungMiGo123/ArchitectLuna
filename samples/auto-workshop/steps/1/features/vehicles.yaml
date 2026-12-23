@@ -1,0 +1,15 @@
+name: Vehicles
+entities:
+  - name: Vehicle
+    fields:
+      - { name: CustomerId, type: Guid, references: Customer }
+      - { name: Registration, type: string, unique: true, rules: [MaximumLength(20)] }
+      - Make: string
+      - Model: string
+      - { name: Year, type: int, rules: ["InclusiveBetween(1950, 2100)"] }
+queries:
+  - name: ListVehiclesForCustomer
+    params: [CustomerId: Guid]
+    returns: Vehicle
+    collection: true
+    route: /api/customers/{customerId}/vehicles

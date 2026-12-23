@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./architect-luna.spec.schema.json
+# Spec for AutoWorkshop. Check it:  architect-luna validate <this file>
+# Preview:  architect-luna plan <this file>     Build/update:  architect-luna apply <this file>
+# Every key is explained by 'architect-luna guide'. The settings below are fixed once the
+# solution exists (apiVersion and database.applyMode can change); features can change any time.
+solution: AutoWorkshop
+adapter: mediator                # mediator | wolverine
+persistence: efcore-postgres     # none | in-memory | efcore-postgres | efcore-sqlserver | marten
+architecture: clean-architecture # clean-architecture | vertical-slice
+apiStyle: minimal-api            # minimal-api | controllers
+apiVersion: 1                    # in every route: /api/v1/... (or none)
+framework: net11.0               # net10.0 | net11.0
+solutionFormat: slnx             # slnx | sln
+database:
+  applyMode: manual              # manual | on-generate | on-startup
+
+# One file per feature, in features/ (or features/<module>/). A folder means every .yaml file under it.
+include:
+  - features

@@ -272,7 +272,7 @@
       }
     },
     "entityField": {
-      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default, rules, readOnly, references and unique.",
+      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default, rules, readOnly, references, unique, index and renamedFrom.",
       "anyOf": [
         {
           "type": "object",
@@ -364,31 +364,11 @@
             },
             "index": {
               "description": "true for a field you search or sort by, such as a date or a status: the database gets a (non-unique) index on it. A unique field already has one. Default: false.",
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/rule"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/rule"
-                  }
-                }
-              ]
+              "type": "boolean"
             },
             "renamedFrom": {
               "description": "The field's previous name, to rename it and keep its data: the migration renames the column instead of dropping it. Keep the same type for the rename. Harmless to leave in once applied.",
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/rule"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/rule"
-                  }
-                }
-              ]
+              "$ref": "#/$defs/identifier"
             }
           }
         }

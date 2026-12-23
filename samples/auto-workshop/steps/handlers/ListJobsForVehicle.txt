@@ -1,0 +1,8 @@
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var jobs = await dbContext.ServiceJobs.AsNoTracking()
+            .Where(j => j.VehicleId == message.VehicleId)
+            .OrderBy(j => j.BookedFor)
+            .Select(ListJobsForVehicleResult.Projection)
+            .ToListAsync(cancellationToken);
+        return Result<IReadOnlyList<ListJobsForVehicleResult>>.Success(jobs);

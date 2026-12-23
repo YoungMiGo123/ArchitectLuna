@@ -1,0 +1,15 @@
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var labour = await dbContext.ServiceJobs.AsNoTracking()
+            .Where(j => j.Id == message.Id)
+            .Select(j => (long?)j.LabourCents)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (labour is null)
+        {
+            return Result<GetJobCostResult>.Failure(Error.NotFound($"ServiceJob '{message.Id}' was not found."));
+        }
+
+        var parts = await dbContext.JobParts.AsNoTracking()
+            .Where(p => p.ServiceJobId == message.Id)
+            .SumAsync(p => p.Quantity * p.UnitPriceCents, cancellationToken);
+        return Result<GetJobCostResult>.Success(new GetJobCostResult(labour.Value, parts, labour.Value + parts));

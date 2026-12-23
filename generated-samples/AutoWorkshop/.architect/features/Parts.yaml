@@ -1,0 +1,104 @@
+name: Parts
+module: 
+entities:
+- name: Part
+  fields:
+  - name: Sku
+    type: string
+    rules:
+    - MaximumLength(40)
+    unique: true
+  - name: Name
+    type: string
+    rules: []
+  - name: PriceCents
+    type: long
+    rules:
+    - GreaterThan(0)
+  - name: StockQuantity
+    type: int
+    default: "0"
+    rules:
+    - GreaterThanOrEqualTo(0)
+  behaviours: 
+commands:
+- name: CreatePart
+  kind: Create
+  fields:
+  - name: Sku
+    type: string
+    rules:
+    - MaximumLength(40)
+  - name: Name
+    type: string
+    rules: []
+  - name: PriceCents
+    type: long
+    rules:
+    - GreaterThan(0)
+  - name: StockQuantity
+    type: int
+    default: "0"
+    rules:
+    - GreaterThanOrEqualTo(0)
+  route: 
+  entityName: Part
+- name: UpdatePart
+  kind: Update
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  - name: Sku
+    type: string
+    rules:
+    - MaximumLength(40)
+  - name: Name
+    type: string
+    rules: []
+  - name: PriceCents
+    type: long
+    rules:
+    - GreaterThan(0)
+  - name: StockQuantity
+    type: int
+    default: "0"
+    rules:
+    - GreaterThanOrEqualTo(0)
+  route: 
+  entityName: Part
+- name: DeletePart
+  kind: Delete
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  route: 
+  entityName: Part
+queries:
+- name: GetPartById
+  params:
+  - &o0
+    name: Id
+    type: Guid
+  resultFields: &o1
+  - *o0
+  - name: Sku
+    type: string
+  - name: Name
+    type: string
+  - name: PriceCents
+    type: long
+  - name: StockQuantity
+    type: int
+  isCollection: false
+  isPaged: false
+  route: 
+  entityName: Part
+- name: GetAllParts
+  params: []
+  resultFields: *o1
+  isCollection: true
+  isPaged: true
+  route: 
+  entityName: Part

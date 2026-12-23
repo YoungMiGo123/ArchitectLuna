@@ -325,7 +325,8 @@ Write only the operations CRUD doesn't cover.
 - **Fixed settings** (`solution`, `adapter`, `persistence`, `architecture`, `apiStyle`,
   `framework`, `solutionFormat`) can't change on an existing solution; `apply` refuses (exit 2).
   Changing one means a new solution.
-- **Renames** are a removal plus an addition. Hand-written region code moves only by hand (it is
+- **Renames**: a field renamed with `renamedFrom` keeps its column and data. Any other rename (a feature,
+  entity, command or query) is a removal plus an addition. Hand-written region code moves only by hand (it is
   in `.architect/removed/` after an `--allow-removals` apply).
 - **Stale regions**: when `apply` warns that the generator's code for a region you edited has
   changed, merge that region by hand.

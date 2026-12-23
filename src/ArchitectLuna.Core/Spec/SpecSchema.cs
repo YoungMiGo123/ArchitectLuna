@@ -97,7 +97,7 @@ public static class SpecSchema
                     "behaviours" => Described(ListOf(new JsonObject { ["enum"] = Strings(Model.EntityBehaviours.Names) }), k),
                     _ => Described(ListOf(Ref("entityField")), k),
                 }),
-                ["entityField"] = Field(SpecDefinition.EntityField, "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default, rules, readOnly, references and unique."),
+                ["entityField"] = Field(SpecDefinition.EntityField, "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default, rules, readOnly, references, unique, index and renamedFrom."),
                 ["field"] = Field(SpecDefinition.Field, "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default and rules."),
                 ["param"] = Field(SpecDefinition.Param, "A parameter: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules."),
                 ["resultField"] = Field(SpecDefinition.ResultField, "A returned field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name and type."),
@@ -138,8 +138,8 @@ public static class SpecSchema
             "type" => Described(Ref("typeName"), k),
             "values" => Described(ListOf(Ref("identifier"), nullable: false), k),
             "default" => Described(new JsonObject { ["type"] = Strings(new[] { "string", "number", "boolean" }) }, k),
-            "references" => Described(Ref("identifier"), k),
-            "readOnly" or "unique" => Described(new JsonObject { ["type"] = "boolean" }, k),
+            "references" or "renamedFrom" => Described(Ref("identifier"), k),
+            "readOnly" or "unique" or "index" => Described(new JsonObject { ["type"] = "boolean" }, k),
             _ => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("rule"), ListOf(Ref("rule"), nullable: false)) }, k),
         });
 

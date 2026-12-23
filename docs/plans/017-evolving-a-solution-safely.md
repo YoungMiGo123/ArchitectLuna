@@ -1,6 +1,6 @@
 # Plan 017: Evolving a solution safely (the AutoWorkshop gaps)
 
-- **Status:** In progress
+- **Status:** Done (gap 6 moved to the backlog, story 9.3)
 - **Complexity:** L (changes under `ArchitectLuna.Core/Generation/`, the spec format and migrations)
 - **Author:** Claude (Opus 5.5), at Martin's ask
 - **Date started:** 2026-12-23
@@ -103,3 +103,32 @@ about. This plan lists what broke, ranked, and fixes it in three parallel tracks
 Entity rename (gap 13), column sizes (gap 14), the slow smoke test (gap 12), navigation properties.
 
 ## Outcome (fill in at delivery)
+
+Shipped on branch `claude/project-thread-wzaxrf` (commits `5075076`, `3173885`, `5105519` and the sample
+commit), merged to master by pull request.
+
+- **Gap 1:** `ResultFactory` (Core) picks the entity; the shared `Record.cs.sbn` renders `From` and
+  `Projection` for every result that is exactly an entity's Id and fields (bespoke `returns:` and CRUD
+  GetById/GetAll), with every adapter and provider; `GenerationContext.EntityTypeNamespace` says where
+  entities live (`Entities`, `Documents` for Marten, none for `persistence: none`). Generated CRUD
+  bodies were left as they are, so no existing region goes stale.
+- **Gap 2, 11:** `.architect/pending-migration`; warnings `migration-not-added` (apply) and
+  `migration-pending` (plan, apply). Exit code stays 0: the solution was generated; the warning carries
+  the next step. Messages keep the errors only, with paths relative to the solution.
+- **Gap 3:** `renamedFrom` on entity fields (loader, schema, writer, diff with `renamed`, errors with line
+  and column). `EfMigrations.RenameColumns` rewrites EF's drop and add into `RenameColumn` in Up and Down.
+  Same type and default required. Marten: documents keep the old property (documented); no rewrite.
+- **Gap 4:** `existing-rows-filled` (EF Core only, from the model diff, so `plan` shows it); `losesData`
+  also follows EF Core's "may result in the loss of data".
+- **Gap 5:** `DefaultValidationRules.CastNumbers`.
+- **Gap 7:** `index: true` (EF Core `HasIndex`, Marten `Index`); none for a unique field or, in EF Core, a link.
+- **Gap 8:** the guide's comment, and an error for `returns: { fields: ... }` that shows the list form.
+- **Gap 9, 10:** `TargetFrameworks.IsInBox` (net11.0), `spec init --framework`, MCP `init_spec framework`.
+- **Sample:** `samples/auto-workshop` (four rounds) and `generated-samples/AutoWorkshop` (committed).
+  Verified through the AppHost on a fresh PostgreSQL: all four migrations ran, CRUD, links, the hand-written
+  handlers and `GetJobCost` answered. In the exploratory run, a phone number survived the rename.
+- **Deviation:** the three tracks ran one after another in one thread (parallel worktrees weren't
+  available). Gap 6 (filter lists by a link) moved to story 9.3: it changes route inference for CRUD
+  lists, both adapters, three providers and both API styles, and deserves its own plan.
+- **Still open:** gaps 6, 12, 13, 14 (see the table). `RemovalMessageTests.Plan_AsksForTheFlag_*` fails in
+  this sandbox on master too (console recording); not touched.

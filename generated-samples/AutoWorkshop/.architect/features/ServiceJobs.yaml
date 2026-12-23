@@ -1,0 +1,327 @@
+name: ServiceJobs
+module: 
+entities:
+- name: ServiceJob
+  fields:
+  - name: VehicleId
+    type: Guid
+    rules: []
+    references: Vehicle
+  - name: Description
+    type: string
+    rules: []
+  - name: Notes
+    type: string?
+    rules: []
+  - name: BookedFor
+    type: DateTimeOffset
+    rules: []
+    index: true
+  - name: LabourCents
+    type: long
+    rules:
+    - GreaterThanOrEqualTo(0)
+  - name: Status
+    type: enum
+    values:
+    - Booked
+    - InProgress
+    - Completed
+    - Cancelled
+    default: "Booked"
+    rules: []
+    readOnly: true
+  - name: CompletedAt
+    type: DateTimeOffset?
+    rules: []
+    readOnly: true
+  - name: MechanicId
+    type: Guid?
+    rules: []
+    references: Mechanic
+  behaviours: 
+- name: JobPart
+  fields:
+  - name: ServiceJobId
+    type: Guid
+    rules: []
+    references: ServiceJob
+  - name: PartId
+    type: Guid
+    rules: []
+    references: Part
+  - name: Quantity
+    type: int
+    rules:
+    - GreaterThan(0)
+  - name: UnitPriceCents
+    type: long
+    rules: []
+  behaviours: 
+commands:
+- name: CreateServiceJob
+  kind: Create
+  fields:
+  - name: VehicleId
+    type: Guid
+    rules: []
+  - name: Description
+    type: string
+    rules: []
+  - name: Notes
+    type: string?
+    rules: []
+  - name: BookedFor
+    type: DateTimeOffset
+    rules: []
+  - name: LabourCents
+    type: long
+    rules:
+    - GreaterThanOrEqualTo(0)
+  - name: MechanicId
+    type: Guid?
+    rules: []
+  route: 
+  entityName: ServiceJob
+- name: UpdateServiceJob
+  kind: Update
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  - name: VehicleId
+    type: Guid
+    rules: []
+  - name: Description
+    type: string
+    rules: []
+  - name: Notes
+    type: string?
+    rules: []
+  - name: BookedFor
+    type: DateTimeOffset
+    rules: []
+  - name: LabourCents
+    type: long
+    rules:
+    - GreaterThanOrEqualTo(0)
+  - name: MechanicId
+    type: Guid?
+    rules: []
+  route: 
+  entityName: ServiceJob
+- name: DeleteServiceJob
+  kind: Delete
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  route: 
+  entityName: ServiceJob
+- name: CreateJobPart
+  kind: Create
+  fields:
+  - name: ServiceJobId
+    type: Guid
+    rules: []
+  - name: PartId
+    type: Guid
+    rules: []
+  - name: Quantity
+    type: int
+    rules:
+    - GreaterThan(0)
+  - name: UnitPriceCents
+    type: long
+    rules: []
+  route: 
+  entityName: JobPart
+- name: UpdateJobPart
+  kind: Update
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  - name: ServiceJobId
+    type: Guid
+    rules: []
+  - name: PartId
+    type: Guid
+    rules: []
+  - name: Quantity
+    type: int
+    rules:
+    - GreaterThan(0)
+  - name: UnitPriceCents
+    type: long
+    rules: []
+  route: 
+  entityName: JobPart
+- name: DeleteJobPart
+  kind: Delete
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  route: 
+  entityName: JobPart
+- name: StartJob
+  kind: Update
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  resultFields:
+  - name: Id
+    type: Guid
+  - name: VehicleId
+    type: Guid
+  - name: Description
+    type: string
+  - name: Notes
+    type: string?
+  - name: BookedFor
+    type: DateTimeOffset
+  - name: LabourCents
+    type: long
+  - name: Status
+    type: enum
+  - name: CompletedAt
+    type: DateTimeOffset?
+  - name: MechanicId
+    type: Guid?
+  returns: ServiceJob
+  route: 
+  entityName: 
+- name: CompleteJob
+  kind: Update
+  fields:
+  - name: Id
+    type: Guid
+    rules: []
+  resultFields:
+  - name: Id
+    type: Guid
+  - name: VehicleId
+    type: Guid
+  - name: Description
+    type: string
+  - name: Notes
+    type: string?
+  - name: BookedFor
+    type: DateTimeOffset
+  - name: LabourCents
+    type: long
+  - name: Status
+    type: enum
+  - name: CompletedAt
+    type: DateTimeOffset?
+  - name: MechanicId
+    type: Guid?
+  returns: ServiceJob
+  route: 
+  entityName: 
+queries:
+- name: GetServiceJobById
+  params:
+  - &o0
+    name: Id
+    type: Guid
+  resultFields: &o1
+  - *o0
+  - name: VehicleId
+    type: Guid
+  - name: Description
+    type: string
+  - name: Notes
+    type: string?
+  - name: BookedFor
+    type: DateTimeOffset
+  - name: LabourCents
+    type: long
+  - name: Status
+    type: enum
+  - name: CompletedAt
+    type: DateTimeOffset?
+  - name: MechanicId
+    type: Guid?
+  isCollection: false
+  isPaged: false
+  route: 
+  entityName: ServiceJob
+- name: GetAllServiceJobs
+  params: []
+  resultFields: *o1
+  isCollection: true
+  isPaged: true
+  route: 
+  entityName: ServiceJob
+- name: GetJobPartById
+  params:
+  - &o2
+    name: Id
+    type: Guid
+  resultFields: &o3
+  - *o2
+  - name: ServiceJobId
+    type: Guid
+  - name: PartId
+    type: Guid
+  - name: Quantity
+    type: int
+  - name: UnitPriceCents
+    type: long
+  isCollection: false
+  isPaged: false
+  route: 
+  entityName: JobPart
+- name: GetAllJobParts
+  params: []
+  resultFields: *o3
+  isCollection: true
+  isPaged: true
+  route: 
+  entityName: JobPart
+- name: ListJobsForVehicle
+  params:
+  - name: VehicleId
+    type: Guid
+  resultFields:
+  - name: Id
+    type: Guid
+  - name: VehicleId
+    type: Guid
+  - name: Description
+    type: string
+  - name: Notes
+    type: string?
+  - name: BookedFor
+    type: DateTimeOffset
+  - name: LabourCents
+    type: long
+  - name: Status
+    type: enum
+  - name: CompletedAt
+    type: DateTimeOffset?
+  - name: MechanicId
+    type: Guid?
+  returns: ServiceJob
+  isCollection: true
+  isPaged: false
+  route: 
+  entityName: 
+- name: GetJobCost
+  params:
+  - name: Id
+    type: Guid
+  resultFields:
+  - name: LabourCents
+    type: long
+  - name: PartsCents
+    type: long
+  - name: TotalCents
+    type: long
+  isCollection: false
+  isPaged: false
+  route: 
+  entityName: 

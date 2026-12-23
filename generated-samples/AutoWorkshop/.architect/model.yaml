@@ -1,0 +1,12 @@
+schemaVersion: 1
+solutionName: AutoWorkshop
+namespace: AutoWorkshop
+adapter: mediator
+persistence: EfCorePostgres
+apiStyle: MinimalApi
+layout: CleanArchitecture
+database:
+  applyMode: Manual
+  migrationsProject: true
+apiVersion: 1
+features: []
