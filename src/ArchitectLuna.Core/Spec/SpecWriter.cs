@@ -41,6 +41,14 @@ public static partial class SpecWriter
             foreach (var pack in spec.Packs)
             {
                 sb.AppendLine($"  - source: {Scalar(pack.Source)}");
+                foreach (var (key, value) in new[] { ("ref", pack.Ref), ("version", pack.Version), ("feed", pack.Feed), ("path", pack.Path) })
+                {
+                    if (value is not null)
+                    {
+                        sb.AppendLine($"    {key}: {Scalar(value)}");
+                    }
+                }
+
                 if (pack.Sha256 is { } sha256)
                 {
                     sb.AppendLine($"    sha256: {sha256}");

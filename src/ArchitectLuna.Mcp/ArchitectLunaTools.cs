@@ -95,7 +95,7 @@ public sealed class ArchitectLunaTools(ArchitectLunaService service)
         ToResult(await service.ExportSpecAsync(solutionDirectory, N(path), overwrite, cancellationToken));
 
     [McpServerTool(Name = "list_packs", Title = "List a solution's packs", ReadOnly = true, Idempotent = true, OpenWorld = true)]
-    [Description("The packs a solution uses (the built-in dotnet-api first): version, source, content hash, what each one overrides, fills and adds, and whether it matches .architect/packs.lock. Packs are listed in the spec's 'packs:' (a folder or an https address of a zipped pack); apply reports which pack changed and which files it shapes.")]
+    [Description("The packs a solution uses (the built-in dotnet-api first): version, source, content hash, what each one overrides, fills and adds, and whether it matches .architect/packs.lock. Packs are listed in the spec's 'packs:' (a folder, or an https, git, NuGet, S3 or Azure Blob source, each pinned in the lock); apply reports which pack changed and which files it shapes.")]
     public async Task<CallToolResult> ListPacks(
         [Description("The solution's root folder (the one holding .architect/model.yaml).")] string solutionDirectory,
         CancellationToken cancellationToken = default) =>

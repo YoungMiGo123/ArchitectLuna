@@ -43,6 +43,8 @@ first (14.3 can start from plan 019).
 | 14.3 | Template lookup by id, hooks and team overrides | D | done |
 | 14.4 | Packs in the spec, a lock file and the local prototype loop | D | done |
 | 14.17 | Packs from a URL | D | done |
+| 14.14 | Share packs from git (pulled forward from Sprint 6) | D | done |
+| 14.18 | Packs from NuGet, S3 and Azure Blob Storage, with private sign-in (added 2026-12-23, Martin) | D | done |
 
 ## Sprint 6 (proposed)
 
@@ -50,7 +52,7 @@ first (14.3 can start from plan 019).
 |---|---|
 | E: C# becomes the built-in pack | 14.5–14.9 (output unchanged; this is the language plumbing) |
 | F: Build on top | 14.10 pattern packs (saga, chain of responsibility); 14.11 mapping as a choice; 14.12 architecture packs; 14.15 `packs new`/`test`/`check`; 14.16 guide, MCP and skill; 13.3 extension points |
-| G: Upgrades and sharing | 7.1–7.5 versions and `upgrade`; 14.14 share packs from git |
+| G: Upgrades and sharing | 7.1–7.5 versions and `upgrade` (14.14 git sources done early, with 14.18, in Sprint 5) |
 | H: Prove it | 11.5 real Azure deploy and teardown; 12.4 observability end to end; 13.5 day-to-day pilot |
 
 Later: 14.13 slots and library packs.

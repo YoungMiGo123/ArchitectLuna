@@ -950,7 +950,23 @@ As a team, I want to import a pack from a web address, so that someone can try a
 
 ### Story 14.14: Share packs from git
 
-- **Given** `source: git+https://host/org/repo.git#v1.4.0&path=acme`, **then** the commit is resolved, cached outside the solution, recorded in the lock, used offline once cached, and a moved tag is caught by the hash. The developer's own git sign-in is used and never stored.
+- **Given** `source: git+https://host/org/repo.git` with `ref: v1.4.0` and `path: acme` (plan 023), **then** the commit is resolved, cached outside the solution, recorded in the lock, used offline once cached, and a moved tag is caught by the hash. The developer's own git sign-in is used and never stored.
+
+### Story 14.18: Packs from NuGet, S3 and Azure Blob Storage, with private sign-in
+
+As a team, I want to keep packs wherever we keep things (a repo server, a NuGet feed, S3, Azure Blob
+Storage), public or private, so that using our packs fits how we already share artifacts.
+
+- **Given** `source: nuget:<id>` with `version` (exact or a range) and `feed` (address, nuget.config source
+  name or folder), **then** the package's `architect-pack/` folder is the pack, and the lock records the
+  exact version and the package's SHA-256; `packs pack --format nupkg` writes such a package.
+- **Given** `source: s3://bucket/key` or `azblob://account/container/blob`, **then** the zip is fetched with
+  the store's default credentials, pinned by SHA-256 and cached.
+- **Given** a private store, **then** sign-in comes only from the environment (git credentials, nuget.config
+  or a credential provider, AWS and Azure default chains, `ARCHITECT_LUNA_PACK_TOKEN_<HOST>` for https);
+  the spec and the lock never hold a secret.
+- **Given** a new kind of store, **then** it is one `IPackSource` class in `PackSourceRegistry`, documented.
+- Plan 023. Asked for by Martin, 2026-12-23: "We shouldn't hard code it to git or something."
 
 ### Story 14.15: `packs new`, `packs test` and `packs check`
 

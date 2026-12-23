@@ -70,4 +70,20 @@ public sealed class PackReference
 
     [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
     public Dictionary<string, string>? Options { get; set; }
+
+    /// <summary>Git: the tag, branch or commit (docs/plans/023-pack-sources.md).</summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
+    public string? Ref { get; set; }
+
+    /// <summary>NuGet: the package version or range.</summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
+    public string? Version { get; set; }
+
+    /// <summary>NuGet: the feed (an address, a nuget.config source name, or a folder relative to the solution root).</summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
+    public string? Feed { get; set; }
+
+    /// <summary>The pack's folder inside what is fetched (a repository, an archive, a package).</summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
+    public string? Path { get; set; }
 }

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ArchitectLuna.PackSources</RootNamespace>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <!--
+    Where packs come from (docs/plans/023-pack-sources.md). Each store's client library lives here,
+    not in Core: Core knows packs as folders and archives; this project knows how to fetch them.
+  -->
+  <ItemGroup>
+    <PackageReference Include="NuGet.Protocol" Version="7.9.1" />
+    <PackageReference Include="NuGet.Packaging" Version="7.9.1" />
+    <PackageReference Include="NuGet.Credentials" Version="7.9.1" />
+    <PackageReference Include="AWSSDK.S3" Version="4.1.100.2" />
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.30.2" />
+    <PackageReference Include="Azure.Identity" Version="1.21.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../ArchitectLuna.Core/ArchitectLuna.Core.csproj" />
+  </ItemGroup>
+
+</Project>

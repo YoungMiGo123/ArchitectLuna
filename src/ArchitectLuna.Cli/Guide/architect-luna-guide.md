@@ -352,12 +352,27 @@ packs:
   - source: https://example.com/acme-saga-1.2.0.zip   # a zipped pack, downloaded once and cached
     sha256: 0f355aee...                     # optional: the download must have this SHA-256
     options: { auditLog: false }            # values for the pack's options
+  - source: git+https://github.com/acme/packs.git     # a git repository (also git+ssh://)
+    ref: v1.4.0                             # tag, branch or commit; the lock records the commit
+    path: packs/saga                        # the pack's folder in the repository
+  - source: nuget:Acme.Packs.Audit          # a NuGet package on any feed
+    version: 2.*                            # exact or a range; the lock records the exact version
+    feed: acme                              # an address, a nuget.config source name or a folder (default nuget.org)
+  - source: s3://acme-packs/house-rules-1.0.0.zip                  # Amazon S3 (or S3-compatible)
+  - source: azblob://acmepacks/packs/house-rules-1.0.0.zip         # Azure Blob Storage: account/container/blob
 ```
+
+Sign-in never goes in the spec: git uses your git sign-in; NuGet uses nuget.config credentials or a
+credential provider; S3 and Azure use their default credential chains (environment, profile,
+managed identity, `az login`); an https server gets `ARCHITECT_LUNA_PACK_TOKEN_<HOST>`. Every
+remote pack is pinned in the lock (commit, version, SHA-256) and cached, so later runs repeat
+exactly and work offline; `packs update` moves the pins on purpose.
 
 - `apply` and `plan` say which pack is new, changed or removed since `.architect/packs.lock`, and
   which files each one shapes. `apply` rewrites the lock; `apply --locked` (CI) stops instead.
 - `packs list` shows each pack and what it changes; `packs update [id]` accepts changes on purpose;
-  `packs pack <folder>` writes `<id>-<version>.zip` and its SHA-256 for sharing from a URL.
+  `packs pack <folder>` writes `<id>-<version>.zip` (or `--format nupkg` for a NuGet feed) and its
+  SHA-256 for sharing.
 - Built-in template ids: `mediator/handler`, `mediator/message`, `wolverine/handler`,
   `wolverine/message`, `shared/validator`, `shared/command-endpoint`, `shared/query-endpoint`,
   `shared/feature-controller`, `shared/record`, `shared/mappings`. Hooks: `handler.usings`,
@@ -406,7 +421,7 @@ Ports come from the solution's name, so several solutions can run at once; the `
 | `new api <Name>` | Scaffold an empty solution (step-by-step workflow). |
 | `add feature/entity/crud/command/query/field` | Change the model of the solution in the current folder. |
 | `generate` | Render the model to code (with the packs the model lists). |
-| `packs list`, `packs update [id]`, `packs pack <folder>` | Packs in the solution, accept their changes, zip one for a URL. |
+| `packs list`, `packs update [id]`, `packs pack <folder>` | Packs in the solution, accept their changes, zip one (or make a NuGet package) to share. |
 | `sync entity`, `update entity`, `config set` | Smaller model edits. |
 
 Every command takes `--help` with examples. Editor autocomplete: keep the

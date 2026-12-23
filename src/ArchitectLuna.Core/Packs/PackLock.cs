@@ -23,6 +23,9 @@ public sealed class PackLock
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         WriteIndented = true,
+
+        // Sources keep their own characters (git+https://...), the file is never embedded in a page.
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
     public static string PathIn(string solutionRoot) => Path.Combine(solutionRoot, ".architect", PackEngine.LockFileName);
@@ -58,10 +61,48 @@ public sealed class PackLock
     public PackLockEntry? Find(string id) => Packs.FirstOrDefault(p => p.Id == id);
 }
 
-/// <summary>One pack in the lock. <see cref="ArchiveSha256"/> is set for a pack downloaded from a URL.</summary>
+/// <summary>
+/// One pack in the lock. <see cref="Source"/> with <see cref="Ref"/>, <see cref="PackageVersion"/>,
+/// <see cref="Feed"/> and <see cref="Path"/> is what the spec asked for; <see cref="Resolved"/> is the
+/// exact thing it got (a git commit, a NuGet package version) and <see cref="ArchiveSha256"/> the
+/// SHA-256 of a downloaded file. Later runs use exactly these, so builds repeat (plan 023).
+/// </summary>
 public sealed record PackLockEntry(string Id, string Version, string Source, string ContentHash)
 {
+    /// <summary>Git: the tag, branch or commit the spec names.</summary>
+    public string? Ref { get; init; }
+
+    /// <summary>NuGet: the version or range the spec names.</summary>
+    public string? PackageVersion { get; init; }
+
+    /// <summary>NuGet: the feed the spec names.</summary>
+    public string? Feed { get; init; }
+
+    /// <summary>The pack's folder inside what was fetched.</summary>
+    public string? Path { get; init; }
+
+    /// <summary>The exact thing fetched: a git commit, a NuGet package version.</summary>
+    public string? Resolved { get; init; }
+
     public string? ArchiveSha256 { get; init; }
+
+    /// <summary>True when this entry records the same request (source and the settings that pick what is fetched).</summary>
+    public bool SameRequest(PackLockEntry other) =>
+        Source == other.Source && Ref == other.Ref && PackageVersion == other.PackageVersion && Feed == other.Feed && Path == other.Path;
+
+    /// <summary>Where it comes from, for people: the source and what picks the exact pack.</summary>
+    public string Describe()
+    {
+        var parts = new[]
+        {
+            Ref is null ? null : $"ref {Ref}",
+            PackageVersion is null ? null : $"version {PackageVersion}",
+            Feed is null ? null : $"feed {Feed}",
+            Path is null ? null : $"path {Path}",
+            Resolved is null || Resolved == Ref || Resolved == PackageVersion ? null : $"got {(Resolved.Length == 40 ? Resolved[..12] : Resolved)}",
+        }.OfType<string>().ToList();
+        return parts.Count == 0 ? Source : $"{Source} ({string.Join(", ", parts)})";
+    }
 }
 
 /// <summary>How a pack compares with the lock: added, changed or removed since the lock was written.</summary>
@@ -93,9 +134,9 @@ public sealed record PackChange(string Id, string Kind, string? Before, string? 
             {
                 changes.Add(new PackChange(entry.Id, Added, null, Label(entry)));
             }
-            else if (old.ContentHash != entry.ContentHash || old.Version != entry.Version || old.Source != entry.Source)
+            else if (old.ContentHash != entry.ContentHash || old.Version != entry.Version || !old.SameRequest(entry) || old.Resolved != entry.Resolved)
             {
-                var moved = old.Source != entry.Source;
+                var moved = !old.SameRequest(entry) || old.Resolved != entry.Resolved;
                 changes.Add(new PackChange(entry.Id, Changed, Label(old, moved), Label(entry, moved)));
             }
         }
@@ -109,5 +150,5 @@ public sealed record PackChange(string Id, string Kind, string? Before, string? 
     }
 
     private static string Label(PackLockEntry entry, bool withSource = false) =>
-        withSource ? $"{entry.Version}, {PackHash.Short(entry.ContentHash)}, from {entry.Source}" : $"{entry.Version}, {PackHash.Short(entry.ContentHash)}";
+        withSource ? $"{entry.Version}, {PackHash.Short(entry.ContentHash)}, from {entry.Describe()}" : $"{entry.Version}, {PackHash.Short(entry.ContentHash)}";
 }

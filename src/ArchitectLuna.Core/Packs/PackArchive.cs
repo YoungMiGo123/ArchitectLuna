@@ -6,7 +6,7 @@ namespace ArchitectLuna.Core.Packs;
 /// <summary>
 /// Zipped packs (story 14.17): <see cref="Create"/> writes a reproducible zip of a pack folder (same
 /// folder, same bytes, same SHA-256); <see cref="Extract"/> unpacks a <c>.zip</c> or <c>.tar.gz</c>
-/// after checking every entry: no paths outside the folder, no links, nothing that would run.
+/// (or plain <c>.tar</c>) after checking every entry: no paths outside the folder, no links, nothing that would run.
 /// </summary>
 public static class PackArchive
 {
@@ -37,16 +37,41 @@ public static class PackArchive
 
     /// <summary>
     /// Unpacks <paramref name="archive"/> into <paramref name="destination"/> (which must not exist) and
-    /// returns the folder holding <c>pack.yaml</c>: the destination, or its one top folder. Errors say
-    /// what was refused; nothing is left behind when there are any.
+    /// returns the folder holding <c>pack.yaml</c>: the destination, or its one top folder. With
+    /// <paramref name="subfolder"/>, only that folder of the archive is unpacked (and checked): a pack
+    /// inside a bigger repository or a NuGet package. Errors say what was refused; nothing is left
+    /// behind when there are any.
     /// </summary>
-    public static (string? Folder, IReadOnlyList<string> Errors) Extract(byte[] archive, string destination)
+    public static (string? Folder, IReadOnlyList<string> Errors) Extract(byte[] archive, string destination, string? subfolder = null)
     {
         var errors = new List<string>();
-        var entries = IsZip(archive) ? ReadZip(archive, errors) : IsGzip(archive) ? ReadTarGz(archive, errors) : null;
+        var prefix = NormalizeSubfolder(subfolder);
+        if (prefix is { Length: 0 })
+        {
+            return (null, new[] { $"the path '{subfolder}' must be a folder inside the archive, written with '/' and without '..'." });
+        }
+
+        List<(string, byte[])>? entries;
+        try
+        {
+            entries = IsZip(archive) ? ReadZip(archive, errors, prefix)
+                : IsGzip(archive) ? ReadTar(new GZipStream(new MemoryStream(archive), CompressionMode.Decompress), errors, prefix)
+                : IsTar(archive) ? ReadTar(new MemoryStream(archive), errors, prefix)
+                : null;
+        }
+        catch (InvalidDataException ex)
+        {
+            return (null, new[] { $"the download is not a readable .zip, .tar or .tar.gz file ({ex.Message.TrimEnd('.')})." });
+        }
+
         if (entries is null)
         {
-            return (null, new[] { "the download is not a .zip or .tar.gz file." });
+            return (null, new[] { "the download is not a .zip, .tar or .tar.gz file." });
+        }
+
+        if (prefix is not null && entries.Count == 0 && errors.Count == 0)
+        {
+            return (null, new[] { $"the archive has no folder '{subfolder}'." });
         }
 
         if (errors.Count > 0)
@@ -83,21 +108,63 @@ public static class PackArchive
         }
 
         Directory.Delete(root, recursive: true);
-        return (null, new[] { $"the archive has no {PackEngine.ManifestFileName} at its root (or in its one top folder)." });
+        return (null, new[] { prefix is null
+            ? $"the archive has no {PackEngine.ManifestFileName} at its root (or in its one top folder)."
+            : $"the archive's folder '{subfolder}' has no {PackEngine.ManifestFileName}." });
+    }
+
+    /// <summary>The folder as an entry prefix (<c>packs/saga/</c>); null for none, empty when it is not a safe relative folder.</summary>
+    private static string? NormalizeSubfolder(string? subfolder)
+    {
+        if (string.IsNullOrWhiteSpace(subfolder))
+        {
+            return null;
+        }
+
+        var path = subfolder.Trim().Replace('\\', '/').Trim('/');
+        if (path.StartsWith("./", StringComparison.Ordinal))
+        {
+            path = path[2..];
+        }
+
+        return path.Length == 0 || path == "." ? null
+            : path.Contains(':') || path.Split('/').Any(part => part is ".." or "." or "") ? string.Empty
+            : path + "/";
+    }
+
+    /// <summary>The entry's path inside <paramref name="prefix"/>, or null when it is outside it (or is the folder itself).</summary>
+    private static string? Within(string name, string? prefix)
+    {
+        if (prefix is null)
+        {
+            return name;
+        }
+
+        var path = name.Replace('\\', '/');
+        if (path.StartsWith("./", StringComparison.Ordinal))
+        {
+            path = path[2..];
+        }
+
+        return path.StartsWith(prefix, StringComparison.Ordinal) && path.Length > prefix.Length ? path[prefix.Length..] : null;
     }
 
     private static bool IsZip(byte[] bytes) => bytes.Length > 4 && bytes[0] == 'P' && bytes[1] == 'K';
 
     private static bool IsGzip(byte[] bytes) => bytes.Length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b;
 
-    private static List<(string, byte[])> ReadZip(byte[] archive, List<string> errors)
+    /// <summary>A plain tar (what <c>git archive</c> writes): "ustar" at offset 257.</summary>
+    private static bool IsTar(byte[] bytes) =>
+        bytes.Length > 262 && bytes[257] == 'u' && bytes[258] == 's' && bytes[259] == 't' && bytes[260] == 'a' && bytes[261] == 'r';
+
+    private static List<(string, byte[])> ReadZip(byte[] archive, List<string> errors, string? prefix)
     {
         var entries = new List<(string, byte[])>();
         using var zip = new ZipArchive(new MemoryStream(archive), ZipArchiveMode.Read);
         long total = 0;
         foreach (var entry in zip.Entries)
         {
-            if (entry.FullName.EndsWith('/'))
+            if (entry.FullName.EndsWith('/') || Within(entry.FullName, prefix) is not { } name)
             {
                 continue;
             }
@@ -106,7 +173,7 @@ public static class PackArchive
             var mode = (entry.ExternalAttributes >> 16) & 0xFFFF;
             var isLink = (mode & 0xF000) == 0xA000;
             var isExecutable = (mode & 0x49) != 0 && (mode & 0xF000) != 0x4000;
-            if (Check(entry.FullName, isLink, isExecutable, errors) is not { } path)
+            if (Check(name, isLink, isExecutable, errors) is not { } path)
             {
                 continue;
             }
@@ -127,15 +194,16 @@ public static class PackArchive
         return entries;
     }
 
-    private static List<(string, byte[])> ReadTarGz(byte[] archive, List<string> errors)
+    private static List<(string, byte[])> ReadTar(Stream input, List<string> errors, string? prefix)
     {
         var entries = new List<(string, byte[])>();
-        using var gzip = new GZipStream(new MemoryStream(archive), CompressionMode.Decompress);
-        using var tar = new TarReader(gzip);
+        using var stream = input;
+        using var tar = new TarReader(stream);
         long total = 0;
         while (tar.GetNextEntry() is { } entry)
         {
-            if (entry.EntryType is TarEntryType.Directory or TarEntryType.GlobalExtendedAttributes or TarEntryType.ExtendedAttributes)
+            if (entry.EntryType is TarEntryType.Directory or TarEntryType.GlobalExtendedAttributes or TarEntryType.ExtendedAttributes
+                || Within(entry.Name, prefix) is not { } name)
             {
                 continue;
             }
@@ -145,11 +213,11 @@ public static class PackArchive
             var isExecutable = (entry.Mode & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0;
             if (!isRegular && !isLink)
             {
-                errors.Add($"{entry.Name}: only plain files are allowed in a pack archive.");
+                errors.Add($"{name}: only plain files are allowed in a pack archive.");
                 continue;
             }
 
-            if (Check(entry.Name, isLink, isExecutable, errors) is not { } path)
+            if (Check(name, isLink, isExecutable, errors) is not { } path)
             {
                 continue;
             }

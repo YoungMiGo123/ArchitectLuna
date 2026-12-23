@@ -421,7 +421,7 @@ public static partial class SpecLoader
     [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*$")]
     private static partial Regex IdentifierPattern();
 
-    /// <summary>A <c>packs:</c> entry: a source string (shorthand) or a mapping with source, sha256 and options.</summary>
+    /// <summary>A <c>packs:</c> entry: a source string (shorthand) or a mapping with source, sha256, options, ref, version, feed and path.</summary>
     private static PackSpec? ReadPack(Reader reader, YamlNode node, string path)
     {
         if (node is YamlScalarNode { Value: { Length: > 0 } shorthand })
@@ -460,7 +460,13 @@ public static partial class SpecLoader
             }
         }
 
-        return source is null ? null : new PackSpec(source, sha256?.ToLowerInvariant(), options);
+        return source is null ? null : new PackSpec(source, sha256?.ToLowerInvariant(), options)
+        {
+            Ref = reader.OptionalString(map, "ref", path),
+            Version = reader.OptionalString(map, "version", path),
+            Feed = reader.OptionalString(map, "feed", path),
+            Path = reader.OptionalString(map, "path", path),
+        };
     }
 
     [GeneratedRegex("^[0-9a-fA-F]{64}$")]

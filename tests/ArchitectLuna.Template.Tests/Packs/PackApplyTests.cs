@@ -4,6 +4,7 @@ using ArchitectLuna.Cli.Packs;
 using ArchitectLuna.Cli.Scaffolding;
 using ArchitectLuna.Core.Manifest;
 using ArchitectLuna.Core.Packs;
+using ArchitectLuna.PackSources;
 using ArchitectLuna.Core.Yaml;
 using ArchitectLuna.Template.Tests.Infrastructure;
 using Xunit;
@@ -140,7 +141,7 @@ public sealed class PackApplyTests
         using (var server = new OneFileServer(archive))
         {
             url = server.Url;
-            var (pack, errors) = PackSources.Resolve(url, workspace.Root, url, sha256, null);
+            var (pack, errors) = ResolveUrl(url, url, sha256, null);
             Assert.True(pack is not null, string.Join("\n", errors));
             Assert.Equal(sha256, pack!.Lock.ArchiveSha256);
             Assert.Equal("acme/rules", pack.Pack.Id);
@@ -148,28 +149,31 @@ public sealed class PackApplyTests
 
             // Another archive at the same address, while the spec pins the first: stops, naming both hashes.
             server.Bytes = PackArchive.Create(PackLoader.LoadFolder(workspace.Pack("other", PackYaml.Replace("1.0.0", "1.1.0"), ("rules.sbn", "x"), ("notes.sbn", "y"))).Pack!);
-            var (none, mismatch) = PackSources.Resolve(url + "?v=2", workspace.Root, url, sha256, null);
+            var (none, mismatch) = ResolveUrl(url + "?v=2", url + "?v=2", sha256, null);
             Assert.Null(none);
             Assert.Contains($"the spec's sha256 expects {sha256}", Assert.Single(mismatch));
         }
 
         // Server gone: the lock's hash finds the cached copy.
         var locked = new PackLock { Packs = { new PackLockEntry("acme/rules", "1.0.0", url, "sha256:x") { ArchiveSha256 = sha256 } } };
-        var (offline, offlineErrors) = PackSources.Resolve(url, workspace.Root, url, null, locked);
+        var (offline, offlineErrors) = ResolveUrl(url, url, null, locked);
         Assert.True(offline is not null, string.Join("\n", offlineErrors));
         Assert.Equal("acme/rules", offline!.Pack.Id);
     }
 
     [Theory]
-    [InlineData("http://example.com/pack.zip")]
-    [InlineData("ftp://example.com/pack.zip")]
-    public void OnlyHttps_OrHttpOnLoopback(string url)
+    [InlineData("http://example.com/pack.zip", "only https")]
+    [InlineData("ftp://example.com/pack.zip", "no pack source reads 'ftp' addresses")]
+    public void OnlyHttps_OrHttpOnLoopback(string url, string message)
     {
         using var cache = new CacheFolder();
-        var (pack, errors) = PackSources.Resolve(url, "/", url, null, null);
+        var (pack, errors) = ResolveUrl(url, url, null, null);
         Assert.Null(pack);
-        Assert.Contains("only https", errors.Single());
+        Assert.Contains(message, errors.Single());
     }
+
+    private static (PackResolver.Resolved? Pack, IReadOnlyList<string> Errors) ResolveUrl(string url, string lockSource, string? sha256, PackLock? locked) =>
+        PackResolver.Resolve(new PackSourceRequest(url, "/", Sha256: sha256), new PackLockEntry(string.Empty, string.Empty, lockSource, string.Empty), locked);
 
     /// <summary>Points the pack cache at a temp folder for one test.</summary>
     private sealed class CacheFolder : IDisposable
