@@ -230,7 +230,7 @@ public static class GenerationRunner
         return files;
     }
 
-    internal static GenerationContext ContextFor(ArchitectModel model)
+    public static GenerationContext ContextFor(ArchitectModel model)
     {
         var context = (model.Layout == SolutionLayout.CleanArchitecture
             ? GenerationContext.ForCleanArchitecture(
