@@ -116,9 +116,11 @@ public static class EfMigrations
             File.WriteAllText(file, RenameColumns(File.ReadAllText(file), renames));
         }
 
-        if (model.Persistence == PersistenceProvider.EfCorePostgres)
+        // Only when something changed: ReadAllText drops the byte order mark EF Core writes, and WriteAllText doesn't put it back.
+        var scaffolded = File.ReadAllText(file);
+        if (model.Persistence == PersistenceProvider.EfCorePostgres && ExclusionConstraints(scaffolded, model) is var withConstraints && withConstraints != scaffolded)
         {
-            File.WriteAllText(file, ExclusionConstraints(File.ReadAllText(file), model));
+            File.WriteAllText(file, withConstraints, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         }
 
         var up = File.ReadAllText(file).Split("protected override void Down")[0];
