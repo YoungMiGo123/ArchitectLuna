@@ -1,0 +1,12 @@
+# Fails validate on purpose: 'linq' is not one of the projection option's values (mapster, stock).
+solution: Bookshop
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-mapster
+    options:
+      projection: linq
+features:
+  - name: Books
+    entities:
+      - name: Book
+        fields: [Title: string]

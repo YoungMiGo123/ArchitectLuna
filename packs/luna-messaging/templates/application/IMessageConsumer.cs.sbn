@@ -1,0 +1,41 @@
+{{~ clean = solution.architecture == "clean-architecture" ~}}
+{{~ db_type = clean ? ("I" + solution.namespace + "DbContext") : (solution.namespace + "DbContext") ~}}
+{{~ db_namespace = clean ? (layout.application.namespace + ".Persistence") : layout.infrastructure.namespace ~}}
+using {{ db_namespace }};
+
+namespace {{ layout.application.namespace }}.Common.Messaging;
+
+/// <summary>
+/// Handles one kind of inbound message (luna-messaging pack). The inbox runs a consumer at most once
+/// per message id: it records the id and saves the consumer's changes to
+/// <see cref="ConsumeContext{TMessage}.DbContext"/> in one transaction, so a redelivered message is
+/// acknowledged without running the consumer again.
+/// </summary>
+/// <remarks>
+/// Make your changes on <c>context.DbContext</c> and let the inbox save them; don't open a context of
+/// your own, or its changes fall outside that transaction. Throw to refuse the message: nothing is
+/// saved and the sender delivers it again later. Work outside the database (an e-mail, a call to
+/// another service) isn't undone by the transaction, so make it idempotent itself, for example by
+/// passing <see cref="ConsumeContext{TMessage}.MessageId"/> as an idempotency key.
+/// </remarks>
+public interface IMessageConsumer<TMessage>
+    where TMessage : class
+{
+    Task ConsumeAsync(ConsumeContext<TMessage> context, CancellationToken cancellationToken);
+}
+
+/// <summary>An inbound message and what came with it.</summary>
+/// <param name="Message">The payload.</param>
+/// <param name="MessageId">The sender's id for the message: the same on every redelivery.</param>
+/// <param name="MessageType">The type it was sent as (the <c>Luna-Message-Type</c> header).</param>
+/// <param name="OccurredAt">When the sender says the event happened, if it said.</param>
+/// <param name="CorrelationId">The sender's correlation id, if it sent one.</param>
+/// <param name="DbContext">The inbox's context: changes made here are saved with the message id, once.</param>
+public sealed record ConsumeContext<TMessage>(
+    TMessage Message,
+    Guid MessageId,
+    string MessageType,
+    DateTimeOffset? OccurredAt,
+    string? CorrelationId,
+    {{ db_type }} DbContext)
+    where TMessage : class;

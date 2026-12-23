@@ -1,0 +1,48 @@
+using System.Text.Json.Serialization;
+
+namespace {{ layout.application.namespace }}.Common.Sagas;
+
+/// <summary>
+/// Where a saga is (luna-saga pack). <see cref="Running"/> and <see cref="Compensating"/> are the
+/// only states in which the runner still works on it; the other four are final.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<SagaStatus>))]
+public enum SagaStatus
+{
+    /// <summary>Its steps are running, or waiting to be resumed after a restart.</summary>
+    Running,
+
+    /// <summary>Every step ran.</summary>
+    Completed,
+
+    /// <summary>A step failed or the saga timed out: the steps already done are being undone, last first.</summary>
+    Compensating,
+
+    /// <summary>A step failed and every step done before it was undone.</summary>
+    Compensated,
+
+    /// <summary>A compensation failed after its retries: someone has to look at it (see <c>LastError</c>).</summary>
+    Failed,
+
+    /// <summary>The saga ran past its timeout and every step it had done was undone.</summary>
+    TimedOut,
+}
+
+/// <summary>What happened at one point of a saga's life, as kept in its history.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<SagaHistoryAction>))]
+public enum SagaHistoryAction
+{
+    Started,
+    StepStarted,
+    StepCompleted,
+    StepFailed,
+    CompensationStarted,
+    CompensationCompleted,
+    CompensationFailed,
+    Interrupted,
+    Resumed,
+    TimedOut,
+    Completed,
+    Compensated,
+    Failed,
+}

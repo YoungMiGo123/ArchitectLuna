@@ -1,0 +1,60 @@
+# An order service that charges a payments service and quotes deliveries from a shipping service,
+# each over HTTP through its own retries, timeouts and circuit breaker (luna-resilience pack).
+solution: Storefront
+adapter: mediator
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-resilience
+
+luna-resilience/clients:
+  - name: Payments
+    description: The payments service, which charges a customer and reports a charge's status.
+    baseAddress: https://payments.internal
+    retry: { count: 3, backoff: exponential, delay: 100ms, jitter: true, unsafeMethods: false }
+    timeout: { attempt: 2s, total: 10s }
+    circuitBreaker: { failureRatio: 50%, minimumThroughput: 4, samplingDuration: 30s, breakDuration: 3s }
+    operations:
+      - name: CreateCharge
+        description: Charges the customer for an order.
+        method: POST
+        path: /charges
+        request: { OrderId: Guid, AmountCents: long, Currency: string }
+        response: { ChargeId: string, Status: string }
+      - name: GetCharge
+        description: A charge's current status.
+        method: GET
+        path: /charges/{chargeId}
+        response: { ChargeId: string, Status: string, AmountCents: long }
+  - name: Shipping
+    baseAddress: https://shipping.internal
+    retry: { count: 1, backoff: constant, delay: 200ms }
+    timeout: { attempt: 1s, total: 2500ms }
+    operations:
+      - name: QuoteDelivery
+        method: GET
+        path: /quotes/{postalCode}
+        response: { PostalCode: string, PriceCents: long, Days: int }
+
+features:
+  - name: Orders
+    entities:
+      - name: Order
+        fields:
+          - { name: CustomerEmail, type: string, rules: [EmailAddress()] }
+          - { name: AmountCents, type: long, rules: [GreaterThan(0)] }
+          - { name: Status, type: enum, values: [Placed, Paid], default: Placed, readOnly: true }
+          - { name: ChargeId, type: string?, readOnly: true }
+    commands:
+      - name: PayOrder
+        kind: update
+        returns: Order
+        luna-resilience/uses: [Payments]
+    queries:
+      - name: GetOrderPayment
+        params: [OrderId: Guid]
+        returns: [ChargeId: string, Status: string]
+        luna-resilience/uses: [Payments]
+      - name: QuoteDelivery
+        params: [PostalCode: string]
+        returns: [PriceCents: long, Days: int]
+        luna-resilience/uses: [Shipping]

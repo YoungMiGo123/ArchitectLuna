@@ -1,0 +1,13 @@
+# validate must refuse this: a misspelt key inside luna-auth/signin and a misspelt luna-auth key.
+solution: Payroll
+packs:
+  - source: ../../luna-auth
+luna-auth/signin:
+  authority: https://login.example.com/realms/payroll
+  audiance: payroll-api
+features:
+  - name: Payslips
+    luna-auth/defualt: { signedIn: true }
+    queries:
+      - name: GetMyPayslips
+        returns: [Count: int]

@@ -1,0 +1,109 @@
+using Polly;
+
+namespace {{ layout.api.namespace }}.Common.Resilience;
+
+/// <summary>
+/// One HTTP client's settings (luna-resilience pack), named after the client. They start as the
+/// spec says and are then bound from configuration, <c>Resilience:Clients:&lt;Name&gt;</c>, in the
+/// same shape: for example <c>Resilience__Clients__Payments__Retry__Count=5</c> or
+/// <c>Resilience__Clients__Payments__BaseAddress=https://payments.internal</c>. Durations in
+/// configuration are TimeSpans (<c>00:00:02</c>) and FailureRatio is a fraction (<c>0.5</c>).
+/// Regenerated on every apply.
+/// </summary>
+public sealed class ResilientClientOptions
+{
+    /// <summary>The service's address; calls go to paths under it.</summary>
+    public Uri? BaseAddress { get; set; }
+
+    public RetrySettings Retry { get; set; } = new();
+
+    public TimeoutSettings Timeout { get; set; } = new();
+
+    public CircuitBreakerSettings CircuitBreaker { get; set; } = new();
+
+    /// <summary>Retries of a failed attempt: a network error, an attempt timeout, or 408, 429 and 5xx.</summary>
+    public sealed class RetrySettings
+    {
+        /// <summary>Retries after the first attempt; 0 for none.</summary>
+        public int Count { get; set; } = 3;
+
+        public DelayBackoffType Backoff { get; set; } = DelayBackoffType.Exponential;
+
+        /// <summary>The first wait; later waits grow by <see cref="Backoff"/>. A Retry-After header wins.</summary>
+        public TimeSpan Delay { get; set; } = TimeSpan.FromSeconds(2);
+
+        public bool Jitter { get; set; } = true;
+
+        /// <summary>Also retry POST, PUT, PATCH and DELETE: only when the service makes them safe to repeat.</summary>
+        public bool UnsafeMethods { get; set; }
+    }
+
+    public sealed class TimeoutSettings
+    {
+        /// <summary>One attempt.</summary>
+        public TimeSpan Attempt { get; set; } = TimeSpan.FromSeconds(10);
+
+        /// <summary>The whole call: every attempt and the waits between them.</summary>
+        public TimeSpan Total { get; set; } = TimeSpan.FromSeconds(30);
+    }
+
+    /// <summary>Opens when <see cref="FailureRatio"/> of at least <see cref="MinimumThroughput"/> attempts in <see cref="SamplingDuration"/> fail.</summary>
+    public sealed class CircuitBreakerSettings
+    {
+        public double FailureRatio { get; set; } = 0.1;
+
+        public int MinimumThroughput { get; set; } = 100;
+
+        public TimeSpan SamplingDuration { get; set; } = TimeSpan.FromSeconds(30);
+
+        /// <summary>How long the circuit stays open before it lets one trial call through.</summary>
+        public TimeSpan BreakDuration { get; set; } = TimeSpan.FromSeconds(5);
+    }
+
+    /// <summary>What is wrong with these settings, if anything: checked when the app starts.</summary>
+    public IReadOnlyList<string> Validate()
+    {
+        var problems = new List<string>();
+        if (BaseAddress is not { IsAbsoluteUri: true } || BaseAddress.Scheme is not ("http" or "https"))
+        {
+            problems.Add("BaseAddress must be an absolute http or https address.");
+        }
+
+        if (Retry.Count is < 0 or > 10)
+        {
+            problems.Add("Retry:Count must be from 0 to 10.");
+        }
+
+        if (Retry.Delay < TimeSpan.Zero)
+        {
+            problems.Add("Retry:Delay must not be negative.");
+        }
+
+        if (Timeout.Attempt < TimeSpan.FromMilliseconds(10) || Timeout.Total < TimeSpan.FromMilliseconds(10))
+        {
+            problems.Add("Timeout:Attempt and Timeout:Total must be at least 10ms.");
+        }
+
+        if (Timeout.Total < Timeout.Attempt)
+        {
+            problems.Add("Timeout:Total must be at least Timeout:Attempt: it covers every attempt.");
+        }
+
+        if (CircuitBreaker.FailureRatio is <= 0 or > 1)
+        {
+            problems.Add("CircuitBreaker:FailureRatio must be more than 0 and at most 1.");
+        }
+
+        if (CircuitBreaker.MinimumThroughput < 2)
+        {
+            problems.Add("CircuitBreaker:MinimumThroughput must be at least 2.");
+        }
+
+        if (CircuitBreaker.SamplingDuration < TimeSpan.FromMilliseconds(500) || CircuitBreaker.BreakDuration < TimeSpan.FromMilliseconds(500))
+        {
+            problems.Add("CircuitBreaker:SamplingDuration and CircuitBreaker:BreakDuration must be at least 500ms.");
+        }
+
+        return problems;
+    }
+}

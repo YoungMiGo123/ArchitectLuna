@@ -1,0 +1,62 @@
+{{~
+# Every consumed message and every declared event, across features, checked for clashes.
+routes = []
+wire_types = []
+event_names = []
+event_types = []
+for f in features
+  consumes = ext f "luna-messaging/consumes"
+  if consumes
+    for c in consumes
+      wire = (c | object.has_key "type") ? c.type : c.message
+      if wire_types | array.contains wire
+        error ("luna-messaging: message type '" + wire + "' is consumed twice (again in feature " + f.name + "). The inbox runs one consumer per message type: keep one luna-messaging/consumes entry for it, or give the messages different 'type' names.")
+      end
+      wire_types = array.add wire_types wire
+      routes = array.add routes { wire: wire, feature: f, entry: c }
+    end
+  end
+  events = ext f "luna-messaging/events"
+  if events
+    for e in events
+      wire = (e | object.has_key "type") ? e.type : e.name
+      if event_names | array.contains e.name
+        error ("luna-messaging: event '" + e.name + "' is declared twice (again in feature " + f.name + "). Declare each event once; any command can publish it.")
+      end
+      if event_types | array.contains wire
+        error ("luna-messaging: two events travel as message type '" + wire + "' (again on " + e.name + " in feature " + f.name + "). Give each event its own 'type'.")
+      end
+      event_names = array.add event_names e.name
+      event_types = array.add event_types wire
+    end
+  end
+end
+~}}
+using Microsoft.Extensions.DependencyInjection;
+
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>
+/// The messages this service consumes, from the spec's <c>luna-messaging/consumes</c> entries: which
+/// record each message type is read into and which consumer runs. Regenerated on every apply.
+/// </summary>
+public static class MessageRoutes
+{
+    /// <summary>Message type (the <c>Luna-Message-Type</c> header) → route.</summary>
+    public static IReadOnlyDictionary<string, InboundRoute> Inbound { get; } = new Dictionary<string, InboundRoute>(StringComparer.Ordinal)
+    {
+{{~ for r in routes ~}}
+        // {{ r.feature.name }}: {{ r.entry.message }} runs {{ r.entry.consumer }}.
+        ["{{ r.wire }}"] = InboundRoute.For<global::{{ r.feature.namespace }}.Inbound.{{ r.entry.message }}, global::{{ r.feature.namespace }}.Inbound.{{ r.entry.consumer }}>(),
+{{~ end ~}}
+    };
+
+    /// <summary>Puts every consumer in DI, one instance per inbound message.</summary>
+    public static IServiceCollection AddConsumers(IServiceCollection services)
+    {
+{{~ for r in routes ~}}
+        services.AddScoped<global::{{ r.feature.namespace }}.Inbound.{{ r.entry.consumer }}>();
+{{~ end ~}}
+        return services;
+    }
+}

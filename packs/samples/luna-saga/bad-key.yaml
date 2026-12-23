@@ -1,0 +1,26 @@
+# Two misspelt keys: validate names each, with the line and a "did you mean".
+solution: Shop
+adapter: mediator
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-saga
+
+features:
+  - name: Orders
+    entities:
+      - name: Order
+        fields:
+          - Sku: string
+    commands:
+      - name: PlaceOrder
+        kind: action
+        luna-saga/start: OrderFulfilment          # should be luna-saga/starts
+        fields:
+          - Sku: string
+    luna-saga/sagas:
+      - name: OrderFulfilment
+        data:
+          - OrderId: Guid
+        steps:
+          - { name: ReserveStock, compensation: ReleaseStock }   # should be compensate
+          - ChargePayment

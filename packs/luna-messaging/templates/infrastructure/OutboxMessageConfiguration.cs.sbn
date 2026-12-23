@@ -1,0 +1,22 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>The OutboxMessages table. Picked up by the DbContext, so <c>apply</c> adds its migration.</summary>
+public sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage>
+{
+    public void Configure(EntityTypeBuilder<OutboxMessage> builder)
+    {
+        builder.ToTable("OutboxMessages");
+        builder.HasKey(x => x.Sequence);
+        builder.Property(x => x.Sequence).ValueGeneratedOnAdd();
+        builder.HasIndex(x => x.MessageId).IsUnique();
+        builder.Property(x => x.Type).HasMaxLength(200);
+        builder.Property(x => x.CorrelationId).HasMaxLength(100);
+        builder.Property(x => x.LastError).HasMaxLength(2000);
+
+        // The dispatcher's query: unsent, not failed, in order.
+        builder.HasIndex(x => new { x.SentAt, x.FailedAt, x.Sequence });
+    }
+}

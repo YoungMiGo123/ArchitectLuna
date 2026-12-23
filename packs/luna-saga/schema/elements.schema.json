@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "className": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$",
+      "x-pattern-hint": "be a C# class name in PascalCase, such as ReserveStock"
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*(ms|s|m|h|d)$",
+      "x-pattern-hint": "be a whole number and a unit: ms, s, m, h or d, such as 30s, 5m or 2h"
+    },
+    "dataField": {
+      "description": "One field of the saga's data, written like an entity field: Name: Type, such as OrderId: Guid. Steps read and change the data; it is saved as JSON after every step.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(string|bool|int|long|decimal|double|Guid|DateTime|DateTimeOffset|DateOnly|TimeOnly|TimeSpan)\\??(\\[\\])?$",
+        "x-pattern-hint": "be one of string, bool, int, long, decimal, double, Guid, DateTime, DateTimeOffset, DateOnly, TimeOnly or TimeSpan, with ? when it may be empty and [] for a list (such as Guid? or string[])"
+      }
+    },
+    "step": {
+      "description": "A step: its class name alone (ReserveStock), or a mapping with name and, optionally, compensate (the name of the action that undoes it), timeout and retries.",
+      "type": ["string", "object"],
+      "pattern": "^[A-Z][A-Za-z0-9]*$",
+      "x-pattern-hint": "be a C# class name in PascalCase, such as ReserveStock",
+      "properties": {
+        "name": { "$ref": "#/$defs/className", "description": "The step's class name." },
+        "compensate": { "$ref": "#/$defs/className", "description": "The name of the action that undoes this step, such as ReleaseStock. It runs, in reverse order, when a later step fails or the saga times out. The step class then gets a CompensateAsync method." },
+        "timeout": { "$ref": "#/$defs/duration", "description": "How long one attempt of the step may take (default: the Sagas:DefaultStepTimeout setting, 1 minute)." },
+        "retries": { "type": "string", "pattern": "^([0-9]|10)x$", "x-pattern-hint": "be how many more tries, 0x to 10x, such as 3x", "description": "How many more times to try the step (and its compensation) after an error, waiting longer each time, written like 3x (default 0x)." }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "saga": {
+      "type": "object",
+      "properties": {
+        "name": { "$ref": "#/$defs/className", "description": "The saga's name, unique in the solution, such as OrderFulfilment. It is stored with every saga, so renaming it strands the sagas still running." },
+        "description": { "type": "string", "description": "What the saga does, for the generated code's comments." },
+        "data": {
+          "description": "The saga's data fields, each Name: Type.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/dataField" }
+        },
+        "steps": {
+          "description": "The steps, in the order they run (at most 12).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "$ref": "#/$defs/step" }
+        },
+        "timeout": { "$ref": "#/$defs/duration", "description": "How long the whole saga may take before it is stopped and its finished steps are undone (status TimedOut). Leave it out for no limit." }
+      },
+      "required": ["name", "steps"],
+      "additionalProperties": false
+    },
+    "sagas": {
+      "description": "The feature's sagas.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/saga" }
+    },
+    "starts": {
+      "$ref": "#/$defs/className",
+      "description": "The name of the saga this command starts, declared under luna-saga/sagas on any feature."
+    }
+  }
+}

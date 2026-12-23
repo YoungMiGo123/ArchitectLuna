@@ -1,0 +1,17 @@
+using {{ layout.application.namespace }}.Common.Mapping;
+using Xunit;
+
+namespace {{ solution.namespace }}.Api.Tests;
+
+/// <summary>The Mapster configuration (luna-mapster pack) compiles: every generated mapping and every rule of yours.</summary>
+public sealed class MappingConfigTests
+{
+    [Fact]
+    public void MappingConfig_Compiles()
+    {
+        // Builds a fresh configuration; a pair that can't be mapped throws a CompileException naming it.
+        var config = MappingConfig.Create();
+
+        Assert.NotEmpty(config.RuleMap);
+    }
+}

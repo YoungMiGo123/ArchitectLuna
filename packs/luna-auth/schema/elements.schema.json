@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "policyName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "x-pattern-hint": "be a kebab-case policy name such as payroll-admin"
+    },
+    "role": {
+      "type": "string",
+      "pattern": "^[^,\"\\\\\\s]+$",
+      "x-pattern-hint": "be one role, without commas, quotes or spaces, such as payroll-admin"
+    },
+    "roles": {
+      "description": "Roles, any one of which is enough (the token's role claim, see luna-auth/signin roleClaimType).",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/role" }
+    },
+    "signin": {
+      "description": "How callers sign in: a JWT bearer token from an OpenID Connect authority (Entra ID, Auth0, Keycloak, ...). Every value is a default: configuration (the Authentication section, e.g. Authentication__Authority) overrides it per environment.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["authority", "audience"],
+      "properties": {
+        "authority": {
+          "description": "The authority (issuer) whose signing keys the Api trusts. Entra ID: https://login.microsoftonline.com/<tenant id>/v2.0; Auth0: https://<tenant>.auth0.com/; Keycloak: https://<host>/realms/<realm>.",
+          "type": "string",
+          "pattern": "^(https://[^\\s\"]+|http://localhost(:[0-9]+)?(/[^\\s\"]*)?)$",
+          "x-pattern-hint": "be an https address (or http://localhost for a local identity server), such as https://login.microsoftonline.com/<tenant id>/v2.0"
+        },
+        "audience": {
+          "description": "The audience tokens must be issued for: the Api's client id or app id URI (Entra ID), its API identifier (Auth0), or its client id (Keycloak).",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\"\\\\\\s]+$",
+          "x-pattern-hint": "be one audience, without quotes or spaces, such as api://payroll"
+        },
+        "userIdClaimType": {
+          "description": "The claim that holds the user's id (IUserContext.UserId). Default: sub. Entra ID users often want oid.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.:/-]*$",
+          "x-pattern-hint": "be a claim type such as sub or oid"
+        },
+        "nameClaimType": {
+          "description": "The claim that holds the user's display name (User.Identity.Name). Default: name.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.:/-]*$",
+          "x-pattern-hint": "be a claim type such as name or preferred_username"
+        },
+        "roleClaimType": {
+          "description": "The claim that holds the user's roles. Default: roles (Entra ID app roles). A dotted path reads a nested claim, e.g. realm_access.roles for Keycloak realm roles; Auth0 uses a namespaced claim such as https://example.com/roles.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.:/-]*$",
+          "x-pattern-hint": "be a claim type such as roles, or a dotted path such as realm_access.roles"
+        },
+        "development": {
+          "description": "Turn on development tokens: in the Development environment, when Authentication:Development:SigningKey is set (an environment variable or user secret, at least 32 characters), the Api trusts tokens signed with that key instead of the authority. Outside Development the key is refused at startup.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "issuer": {
+              "description": "The issuer of development tokens. Default: luna-dev.",
+              "type": "string",
+              "pattern": "^[^\"\\\\\\s]+$",
+              "x-pattern-hint": "be an issuer name without quotes or spaces, such as luna-dev"
+            }
+          }
+        }
+      }
+    },
+    "policy": {
+      "description": "A named policy: the caller must be signed in and have every listed role (any one of roles), claim and scope.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": { "description": "What the policy is for; written into the generated code.", "type": "string" },
+        "roles": { "$ref": "#/$defs/roles" },
+        "claims": {
+          "description": "Claims the token must have: claim type to allowed values (any one is enough). An empty list means the claim must be there, with any value.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[^\"\\\\]+$", "x-pattern-hint": "be a claim value without quotes or backslashes" }
+          }
+        },
+        "scopes": {
+          "description": "OAuth scopes the token must have, all of them (read from the scope or scp claim), e.g. payslips.read.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[^\\s\"\\\\]+$", "x-pattern-hint": "be one scope without spaces or quotes, such as payslips.read" }
+        }
+      }
+    },
+    "policies": {
+      "description": "Named policies, by name: payroll-admin: { roles: [payroll-admin] }. Operations use them with luna-auth/requires: { policy: payroll-admin }.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/policy" }
+    },
+    "requirement": {
+      "description": "What an operation needs: anonymous: true (anyone), signedIn: true (anyone signed in), or a policy and/or roles.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["anonymous"],
+          "properties": { "anonymous": { "description": "Anyone may call it, signed in or not.", "const": true } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["signedIn"],
+          "properties": { "signedIn": { "description": "Anyone signed in may call it.", "const": true } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "policy": { "description": "A policy from luna-auth/policies.", "$ref": "#/$defs/policyName" },
+            "roles": { "$ref": "#/$defs/roles" }
+          },
+          "anyOf": [ { "required": ["policy"] }, { "required": ["roles"] } ]
+        }
+      ]
+    },
+    "default": {
+      "description": "What the operations here need unless they say otherwise: one requirement for all of them, or reads (queries) and writes (commands) apart.",
+      "oneOf": [
+        { "$ref": "#/$defs/requirement" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "reads": { "description": "What its queries need.", "$ref": "#/$defs/requirement" },
+            "writes": { "description": "What its commands need.", "$ref": "#/$defs/requirement" }
+          },
+          "anyOf": [ { "required": ["reads"] }, { "required": ["writes"] } ]
+        }
+      ]
+    }
+  }
+}

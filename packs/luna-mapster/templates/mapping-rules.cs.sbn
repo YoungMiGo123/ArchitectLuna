@@ -1,0 +1,23 @@
+using Mapster;
+
+namespace {{ layout.application.namespace }}.Common.Mapping;
+
+/// <summary>
+/// Your own Mapster rules (luna-mapster pack). This file is yours: it was written once and is never
+/// regenerated. <see cref="MappingConfig"/> applies them after the generated mappings, so a rule here
+/// adds to or replaces a generated one.
+/// <list type="bullet">
+/// <item><c>config.ForType&lt;TSource, TDestination&gt;()</c> adds to a generated pair (<c>NewConfig</c> would start it again from nothing).</item>
+/// <item><c>.Map(dest =&gt; dest.Member, src =&gt; ...)</c> sets one member; <c>.Ignore(dest =&gt; dest.Member)</c> leaves it at its default.</item>
+/// <item>A rule on a response's pair changes the API's JSON, and one on an entity-to-result pair changes queries too: do either on purpose.</item>
+/// </list>
+/// </summary>
+internal static class MappingRules
+{
+    public static void Apply(TypeAdapterConfig config)
+    {
+        // For example, trim titles as they come in:
+        // config.ForType<CreateBookRequest, CreateBookCommand>()
+        //     .Map(command => command.Title, request => request.Title.Trim());
+    }
+}

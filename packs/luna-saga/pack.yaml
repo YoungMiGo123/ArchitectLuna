@@ -1,0 +1,189 @@
+id: luna-saga
+version: 1.0.0
+description: Orchestrated sagas (process managers). A saga's steps run in order with their state saved after each one; when a step fails or the saga times out, the steps already done are undone in reverse order. A background service resumes sagas after a restart and times out overdue ones.
+engine: ">=1.0 <2.0"
+extends:
+  id: dotnet-api
+  version: ^1.1
+
+options:
+  endpoint:
+    type: boolean
+    default: true
+    description: Add GET /api/v<n>/sagas/{id}, which shows a saga's state and history. Turn it off, or secure it, when saga data must not be read over the API.
+
+elements:
+  schema: schema/elements.schema.json
+  keys:
+    sagas:
+      on: feature
+      schema: "#/$defs/sagas"
+      description: The feature's sagas, each with its data, its steps in the order they run and an overall timeout.
+    starts:
+      on: command
+      schema: "#/$defs/starts"
+      description: The saga this bespoke command starts. Its handler gets the saga's starter, to run the saga now or hand it to the background service.
+
+templates:
+  # ---- The library, once per solution (regenerated). Application: what steps and handlers use. ----
+  - id: luna-saga/status
+    path: templates/library/status.cs.sbn
+    when: (include "luna-saga/any") == "yes"
+    output: "{{ layout.application.path }}/Common/Sagas/SagaStatus.cs"
+  - id: luna-saga/steps-api
+    path: templates/library/steps.cs.sbn
+    when: (include "luna-saga/any") == "yes"
+    output: "{{ layout.application.path }}/Common/Sagas/SagaStep.cs"
+  - id: luna-saga/definition-api
+    path: templates/library/definition.cs.sbn
+    when: (include "luna-saga/any") == "yes"
+    output: "{{ layout.application.path }}/Common/Sagas/SagaDefinition.cs"
+  - id: luna-saga/runner-api
+    path: templates/library/runner-api.cs.sbn
+    when: (include "luna-saga/any") == "yes"
+    output: "{{ layout.application.path }}/Common/Sagas/ISagaRunner.cs"
+
+  # Infrastructure: the saga table (an entity and its EF Core configuration, so apply adds the
+  # migration), the runner, its options and the background service.
+  - id: luna-saga/state
+    path: templates/library/state.cs.sbn
+    when: (include "luna-saga/any") == "yes"
+    output: "{{ layout.infrastructure.path }}/Sagas/SagaState.cs"
+  - id: luna-saga/state-configuration
+    path: templates/library/state-configuration.cs.sbn
+    when: (include "luna-saga/any") == "yes"
+    output: "{{ layout.infrastructure.path }}/Sagas/SagaStateConfiguration.cs"
+  - id: luna-saga/options
+    path: templates/library/options.cs.sbn
+    when: (include "luna-saga/any") == "yes"
+    output: "{{ layout.infrastructure.path }}/Sagas/SagaOptions.cs"
+  - id: luna-saga/runner
+    path: templates/library/runner.cs.sbn
+    when: (include "luna-saga/any") == "yes"
+    output: "{{ layout.infrastructure.path }}/Sagas/SagaRunner.cs"
+  - id: luna-saga/worker
+    path: templates/library/worker.cs.sbn
+    when: (include "luna-saga/any") == "yes"
+    output: "{{ layout.infrastructure.path }}/Sagas/SagaWorker.cs"
+
+  # Api: read a saga's state by id.
+  - id: luna-saga/endpoint
+    path: templates/library/endpoint.cs.sbn
+    when: options.endpoint && solution.api_style != "controllers" && (include "luna-saga/any") == "yes"
+    output: "{{ layout.api.path }}/Sagas/GetSagaEndpoint.cs"
+  - id: luna-saga/controller
+    path: templates/library/controller.cs.sbn
+    when: options.endpoint && solution.api_style == "controllers" && (include "luna-saga/any") == "yes"
+    output: "{{ layout.api.path }}/Sagas/SagasController.cs"
+
+  # ---- Per saga (regenerated): its data, its definition (steps in spec order) and its starter. ----
+  - id: luna-saga/data
+    path: templates/saga/data.cs.sbn
+    for: luna-saga/sagas
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/{{ element.name }}Data.cs"
+  - id: luna-saga/saga-definition
+    path: templates/saga/definition.cs.sbn
+    for: luna-saga/sagas
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/{{ element.name }}SagaDefinition.cs"
+  - id: luna-saga/starter
+    path: templates/saga/starter.cs.sbn
+    for: luna-saga/sagas
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/{{ element.name }}Saga.cs"
+
+  # ---- Per step (written once, then the team's): a class with ExecuteAsync and, when the spec
+  # gives a compensation, CompensateAsync. One slot per step position (the engine runs a template
+  # per saga, not per step inside it), so a saga has at most 12 steps. ----
+  - id: luna-saga/step-01
+    path: templates/step-slots/step-01.sbn
+    for: luna-saga/sagas
+    when: (array.size element.steps) > 0
+    ownership: once
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/Steps/{{ s = element.steps[0]; (object.typeof s) == 'string' ? s : s.name }}.cs"
+  - id: luna-saga/step-02
+    path: templates/step-slots/step-02.sbn
+    for: luna-saga/sagas
+    when: (array.size element.steps) > 1
+    ownership: once
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/Steps/{{ s = element.steps[1]; (object.typeof s) == 'string' ? s : s.name }}.cs"
+  - id: luna-saga/step-03
+    path: templates/step-slots/step-03.sbn
+    for: luna-saga/sagas
+    when: (array.size element.steps) > 2
+    ownership: once
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/Steps/{{ s = element.steps[2]; (object.typeof s) == 'string' ? s : s.name }}.cs"
+  - id: luna-saga/step-04
+    path: templates/step-slots/step-04.sbn
+    for: luna-saga/sagas
+    when: (array.size element.steps) > 3
+    ownership: once
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/Steps/{{ s = element.steps[3]; (object.typeof s) == 'string' ? s : s.name }}.cs"
+  - id: luna-saga/step-05
+    path: templates/step-slots/step-05.sbn
+    for: luna-saga/sagas
+    when: (array.size element.steps) > 4
+    ownership: once
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/Steps/{{ s = element.steps[4]; (object.typeof s) == 'string' ? s : s.name }}.cs"
+  - id: luna-saga/step-06
+    path: templates/step-slots/step-06.sbn
+    for: luna-saga/sagas
+    when: (array.size element.steps) > 5
+    ownership: once
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/Steps/{{ s = element.steps[5]; (object.typeof s) == 'string' ? s : s.name }}.cs"
+  - id: luna-saga/step-07
+    path: templates/step-slots/step-07.sbn
+    for: luna-saga/sagas
+    when: (array.size element.steps) > 6
+    ownership: once
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/Steps/{{ s = element.steps[6]; (object.typeof s) == 'string' ? s : s.name }}.cs"
+  - id: luna-saga/step-08
+    path: templates/step-slots/step-08.sbn
+    for: luna-saga/sagas
+    when: (array.size element.steps) > 7
+    ownership: once
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/Steps/{{ s = element.steps[7]; (object.typeof s) == 'string' ? s : s.name }}.cs"
+  - id: luna-saga/step-09
+    path: templates/step-slots/step-09.sbn
+    for: luna-saga/sagas
+    when: (array.size element.steps) > 8
+    ownership: once
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/Steps/{{ s = element.steps[8]; (object.typeof s) == 'string' ? s : s.name }}.cs"
+  - id: luna-saga/step-10
+    path: templates/step-slots/step-10.sbn
+    for: luna-saga/sagas
+    when: (array.size element.steps) > 9
+    ownership: once
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/Steps/{{ s = element.steps[9]; (object.typeof s) == 'string' ? s : s.name }}.cs"
+  - id: luna-saga/step-11
+    path: templates/step-slots/step-11.sbn
+    for: luna-saga/sagas
+    when: (array.size element.steps) > 10
+    ownership: once
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/Steps/{{ s = element.steps[10]; (object.typeof s) == 'string' ? s : s.name }}.cs"
+  - id: luna-saga/step-12
+    path: templates/step-slots/step-12.sbn
+    for: luna-saga/sagas
+    when: (array.size element.steps) > 11
+    ownership: once
+    output: "{{ feature.path }}/Sagas/{{ element.name }}/Steps/{{ s = element.steps[11]; (object.typeof s) == 'string' ? s : s.name }}.cs"
+
+  # Helpers, included by the templates above; they write no file themselves.
+  - id: luna-saga/step
+    path: templates/saga/step.cs.sbn
+    when: "false"
+    output: unused/luna-saga-step.cs
+  - id: luna-saga/helpers
+    path: templates/helpers.sbn
+    when: "false"
+    output: unused/luna-saga-helpers.txt
+  - id: luna-saga/any
+    path: templates/library/any.sbn
+    when: "false"
+    output: unused/luna-saga-any.txt
+
+  # ---- Wiring ----
+  - fill: handler.services
+    path: templates/handler-services.sbn
+  - fill: handler.before-body
+    path: templates/handler-before-body.sbn
+  - fill: registrations.services
+    path: templates/registrations.sbn

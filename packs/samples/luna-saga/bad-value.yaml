@@ -1,0 +1,23 @@
+# Bad values: a step that isn't a class name, a timeout without a unit, too many retries, a data type
+# the pack doesn't know. validate explains each.
+solution: Shop
+adapter: mediator
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-saga
+
+features:
+  - name: Orders
+    entities:
+      - name: Order
+        fields:
+          - Sku: string
+    luna-saga/sagas:
+      - name: OrderFulfilment
+        data:
+          - OrderId: Guid
+          - Total: money
+        steps:
+          - reserve-stock
+          - { name: ChargePayment, compensate: RefundPayment, retries: 20x }
+        timeout: 2 minutes

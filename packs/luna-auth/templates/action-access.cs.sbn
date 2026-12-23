@@ -1,0 +1,75 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
+
+namespace {{ layout.api.namespace }}.Auth;
+
+/// <summary>
+/// What one action of a controller needs (luna-auth pack). Generated controllers carry one per action,
+/// from the spec; <see cref="ActionAccessConvention"/> turns them into the action's authorization
+/// metadata. Neither <see cref="Policy"/> nor <see cref="Roles"/> means any signed-in user.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
+public sealed class ActionAccessAttribute : Attribute
+{
+    public ActionAccessAttribute(string action)
+    {
+        Action = action;
+    }
+
+    /// <summary>The action method's name.</summary>
+    public string Action { get; }
+
+    /// <summary>Anyone may call it, signed in or not.</summary>
+    public bool Anonymous { get; set; }
+
+    /// <summary>A policy from <see cref="AuthPolicies"/>.</summary>
+    public string? Policy { get; set; }
+
+    /// <summary>Roles, comma-separated; any one is enough.</summary>
+    public string? Roles { get; set; }
+}
+
+/// <summary>
+/// Applies each controller's <see cref="ActionAccessAttribute"/>s to its actions: <c>[AllowAnonymous]</c>
+/// or <c>[Authorize]</c> with the policy and roles, plus the 401/403 responses for OpenAPI. Actions
+/// without one keep whatever attributes they have.
+/// </summary>
+public sealed class ActionAccessConvention : IControllerModelConvention
+{
+    public void Apply(ControllerModel controller)
+    {
+        var rules = controller.Attributes.OfType<ActionAccessAttribute>().ToDictionary(rule => rule.Action, StringComparer.Ordinal);
+        if (rules.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var action in controller.Actions)
+        {
+            if (!rules.TryGetValue(action.ActionMethod.Name, out var rule))
+            {
+                continue;
+            }
+
+            object metadata = rule.Anonymous
+                ? new AllowAnonymousAttribute()
+                : new AuthorizeAttribute { Policy = rule.Policy, Roles = rule.Roles };
+            foreach (var selector in action.Selectors)
+            {
+                selector.EndpointMetadata.Add(metadata);
+            }
+
+            if (rule.Anonymous)
+            {
+                continue;
+            }
+
+            action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), StatusCodes.Status401Unauthorized));
+            if (rule.Policy is not null || rule.Roles is not null)
+            {
+                action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), StatusCodes.Status403Forbidden));
+            }
+        }
+    }
+}

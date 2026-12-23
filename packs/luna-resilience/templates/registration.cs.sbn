@@ -1,0 +1,137 @@
+using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Options;
+using Polly;
+
+namespace {{ layout.api.namespace }}.Common.Resilience;
+
+/// <summary>
+/// The typed HTTP clients of this service (luna-resilience pack), each with its own resilience
+/// pipeline: a total timeout, retries, a circuit breaker and a per-attempt timeout, in that order
+/// from the outside in. Each client's settings start from the spec and are bound from
+/// configuration (<c>Resilience:Clients:&lt;Name&gt;</c>), so an environment can change any of them
+/// without a rebuild, and a change to the configuration applies without a restart.
+/// Regenerated on every apply: change the clients in the spec (luna-resilience/clients).
+/// </summary>
+public static class ResilientClientRegistration
+{
+    /// <summary>The configuration section that holds every client's settings.</summary>
+    public const string SectionName = "Resilience:Clients";
+
+    /// <summary>Adds every typed client of the spec, and the handler that answers their failures.</summary>
+    public static IServiceCollection AddResilientClients(this IServiceCollection services, IConfiguration configuration)
+    {
+        // First of the exception handlers, ahead of the app's own catch-all: a downstream failure
+        // that a handler doesn't catch answers 502, 503 or 504 instead of 500.
+        services.Insert(0, ServiceDescriptor.Singleton<Microsoft.AspNetCore.Diagnostics.IExceptionHandler, DownstreamExceptionHandler>());
+
+        // Every client the spec declares (luna-resilience/clients) has an IResilientClientSetup of
+        // its own in Clients/, found here like the endpoints are, in a fixed order.
+        foreach (var setup in typeof(ResilientClientRegistration).Assembly.GetTypes()
+            .Where(type => typeof(IResilientClientSetup).IsAssignableFrom(type) && type is { IsAbstract: false, IsInterface: false })
+            .OrderBy(type => type.FullName, StringComparer.Ordinal))
+        {
+            ((IResilientClientSetup)Activator.CreateInstance(setup)!).Register(services, configuration);
+        }
+
+        return services;
+    }
+
+    /// <summary>
+    /// One typed client: its settings (the spec's, then configuration's), its HttpClient with the
+    /// base address, the failure translation and its own resilience pipeline.
+    /// </summary>
+    public static void AddResilientClient<TClient, TImplementation>(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        string name,
+        Action<ResilientClientOptions> specDefaults)
+        where TClient : class
+        where TImplementation : class, TClient
+    {
+        services.AddOptions<ResilientClientOptions>(name)
+            .Configure(specDefaults)
+            .Bind(configuration.GetSection($"{SectionName}:{name}"))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<ResilientClientOptions>>(new ResilientClientOptionsValidator(name));
+
+        var client = services.AddHttpClient<TClient, TImplementation>(name, (provider, http) =>
+            {
+                var options = provider.GetRequiredService<IOptionsMonitor<ResilientClientOptions>>().Get(name);
+                http.BaseAddress = options.BaseAddress;
+            })
+            // Outermost: turns what the pipeline gives up with (an open circuit, a timeout, a network
+            // error) into a DownstreamException that names the client.
+            .AddHttpMessageHandler(provider => new DownstreamFailureHandler(name, provider.GetRequiredService<IOptionsMonitor<ResilientClientOptions>>()));
+
+        // The Api project adds the standard resilience handler to every HttpClient
+        // (ConfigureHttpClientDefaults), and defaults apply before a client's own configuration. This
+        // client has its own pipeline instead: remove that one first, or the two would stack (retries
+        // of retries, two circuit breakers). RemoveAllResilienceHandlers is the library's own way to
+        // do this; it is still marked for evaluation (EXTEXP0001).
+#pragma warning disable EXTEXP0001
+        client.RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+
+        client.AddResilienceHandler(name, (pipeline, context) =>
+        {
+            // Rebuild the pipeline when this client's configuration changes.
+            context.EnableReloads<ResilientClientOptions>(name);
+            var options = context.GetOptions<ResilientClientOptions>(name);
+
+            pipeline.AddTimeout(options.Timeout.Total);
+            if (options.Retry.Count > 0)
+            {
+                var retry = new HttpRetryStrategyOptions
+                {
+                    MaxRetryAttempts = options.Retry.Count,
+                    BackoffType = options.Retry.Backoff,
+                    Delay = options.Retry.Delay,
+                    UseJitter = options.Retry.Jitter,
+                    ShouldRetryAfterHeader = true,
+                };
+                if (!options.Retry.UnsafeMethods)
+                {
+                    retry.DisableForUnsafeHttpMethods();
+                }
+
+                pipeline.AddRetry(retry);
+            }
+
+            pipeline.AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions
+            {
+                FailureRatio = options.CircuitBreaker.FailureRatio,
+                MinimumThroughput = options.CircuitBreaker.MinimumThroughput,
+                SamplingDuration = options.CircuitBreaker.SamplingDuration,
+                BreakDuration = options.CircuitBreaker.BreakDuration,
+            });
+            pipeline.AddTimeout(options.Timeout.Attempt);
+        });
+    }
+
+    /// <summary>Checks one client's settings at startup, naming each problem.</summary>
+    private sealed class ResilientClientOptionsValidator : IValidateOptions<ResilientClientOptions>
+    {
+        private readonly string _name;
+
+        public ResilientClientOptionsValidator(string name) => _name = name;
+
+        public ValidateOptionsResult Validate(string? name, ResilientClientOptions options)
+        {
+            if (name != _name)
+            {
+                return ValidateOptionsResult.Skip;
+            }
+
+            var problems = options.Validate();
+            return problems.Count == 0
+                ? ValidateOptionsResult.Success
+                : ValidateOptionsResult.Fail(problems.Select(problem => $"{SectionName}:{_name}: {problem}"));
+        }
+    }
+}
+
+/// <summary>One typed client's registration, generated per client in Clients/ (luna-resilience pack).</summary>
+public interface IResilientClientSetup
+{
+    void Register(IServiceCollection services, IConfiguration configuration);
+}

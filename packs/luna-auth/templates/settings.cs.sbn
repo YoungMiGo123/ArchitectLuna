@@ -1,0 +1,75 @@
+{{~ include "luna-auth/access" ~}}
+{{~ signin = luna_solution_key("luna-auth/signin") ~}}
+{{~ if signin == null ~}}
+{{~ error "luna-auth needs luna-auth/signin at the top of the spec: luna-auth/signin: { authority: https://login.microsoftonline.com/<tenant id>/v2.0, audience: api://<app> }" ~}}
+{{~ end ~}}
+{{~ development = object.has_key signin "development" ~}}
+namespace {{ layout.api.namespace }}.Auth;
+
+/// <summary>
+/// How callers sign in (luna-auth pack), bound from the <c>Authentication</c> configuration section.
+/// The defaults are the spec's <c>luna-auth/signin</c> values; configuration overrides them per
+/// environment (appsettings, environment variables such as <c>Authentication__Authority</c>, Key Vault).
+/// Regenerated on every apply: change the spec, or override in configuration.
+/// </summary>
+public sealed class AuthSettings
+{
+    public const string SectionName = "Authentication";
+
+    /// <summary>
+    /// The OpenID Connect authority (issuer) whose signing keys the Api trusts. Entra ID:
+    /// https://login.microsoftonline.com/&lt;tenant id&gt;/v2.0; Auth0: https://&lt;tenant&gt;.auth0.com/;
+    /// Keycloak: https://&lt;host&gt;/realms/&lt;realm&gt;.
+    /// </summary>
+    public string Authority { get; set; } = "{{ signin.authority }}";
+
+    /// <summary>The audience tokens must be issued for (the Api's client id, app id URI or API identifier).</summary>
+    public string Audience { get; set; } = "{{ signin.audience }}";
+
+    /// <summary>Fetch the authority's metadata over https only. Turn off only for a local identity server on http.</summary>
+    public bool RequireHttpsMetadata { get; set; } = {{ if string.starts_with signin.authority "https://" }}true{{ else }}false{{ end }};
+
+    /// <summary>The claim that holds the user's id, read by <c>IUserContext.UserId</c>.</summary>
+    public string UserIdClaimType { get; set; } = "{{ object.has_key signin "userIdClaimType" ? signin.userIdClaimType : "sub" }}";
+
+    /// <summary>The claim that holds the user's display name (<c>User.Identity.Name</c>).</summary>
+    public string NameClaimType { get; set; } = "{{ object.has_key signin "nameClaimType" ? signin.nameClaimType : "name" }}";
+
+    /// <summary>The claim that holds the user's e-mail address, read by <c>IUserContext.Email</c>.</summary>
+    public string EmailClaimType { get; set; } = "email";
+
+    /// <summary>
+    /// The claim that holds the user's roles, read by role checks and <c>IUserContext.Roles</c>. A
+    /// dotted path reads a nested claim: <c>realm_access.roles</c> for Keycloak realm roles.
+    /// </summary>
+    public string RoleClaimType { get; set; } = "{{ object.has_key signin "roleClaimType" ? signin.roleClaimType : "roles" }}";
+{{~ if development ~}}
+
+    /// <summary>Development tokens: signed with a local key, trusted only in the Development environment.</summary>
+    public DevelopmentTokenSettings Development { get; set; } = new();
+{{~ end ~}}
+}
+{{~ if development ~}}
+
+/// <summary>
+/// Development tokens (luna-auth pack). When <see cref="SigningKey"/> is set, the Api trusts tokens
+/// signed with it, issued by <see cref="Issuer"/> for <see cref="AuthSettings.Audience"/>, instead of the
+/// authority's. Mint them with <see cref="DevelopmentTokens"/>. Set the key in an environment variable
+/// (<c>Authentication__Development__SigningKey</c>) or user secrets, never in a committed file: the Api
+/// refuses to start with a key outside the Development environment.
+/// </summary>
+public sealed class DevelopmentTokenSettings
+{
+    /// <summary>The minimum key length: HMAC-SHA256 needs 256 bits.</summary>
+    public const int MinimumKeyLength = 32;
+
+    /// <summary>The shared signing key (HMAC-SHA256, at least 32 characters); empty turns development tokens off.</summary>
+    public string? SigningKey { get; set; }
+
+    /// <summary>The issuer of development tokens.</summary>
+    public string Issuer { get; set; } = "{{ object.has_key signin.development "issuer" ? signin.development.issuer : "luna-dev" }}";
+
+    /// <summary>True when a signing key is set.</summary>
+    public bool IsEnabled => !string.IsNullOrEmpty(SigningKey);
+}
+{{~ end ~}}

@@ -1,0 +1,170 @@
+{{~ db_context = solution.name + "DbContext" ~}}
+using System.Collections.Concurrent;
+using System.Threading.Channels;
+using {{ layout.application.namespace }}.Common.Sagas;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace {{ layout.infrastructure.namespace }}.Sagas;
+
+/// <summary>
+/// The sagas' background service (luna-saga pack). Every <see cref="SagaOptions.PollInterval"/>, and
+/// at once when a saga is handed to it, it picks up unfinished sagas that no runner holds: sagas
+/// started with StartAsync, sagas interrupted by a crash or a deploy (their lease ran out) and
+/// sagas past their timeout. It runs each one with <see cref="SagaRunner.ResumeAsync"/>, which
+/// carries on from the last saved step, or undoes the finished steps of a saga that timed out.
+/// Every instance of the app runs one; a saga's lease and version keep them from running a saga twice.
+/// </summary>
+public sealed partial class SagaWorker : BackgroundService
+{
+    private readonly IServiceScopeFactory _scopes;
+    private readonly SagaRunner _runner;
+    private readonly SagaWakeUp _wakeUp;
+    private readonly SagaOptions _options;
+    private readonly TimeProvider _clock;
+    private readonly ILogger<SagaWorker> _logger;
+    private readonly ConcurrentDictionary<Guid, byte> _inFlight = new();
+
+    public SagaWorker(IServiceScopeFactory scopes, SagaRunner runner, SagaWakeUp wakeUp, IOptions<SagaOptions> options, TimeProvider clock, ILogger<SagaWorker> logger)
+    {
+        _scopes = scopes;
+        _runner = runner;
+        _wakeUp = wakeUp;
+        _options = options.Value;
+        _clock = clock;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!_options.WorkerEnabled)
+        {
+            LogDisabled(_logger);
+            return;
+        }
+
+        await Task.Yield(); // never hold up the app's start
+        var running = new List<Task>();
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            running.RemoveAll(task => task.IsCompleted);
+            try
+            {
+                var free = _options.MaxConcurrency - _inFlight.Count;
+                if (free > 0)
+                {
+                    foreach (var sagaId in await FindDueAsync(stoppingToken))
+                    {
+                        if (free == 0)
+                        {
+                            break;
+                        }
+
+                        if (_inFlight.TryAdd(sagaId, 0))
+                        {
+                            running.Add(RunOneAsync(sagaId, stoppingToken));
+                            free--;
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception exception)
+            {
+                // The database may be down or not yet migrated: try again at the next poll.
+                LogPollFailed(_logger, exception);
+            }
+
+            try
+            {
+                await _wakeUp.WaitAsync(_options.PollInterval, stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+
+        // Sagas still running give up their lease as they see the stop; wait for them to do so.
+        await Task.WhenAll(running);
+    }
+
+    private async Task RunOneAsync(Guid sagaId, CancellationToken stoppingToken)
+    {
+        await Task.Yield();
+        try
+        {
+            await _runner.ResumeAsync(sagaId, stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            // Left as it is: once its lease runs out, it is tried again.
+            LogSagaFailed(_logger, exception, sagaId);
+        }
+        finally
+        {
+            _inFlight.TryRemove(sagaId, out _);
+            _wakeUp.Signal(); // a slot is free: look again
+        }
+    }
+
+    /// <summary>Unfinished sagas of the kinds this app knows whose lease has run out (or that never had one), oldest first.</summary>
+    private async Task<List<Guid>> FindDueAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = _scopes.CreateAsyncScope();
+        await using var db = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<{{ db_context }}>>().CreateDbContextAsync(cancellationToken);
+        var now = _clock.GetUtcNow();
+        var sagaTypes = _runner.SagaTypes.ToList();
+        var due = await db.Set<SagaState>()
+            .AsNoTracking()
+            .Where(saga => (saga.Status == SagaStatus.Running || saga.Status == SagaStatus.Compensating)
+                && (saga.LeaseExpiresAt == null || saga.LeaseExpiresAt <= now)
+                && sagaTypes.Contains(saga.SagaType))
+            .OrderBy(saga => saga.UpdatedAt)
+            .Select(saga => saga.Id)
+            .Take(_options.BatchSize)
+            .ToListAsync(cancellationToken);
+        return due.Where(sagaId => !_inFlight.ContainsKey(sagaId)).ToList();
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The saga background service is off on this instance (Sagas:WorkerEnabled is false)")]
+    private static partial void LogDisabled(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The saga background service could not look for sagas to run; it tries again shortly")]
+    private static partial void LogPollFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Saga {SagaId} stopped with an error; it is tried again once its lease runs out")]
+    private static partial void LogSagaFailed(ILogger logger, Exception exception, Guid sagaId);
+}
+
+/// <summary>Wakes the background service as soon as a saga is handed to it, instead of at the next poll.</summary>
+public sealed class SagaWakeUp
+{
+    private readonly Channel<bool> _signals = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
+
+    public void Signal() => _signals.Writer.TryWrite(true);
+
+    /// <summary>Waits for a signal, or until <paramref name="timeout"/> has passed.</summary>
+    public async Task WaitAsync(TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        wait.CancelAfter(timeout);
+        try
+        {
+            await _signals.Reader.ReadAsync(wait.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The poll interval passed without a signal.
+        }
+    }
+}

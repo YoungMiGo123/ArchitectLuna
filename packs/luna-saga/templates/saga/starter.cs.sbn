@@ -1,0 +1,35 @@
+{{~ saga = element ~}}
+using {{ layout.application.namespace }}.Common.Sagas;
+
+namespace {{ feature.namespace }}.Sagas.{{ saga.name }};
+
+/// <summary>
+/// Starts {{ saga.name }} sagas and reads them (luna-saga pack). A command with
+/// <c>luna-saga/starts: {{ saga.name }}</c> gets it in its handler. Regenerated on every apply.
+/// </summary>
+public sealed class {{ saga.name }}Saga
+{
+    private readonly ISagaRunner _runner;
+    private readonly {{ saga.name }}SagaDefinition _definition;
+
+    public {{ saga.name }}Saga(ISagaRunner runner, {{ saga.name }}SagaDefinition definition)
+    {
+        _runner = runner;
+        _definition = definition;
+    }
+
+    /// <summary>
+    /// Saves a new saga and runs it now, to the end, then returns its state (Completed, Compensated,
+    /// Failed or TimedOut; Running when the app is stopping and the saga will be resumed).
+    /// </summary>
+    public Task<SagaSnapshot> RunAsync({{ saga.name }}Data data, SagaStartOptions? options = null, CancellationToken cancellationToken = default) =>
+        _runner.RunAsync(_definition, data, options, cancellationToken);
+
+    /// <summary>Saves a new saga and returns at once (status Running): the background service runs it.</summary>
+    public Task<SagaSnapshot> StartAsync({{ saga.name }}Data data, SagaStartOptions? options = null, CancellationToken cancellationToken = default) =>
+        _runner.StartAsync(_definition, data, options, cancellationToken);
+
+    /// <summary>A {{ saga.name }} saga's state, or null when there is none with that id.</summary>
+    public async Task<SagaSnapshot?> FindAsync(Guid sagaId, CancellationToken cancellationToken = default) =>
+        await _runner.FindAsync(sagaId, cancellationToken) is { SagaType: {{ saga.name }}SagaDefinition.SagaName } saga ? saga : null;
+}

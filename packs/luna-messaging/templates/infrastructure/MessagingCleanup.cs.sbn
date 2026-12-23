@@ -1,0 +1,80 @@
+{{~ db_context = solution.namespace + "DbContext" ~}}
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>
+/// Removes sent outbox rows and inbox rows older than <see cref="CleanupOptions.Retention"/>, every
+/// <see cref="CleanupOptions.Interval"/> (luna-messaging pack). Unsent and failed outbox rows are kept.
+/// Safe on several instances: each delete only removes rows already past their time.
+/// </summary>
+public sealed class MessagingCleanup : BackgroundService
+{
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IOptionsMonitor<MessagingOptions> _options;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<MessagingCleanup> _logger;
+
+    public MessagingCleanup(IServiceScopeFactory scopeFactory, IOptionsMonitor<MessagingOptions> options, TimeProvider timeProvider, ILogger<MessagingCleanup> logger)
+    {
+        _scopeFactory = scopeFactory;
+        _options = options;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!_options.CurrentValue.Cleanup.Enabled)
+        {
+            return;
+        }
+
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await CleanUpAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Removing old outbox and inbox rows failed; trying again in {Interval}", _options.CurrentValue.Cleanup.Interval);
+            }
+
+            try
+            {
+                await Task.Delay(_options.CurrentValue.Cleanup.Interval, _timeProvider, stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    /// <summary>Removes the rows past their retention; returns how many.</summary>
+    public async Task<int> CleanUpAsync(CancellationToken cancellationToken)
+    {
+        var cutoff = _timeProvider.GetUtcNow() - _options.CurrentValue.Cleanup.Retention;
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<{{ db_context }}>>();
+        await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
+
+        var outbox = await dbContext.Set<OutboxMessage>().Where(m => m.SentAt != null && m.SentAt < cutoff).ExecuteDeleteAsync(cancellationToken);
+        var inbox = await dbContext.Set<InboxMessage>().Where(m => m.ProcessedAt < cutoff).ExecuteDeleteAsync(cancellationToken);
+        if (outbox + inbox > 0)
+        {
+            _logger.LogInformation("Removed {Outbox} sent outbox rows and {Inbox} inbox rows older than {Cutoff}", outbox, inbox, cutoff);
+        }
+
+        return outbox + inbox;
+    }
+}

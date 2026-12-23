@@ -1,0 +1,32 @@
+using {{ layout.application.namespace }}.Common.Sagas;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace {{ layout.infrastructure.namespace }}.Sagas;
+
+/// <summary>
+/// The Sagas table (luna-saga pack). Picked up by the DbContext's ApplyConfigurationsFromAssembly,
+/// so apply adds the migration that creates it.
+/// </summary>
+public sealed class SagaStateConfiguration : IEntityTypeConfiguration<SagaState>
+{
+    public void Configure(EntityTypeBuilder<SagaState> builder)
+    {
+        builder.ToTable("Sagas");
+        builder.HasKey(saga => saga.Id);
+        builder.Property(saga => saga.Id).ValueGeneratedNever();
+        builder.Property(saga => saga.SagaType).HasMaxLength(200).IsRequired();
+        builder.Property(saga => saga.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(saga => saga.CurrentStepName).HasMaxLength(200);
+        builder.Property(saga => saga.Data).IsRequired();
+        builder.Property(saga => saga.History).IsRequired();
+        builder.Property(saga => saga.LastError).HasMaxLength(SagaState.MaxErrorLength);
+        builder.Property(saga => saga.LeaseOwner).HasMaxLength(200);
+        builder.Property(saga => saga.Version).IsConcurrencyToken();
+        builder.Ignore(saga => saga.IsFinished);
+
+        // The background service looks for unfinished sagas whose lease has run out.
+        builder.HasIndex(saga => new { saga.Status, saga.LeaseExpiresAt });
+        builder.HasIndex(saga => saga.SagaType);
+    }
+}

@@ -1,0 +1,92 @@
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace {{ layout.application.namespace }}.Common.Sagas;
+
+/// <summary>One step of a saga's definition: its class, its compensation and how it is retried.</summary>
+/// <param name="Name">The step's name (its class name), as shown in the saga's history.</param>
+/// <param name="StepType">The step class, resolved from DI for every attempt.</param>
+/// <param name="Compensation">The name of the action that undoes it, or null when it can't be undone.</param>
+/// <param name="Timeout">How long one attempt may take; null for the runner's default.</param>
+/// <param name="Retries">How many more times to try after an error.</param>
+public sealed record SagaStepDefinition(string Name, Type StepType, string? Compensation, TimeSpan? Timeout, int Retries)
+{
+    public bool CanCompensate => Compensation is not null;
+}
+
+/// <summary>A saga as the runner sees it, whatever its data type.</summary>
+public interface ISagaDefinition
+{
+    /// <summary>The saga's name, stored with every saga of this kind.</summary>
+    string Name { get; }
+
+    /// <summary>How long the whole saga may run; null for no limit.</summary>
+    TimeSpan? Timeout { get; }
+
+    /// <summary>The steps, in the order they run.</summary>
+    IReadOnlyList<SagaStepDefinition> Steps { get; }
+
+    /// <summary>Runs one attempt of a step on the saga's data (as saved JSON) and returns the data as it left it.</summary>
+    Task<string> ExecuteStepAsync(IServiceProvider services, int stepIndex, Guid sagaId, int attempt, string data, CancellationToken cancellationToken);
+
+    /// <summary>Runs one attempt of a step's compensation on the saga's data and returns the data as it left it.</summary>
+    Task<string> CompensateStepAsync(IServiceProvider services, int stepIndex, Guid sagaId, int attempt, string data, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The base of every generated saga definition (luna-saga pack): its name, timeout and steps in
+/// the spec's order, and the typed calls into its steps. The data goes to and from the database as
+/// JSON (System.Text.Json, web defaults).
+/// </summary>
+public abstract class SagaDefinition<TData> : ISagaDefinition
+    where TData : class
+{
+    /// <summary>How saga data and history are written as JSON.</summary>
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    protected SagaDefinition(string name, TimeSpan? timeout, IReadOnlyList<SagaStepDefinition> steps)
+    {
+        Name = name;
+        Timeout = timeout;
+        Steps = steps;
+    }
+
+    public string Name { get; }
+
+    public TimeSpan? Timeout { get; }
+
+    public IReadOnlyList<SagaStepDefinition> Steps { get; }
+
+    /// <summary>A step that can't be undone.</summary>
+    protected static SagaStepDefinition Step<TStep>(TimeSpan? timeout = null, int retries = 0)
+        where TStep : ISagaStep<TData> =>
+        new(typeof(TStep).Name, typeof(TStep), null, timeout, retries);
+
+    /// <summary>A step with a compensation: its class must implement <see cref="ICompensatingSagaStep{TData}"/>.</summary>
+    protected static SagaStepDefinition CompensatingStep<TStep>(string compensation, TimeSpan? timeout = null, int retries = 0)
+        where TStep : ICompensatingSagaStep<TData> =>
+        new(typeof(TStep).Name, typeof(TStep), compensation, timeout, retries);
+
+    public string Serialize(TData data) => JsonSerializer.Serialize(data, Json);
+
+    public TData Deserialize(string json) =>
+        JsonSerializer.Deserialize<TData>(json, Json) ?? throw new InvalidOperationException($"The data of a {Name} saga is empty.");
+
+    public async Task<string> ExecuteStepAsync(IServiceProvider services, int stepIndex, Guid sagaId, int attempt, string data, CancellationToken cancellationToken)
+    {
+        var step = Steps[stepIndex];
+        var context = new SagaStepContext<TData>(sagaId, Name, step.Name, attempt, Deserialize(data));
+        var instance = (ISagaStep<TData>)services.GetRequiredService(step.StepType);
+        await instance.ExecuteAsync(context, cancellationToken);
+        return Serialize(context.Data);
+    }
+
+    public async Task<string> CompensateStepAsync(IServiceProvider services, int stepIndex, Guid sagaId, int attempt, string data, CancellationToken cancellationToken)
+    {
+        var step = Steps[stepIndex];
+        var context = new SagaStepContext<TData>(sagaId, Name, step.Compensation ?? step.Name, attempt, Deserialize(data));
+        var instance = (ICompensatingSagaStep<TData>)services.GetRequiredService(step.StepType);
+        await instance.CompensateAsync(context, cancellationToken);
+        return Serialize(context.Data);
+    }
+}

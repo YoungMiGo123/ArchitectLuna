@@ -1,0 +1,48 @@
+using {{ layout.application.namespace }}.Common.Clients;
+using Microsoft.Extensions.Options;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
+
+namespace {{ layout.api.namespace }}.Common.Resilience;
+
+/// <summary>
+/// The outermost handler of every luna-resilience client: when the resilience pipeline gives up,
+/// it turns what it gave up with into a <see cref="DownstreamException"/> that names the client, so
+/// Application code can catch one exception type without knowing Polly. A caller's own
+/// cancellation passes through untouched. Regenerated on every apply.
+/// </summary>
+public sealed class DownstreamFailureHandler : DelegatingHandler
+{
+    private readonly string _client;
+    private readonly IOptionsMonitor<ResilientClientOptions> _options;
+
+    public DownstreamFailureHandler(string client, IOptionsMonitor<ResilientClientOptions> options)
+    {
+        _client = client;
+        _options = options;
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await base.SendAsync(request, cancellationToken);
+        }
+        catch (BrokenCircuitException open)
+        {
+            throw new DownstreamException(_client, DownstreamFailure.CircuitOpen, $"{_client} is failing, so calls to it are paused for now.", open)
+            {
+                // At most the break: the circuit lets a trial call through once it has passed.
+                RetryAfter = _options.Get(_client).CircuitBreaker.BreakDuration,
+            };
+        }
+        catch (TimeoutRejectedException timeout)
+        {
+            throw new DownstreamException(_client, DownstreamFailure.TimedOut, $"{_client} did not answer within {timeout.Timeout.TotalSeconds:0.###}s.", timeout);
+        }
+        catch (HttpRequestException unreachable)
+        {
+            throw new DownstreamException(_client, DownstreamFailure.Unreachable, $"{_client} could not be reached.", unreachable);
+        }
+    }
+}

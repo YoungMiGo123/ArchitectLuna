@@ -1,0 +1,11 @@
+# validate should say: luna-audit has no key 'audit', did you mean 'audited'.
+solution: Membership
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-audit
+features:
+  - name: Members
+    entities:
+      - name: Member
+        luna-audit/audit: true
+        fields: [FullName: string]

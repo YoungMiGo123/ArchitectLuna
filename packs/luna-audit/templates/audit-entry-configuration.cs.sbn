@@ -1,0 +1,32 @@
+{{~
+if solution.persistence != "efcore-postgres" && solution.persistence != "efcore-sqlserver"
+  error "luna-audit records changes with an EF Core interceptor, so it needs persistence: efcore-postgres or efcore-sqlserver (this spec has " + solution.persistence + ")."
+end
+~}}
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace {{ layout.infrastructure.namespace }}.Auditing;
+
+/// <summary>
+/// The audit table, {{ options.table }} (luna-audit pack; the pack option 'table' names it). Found by the
+/// DbContext's ApplyConfigurationsFromAssembly, so the migration that creates it comes from apply.
+/// Regenerated on every apply.
+/// </summary>
+public sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntry>
+{
+    public void Configure(EntityTypeBuilder<AuditEntry> builder)
+    {
+        builder.ToTable("{{ options.table }}");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.EntityType).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.Action).HasMaxLength(16).IsRequired();
+        builder.Property(x => x.Changes).IsRequired(){{ if solution.persistence == "efcore-postgres" }}.HasColumnType("jsonb"){{ end }};
+        builder.Property(x => x.UserId).HasMaxLength(200);
+        builder.Property(x => x.CorrelationId).HasMaxLength(200);
+
+        // An entity's history, newest first; and the retention clean-up by age.
+        builder.HasIndex(x => new { x.EntityType, x.EntityId, x.OccurredAt });
+        builder.HasIndex(x => x.OccurredAt);
+    }
+}

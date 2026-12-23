@@ -1,0 +1,36 @@
+{{~ if from_entity_type ~}}
+{{~ for u in ([layout.application.namespace + ".Common.Mapping", "Mapster"] | array.sort) ~}}
+using {{ u }};
+{{~ end ~}}
+
+{{~ end ~}}
+namespace {{ namespace }};
+
+public sealed record {{ record_name }}({{ for field in fields }}{{ if field.json_required }}[property: System.Text.Json.Serialization.JsonRequired] {{ end }}{{ field.type }} {{ field.name }}{{ if field.default_value }} = {{ field.default_value }}{{ end }}{{ if !for.last }}, {{ end }}{{ end }}){{ if from_entity_type }}
+{
+    /// <summary>
+    /// Builds this result from an entity through Mapster (luna-mapster pack), by member name. Kept in step
+    /// with the entity's fields, so code that calls it keeps compiling when fields are added or removed:
+    /// <c>return Result&lt;T&gt;.Success({{ record_name }}.From(entity));</c>
+    /// </summary>
+    public static {{ record_name }} From({{ from_entity_type }} entity) => entity.Adapt<{{ record_name }}>(MappingConfig.Instance);
+
+    {{~ if options.projection == "mapster" ~}}
+    /// <summary>
+    /// The same as an expression the database can run, built by Mapster from the same configuration:
+    /// <c>query.Select({{ record_name }}.Projection)</c>, or <c>query.ProjectToType&lt;{{ record_name }}&gt;(MappingConfig.Instance)</c>.
+    /// </summary>
+    public static global::System.Linq.Expressions.Expression<global::System.Func<{{ from_entity_type }}, {{ record_name }}>> Projection { get; } =
+        MappingConfig.Projection<{{ from_entity_type }}, {{ record_name }}>();
+    {{~ else ~}}
+    /// <summary>The same as an expression the database can run: <c>query.Select({{ record_name }}.Projection)</c>.</summary>
+    public static global::System.Linq.Expressions.Expression<global::System.Func<{{ from_entity_type }}, {{ record_name }}>> Projection { get; } =
+        entity => new {{ record_name }}({{ from_arguments }});
+    {{~ end ~}}
+}
+
+/// <summary>Declares the entity-to-result pair, so <see cref="MappingConfig"/> compiles and checks it as the app starts.</summary>
+internal sealed class {{ record_name }}Register : IRegister
+{
+    public void Register(TypeAdapterConfig config) => config.NewConfig<{{ from_entity_type }}, {{ record_name }}>();
+}{{ else }};{{ end }}

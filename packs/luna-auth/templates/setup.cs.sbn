@@ -1,0 +1,94 @@
+{{~ include "luna-auth/access" ~}}
+{{~ signin = luna_solution_key("luna-auth/signin") ~}}
+{{~ development = signin != null && (object.has_key signin "development") ~}}
+{{~ controllers = solution.api_style == "controllers" ~}}
+{{~ if controllers ~}}
+using Microsoft.AspNetCore.Mvc;
+{{~ end ~}}
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
+using Microsoft.OpenApi;
+
+namespace {{ layout.api.namespace }}.Auth;
+
+/// <summary>
+/// Sign-in and permissions (luna-auth pack): JWT bearer tokens from the authority in
+/// <see cref="AuthSettings"/>, the spec's policies (<see cref="AuthPolicies"/>), the user's id and roles
+/// for <c>IUserContext</c> (<see cref="UserClaimsTransformation"/>), Problem Details 401/403
+/// (<see cref="AuthProblemDetailsHandler"/>) and the bearer scheme in Swagger. ASP.NET Core adds the
+/// authentication and authorization middleware itself once these services are registered.
+/// Regenerated on every apply.
+/// </summary>
+public static class AuthSetup
+{
+    public static IServiceCollection AddApiAuth(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<AuthSettings>()
+            .Bind(configuration.GetSection(AuthSettings.SectionName))
+            .Validate(settings => !string.IsNullOrWhiteSpace(settings.Authority) && !string.IsNullOrWhiteSpace(settings.Audience),
+                "Authentication:Authority and Authentication:Audience must be set.")
+{{~ if development ~}}
+            .Validate<IHostEnvironment>((settings, environment) => !settings.Development.IsEnabled || environment.IsDevelopment(),
+                "Authentication:Development:SigningKey is set outside the Development environment. Development tokens are for local runs and tests only: remove the key.")
+            .Validate(settings => !settings.Development.IsEnabled || settings.Development.SigningKey!.Length >= DevelopmentTokenSettings.MinimumKeyLength,
+                $"Authentication:Development:SigningKey must be at least {DevelopmentTokenSettings.MinimumKeyLength} characters long.")
+{{~ end ~}}
+            .ValidateOnStart();
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<AuthSettings>>((options, settings) => ConfigureBearer(options, settings.Value));
+        services.AddTransient<IClaimsTransformation, UserClaimsTransformation>();
+
+        services.AddAuthorization(AuthPolicies.Register);
+        services.AddSingleton<IAuthorizationHandler, ScopeRequirementHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuthProblemDetailsHandler>();
+{{~ if controllers ~}}
+
+        // Each action's access, from the [ActionAccess] attributes on its controller.
+        services.Configure<MvcOptions>(options => options.Conventions.Add(new ActionAccessConvention()));
+{{~ end ~}}
+
+        services.ConfigureSwaggerGen(options =>
+        {
+            options.AddSecurityDefinition(BearerSecurityOperationFilter.SchemeName, new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "A bearer token from the authority (Authentication:Authority).",
+            });
+            options.OperationFilter<BearerSecurityOperationFilter>();
+        });
+
+        return services;
+    }
+
+    /// <summary>Points the JWT bearer handler at the authority{{ if development }}, or at the development key when one is set{{ end }}.</summary>
+    private static void ConfigureBearer(JwtBearerOptions options, AuthSettings settings)
+    {
+        // Keep the token's own claim types (sub, roles, scp) instead of the legacy WS-* names;
+        // UserClaimsTransformation adds the standard ones IUserContext reads.
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters.NameClaimType = settings.NameClaimType;
+        options.TokenValidationParameters.RoleClaimType = settings.RoleClaimType;
+{{~ if development ~}}
+
+        if (settings.Development.IsEnabled)
+        {
+            // Development tokens: signed with the local key, no authority involved.
+            options.Authority = null;
+            options.TokenValidationParameters.ValidIssuer = settings.Development.Issuer;
+            options.TokenValidationParameters.ValidAudience = settings.Audience;
+            options.TokenValidationParameters.IssuerSigningKey = DevelopmentTokens.SigningKeyFrom(settings.Development.SigningKey!);
+            return;
+        }
+{{~ end ~}}
+
+        options.Authority = settings.Authority;
+        options.Audience = settings.Audience;
+        options.RequireHttpsMetadata = settings.RequireHttpsMetadata;
+    }
+}

@@ -1,0 +1,74 @@
+{{~
+stamp_fields = { audit: ["CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy"], correlation: ["CorrelationId"], softDelete: ["IsDeleted"] }
+audited = []
+for f in features
+  for e in f.entities
+    a = ext e "luna-audit/audited"
+    if a == null || a == false
+      continue
+    end
+    settings = (object.typeof a) == "object" ? a : {}
+    exclude = (object.has_key settings "exclude") ? settings.exclude : []
+    names = []
+    for field in e.fields
+      names = array.add names field.name
+    end
+    for x in exclude
+      if !(array.contains names x)
+        error "luna-audit/audited on " + f.name + "." + e.name + " excludes '" + x + "', which isn't one of its fields (" + (names | array.join ", ") + ")."
+      end
+    end
+    ignored = ["Id"]
+    for b in e.behaviours ?? ["audit", "correlation"]
+      for s in stamp_fields[b] ?? []
+        ignored = array.add ignored s
+      end
+    end
+    audited = array.add audited { entity: e, feature: f, exclude: exclude, ignored: ignored, values: (object.has_key settings "values") ? settings.values : true, soft_delete: array.contains (e.behaviours ?? []) "softDelete" }
+  end
+end
+~}}
+using System.Diagnostics.CodeAnalysis;
+
+namespace {{ layout.infrastructure.namespace }}.Auditing;
+
+/// <summary>
+/// The entities whose changes the audit trail records, as the spec marks them (luna-audit/audited),
+/// and how. Regenerated on every apply: mark or unmark an entity in the spec.
+/// </summary>
+public static class AuditedEntities
+{
+    private static readonly IReadOnlyDictionary<Type, AuditPolicy> Policies = new Dictionary<Type, AuditPolicy>
+    {
+{{~ for a in audited ~}}
+        [typeof(global::{{ layout.domain.namespace }}.Entities.{{ a.entity.name }})] = new(
+            EntityType: "{{ a.entity.name }}",
+            KeepValues: {{ a.values ? "true" : "false" }},
+            SoftDelete: {{ a.soft_delete ? "true" : "false" }},
+            {{~ if a.exclude.size > 0 ~}}
+            // Excluded in the spec: never written, not even their names.
+            Excluded: new HashSet<string>(StringComparer.Ordinal) { {{ for x in a.exclude }}"{{ x }}"{{ if !for.last }}, {{ end }}{{ end }} },
+            {{~ else ~}}
+            Excluded: new HashSet<string>(StringComparer.Ordinal),
+            {{~ end ~}}
+            // The key and the fields the behaviours fill in on every save: not changes of their own.
+            Ignored: new HashSet<string>(StringComparer.Ordinal) { {{ for x in a.ignored }}"{{ x }}"{{ if !for.last }}, {{ end }}{{ end }} }),
+{{~ end ~}}
+    };
+
+    /// <summary>How the trail records entities of <paramref name="type"/>; false when they are not audited.</summary>
+    public static bool TryGetPolicy(Type type, [NotNullWhen(true)] out AuditPolicy? policy) =>
+        Policies.TryGetValue(type, out policy);
+}
+
+/// <summary>How the audit trail records one entity.</summary>
+/// <param name="EntityType">The entity's name in the trail.</param>
+/// <param name="KeepValues">Keep old and new values; false keeps only which fields changed.</param>
+/// <param name="SoftDelete">The entity is soft-deleted: IsDeleted turning true is its delete.</param>
+/// <param name="Excluded">Fields never written to the trail.</param>
+/// <param name="Ignored">The key and the stamp fields, left out of every entry.</param>
+public sealed record AuditPolicy(string EntityType, bool KeepValues, bool SoftDelete, IReadOnlySet<string> Excluded, IReadOnlySet<string> Ignored)
+{
+    /// <summary>Whether a field's change belongs in the trail.</summary>
+    public bool Records(string field) => !Excluded.Contains(field) && !Ignored.Contains(field);
+}

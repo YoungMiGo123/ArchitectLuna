@@ -1,0 +1,32 @@
+{{~
+# Shared by the luna-saga templates: a step is written as a name or as a mapping.
+func luna_step_name(s)
+  ret (object.typeof s) == 'string' ? s : s.name
+end
+func luna_step_compensation(s)
+  ret ((object.typeof s) != 'string' && (object.has_key s "compensate")) ? s.compensate : null
+end
+func luna_step_retries(s)
+  ret ((object.typeof s) != 'string' && (object.has_key s "retries")) ? (string.to_int (string.replace s.retries "x" "")) : 0
+end
+func luna_step_timeout(s)
+  ret ((object.typeof s) != 'string' && (object.has_key s "timeout")) ? s.timeout : null
+end
+# 30s -> TimeSpan.FromSeconds(30)
+func luna_duration(d)
+  m = regex.match d `^([0-9]+)(ms|s|m|h|d)$`
+  unit = {ms: "FromMilliseconds", s: "FromSeconds", m: "FromMinutes", h: "FromHours", d: "FromDays"}
+  ret "TimeSpan." + unit[m[2]] + "(" + m[1] + ")"
+end
+# The saga named n, with the feature it is declared on, or null.
+func luna_find_saga(n)
+  for f in features
+    for sg in (ext f "luna-saga/sagas") ?? []
+      if sg.name == n
+        ret {saga: sg, feature: f}
+      end
+    end
+  end
+  ret null
+end
+~}}

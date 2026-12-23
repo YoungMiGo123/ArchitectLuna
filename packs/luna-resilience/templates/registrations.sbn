@@ -1,0 +1,2 @@
+            // luna-resilience: the typed HTTP clients, each with its own resilience pipeline.
+            global::{{ layout.api.namespace }}.Common.Resilience.ResilientClientRegistration.AddResilientClients(services, configuration);

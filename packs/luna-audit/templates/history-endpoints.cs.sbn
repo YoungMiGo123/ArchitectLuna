@@ -1,0 +1,55 @@
+{{~
+# Every audited entity, with the route of its own CRUD endpoints (the generator's rule:
+# /api[/v<n>][/<module>]/<feature>[/<entity plural>] for an entity after the feature's first).
+version = (solution.api_version == null || solution.api_version == "none") ? "" : "/v" + solution.api_version
+audited = []
+for f in features
+  for e in f.entities
+    a = ext e "luna-audit/audited"
+    if a == null || a == false
+      continue
+    end
+    route = "/api" + version + (f.module ? "/" + (kebab f.module) : "") + "/" + (kebab f.name) + (for.first ? "" : "/" + (kebab (plural e.name)))
+    audited = array.add audited { name: e.name, feature: f.name, route: route }
+  end
+end
+~}}
+using {{ layout.api.namespace }}.Responses;
+using {{ layout.application.namespace }}.Common.Auditing;
+
+namespace {{ layout.api.namespace }}.Common.Auditing;
+
+/// <summary>
+/// GET &lt;entity&gt;/{id}/history for every audited entity (luna-audit pack): the entity's audit
+/// trail, newest first, paged like GetAll (page, default 1; pageSize, default 20, at most 100).
+/// The history outlives the row: a deleted entity's history is still there. Regenerated on every apply.
+/// </summary>
+public sealed class AuditHistoryEndpoints : IEndpointDefinition
+{
+    public void Map(IEndpointRouteBuilder app)
+    {
+{{~ for a in audited ~}}
+        MapHistory(app, "{{ a.route }}/{id:guid}/history", "{{ a.name }}", "{{ a.feature }}");
+{{~ end ~}}
+    }
+
+    private static void MapHistory(IEndpointRouteBuilder app, string route, string entityType, string tag) =>
+        app.MapGet(route, async (Guid id, int? page, int? pageSize, IAuditTrail auditTrail, CancellationToken cancellationToken) =>
+        {
+            if (page is < 1 || pageSize is < 1 or > 100)
+            {
+                return Microsoft.AspNetCore.Http.Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["page"] = ["page must be at least 1; pageSize must be from 1 to 100."],
+                });
+            }
+
+            var history = await auditTrail.GetHistoryAsync(entityType, id, page ?? 1, pageSize ?? 20, cancellationToken);
+            return Microsoft.AspNetCore.Http.Results.Ok(ApiResponse.Success(new PagedResponse<AuditRecord>(history.Items, history.Page, history.PageSize, history.TotalCount)));
+        })
+            .WithName($"Get{entityType}History")
+            .WithSummary($"The {entityType}'s audit trail, newest first.")
+            .Produces<ApiResponse<PagedResponse<AuditRecord>>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .WithTags(tag);
+}

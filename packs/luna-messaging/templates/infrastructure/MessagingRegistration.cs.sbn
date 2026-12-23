@@ -1,0 +1,39 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using {{ layout.application.namespace }}.Common.Messaging;
+
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>
+/// Registers the luna-messaging pack: settings from the <c>Messaging</c> section, the outbox handlers
+/// write to, the inbox, the HTTP transport, the dispatcher and the cleanup. Called for you from the Api's
+/// PackRegistrations; to swap the transport, register your own <see cref="IMessageTransport"/> after it.
+/// </summary>
+public static class MessagingRegistration
+{
+    public static IServiceCollection AddLunaMessaging(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<MessagingOptions>()
+            .Bind(configuration.GetSection(MessagingOptions.SectionName))
+            .Validate(
+                options => options.Outbox.BatchSize > 0 && options.Outbox.MaxAttempts > 0 && options.Outbox.PollInterval > TimeSpan.Zero && options.Outbox.SendTimeout > TimeSpan.Zero,
+                "Messaging:Outbox needs BatchSize, MaxAttempts, PollInterval and SendTimeout above zero.")
+            .Validate(
+                options => options.Cleanup.Interval > TimeSpan.Zero && options.Cleanup.Retention > TimeSpan.Zero,
+                "Messaging:Cleanup needs Interval and Retention above zero.")
+            .ValidateOnStart();
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IOutbox, Outbox>();
+        services.AddScoped<InboxProcessor>();
+        services.AddSingleton<IMessageTransport>(sp => new HttpMessageTransport(
+            HttpMessageTransport.CreateDefaultClient(),
+            sp.GetRequiredService<IOptionsMonitor<MessagingOptions>>()));
+        services.AddHostedService<OutboxDispatcher>();
+        services.AddHostedService<MessagingCleanup>();
+        MessageRoutes.AddConsumers(services);
+        return services;
+    }
+}

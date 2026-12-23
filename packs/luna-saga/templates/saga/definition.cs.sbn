@@ -1,0 +1,66 @@
+{{~ include "luna-saga/helpers" ~}}
+{{~ saga = element ~}}
+{{~ # Each saga name once in the solution; each step once in its saga.
+found = 0
+for f in features
+  for other in (ext f "luna-saga/sagas") ?? []
+    if other.name == saga.name
+      found = found + 1
+    end
+  end
+end
+if found > 1
+  error "two sagas are named " + saga.name + ": a saga's name is stored with it, so it must be unique in the solution."
+end
+names = []
+for s in saga.steps
+  if array.contains names (luna_step_name s)
+    error "saga " + saga.name + " lists step " + (luna_step_name s) + " twice."
+  end
+  names = array.add names (luna_step_name s)
+end
+~}}
+using {{ layout.application.namespace }}.Common.Sagas;
+using {{ feature.namespace }}.Sagas.{{ saga.name }}.Steps;
+
+namespace {{ feature.namespace }}.Sagas.{{ saga.name }};
+
+/// <summary>
+/// The {{ saga.name }} saga (luna-saga pack): {{ names | array.join " -> " }}, in the spec's order.
+{{~ if saga.description ~}}
+/// {{ saga.description }}
+{{~ end ~}}
+/// Regenerated on every apply: change the steps, their compensations, timeouts and retries in the spec.
+/// </summary>
+public sealed class {{ saga.name }}SagaDefinition : SagaDefinition<{{ saga.name }}Data>
+{
+    /// <summary>The name stored with every {{ saga.name }} saga.</summary>
+    public const string SagaName = "{{ saga.name }}";
+
+    public {{ saga.name }}SagaDefinition()
+        : base(
+            SagaName,
+            timeout: {{ saga.timeout ? (luna_duration saga.timeout) : "null" }},
+            steps: new[]
+            {
+{{~ for s in saga.steps ~}}
+{{~ args = []
+    comp = luna_step_compensation s
+    if comp
+      args = array.add args ('"' + comp + '"')
+    end
+    t = luna_step_timeout s
+    if t
+      args = array.add args ("timeout: " + (luna_duration t))
+    end
+    r = luna_step_retries s
+    if r > 0
+      args = array.add args ("retries: " + r)
+    end
+~}}
+                {{ comp ? "CompensatingStep" : "Step" }}<{{ luna_step_name s }}>({{ args | array.join ", " }}),
+{{~ end ~}}
+            })
+    {
+    }
+}

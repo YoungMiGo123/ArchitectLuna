@@ -1,0 +1,6 @@
+{{~ if features | array.size > 0 ~}}
+            // luna-mapster: the compiled Mapster configuration (building it here stops the app at startup on a
+            // mapping mistake) and IMapper over it, for code of your own that maps.
+            services.AddSingleton(global::{{ layout.application.namespace }}.Common.Mapping.MappingConfig.Instance);
+            services.AddSingleton<global::MapsterMapper.IMapper>(provider => new global::MapsterMapper.Mapper(provider.GetRequiredService<global::Mapster.TypeAdapterConfig>()));
+{{~ end ~}}

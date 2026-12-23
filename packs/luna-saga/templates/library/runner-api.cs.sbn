@@ -1,0 +1,75 @@
+using System.Text.Json;
+
+namespace {{ layout.application.namespace }}.Common.Sagas;
+
+/// <summary>
+/// Starts sagas and reads their state (luna-saga pack). Use a saga's generated starter
+/// (<c>&lt;Saga&gt;Saga</c>) rather than this interface: it fills in the definition.
+/// </summary>
+public interface ISagaRunner
+{
+    /// <summary>
+    /// Saves a new saga and runs it now, in the caller, to the end or until the app stops; then
+    /// returns its state. The caller's token only stops the first save: once saved, a saga is never
+    /// left half done because a caller went away. When a saga with <see cref="SagaStartOptions.SagaId"/>
+    /// already exists, nothing runs and its state is returned.
+    /// </summary>
+    Task<SagaSnapshot> RunAsync<TData>(SagaDefinition<TData> saga, TData data, SagaStartOptions? options = null, CancellationToken cancellationToken = default)
+        where TData : class;
+
+    /// <summary>
+    /// Saves a new saga and returns at once: the background service runs it. Returns its state as
+    /// saved (or the existing saga's, as <see cref="RunAsync{TData}"/> does).
+    /// </summary>
+    Task<SagaSnapshot> StartAsync<TData>(SagaDefinition<TData> saga, TData data, SagaStartOptions? options = null, CancellationToken cancellationToken = default)
+        where TData : class;
+
+    /// <summary>A saga's state, or null when there is no saga with that id.</summary>
+    Task<SagaSnapshot?> FindAsync(Guid sagaId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Choices for one saga as it starts.</summary>
+public sealed record SagaStartOptions
+{
+    /// <summary>
+    /// The saga's id (default: a new one). Pass your own, such as the order's id, to make starting
+    /// idempotent: a second start with the same id returns the first saga.
+    /// </summary>
+    public Guid? SagaId { get; init; }
+
+    /// <summary>This saga's timeout, in place of the definition's (for example a deadline the customer chose).</summary>
+    public TimeSpan? Timeout { get; init; }
+}
+
+/// <summary>One line of a saga's history.</summary>
+/// <param name="At">When it happened.</param>
+/// <param name="Action">What happened.</param>
+/// <param name="Step">The step (or compensation) it is about; empty for the saga as a whole.</param>
+/// <param name="Attempt">The step's attempt, from 1; 0 for the saga as a whole.</param>
+/// <param name="Detail">Why a step failed, or what else is worth knowing (such as who took a saga over).</param>
+/// <param name="DurationMs">How long the step or compensation took, when it ended.</param>
+public sealed record SagaHistoryEntry(DateTimeOffset At, SagaHistoryAction Action, string Step, int Attempt, string? Detail, double? DurationMs);
+
+/// <summary>A saga's state as saved: where it is, its data and its history.</summary>
+public sealed record SagaSnapshot(
+    Guid Id,
+    string SagaType,
+    SagaStatus Status,
+    int CurrentStep,
+    string? CurrentStepName,
+    JsonElement Data,
+    IReadOnlyList<SagaHistoryEntry> History,
+    string? LastError,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset? CompletedAt,
+    DateTimeOffset? TimeoutAt)
+{
+    /// <summary>True once the saga is Completed, Compensated, Failed or TimedOut.</summary>
+    public bool IsFinished => Status is not (SagaStatus.Running or SagaStatus.Compensating);
+
+    /// <summary>The data as its own type.</summary>
+    public TData DataAs<TData>()
+        where TData : class =>
+        Data.Deserialize<TData>(SagaDefinition<TData>.Json) ?? throw new InvalidOperationException($"Saga {Id} has no data.");
+}

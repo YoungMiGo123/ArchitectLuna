@@ -1,0 +1,42 @@
+namespace {{ layout.infrastructure.namespace }}.Sagas;
+
+/// <summary>
+/// How sagas run (luna-saga pack). Bound from the "Sagas" configuration section, so each can be set
+/// in appsettings.json or with environment variables such as <c>Sagas__PollInterval=00:00:02</c>.
+/// </summary>
+public sealed class SagaOptions
+{
+    public const string SectionName = "Sagas";
+
+    /// <summary>Whether this instance runs the background service (resumes, starts and times out sagas). Default true.</summary>
+    public bool WorkerEnabled { get; set; } = true;
+
+    /// <summary>How often the background service looks for sagas to resume or time out. Default 5 seconds.</summary>
+    public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// How long, beyond a step's own timeout, a runner keeps a saga to itself. When a runner dies, its
+    /// sagas are taken over once this has passed. Default 30 seconds.
+    /// </summary>
+    public TimeSpan LeaseDuration { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long one attempt of a step may take when the spec gives it no timeout. Default 1 minute.</summary>
+    public TimeSpan DefaultStepTimeout { get; set; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>The wait before the first retry of a step; it doubles for every retry after. Default 1 second.</summary>
+    public TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>The longest wait between retries. Default 30 seconds.</summary>
+    public TimeSpan MaxRetryDelay { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>How many sagas the background service runs at once on this instance. Default 4.</summary>
+    public int MaxConcurrency { get; set; } = 4;
+
+    /// <summary>How many sagas the background service picks up per look. Default 20.</summary>
+    public int BatchSize { get; set; } = 20;
+
+    /// <summary>Whether the settings make sense; checked as the app starts.</summary>
+    public bool IsValid =>
+        PollInterval > TimeSpan.Zero && LeaseDuration > TimeSpan.Zero && DefaultStepTimeout > TimeSpan.Zero &&
+        RetryDelay >= TimeSpan.Zero && MaxRetryDelay >= RetryDelay && MaxConcurrency > 0 && BatchSize > 0;
+}

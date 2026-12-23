@@ -1,0 +1,12 @@
+using System.Text.Json;
+
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>How message payloads are written and read: camelCase JSON, nulls only where the type allows them.</summary>
+public static class MessagingJson
+{
+    public static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web)
+    {
+        RespectNullableAnnotations = true,
+    };
+}

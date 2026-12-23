@@ -1,0 +1,6 @@
+{{~ if command && (ext command "luna-saga/starts") ~}}
+{{~ include "luna-saga/helpers" ~}}
+{{~ found = luna_find_saga (ext command "luna-saga/starts") ~}}
+{{~ if !found ~}}{{ error "command " + command.name + " starts saga '" + (ext command "luna-saga/starts") + "', which no feature declares under luna-saga/sagas." }}{{ end ~}}
+global::{{ found.feature.namespace }}.Sagas.{{ found.saga.name }}.{{ found.saga.name }}Saga {{ camel found.saga.name }}Saga
+{{~ end ~}}

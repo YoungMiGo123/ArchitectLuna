@@ -1,0 +1,27 @@
+{{~ wire = (element | object.has_key "type") ? element.type : element.message ~}}
+using {{ layout.application.namespace }}.Common.Messaging;
+
+namespace {{ feature.namespace }}.Inbound;
+
+/// <summary>
+{{~ if element | object.has_key "description" ~}}
+/// {{ element.description | html.escape }}
+{{~ else ~}}
+/// Handles the "{{ wire }}" message (luna-messaging pack).
+{{~ end ~}}
+/// </summary>
+/// <remarks>
+/// This file is yours: it was written once and is never regenerated. The inbox runs it at most once per
+/// message id. Make your changes on <c>context.DbContext</c> and don't save them: the inbox saves them
+/// together with the message id in one transaction. Throw to refuse the message; the sender tries again
+/// later. Inject what else you need through the constructor.
+/// </remarks>
+public sealed class {{ element.consumer }} : IMessageConsumer<{{ element.message }}>
+{
+    public Task ConsumeAsync(ConsumeContext<{{ element.message }}> context, CancellationToken cancellationToken)
+    {
+        // var message = context.Message;
+        // context.DbContext.<Entities>.Add(...);
+        throw new NotImplementedException("Write {{ element.consumer }}: what the {{ feature.name }} feature does when {{ element.message }} arrives.");
+    }
+}

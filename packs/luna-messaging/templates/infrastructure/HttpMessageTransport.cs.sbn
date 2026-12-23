@@ -1,0 +1,93 @@
+using System.Globalization;
+using System.Net.Http.Headers;
+using System.Text;
+using Microsoft.Extensions.Options;
+
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>
+/// Delivers messages webhook style (luna-messaging pack): a POST of the JSON payload to the receiving
+/// service's inbox endpoint, with the id, type, time and correlation id in headers and, when
+/// <see cref="MessagingOptions.SigningKey"/> is set, an HMAC signature. Any answer but 2xx is a failure
+/// the dispatcher retries. Two services can talk this way with no broker in between.
+/// </summary>
+/// <remarks>
+/// The URL comes from <c>Messaging:Outbox:Destinations:&lt;type&gt;</c>, else
+/// <c>Messaging:Outbox:DefaultDestination</c>. The transport owns one long-lived <see cref="HttpClient"/>
+/// (pooled connections, renewed every few minutes so DNS changes are seen) with no retry handlers of its
+/// own: the dispatcher retries, with its own backoff. For authentication (a bearer token, a client
+/// certificate), register the transport with a handler chain of your own:
+/// <c>services.AddSingleton&lt;IMessageTransport&gt;(sp =&gt; new HttpMessageTransport(new HttpClient(new MyTokenHandler { InnerHandler = new SocketsHttpHandler() }), sp.GetRequiredService&lt;IOptionsMonitor&lt;MessagingOptions&gt;&gt;()))</c>.
+/// </remarks>
+public sealed class HttpMessageTransport : IMessageTransport, IDisposable
+{
+    private readonly HttpClient _httpClient;
+    private readonly IOptionsMonitor<MessagingOptions> _options;
+
+    /// <summary>Takes ownership of <paramref name="httpClient"/>; its own timeout is ignored in favour of <see cref="OutboxOptions.SendTimeout"/>.</summary>
+    public HttpMessageTransport(HttpClient httpClient, IOptionsMonitor<MessagingOptions> options)
+    {
+        _httpClient = httpClient;
+        _httpClient.Timeout = Timeout.InfiniteTimeSpan;
+        _options = options;
+    }
+
+    /// <summary>The default client: pooled connections, renewed every two minutes.</summary>
+    public static HttpClient CreateDefaultClient() =>
+        new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) });
+
+    public async Task SendAsync(OutgoingMessage message, CancellationToken cancellationToken)
+    {
+        var options = _options.CurrentValue;
+        var destination = options.Outbox.Destinations.GetValueOrDefault(message.Type) ?? options.Outbox.DefaultDestination;
+        if (string.IsNullOrWhiteSpace(destination))
+        {
+            throw new InvalidOperationException(
+                $"No destination for message type '{message.Type}': set Messaging:Outbox:Destinations:{message.Type} or Messaging:Outbox:DefaultDestination.");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, destination)
+        {
+            Content = new StringContent(message.Payload, Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Add(MessageSignature.MessageIdHeader, message.MessageId.ToString("D"));
+        request.Headers.Add(MessageSignature.MessageTypeHeader, message.Type);
+        request.Headers.Add(MessageSignature.OccurredAtHeader, message.OccurredAt.ToString("O", CultureInfo.InvariantCulture));
+        if (!string.IsNullOrEmpty(message.CorrelationId))
+        {
+            request.Headers.Add(MessageSignature.CorrelationIdHeader, message.CorrelationId);
+        }
+
+        if (!string.IsNullOrEmpty(options.SigningKey))
+        {
+            request.Headers.Add(MessageSignature.SignatureHeader, MessageSignature.Compute(options.SigningKey, message.MessageId, message.Type, message.Payload));
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(options.Outbox.SendTimeout);
+        HttpResponseMessage answer;
+        try
+        {
+            answer = await _httpClient.SendAsync(request, timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"{destination} didn't answer within {options.Outbox.SendTimeout} (Messaging:Outbox:SendTimeout).");
+        }
+
+        using var response = answer;
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new HttpRequestException(
+                $"{destination} answered {(int)response.StatusCode} {response.ReasonPhrase}: {Shorten(body)}",
+                inner: null,
+                response.StatusCode);
+        }
+    }
+
+    public void Dispose() => _httpClient.Dispose();
+
+    private static string Shorten(string text) => text.Length <= 500 ? text : text[..500] + "...";
+}

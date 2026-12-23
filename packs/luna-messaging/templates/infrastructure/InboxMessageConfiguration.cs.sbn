@@ -1,0 +1,22 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>The InboxMessages table. Picked up by the DbContext, so <c>apply</c> adds its migration.</summary>
+public sealed class InboxMessageConfiguration : IEntityTypeConfiguration<InboxMessage>
+{
+    public void Configure(EntityTypeBuilder<InboxMessage> builder)
+    {
+        builder.ToTable("InboxMessages");
+
+        // The key is the message id, so a second copy of a message can't be recorded: two deliveries
+        // racing each other end with one processed and one refused by this unique key.
+        builder.HasKey(x => x.MessageId);
+        builder.Property(x => x.MessageId).ValueGeneratedNever();
+        builder.Property(x => x.Type).HasMaxLength(200);
+        builder.Property(x => x.Consumer).HasMaxLength(200);
+        builder.Property(x => x.CorrelationId).HasMaxLength(100);
+        builder.HasIndex(x => x.ProcessedAt);
+    }
+}

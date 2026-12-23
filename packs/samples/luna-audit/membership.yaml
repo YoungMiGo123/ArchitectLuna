@@ -1,0 +1,42 @@
+# A gym's membership service: changes to members, their addresses and the plans are kept in an
+# audit trail (luna-audit pack); visits are not audited.
+solution: Membership
+adapter: mediator
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-audit
+    options:
+      table: AuditTrail        # the audit table's name (default AuditEntries)
+      retentionDays: 365       # delete entries older than a year (default 0: keep forever)
+
+features:
+  - name: Members
+    entities:
+      - name: Member
+        behaviours: [audit, correlation, softDelete]
+        luna-audit/audited:
+          exclude: [PasswordHash]          # never in the trail, not even its name
+        fields:
+          - { name: FullName, type: string, rules: [MaximumLength(200)] }
+          - { name: Email, type: string, rules: [EmailAddress()], unique: true }
+          - { name: Tier, type: enum, values: [Basic, Gold], default: Basic }
+          - PasswordHash: string
+      - name: Address
+        luna-audit/audited: true
+        fields:
+          - { name: MemberId, type: Guid, references: Member }
+          - Line1: string
+          - City: string
+  - name: Plans
+    entities:
+      - name: Plan
+        luna-audit/audited: { values: false }   # which fields changed, not their values
+        fields:
+          - Name: string
+          - { name: MonthlyCents, type: long, rules: [GreaterThan(0)] }
+  - name: Visits
+    entities:
+      - name: Visit
+        fields:
+          - MemberId: Guid
+          - VisitedAt: DateTimeOffset

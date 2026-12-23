@@ -1,0 +1,31 @@
+using {{ layout.api.namespace }}.Responses;
+using {{ layout.api.namespace }}.Results;
+using {{ layout.application.namespace }}.Common.Results;
+using {{ layout.application.namespace }}.Common.Sagas;
+
+namespace {{ layout.api.namespace }}.Sagas;
+
+/// <summary>
+/// GET /api/v{{ solution.api_version }}/sagas/{id}: a saga's state, data and history (luna-saga pack).
+/// It shows saga data as saved: secure it (or set the pack's endpoint option to false) when that
+/// data must not be read over the API.
+/// </summary>
+public sealed class GetSagaEndpoint : {{ layout.api.namespace }}.Common.IEndpointDefinition
+{
+    public void Map(IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v{{ solution.api_version }}/sagas/{id:guid}", async (Guid id, ISagaRunner sagas, CancellationToken cancellationToken) =>
+        {
+            var saga = await sagas.FindAsync(id, cancellationToken);
+            var result = saga is null
+                ? Result<SagaSnapshot>.Failure(Error.NotFound($"There is no saga with id {id}."))
+                : Result<SagaSnapshot>.Success(saga);
+            return result.ToOkResponse(value => value);
+        })
+            .Produces<ApiResponse<SagaSnapshot>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status500InternalServerError)
+            .WithName("GetSaga")
+            .WithTags("Sagas");
+    }
+}

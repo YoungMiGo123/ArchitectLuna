@@ -1,0 +1,55 @@
+using System.Linq.Expressions;
+using Mapster;
+using Mapster.Models;
+
+namespace {{ layout.application.namespace }}.Common.Mapping;
+
+/// <summary>
+/// The one Mapster configuration every generated mapping uses (luna-mapster pack): each operation's
+/// <c>ToCommand</c>/<c>ToResponse</c> and each result's <c>From(entity)</c>{{ if options.projection == "mapster" }} and <c>Projection</c>{{ end }}.
+/// It is built once, on first use, which is as the app starts (PackRegistrations registers it).
+/// <para>
+/// Your own code can map with it too: <c>source.Adapt&lt;T&gt;(MappingConfig.Instance)</c>, or inject
+/// <c>MapsterMapper.IMapper</c>. Plain <c>source.Adapt&lt;T&gt;()</c> uses Mapster's global settings,
+/// which this configuration leaves alone. Regenerated on every apply: put your rules in <see cref="MappingRules"/>.
+/// </para>
+/// </summary>
+public static class MappingConfig
+{
+    private static readonly Lazy<TypeAdapterConfig> _instance = new(Create);
+
+    /// <summary>The compiled configuration. A mapping mistake throws its <see cref="CompileException"/> here.</summary>
+    public static TypeAdapterConfig Instance => _instance.Value;
+
+    /// <summary>
+    /// Builds and compiles a new configuration: every <see cref="IRegister"/> in this assembly (one per
+    /// generated mapping, and any of your own), then <see cref="MappingRules"/>, so your rules come last.
+    /// Throws <see cref="CompileException"/> naming the source and destination types of a pair that can't
+    /// be mapped, such as a destination member with no source member of the same name.
+    /// </summary>
+    public static TypeAdapterConfig Create()
+    {
+        var config = new TypeAdapterConfig
+        {
+            // Every member of a destination must come from the source: a response field with no
+            // matching result field fails at startup instead of going out as a silent default.
+            RequireDestinationMemberSource = true,
+        };
+
+        config.Scan(typeof(MappingConfig).Assembly);
+        MappingRules.Apply(config);
+
+        config.Compile();
+        {{~ if options.projection == "mapster" ~}}
+        config.CompileProjection();
+        {{~ end ~}}
+        return config;
+    }
+
+    /// <summary>
+    /// The mapping from <typeparamref name="TSource"/> to <typeparamref name="TDestination"/> as an
+    /// expression EF Core can translate to SQL (the same one <c>ProjectToType</c> uses).
+    /// </summary>
+    public static Expression<Func<TSource, TDestination>> Projection<TSource, TDestination>() =>
+        (Expression<Func<TSource, TDestination>>)Instance.CreateMapExpression(new TypeTuple(typeof(TSource), typeof(TDestination)), MapType.Projection);
+}

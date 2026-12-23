@@ -1,0 +1,45 @@
+using System.Net;
+
+namespace {{ layout.application.namespace }}.Common.Clients;
+
+/// <summary>Why a call to another service failed, once its retries and timeouts were spent.</summary>
+public enum DownstreamFailure
+{
+    /// <summary>The service could not be reached: no connection, a reset, a DNS failure.</summary>
+    Unreachable,
+
+    /// <summary>The call took longer than its timeout.</summary>
+    TimedOut,
+
+    /// <summary>The client's circuit is open: the service kept failing, so calls fail fast for a while.</summary>
+    CircuitOpen,
+
+    /// <summary>The service answered with an error status, or with a body that could not be read.</summary>
+    BadResponse,
+}
+
+/// <summary>
+/// A call to another service failed (luna-resilience pack). Thrown by the typed clients, so a
+/// handler can catch it and decide (a fallback, a Result failure, a retry later); one that isn't
+/// caught answers 502, 503 or 504 as Problem Details. Regenerated on every apply.
+/// </summary>
+public sealed class DownstreamException : Exception
+{
+    public DownstreamException(string client, DownstreamFailure failure, string message, Exception? innerException = null)
+        : base(message, innerException)
+    {
+        Client = client;
+        Failure = failure;
+    }
+
+    /// <summary>The client's name, as in the spec: Payments.</summary>
+    public string Client { get; }
+
+    public DownstreamFailure Failure { get; }
+
+    /// <summary>The status the service answered with, for <see cref="DownstreamFailure.BadResponse"/>.</summary>
+    public HttpStatusCode? StatusCode { get; init; }
+
+    /// <summary>When the circuit is open, about how long until it lets a call through again.</summary>
+    public TimeSpan? RetryAfter { get; init; }
+}

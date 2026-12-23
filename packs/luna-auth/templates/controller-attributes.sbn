@@ -1,0 +1,31 @@
+{{~ include "luna-auth/access" ~}}
+{{~ attribute = "global::" + layout.api.namespace + ".Auth.ActionAccess" ~}}
+// Access per action (luna-auth, from the spec): ActionAccessConvention applies these to the actions.
+{{~ for action in actions ~}}
+{{~ op = null ~}}
+{{~ is_write = false ~}}
+{{~ for c in feature.commands ~}}
+{{~ if c.name == action.method_name ~}}
+{{~ op = c ~}}
+{{~ is_write = true ~}}
+{{~ end ~}}
+{{~ end ~}}
+{{~ for q in feature.queries ~}}
+{{~ if q.name == action.method_name ~}}
+{{~ op = q ~}}
+{{~ end ~}}
+{{~ end ~}}
+{{~ if op ~}}
+{{~ access = luna_access(feature, op, is_write) ~}}
+{{~ need = access.need ~}}
+{{~ kind = luna_kind(need) ~}}
+{{~ luna_check_policy(need, feature.name + "." + op.name, access.from) ~}}
+{{~ if kind == "anonymous" ~}}
+[{{ attribute }}(nameof({{ op.name }}), Anonymous = true)] // from {{ access.from }}
+{{~ else if kind == "signed-in" ~}}
+[{{ attribute }}(nameof({{ op.name }}))] // signed in, from {{ access.from }}
+{{~ else ~}}
+[{{ attribute }}(nameof({{ op.name }}){{ if object.has_key need "policy" }}, Policy = "{{ need.policy }}"{{ end }}{{ if object.has_key need "roles" }}, Roles = "{{ need.roles | array.join "," }}"{{ end }})] // from {{ access.from }}
+{{~ end ~}}
+{{~ end ~}}
+{{~ end ~}}

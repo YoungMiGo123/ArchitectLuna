@@ -1,0 +1,2 @@
+            // luna-auth: JWT bearer sign-in, the spec's policies, Problem Details 401/403 and Swagger's bearer scheme.
+            services.AddApiAuth(configuration);

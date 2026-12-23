@@ -1,0 +1,52 @@
+{{~
+func cs_type(t)
+  list = string.ends_with t "[]"
+  t = list ? (string.slice t 0 (t.size - 2)) : t
+  ret list ? "IReadOnlyList<" + t + ">" : t
+end
+
+func record(op, kind, fields)
+  props = []
+  for key in (object.keys fields)
+    if !(regex.match key "^[A-Z][A-Za-z0-9]*$")
+      error "luna-resilience/clients " + element.name + ", operation " + op.name + ": the " + (string.downcase kind) + " field '" + key + "' should be a C# property name such as AmountCents."
+    end
+    props = array.add props (cs_type fields[key]) + " " + key
+  end
+  ret "public sealed record " + op.name + kind + "(" + (props | array.join ", ") + ");"
+end
+
+client = element
+name = client.name
+operations = (object.has_key client "operations") ? client.operations : []
+seen = []
+records = []
+for op in operations
+  if array.contains seen op.name
+    error "luna-resilience/clients " + name + ": two operations are named " + op.name + "; each name must be unique in a client."
+  end
+  seen = array.add seen op.name
+  if (object.has_key op "request") && (op.method == "GET" || op.method == "DELETE")
+    error "luna-resilience/clients " + name + ", operation " + op.name + ": a " + op.method + " sends no body, so it takes no request. Put the values in the path, or use POST, PUT or PATCH."
+  end
+  if object.has_key op "request"
+    records = array.add records (record op "Request" op.request)
+  end
+  if object.has_key op "response"
+    records = array.add records (record op "Response" op.response)
+  end
+end
+~}}
+namespace {{ layout.application.namespace }}.Common.Clients.{{ name }};
+{{~ if records.size == 0 ~}}
+
+// The {{ name }} client declares no request or response bodies in the spec (luna-resilience pack).
+{{~ else ~}}
+
+// The bodies the {{ name }} service takes and gives back, as the spec declares them (luna-resilience
+// pack). Sent and read as camelCase JSON. Regenerated on every apply: change them in the spec.
+{{~ for r in records ~}}
+
+{{ r }}
+{{~ end ~}}
+{{~ end ~}}

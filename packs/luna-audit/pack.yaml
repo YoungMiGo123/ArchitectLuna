@@ -1,0 +1,68 @@
+id: luna-audit
+version: 1.0.0
+description: An audit trail of entity changes. Each create, update and delete of an audited entity writes an AuditEntry (who, when, what, old -> new) in the same transaction as the change, and GET .../{id}/history reads it back.
+engine: ">=1.0 <2.0"
+extends:
+  id: dotnet-api
+  version: ^1.1
+
+# Solution-wide settings are pack options (packs: [{ source: ..., options: { table: ... } }]):
+# hooks and solution templates can read options, but not a solution-level spec key.
+options:
+  table:
+    type: string
+    default: AuditEntries
+    description: The audit table's name.
+  retentionDays:
+    type: number
+    default: 0
+    description: Delete audit entries older than this many days (checked at startup, then every 6 hours); 0 keeps them forever.
+
+elements:
+  schema: schema/elements.schema.json
+  keys:
+    audited:
+      on: entity
+      schema: "#/$defs/audited"
+      description: Record this entity's creates, updates and deletes in the audit trail.
+
+templates:
+  # The trail: its table, the interceptor that writes it and the service that reads it.
+  - id: luna-audit/entry
+    path: templates/audit-entry.cs.sbn
+    output: "{{ layout.infrastructure.path }}/Auditing/AuditEntry.cs"
+  - id: luna-audit/entry-configuration
+    path: templates/audit-entry-configuration.cs.sbn
+    output: "{{ layout.infrastructure.path }}/Auditing/AuditEntryConfiguration.cs"
+  - id: luna-audit/audited-entities
+    path: templates/audited-entities.cs.sbn
+    output: "{{ layout.infrastructure.path }}/Auditing/AuditedEntities.cs"
+  - id: luna-audit/interceptor
+    path: templates/interceptor.cs.sbn
+    output: "{{ layout.infrastructure.path }}/Auditing/AuditSaveChangesInterceptor.cs"
+  - id: luna-audit/trail-contract
+    path: templates/trail-contract.cs.sbn
+    output: "{{ layout.application.path }}/Common/Auditing/IAuditTrail.cs"
+  - id: luna-audit/trail
+    path: templates/trail.cs.sbn
+    output: "{{ layout.infrastructure.path }}/Auditing/AuditTrail.cs"
+  - id: luna-audit/retention
+    path: templates/retention.cs.sbn
+    when: options.retentionDays > 0
+    output: "{{ layout.infrastructure.path }}/Auditing/AuditRetentionService.cs"
+  - id: luna-audit/registration
+    path: templates/registration.cs.sbn
+    output: "{{ layout.infrastructure.path }}/Auditing/AuditRegistration.cs"
+
+  # The read side: GET <entity route>/{id}/history for every audited entity.
+  - id: luna-audit/history-endpoints
+    path: templates/history-endpoints.cs.sbn
+    when: solution.api_style != "controllers"
+    output: "{{ layout.api.path }}/Common/Auditing/AuditHistoryEndpoints.cs"
+  - id: luna-audit/history-controller
+    path: templates/history-controller.cs.sbn
+    when: solution.api_style == "controllers"
+    output: "{{ layout.api.path }}/Common/Auditing/AuditHistoryController.cs"
+
+  - fill: registrations.services
+    path: templates/registrations.sbn

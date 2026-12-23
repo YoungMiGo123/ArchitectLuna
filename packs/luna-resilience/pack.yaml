@@ -1,0 +1,86 @@
+id: luna-resilience
+version: 1.0.0
+description: Typed HTTP clients for the services this one calls, declared in the spec, each with its own retries, timeouts and circuit breaker (Microsoft.Extensions.Http.Resilience), settings bound from configuration, and downstream failures answered as 502/503/504 Problem Details.
+engine: ">=1.0 <2.0"
+extends:
+  id: dotnet-api
+  version: ^1.1
+
+elements:
+  schema: schema/elements.schema.json
+  keys:
+    clients:
+      on: solution
+      schema: "#/$defs/clients"
+      description: The HTTP services this one calls, each with its base address, retries, timeouts, circuit breaker and, optionally, its operations.
+    uses:
+      on: [command, query]
+      schema: "#/$defs/uses"
+      description: The clients (by name) the operation's handler gets injected.
+
+# The Api project already references Microsoft.Extensions.Http.Resilience (it calls
+# ConfigureHttpClientDefaults(AddStandardResilienceHandler)); every file that needs Polly is in the
+# Api project, so the pack adds no package. This line is a safety net for an Api project without it:
+# a package the project already references is left out.
+packages:
+  - { id: Microsoft.Extensions.Http.Resilience, version: 10.11.1, project: api }
+
+templates:
+  # Shared, once per solution. Written whenever the pack is listed (a hook fill cannot read a
+  # solution-level key, so the registration is always there; with no clients it registers none).
+  - id: luna-resilience/downstream-exception
+    path: templates/downstream-exception.cs.sbn
+    output: "{{ layout.application.path }}/Common/Clients/DownstreamException.cs"
+  - id: luna-resilience/downstream-response
+    path: templates/downstream-response.cs.sbn
+    output: "{{ (solution.architecture == 'vertical-slice' ? layout.application.path + '/Common' : layout.infrastructure.path) }}/Clients/DownstreamResponse.cs"
+  - id: luna-resilience/options
+    path: templates/options.cs.sbn
+    output: "{{ layout.api.path }}/Common/Resilience/ResilientClientOptions.cs"
+  - id: luna-resilience/failure-handler
+    path: templates/failure-handler.cs.sbn
+    output: "{{ layout.api.path }}/Common/Resilience/DownstreamFailureHandler.cs"
+  - id: luna-resilience/exception-handler
+    path: templates/exception-handler.cs.sbn
+    output: "{{ layout.api.path }}/Common/Resilience/DownstreamExceptionHandler.cs"
+  - id: luna-resilience/registration
+    path: templates/registration.cs.sbn
+    output: "{{ layout.api.path }}/Common/Resilience/ResilientClientRegistration.cs"
+
+  # Per client: its registration with the spec's settings, the interface handlers inject
+  # (Application), its contracts, and the typed client.
+  - id: luna-resilience/client-setup
+    path: templates/client-setup.cs.sbn
+    for: luna-resilience/clients
+    output: "{{ layout.api.path }}/Common/Resilience/Clients/{{ element.name }}ClientSetup.cs"
+  - id: luna-resilience/client-interface
+    path: templates/client-interface.cs.sbn
+    for: luna-resilience/clients
+    output: "{{ layout.application.path }}/Common/Clients/{{ element.name }}/I{{ element.name }}Client.cs"
+  - id: luna-resilience/client-contracts
+    path: templates/client-contracts.cs.sbn
+    for: luna-resilience/clients
+    when: object.has_key element "operations"
+    output: "{{ layout.application.path }}/Common/Clients/{{ element.name }}/{{ element.name }}Contracts.cs"
+  - id: luna-resilience/client
+    path: templates/client.cs.sbn
+    for: luna-resilience/clients
+    output: "{{ (solution.architecture == 'vertical-slice' ? layout.application.path + '/Common' : layout.infrastructure.path) }}/Clients/{{ element.name }}/{{ element.name }}Client.cs"
+
+  # Per client, the team's own calls: written once, then theirs.
+  - id: luna-resilience/client-interface-methods
+    path: templates/client-interface-methods.cs.sbn
+    for: luna-resilience/clients
+    ownership: once
+    output: "{{ layout.application.path }}/Common/Clients/{{ element.name }}/I{{ element.name }}Client.Methods.cs"
+  - id: luna-resilience/client-methods
+    path: templates/client-methods.cs.sbn
+    for: luna-resilience/clients
+    ownership: once
+    output: "{{ (solution.architecture == 'vertical-slice' ? layout.application.path + '/Common' : layout.infrastructure.path) }}/Clients/{{ element.name }}/{{ element.name }}Client.Methods.cs"
+
+  # Wiring: the clients in DI, and each handler that uses one gets it injected.
+  - fill: registrations.services
+    path: templates/registrations.sbn
+  - fill: handler.services
+    path: templates/handler-services.sbn

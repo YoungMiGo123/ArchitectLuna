@@ -1,0 +1,23 @@
+{{~ include "luna-auth/access" ~}}
+{{~ if operation ~}}
+{{~ access = luna_access(feature, operation, command != null) ~}}
+{{~ need = access.need ~}}
+{{~ kind = luna_kind(need) ~}}
+{{~ luna_check_policy(need, feature.name + "." + operation.name, access.from) ~}}
+            // Access (luna-auth): {{ luna_describe need }}, from {{ access.from }}.
+{{~ if kind == "anonymous" ~}}
+            .AllowAnonymous()
+{{~ else if kind == "signed-in" ~}}
+            .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+{{~ else ~}}
+{{~ if object.has_key need "policy" ~}}
+            .RequireAuthorization("{{ need.policy }}")
+{{~ end ~}}
+{{~ if object.has_key need "roles" ~}}
+            .RequireAuthorization(policy => policy.RequireRole({{ for r in need.roles }}"{{ r }}"{{ if !for.last }}, {{ end }}{{ end }}))
+{{~ end ~}}
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+{{~ end ~}}
+{{~ end ~}}

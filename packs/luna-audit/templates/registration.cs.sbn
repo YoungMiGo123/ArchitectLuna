@@ -1,0 +1,27 @@
+using {{ layout.application.namespace }}.Common.Abstractions;
+using {{ layout.application.namespace }}.Common.Auditing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace {{ layout.infrastructure.namespace }}.Auditing;
+
+/// <summary>Wires the audit trail (luna-audit pack). Regenerated on every apply.</summary>
+public static class AuditRegistration
+{
+    public static IServiceCollection AddAuditTrail(this IServiceCollection services)
+    {
+        // Every {{ solution.name }}DbContext gets the interceptor, with the current request's user. The
+        // DbContext options are scoped (AddDbContextFactory(..., ServiceLifetime.Scoped)), so this runs
+        // once per request scope. The Migrations project builds its own context and writes no audit.
+        services.ConfigureDbContext<global::{{ layout.infrastructure.namespace }}.{{ solution.name }}DbContext>((provider, options) =>
+            options.AddInterceptors(new AuditSaveChangesInterceptor(
+                provider.GetRequiredService<IUserContext>(),
+                provider.GetRequiredService<IDateTimeProvider>())));
+
+        services.AddScoped<IAuditTrail, AuditTrail>();
+        {{~ if options.retentionDays > 0 ~}}
+        services.AddHostedService<AuditRetentionService>();
+        {{~ end ~}}
+        return services;
+    }
+}

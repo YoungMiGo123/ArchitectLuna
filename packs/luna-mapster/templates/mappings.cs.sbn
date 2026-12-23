@@ -1,0 +1,58 @@
+{{~ usings = [layout.application.namespace + ".Common.Mapping", "Mapster"] ~}}
+{{~ if needs_contracts_using ~}}
+{{~ usings = array.add usings contracts_namespace ~}}
+{{~ end ~}}
+{{~ for u in (usings | array.sort) ~}}
+using {{ u }};
+{{~ end ~}}
+
+namespace {{ namespace }};
+
+/// <summary>
+/// Maps between the HTTP contract and the application messages through Mapster (luna-mapster pack),
+/// by member name, with the configuration in <see cref="MappingConfig"/>. Regenerated on every apply:
+/// change a mapping in MappingRules, not here.
+/// </summary>
+public static class {{ mappings_name }}
+{
+    {{~ if has_request ~}}
+    {{~ if request_takes_id ~}}
+    public static {{ message_name }} ToCommand(this {{ request_name }} request, Guid id) =>
+        request.Adapt<{{ message_name }}>(MappingConfig.Instance) with { Id = id };
+    {{~ else ~}}
+    public static {{ message_name }} ToCommand(this {{ request_name }} request) =>
+        request.Adapt<{{ message_name }}>(MappingConfig.Instance);
+    {{~ end ~}}
+    {{~ end ~}}
+    {{~ if has_request && has_response ~}}
+
+    {{~ end ~}}
+    {{~ if has_response ~}}
+    public static {{ response_name }} ToResponse(this {{ result_name }} result) =>
+        result.Adapt<{{ response_name }}>(MappingConfig.Instance);
+    {{~ end ~}}
+    {{~ hook "mappings.members" ~}}
+}
+
+/// <summary>
+/// Declares the pairs {{ mappings_name }} maps, so <see cref="MappingConfig"/> compiles and checks them
+/// as the app starts: a member of the destination with no source member of the same name is an error.
+/// </summary>
+internal sealed class {{ mappings_name }}Register : IRegister
+{
+    public void Register(TypeAdapterConfig config)
+    {
+        {{~ if has_request ~}}
+        {{~ if request_takes_id ~}}
+        // The id comes from the route, not the body: ToCommand sets it.
+        config.NewConfig<{{ request_name }}, {{ message_name }}>()
+            .Ignore(command => command.Id);
+        {{~ else ~}}
+        config.NewConfig<{{ request_name }}, {{ message_name }}>();
+        {{~ end ~}}
+        {{~ end ~}}
+        {{~ if has_response ~}}
+        config.NewConfig<{{ result_name }}, {{ response_name }}>();
+        {{~ end ~}}
+    }
+}

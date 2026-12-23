@@ -1,0 +1,71 @@
+using {{ layout.application.namespace }}.Common.Clients;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+
+namespace {{ layout.api.namespace }}.Common.Resilience;
+
+/// <summary>
+/// A <see cref="DownstreamException"/> that no handler caught, as RFC 7807 Problem Details: 503
+/// with Retry-After while a client's circuit is open, 504 when it timed out, 502 when the service
+/// could not be reached or answered with an error. The problem names the client but never repeats
+/// the downstream's own response. Runs ahead of the app's catch-all handler. Regenerated on every apply.
+/// </summary>
+public sealed class DownstreamExceptionHandler : IExceptionHandler
+{
+    private readonly IProblemDetailsService _problemDetailsService;
+    private readonly ILogger<DownstreamExceptionHandler> _logger;
+
+    public DownstreamExceptionHandler(IProblemDetailsService problemDetailsService, ILogger<DownstreamExceptionHandler> logger)
+    {
+        _problemDetailsService = problemDetailsService;
+        _logger = logger;
+    }
+
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        if (exception is not DownstreamException downstream)
+        {
+            return false;
+        }
+
+        var (status, title) = downstream.Failure switch
+        {
+            DownstreamFailure.CircuitOpen => (StatusCodes.Status503ServiceUnavailable, $"{downstream.Client} is unavailable."),
+            DownstreamFailure.TimedOut => (StatusCodes.Status504GatewayTimeout, $"{downstream.Client} did not answer in time."),
+            _ => (StatusCodes.Status502BadGateway, $"{downstream.Client} failed."),
+        };
+
+        _logger.LogWarning(exception, "Downstream {Client} failed ({Failure}, status {StatusCode}) for {Method} {Path}",
+            downstream.Client, downstream.Failure, (int?)downstream.StatusCode, httpContext.Request.Method, httpContext.Request.Path);
+
+        httpContext.Response.StatusCode = status;
+
+        // The exception handler clears response headers before this runs; keep the echo.
+        if (httpContext.Items[CorrelationIdMiddleware.HeaderName] is string correlationId)
+        {
+            httpContext.Response.Headers[CorrelationIdMiddleware.HeaderName] = correlationId;
+        }
+
+        if (downstream.RetryAfter is { } retryAfter)
+        {
+            httpContext.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return await _problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            Exception = exception,
+            ProblemDetails = new ProblemDetails
+            {
+                Status = status,
+                Title = title,
+                Detail = downstream.Message,
+                Extensions =
+                {
+                    ["code"] = "downstream_" + downstream.Failure.ToString().ToLowerInvariant(),
+                    ["client"] = downstream.Client,
+                },
+            },
+        });
+    }
+}

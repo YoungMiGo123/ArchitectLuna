@@ -1,0 +1,53 @@
+id: luna-mapster
+version: 1.0.0
+description: Mapping as a choice. Requests, results and responses are mapped by Mapster through one compiled TypeAdapterConfig instead of hand-written constructor calls; same method names, same JSON, checked at startup.
+engine: ">=1.0 <2.0"
+extends:
+  id: dotnet-api
+  version: ^1.1
+
+options:
+  projection:
+    type: string
+    values: [mapster, stock]
+    default: mapster
+    description: "How XResult.Projection (the expression EF Core turns into SQL) is built: mapster builds it from the Mapster configuration, so a rule in MappingRules shapes queries too; stock keeps the hand-written new XResult(entity.Id, ...) expression and its leaner SQL."
+
+packages:
+  # The mappings, the configuration and the results live in the Application project
+  # (in a vertical slice, the Api project). MIT licence; targets net8.0 to net10.0.
+  - { id: Mapster, version: 10.0.16, project: application }
+
+templates:
+  # Each operation's mappings: the same ToCommand/ToResponse methods as the stock ones, now through
+  # Mapster, plus a register that declares the pair so the configuration checks it at startup.
+  - override: shared/mappings
+    path: templates/mappings.cs.sbn
+
+  # Results, requests and responses: unchanged, except that an entity's result builds From(entity)
+  # and Projection through Mapster.
+  - override: shared/record
+    path: templates/record.cs.sbn
+
+  # The one configuration every mapping uses, compiled once.
+  - id: luna-mapster/config
+    path: templates/mapping-config.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.application.path }}/Common/Mapping/MappingConfig.cs"
+
+  # The team's own Mapster rules: written once, then theirs.
+  - id: luna-mapster/rules
+    path: templates/mapping-rules.cs.sbn
+    when: features | array.size > 0
+    ownership: once
+    output: "{{ layout.application.path }}/Common/Mapping/MappingRules.cs"
+
+  # A test that builds the configuration, so a broken mapping fails dotnet test as well as startup.
+  - id: luna-mapster/config-tests
+    path: templates/mapping-config-tests.cs.sbn
+    when: features | array.size > 0
+    output: "tests/{{ solution.name }}.Api.Tests/MappingConfigTests.cs"
+
+  # The configuration and IMapper in DI; registering it builds it, so the app stops at startup on a mistake.
+  - fill: registrations.services
+    path: templates/registrations.sbn

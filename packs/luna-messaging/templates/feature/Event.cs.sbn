@@ -1,0 +1,42 @@
+{{~
+func field_list(fields, record, where)
+  result = []
+  for f in fields
+    keys = object.keys f
+    if keys.size != 1
+      error ("luna-messaging: each field of " + where + " is one 'Name: Type' pair, such as 'OrderId: Guid'; one has " + keys.size + " keys (" + (keys | array.join ", ") + ").")
+    end
+    name = keys[0]
+    if (regex.match name "^[A-Z][A-Za-z0-9_]*$" | array.size) == 0
+      error ("luna-messaging: field '" + name + "' of " + where + " must be a PascalCase C# name such as OrderId.")
+    end
+    if name == record || name == "MessageType"
+      error ("luna-messaging: " + where + " can't have a field named '" + name + "'. Pick another name.")
+    end
+    result = array.add result (f[name] + " " + name)
+  end
+  ret result
+end
+wire = (element | object.has_key "type") ? element.type : element.name
+params = field_list element.fields element.name ("event " + element.name + " in feature " + feature.name)
+~}}
+using {{ layout.application.namespace }}.Common.Messaging;
+
+namespace {{ feature.namespace }}.IntegrationEvents;
+
+/// <summary>
+{{~ if element | object.has_key "description" ~}}
+/// {{ element.description | html.escape }}
+{{~ else ~}}
+/// Integration event of the {{ feature.name }} feature (luna-messaging pack).
+{{~ end ~}}
+/// Travels as message type "{{ wire }}". Publish it with <see cref="IOutbox"/>.
+/// </summary>
+/// <remarks>
+/// Regenerated on every apply: change its fields under luna-messaging/events in the spec. Receivers read
+/// it by field name, so add new fields at the end and don't rename or remove one while a receiver uses it.
+/// </remarks>
+public sealed record {{ element.name }}({{ params | array.join ", " }}) : IIntegrationEvent
+{
+    public static string MessageType => "{{ wire }}";
+}

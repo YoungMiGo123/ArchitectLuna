@@ -1,0 +1,2 @@
+            // luna-messaging: outbox, inbox, dispatcher and cleanup, set from the Messaging section of configuration.
+            global::{{ layout.infrastructure.namespace }}.Messaging.MessagingRegistration.AddLunaMessaging(services, configuration);

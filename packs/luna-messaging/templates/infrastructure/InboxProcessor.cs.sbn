@@ -1,0 +1,148 @@
+{{~ db_context = solution.namespace + "DbContext" ~}}
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>
+/// The idempotent inbox (luna-messaging pack). For each inbound message it records the message id and
+/// runs the consumer in ONE transaction: the inbox row is inserted first, which claims the id (a copy
+/// arriving at the same moment waits on the key and then finds it taken), the consumer makes its
+/// changes, and one commit stores both. A message whose id is already recorded is acknowledged and not processed
+/// again; a consumer that throws leaves no trace, so the sender's retry processes it later.
+/// </summary>
+public sealed class InboxProcessor
+{
+    private readonly IDbContextFactory<{{ db_context }}> _dbContextFactory;
+    private readonly IServiceProvider _services;
+    private readonly IOptionsMonitor<MessagingOptions> _options;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<InboxProcessor> _logger;
+
+    public InboxProcessor(
+        IDbContextFactory<{{ db_context }}> dbContextFactory,
+        IServiceProvider services,
+        IOptionsMonitor<MessagingOptions> options,
+        TimeProvider timeProvider,
+        ILogger<InboxProcessor> logger)
+    {
+        _dbContextFactory = dbContextFactory;
+        _services = services;
+        _options = options;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
+
+    public async Task<InboxResult> ReceiveAsync(InboundEnvelope envelope, CancellationToken cancellationToken)
+    {
+        var signingKey = _options.CurrentValue.SigningKey;
+        if (!string.IsNullOrEmpty(signingKey) && !MessageSignature.IsValid(signingKey, envelope.MessageId, envelope.Type, envelope.Body, envelope.Signature))
+        {
+            _logger.LogWarning("Refused {MessageType} {MessageId}: missing or wrong {Header}", envelope.Type, envelope.MessageId, MessageSignature.SignatureHeader);
+            return InboxResult.Unauthorized;
+        }
+
+        if (!MessageRoutes.Inbound.TryGetValue(envelope.Type, out var route))
+        {
+            _logger.LogWarning("Refused {MessageType} {MessageId}: this service has no consumer for that type", envelope.Type, envelope.MessageId);
+            return InboxResult.UnknownType;
+        }
+
+        object message;
+        try
+        {
+            message = route.Read(envelope.Body);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "Refused {MessageType} {MessageId}: the body doesn't fit the message", envelope.Type, envelope.MessageId);
+            return InboxResult.Invalid(ex.Message);
+        }
+
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        if (await IsRecordedAsync(dbContext, envelope.MessageId, cancellationToken))
+        {
+            _logger.LogInformation("Duplicate {MessageType} {MessageId}: already processed, acknowledged again", envelope.Type, envelope.MessageId);
+            return InboxResult.Duplicate;
+        }
+
+        // One transaction: claim the id, run the consumer, save, commit. The claim inserts the inbox row
+        // unless the id is there already; a copy arriving at the same moment waits on the key until this
+        // transaction ends, then finds the id taken.
+        var now = _timeProvider.GetUtcNow();
+        var strategy = dbContext.Database.CreateExecutionStrategy();
+        var processed = await strategy.ExecuteAsync(async ct =>
+        {
+            dbContext.ChangeTracker.Clear();
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
+            if (await ClaimAsync(dbContext, envelope, route.ConsumerType.Name, now, ct) == 0)
+            {
+                return false;
+            }
+
+            await route.ConsumeAsync(_services, message, envelope, dbContext, ct);
+            await dbContext.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return true;
+        }, cancellationToken);
+
+        if (!processed)
+        {
+            _logger.LogInformation("Duplicate {MessageType} {MessageId}: a copy was processed at the same time, acknowledged", envelope.Type, envelope.MessageId);
+            return InboxResult.Duplicate;
+        }
+
+        _logger.LogInformation("Processed {MessageType} {MessageId} with {Consumer}", envelope.Type, envelope.MessageId, route.ConsumerType.Name);
+        return InboxResult.Processed;
+    }
+
+    /// <summary>Inserts the inbox row unless the message id is recorded already: 1 when inserted, 0 when not.</summary>
+    private static Task<int> ClaimAsync({{ db_context }} dbContext, InboundEnvelope envelope, string consumer, DateTimeOffset processedAt, CancellationToken cancellationToken) =>
+{{~ if solution.persistence == "efcore-postgres" ~}}
+        dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "InboxMessages" ("MessageId", "Type", "Consumer", "ProcessedAt", "CorrelationId")
+            VALUES ({envelope.MessageId}, {envelope.Type}, {consumer}, {processedAt}, {envelope.CorrelationId})
+            ON CONFLICT ("MessageId") DO NOTHING
+            """, cancellationToken);
+{{~ else ~}}
+        dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO [InboxMessages] ([MessageId], [Type], [Consumer], [ProcessedAt], [CorrelationId])
+            SELECT {envelope.MessageId}, {envelope.Type}, {consumer}, {processedAt}, {envelope.CorrelationId}
+            WHERE NOT EXISTS (SELECT 1 FROM [InboxMessages] WITH (UPDLOCK, HOLDLOCK) WHERE [MessageId] = {envelope.MessageId})
+            """, cancellationToken);
+{{~ end ~}}
+
+    private static Task<bool> IsRecordedAsync({{ db_context }} dbContext, Guid messageId, CancellationToken cancellationToken) =>
+        dbContext.Set<InboxMessage>().AsNoTracking().AnyAsync(m => m.MessageId == messageId, cancellationToken);
+}
+
+/// <summary>What the inbox did with a message, for the endpoint's answer.</summary>
+public sealed record InboxResult(InboxOutcome Outcome, string? Detail = null)
+{
+    public static readonly InboxResult Processed = new(InboxOutcome.Processed);
+    public static readonly InboxResult Duplicate = new(InboxOutcome.Duplicate);
+    public static readonly InboxResult Unauthorized = new(InboxOutcome.Unauthorized, "The message signature is missing or wrong.");
+    public static readonly InboxResult UnknownType = new(InboxOutcome.UnknownType, "This service has no consumer for that message type.");
+
+    public static InboxResult Invalid(string detail) => new(InboxOutcome.Invalid, detail);
+}
+
+public enum InboxOutcome
+{
+    /// <summary>Recorded and consumed now.</summary>
+    Processed,
+
+    /// <summary>Already processed earlier: acknowledged, not processed again.</summary>
+    Duplicate,
+
+    /// <summary>The body doesn't fit the message, or a header is missing.</summary>
+    Invalid,
+
+    /// <summary>No consumer here for that message type.</summary>
+    UnknownType,
+
+    /// <summary>The signature is missing or wrong.</summary>
+    Unauthorized,
+}

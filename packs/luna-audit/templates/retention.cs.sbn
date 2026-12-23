@@ -1,0 +1,58 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace {{ layout.infrastructure.namespace }}.Auditing;
+
+/// <summary>
+/// Deletes audit entries older than {{ options.retentionDays }} days (luna-audit pack, option
+/// retentionDays): once when the app starts, then every 6 hours. Several instances may run it; the
+/// delete is the same either way. Regenerated on every apply.
+/// </summary>
+public sealed class AuditRetentionService : BackgroundService
+{
+    /// <summary>How long an entry is kept.</summary>
+    public static readonly TimeSpan Retention = TimeSpan.FromDays({{ options.retentionDays }});
+
+    private static readonly TimeSpan Interval = TimeSpan.FromHours(6);
+
+    private readonly IServiceScopeFactory _scopes;
+    private readonly ILogger<AuditRetentionService> _logger;
+
+    public AuditRetentionService(IServiceScopeFactory scopes, ILogger<AuditRetentionService> logger)
+    {
+        _scopes = scopes;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(Interval);
+        do
+        {
+            try
+            {
+                await DeleteExpiredAsync(stoppingToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                _logger.LogWarning(exception, "Could not delete expired audit entries; trying again in {Interval}", Interval);
+            }
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    private async Task DeleteExpiredAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = _scopes.CreateAsyncScope();
+        var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<global::{{ layout.infrastructure.namespace }}.{{ solution.name }}DbContext>>();
+        await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
+        var cutoff = DateTime.UtcNow - Retention;
+        var deleted = await dbContext.Set<AuditEntry>().Where(entry => entry.OccurredAt < cutoff).ExecuteDeleteAsync(cancellationToken);
+        if (deleted > 0)
+        {
+            _logger.LogInformation("Deleted {Count} audit entries older than {Cutoff:u}", deleted, cutoff);
+        }
+    }
+}

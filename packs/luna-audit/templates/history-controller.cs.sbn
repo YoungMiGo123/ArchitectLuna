@@ -1,0 +1,56 @@
+{{~
+version = (solution.api_version == null || solution.api_version == "none") ? "" : "/v" + solution.api_version
+audited = []
+for f in features
+  for e in f.entities
+    a = ext e "luna-audit/audited"
+    if a == null || a == false
+      continue
+    end
+    route = "api" + version + (f.module ? "/" + (kebab f.module) : "") + "/" + (kebab f.name) + (for.first ? "" : "/" + (kebab (plural e.name)))
+    audited = array.add audited { name: e.name, feature: f.name, route: route }
+  end
+end
+~}}
+using {{ layout.api.namespace }}.Responses;
+using {{ layout.application.namespace }}.Common.Auditing;
+using Microsoft.AspNetCore.Mvc;
+
+namespace {{ layout.api.namespace }}.Common.Auditing;
+
+/// <summary>
+/// GET &lt;entity&gt;/{id}/history for every audited entity (luna-audit pack): the entity's audit
+/// trail, newest first, paged like GetAll (page, default 1; pageSize, default 20, at most 100).
+/// The history outlives the row: a deleted entity's history is still there. Regenerated on every apply.
+/// </summary>
+[ApiController]
+public sealed class AuditHistoryController : ControllerBase
+{
+    private readonly IAuditTrail _auditTrail;
+
+    public AuditHistoryController(IAuditTrail auditTrail)
+    {
+        _auditTrail = auditTrail;
+    }
+{{~ for a in audited ~}}
+
+    [HttpGet("{{ a.route }}/{id:guid}/history")]
+    [Tags("{{ a.feature }}")]
+    [ProducesResponseType(typeof(ApiResponse<PagedResponse<AuditRecord>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public Task<IActionResult> Get{{ a.name }}History(Guid id, int? page, int? pageSize, CancellationToken cancellationToken = default) =>
+        HistoryAsync("{{ a.name }}", id, page, pageSize, cancellationToken);
+{{~ end ~}}
+
+    private async Task<IActionResult> HistoryAsync(string entityType, Guid id, int? page, int? pageSize, CancellationToken cancellationToken)
+    {
+        if (page is < 1 || pageSize is < 1 or > 100)
+        {
+            ModelState.AddModelError("page", "page must be at least 1; pageSize must be from 1 to 100.");
+            return ValidationProblem(ModelState);
+        }
+
+        var history = await _auditTrail.GetHistoryAsync(entityType, id, page ?? 1, pageSize ?? 20, cancellationToken);
+        return Ok(ApiResponse.Success(new PagedResponse<AuditRecord>(history.Items, history.Page, history.PageSize, history.TotalCount)));
+    }
+}

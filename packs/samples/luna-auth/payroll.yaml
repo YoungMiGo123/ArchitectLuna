@@ -1,0 +1,81 @@
+# A payroll service whose sign-in and permissions are declared in the spec (luna-auth pack).
+# Anyone signed in reads their own payslips; the payroll-admin role runs payroll; exporting needs a
+# scope and a department claim; HR manages employees; the pay calendar and health checks are public.
+solution: Payroll
+persistence: in-memory
+packs:
+  - source: ../../luna-auth
+
+# How callers sign in: a Keycloak realm here (Entra ID and Auth0 work the same way). Production sets
+# Authentication__Authority / Authentication__Audience; locally, development tokens stand in.
+luna-auth/signin:
+  authority: https://login.example.com/realms/payroll
+  audience: payroll-api
+  userIdClaimType: sub
+  nameClaimType: preferred_username
+  roleClaimType: realm_access.roles
+  development:
+    issuer: luna-dev
+
+luna-auth/policies:
+  payroll-admin:
+    description: Runs payroll and manages payslips.
+    roles: [payroll-admin]
+  payslip-export:
+    description: Sends payslips to the bank; for finance's export client.
+    scopes: [payslips.export]
+    claims:
+      department: [finance]
+
+# Every operation needs a signed-in caller unless a feature, entity or operation says otherwise.
+luna-auth/default: { signedIn: true }
+
+features:
+  - name: Payslips
+    luna-auth/default: { policy: payroll-admin }          # payslip CRUD and RunPayroll
+    entities:
+      - name: Payslip
+        fields:
+          - EmployeeId: string
+          - Period: string
+          - { name: NetCents, type: long, rules: [GreaterThan(0)] }
+    commands:
+      - name: RunPayroll
+        kind: action
+        fields: [Period: string]
+        returns: [Count: int]
+      - name: ExportPayslips
+        kind: action
+        fields: [Period: string]
+        returns: [Exported: int]
+        luna-auth/requires: { policy: payslip-export }
+    queries:
+      - name: GetMyPayslips
+        returns: Payslip
+        collection: true
+        route: /api/v1/payslips/mine
+        luna-auth/requires: { signedIn: true }            # anyone signed in, their own only
+
+  - name: Employees
+    entities:
+      - name: Employee
+        luna-auth/default:
+          reads: { roles: [hr-manager, payroll-admin] }
+          writes: { roles: [hr-manager] }
+        fields:
+          - Name: string
+          - UserId: string                                  # their sign-in id (the token's sub)
+
+  - name: Calendar
+    luna-auth/default: { reads: { anonymous: true } }      # the pay calendar is public
+    queries:
+      - name: GetPayCalendar
+        returns: [NextPayDate: DateOnly, PayDay: int]
+        route: /api/v1/calendar
+    commands:
+      - name: SetPayDay
+        kind: action
+        fields: [{ name: Day, type: int, rules: ["InclusiveBetween(1, 28)"] }]
+        returns: [PayDay: int]
+        route: /api/v1/calendar/pay-day
+        luna-auth/requires: { roles: [payroll-admin, hr-manager] }
