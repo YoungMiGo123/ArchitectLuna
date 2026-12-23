@@ -35,7 +35,7 @@ The wait was not in the test host: the startup schema check and the readiness he
 
 - `src/ArchitectLuna.Persistence.EfCore/EfCorePersistenceGenerator.cs`
 - `tests/ArchitectLuna.Template.Tests/VerticalSlice/ProductionFoundationTests.cs`
-- `generated-samples/AutoWorkshop`, `generated-samples/CatalogService` (regenerated)
+- `generated-samples/AutoWorkshop`, `generated-samples/CatalogService` (regenerated); `tests/golden/` refreshed (only these two files change)
 
 ## Change Log
 
