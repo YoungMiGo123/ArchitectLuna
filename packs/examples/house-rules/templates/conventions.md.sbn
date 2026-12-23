@@ -1,0 +1,10 @@
+# House rules for {{ solution.name }}
+
+Generated once by the `examples/house-rules` pack; this file is yours now.
+
+- Every handler opens a trace span named after it.
+- Every Minimal API endpoint has a name.
+- Validators stop at the first failing rule per property.
+{{~ if options.auditLog ~}}
+- Every entity has an audit entry record in {{ layout.domain.namespace }}.Audit.
+{{~ end ~}}

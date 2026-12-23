@@ -1,0 +1,4 @@
+namespace {{ layout.domain.namespace }}.Audit;
+
+/// <summary>Something that happened to a {{ entity.name }}, for the audit trail (house rule).</summary>
+public sealed record {{ entity.name }}AuditEntry(Guid {{ entity.name }}Id, string Action, DateTimeOffset At);

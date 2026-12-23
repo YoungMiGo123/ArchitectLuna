@@ -203,7 +203,7 @@ Marten's registration chains `IntegrateWithWolverine` (message tables in the `wo
 | Project | Responsibility |
 |---|---|
 | `ArchitectLuna.Core` | Intent Model, `ModelEditor` (ordering/duplicate rules for all model mutations), naming/route inference, validation, protected-region merge, manifest (and `ManifestPruner`), solution spec files (`Spec/`), `IFrameworkAdapter`/`IPersistenceGenerator` contracts. No knowledge of Mediator/Wolverine/EF Core/Marten/Scriban. |
-| `ArchitectLuna.Templates` | Scriban engine wrapper + embedded `.sbn` templates. No knowledge of the CLI or the Intent Model's YAML shape. |
+| `ArchitectLuna.Templates` | Scriban engine wrapper, embedded `.sbn` templates, and the `TemplateCatalog` that layers packs over them (`BuiltInPack` lists the public template ids and hooks). No knowledge of the CLI or the Intent Model's YAML shape. |
 | `ArchitectLuna.Adapters.Mediator` / `ArchitectLuna.Adapters.Wolverine` | Implement `IFrameworkAdapter`; each depends only on `Core` and `Templates`, not on each other, so a third-party adapter can be added the same way without touching existing ones. |
 | `ArchitectLuna.Persistence.InMemory` / `ArchitectLuna.Persistence.EfCore` / `ArchitectLuna.Persistence.Marten` | Implement `IPersistenceGenerator`; same independence property as the messaging adapters — a provider only ever adds new files, it never needs to modify another provider or adapter. InMemory is the `new api` default: zero NuGet packages, zero external process, real CRUD backed by a generated in-process store. |
 | `ArchitectLuna.Ui` | Razor Pages app built directly on `Core` (no CLI dependency for model reads/writes, confirming Core's zero-console-I/O boundary is real) plus a runtime-only shell-out to the built CLI for `generate`. |
@@ -222,6 +222,24 @@ resource silently ends up in a separate satellite assembly instead of the main o
 `GetManifestResourceNames()` on the main assembly returns nothing at runtime. The fix, already
 applied in `ArchitectLuna.Templates.csproj`, is `WithCulture="false"` on the `EmbeddedResource`
 item.
+
+## Packs and the template catalog (plan 020)
+
+Adapters don't read embedded templates directly: they render through a `TemplateCatalog`
+(`ArchitectLuna.Templates`), which resolves a template by id (`BuiltInPack.Templates`, such as
+`shared/validator`) across layers: the built-in `dotnet-api` pack, then each pack the spec lists.
+`hook "name"` in a built-in template inserts every pack's fill for that hook (empty without packs);
+`include "id"` resolves through the same layers. Pack text renders with Scriban's strict variables and
+member access; built-in text renders exactly as before, so a spec without packs gives byte-for-byte
+the same files (`tests/golden/`). Templates a pack adds (`id` + `for` + `output`) are rendered by
+`TemplateCatalog.RenderAddedFiles` per solution, feature, entity, command or query.
+
+`Core/Packs/` reads `pack.yaml` (`PackLoader`), versions and ranges, the content hash, the lock
+(`.architect/packs.lock`) and pack archives; it knows nothing of Scriban or HTTP. The CLI's `Packs/`
+resolves sources (a folder read fresh, or an https zip cached under `~/.architect-luna/packs`) into a
+`PackSet`, which `SpecApplier` compares with the lock and hands to `GenerationRunner.Produce`.
+`Produce` renders everything in memory, marks each `GeneratedFile` with the packs that shaped it, and
+throws `TemplateRenderException` (naming pack, file, line and element) before anything is written.
 
 ## What scaffolding shells out to `dotnet` for
 

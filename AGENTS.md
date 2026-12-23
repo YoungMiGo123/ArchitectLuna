@@ -71,6 +71,7 @@ framework: net10.0                  # net10.0 | net11.0
 solutionFormat: slnx                # slnx | sln
 database: { applyMode: manual }     # manual | on-generate | on-startup
 # include: [features]               # optional: more features, one per file, in files/folders beside the spec
+# packs: [{ source: ./packs/house-rules }]   # optional: team templates (docs/packs.md); folder or https zip
 
 features:
   - name: Invoices                  # plural; routes /api/v1/invoices
@@ -92,6 +93,11 @@ features:
 **Write one file per feature:** settings and `include: [features]` in `solution.yaml`, each feature in
 `features/<feature>.yaml` or `features/<module>/<feature>.yaml` with the same keys as an entry above. Inline
 `features:` is for throwaway specs, or when the person asks for a single file.
+
+**Packs** (`docs/packs.md`) change what is generated: a team's templates replace built-in ones by id,
+fill hooks, or add files. Only add a pack the person asked for; never edit `.architect/packs.lock` by
+hand (`architect-luna packs update` accepts pack changes); a pack template that fails stops `apply`
+before anything is written, so fix the template it names.
 
 The JSON Schema is `schema/architect-luna.spec.schema.json` (or `architect-luna schema`); it is
 generated from the same definition the loader uses. Samples: `samples/`.
@@ -174,7 +180,11 @@ dotnet test tests/ArchitectLuna.Mcp.Tests         # fast MCP server suite — ch
                                                   # or to the CLI services it calls (SpecApplier, SpecReports)
 dotnet test tests/ArchitectLuna.Template.Tests    # fast in-memory snapshot suite — any change to
                                                   # generated-output shape (templates, adapters,
-                                                  # foundation files, Program.cs)
+                                                  # foundation files, Program.cs); includes the
+                                                  # golden corpus (tests/golden/, story 14.1)
+tests/golden/update.sh                            # accept an intended change to generated output
+                                                  # (review the tests/golden/*.txt diff, say why
+                                                  # in the commit)
 dotnet test ArchitectLuna.slnx                     # full incl. slow E2E (scaffolds + builds real
                                                   # solutions across adapter × persistence matrix)
                                                   # — required for template/adapter/provider/CLI changes
@@ -195,6 +205,10 @@ Targets .NET 10. E2E tests shell out to the real `dotnet` CLI.
 5. `HandlerBinding` injects at most one dependency.
 6. Template gotchas: new `.sbn` embedded resources need `WithCulture="false"`; handlers are
    unconditionally `async`; Wolverine handlers declare `CancellationToken` explicitly.
+7. Packs (`docs/plans/020-packs-foundation.md`): templates render through `TemplateCatalog` by id;
+   a new built-in template or hook goes in `BuiltInPack` (ids and hooks are public API). A spec with
+   no `packs:` produces byte-for-byte the same output (golden corpus). Packs carry no executable
+   code, and a failing template writes nothing.
 
 ## Conventions
 

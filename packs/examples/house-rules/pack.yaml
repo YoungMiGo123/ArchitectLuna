@@ -1,0 +1,42 @@
+# An example pack: Acme-style house rules on top of the built-in dotnet-api pack.
+# Try it: add `packs: [{ source: <path to this folder> }]` to a spec and run `architect-luna apply`.
+id: examples/house-rules
+version: 1.0.0
+description: Tracing in every handler, named endpoints, stop-at-first-error validation and an audit entry per entity.
+engine: ">=1.0 <2.0"
+extends:
+  id: dotnet-api
+  version: ^1.0
+
+options:
+  auditLog:
+    type: boolean
+    default: true
+    description: Add an <Entity>AuditEntry record to the Domain project for every entity.
+
+templates:
+  # Replace a built-in template by id: validators stop at the first failing rule per property.
+  - override: shared/validator
+    path: templates/validator.sbn
+
+  # Fill hooks in built-in templates: a trace span around every handler.
+  - fill: handler.members
+    path: templates/handler-members.sbn
+  - fill: handler.before-body
+    path: templates/handler-before-body.sbn
+
+  # Every Minimal API endpoint gets a name (handy for links and OpenAPI operation ids).
+  - fill: endpoint.metadata
+    path: templates/endpoint-metadata.sbn
+
+  # New files: one per entity, and one for the whole solution that the team owns after it is written.
+  - id: examples/house-rules/audit-entry
+    path: templates/audit-entry.cs.sbn
+    for: entity
+    when: options.auditLog
+    output: "{{ layout.domain.path }}/Audit/{{ entity.name }}AuditEntry.cs"
+  - id: examples/house-rules/conventions
+    path: templates/conventions.md.sbn
+    for: solution
+    output: docs/house-rules.md
+    ownership: once
