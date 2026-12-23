@@ -45,6 +45,14 @@ public sealed class RenamedFilesTests : IDisposable
         Assert.Equal(expected, RenamedFiles.RenameTokens(text, "Customer", "Client"));
 
     [Fact]
+    public void RenameTokens_LeavesAnotherEntityThatContainsTheName() =>
+        Assert.Equal(
+            "new Chauffeur(); db.Chauffeurs; new DriverLicence(); db.DriverLicences; CreateDriverLicenceCommand; GetAllDriverLicences",
+            RenamedFiles.RenameTokens(
+                "new Driver(); db.Drivers; new DriverLicence(); db.DriverLicences; CreateDriverLicenceCommand; GetAllDriverLicences",
+                "Driver", "Chauffeur", new[] { "Chauffeur", "DriverLicence" }));
+
+    [Fact]
     public void RenameTokens_PluralOfANameEndingInY() =>
         Assert.Equal("GetAllParties PartyResult", RenamedFiles.RenameTokens("GetAllCategories CategoryResult", "Category", "Party"));
 

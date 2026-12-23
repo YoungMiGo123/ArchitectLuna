@@ -87,7 +87,7 @@ public static class GenerationRunner
         var schemaBefore = EfMigrations.ReadSchemaFiles(root, model);
 
         // A renamed entity's files get new names: carry hand-written code to them before they are written.
-        var moved = RenamedFiles.Move(root, manifest, files.Select(f => f.RelativePath).ToHashSet(StringComparer.Ordinal), EfMigrations.EntityRenames(model));
+        var moved = RenamedFiles.Move(root, manifest, files.Select(f => f.RelativePath).ToHashSet(StringComparer.Ordinal), EfMigrations.EntityRenames(model), EntityNames(model));
         var overwritten = HandEdits.FindOverwritten(root, files, manifest)
             .Select(path => new BackedUpFile(path, HandEdits.BackUp(root, HandEdits.OverwrittenFolder, path)))
             .ToList();
@@ -178,6 +178,10 @@ public static class GenerationRunner
         AnsiConsole.MarkupLineInterpolated($"[green]Generated {fileCount} file(s) using the '{model.Adapter}' adapter (persistence: {model.Persistence}).[/]");
         return new Outcome(true, fileCount, pruned) { StaleRegions = staleRegions, OverwrittenEdits = overwritten, Leftovers = leftovers, Moved = moved, Migration = migration };
     }
+
+    /// <summary>Every entity's name, so a rename leaves alone another entity whose name contains the renamed one.</summary>
+    internal static IReadOnlyCollection<string> EntityNames(ArchitectModel model) =>
+        model.Features.SelectMany(f => f.Entities).Select(e => e.Name).ToList();
 
     /// <summary>
     /// Every file a (valid) model generates, in generation order, without touching disk: enums, entity

@@ -71,7 +71,7 @@ public static class SpecPlanner
         }
 
         var producedPaths = produced.Select(f => f.RelativePath).ToHashSet(StringComparer.Ordinal);
-        var moved = RenamedFiles.Pairs(manifest, producedPaths, EfMigrations.EntityRenames(assessment.Desired))
+        var moved = RenamedFiles.Pairs(manifest, producedPaths, EfMigrations.EntityRenames(assessment.Desired), GenerationRunner.EntityNames(assessment.Desired))
             .Where(p => File.Exists(FullPath(root, p.From)) && !File.Exists(FullPath(root, p.To)) && HandEdits.In(File.ReadAllText(FullPath(root, p.From)), manifest, p.From))
             .ToList();
         var staleFiles = ManifestPruner.FindStale(manifest, producedPaths).Where(path => moved.All(m => m.From != path)).ToList();
