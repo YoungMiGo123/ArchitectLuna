@@ -17,9 +17,59 @@ public static class DefaultValidationRules
     public static IReadOnlyList<string> RulesFor(FieldModel field) =>
         DefaultsFor(field)
             .Where(d => !field.Rules.Any(r => r.StartsWith(d, StringComparison.Ordinal)))
-            .Concat(field.Rules)
+            .Concat(field.Rules.Select(r => CastNumbers(r, field.Type)))
             .Distinct()
             .ToList();
+
+    /// <summary>The comparison rules whose arguments must have the field's own type.</summary>
+    private static readonly string[] ComparisonRules =
+        ["GreaterThan", "GreaterThanOrEqualTo", "LessThan", "LessThanOrEqualTo", "InclusiveBetween", "ExclusiveBetween", "Equal", "NotEqual"];
+
+    /// <summary>
+    /// A plain number in a comparison rule is an int (or a double) to C#, and FluentValidation's generic
+    /// rules then don't fit a short, byte or float field (CS1929). Those numbers get a cast to the field's
+    /// type: <c>InclusiveBetween(1950, 2100)</c> on a short becomes <c>InclusiveBetween((short)1950, (short)2100)</c>.
+    /// Other types, and arguments that aren't plain numbers (<c>x => x.StartDate</c>), are left alone.
+    /// </summary>
+    public static string CastNumbers(string rule, string fieldType)
+    {
+        var type = fieldType.Trim().TrimEnd('?');
+        if (type is not ("short" or "byte" or "sbyte" or "ushort" or "float"))
+        {
+            return rule;
+        }
+
+        var open = rule.IndexOf('(');
+        var close = open < 0 ? -1 : MatchingParenthesis(rule, open);
+        if (open <= 0 || close < 0 || !ComparisonRules.Contains(rule[..open].Trim(), StringComparer.Ordinal))
+        {
+            return rule;
+        }
+
+        var arguments = rule[(open + 1)..close].Split(',');
+        if (!arguments.All(a => System.Text.RegularExpressions.Regex.IsMatch(a.Trim(), @"^-?\d+(\.\d+)?[fFdDmM]?$")))
+        {
+            return rule;
+        }
+
+        var cast = string.Join(", ", arguments.Select(a => $"({type}){a.Trim().TrimEnd('f', 'F', 'd', 'D', 'm', 'M')}"));
+        return $"{rule[..(open + 1)]}{cast}{rule[close..]}";
+    }
+
+    private static int MatchingParenthesis(string text, int open)
+    {
+        var depth = 0;
+        for (var i = open; i < text.Length; i++)
+        {
+            depth += text[i] switch { '(' => 1, ')' => -1, _ => 0 };
+            if (depth == 0)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
 
     public static IReadOnlyList<string> DefaultsFor(FieldModel field)
     {

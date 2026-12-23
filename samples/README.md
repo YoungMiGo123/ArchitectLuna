@@ -1,6 +1,6 @@
 # Sample gallery
 
-Twenty samples. This folder holds only what you would write: a spec (`solution.yaml`), or a short
+Twenty-one samples. This folder holds only what you would write: a spec (`solution.yaml`), or a short
 script of commands (`recipe.sh`). The solutions the tool generates from them are in
 [`generated-samples/<Solution>/`](../generated-samples/), produced by [`regenerate.sh`](regenerate.sh);
 only `catalog` is committed, as an example; run the script for the rest. A test generates and builds
@@ -56,6 +56,7 @@ How the multi-file layout works:
 | [clinic-booking](clinic-booking/) | patients, practitioners, appointments | Mediator, EF Core + PostgreSQL, Clean Architecture, minimal APIs |
 | [fintech-ledger](fintech-ledger/) | accounts, journal entries, postings, transfers | Wolverine, Marten, Clean Architecture, controllers |
 | [ecommerce](ecommerce/) | catalog, customers, orders | Mediator, EF Core + PostgreSQL, vertical slice, controllers, `.sln` |
+| [auto-workshop](auto-workshop/) | customers, vehicles, service jobs, parts, mechanics, grown over four rounds (rename, removal, new links, narrowed types) | Mediator, EF Core + PostgreSQL, Clean Architecture, minimal APIs, **.NET 11** |
 | [support-desk](support-desk/) | tickets, comments, agents | Mediator, Marten, vertical slice, minimal APIs |
 
 ## One option at a time

@@ -129,6 +129,24 @@ public static class TargetFrameworks
 
     public static bool IsDevelopmentDependency(string package) => DevelopmentDependencies.Contains(package);
 
+    /// <summary>
+    /// Packages a framework already ships in its shared framework. .NET 11's SDK prunes them and warns
+    /// (NU1510) about every reference to them, so they aren't added there (docs/plans/017, gap 9). .NET 10
+    /// still needs them: Marten's graph wants the 11.x versions there (see the comment in the catalog).
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> InBox = new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["net11.0"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Microsoft.Extensions.Configuration.Abstractions",
+            "Microsoft.Extensions.DependencyInjection.Abstractions",
+            "Microsoft.Extensions.Hosting.Abstractions",
+        },
+    };
+
+    public static bool IsInBox(string framework, string package) =>
+        InBox.TryGetValue(framework, out var packages) && packages.Contains(package);
+
     public static IReadOnlyList<string> Supported { get; } = Catalog.Keys.OrderBy(k => MajorVersion(k)).ToList();
 
     public static bool IsSupported(string framework) => Catalog.ContainsKey(framework);

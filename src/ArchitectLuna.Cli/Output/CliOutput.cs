@@ -45,6 +45,9 @@ public static class CliErrorCodes
 
     /// <summary>A warning: an EF Core solution without a Migrations project changes its entities.</summary>
     public const string DatabaseNeedsUpdate = "database-needs-update";
+    public const string MigrationNotAdded = "migration-not-added";
+    public const string MigrationPending = "migration-pending";
+    public const string ExistingRowsFilled = "existing-rows-filled";
     public const string FileExists = "file-exists";
     public const string Usage = "usage";
     public const string Unexpected = "unexpected";

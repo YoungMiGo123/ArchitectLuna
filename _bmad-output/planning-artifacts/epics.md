@@ -662,3 +662,47 @@ As a developer, I want to say in the spec that two bookings of the same machine 
 - **Given** soft-deleted rows, **then** they don't count. An optional `to` that is empty means no end.
 - **Given** existing rows that already overlap, **then** the migration fails with a clear message and changes nothing.
 - **Given** a field that doesn't exist, or `from` and `to` of different types, **then** the spec is invalid, with line and column.
+
+## Epic 9: Evolving a solution safely
+
+Gaps found by building `samples/auto-workshop` from scratch with the tool alone and growing it over three
+rounds (docs/plans/017-evolving-a-solution-safely.md). Sprint 3.
+
+### Story 9.1: Results built from entities survive entity changes
+
+As a developer, I want a result that returns an entity to be built by generated code, so that adding or removing a field doesn't break my handlers.
+
+- **Given** an operation with `returns: <Entity>`, **then** its result has `From(entity)` and `Projection`, regenerated with the entity.
+- **Given** a handler written with them and a field added or removed, **then** the solution still builds after `apply`.
+
+### Story 9.2: Number rules on small types
+
+- **Given** `InclusiveBetween(1950, 2100)` on a `short` (or `byte`, `sbyte`, `ushort`, `float`) field, **then** the validator compiles.
+
+### Story 9.3: Filter lists by a link
+
+- **Given** a field with `references`, **then** the entity's paged list takes it as an optional query parameter (`GET /vehicles?customerId=...`), with every adapter and provider.
+
+### Story 9.4: A migration that couldn't be added is retried
+
+- **Given** `apply` changes the entities and the migration can't be added, **then** `apply` warns (`migration-not-added`) with the errors only, and the next `apply` adds it.
+
+### Story 9.5: Rename a field and keep its data
+
+- **Given** `{ name: MobileNumber, renamedFrom: Phone }`, **then** `apply` needs no `--allow-removals`, and the migration renames the column.
+
+### Story 9.6: Warn about risky schema changes
+
+- **Given** a change EF Core says may lose data, **then** `losesData` is true. **Given** a new required column or a nullable column made required without `default`, **then** a warning names the value existing rows get.
+
+### Story 9.7: Index a field
+
+- **Given** `index: true` on a field, **then** EF Core and Marten get an index.
+
+### Story 9.8: Small fixes
+
+- `spec init --framework`; no pruned-package warnings on net11.0; the guide shows `returns: [Name: Type]` correctly.
+
+### Story 9.9: The AutoWorkshop sample
+
+- **Given** `samples/auto-workshop`, **then** its recipe applies three spec versions with hand-written handlers, builds after each, and renames a column without losing data.

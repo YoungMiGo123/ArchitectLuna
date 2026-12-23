@@ -1,0 +1,48 @@
+// These usings are here for your code below. Need more? Put `global using ...;` in a file of your own.
+#pragma warning disable IDE0005
+using AutoWorkshop.Application.Common.Results;
+using AutoWorkshop.Application.Persistence;
+using AutoWorkshop.Domain.Entities;
+using AutoWorkshop.Domain.Enums;
+using Mediator;
+using Microsoft.EntityFrameworkCore;
+#pragma warning restore IDE0005
+
+namespace AutoWorkshop.Application.Features.ServiceJobs.StartJob;
+
+public sealed class StartJobHandler : IRequestHandler<StartJobCommand, Result<StartJobResult>>
+{
+    // Add your own services here:
+    // <architect:region name="services">
+    private readonly IAutoWorkshopDbContextFactory _dbContextFactory;
+
+    public StartJobHandler(IAutoWorkshopDbContextFactory dbContextFactory)
+    {
+        _dbContextFactory = dbContextFactory;
+    }
+    // </architect:region>
+
+    public async ValueTask<Result<StartJobResult>> Handle(StartJobCommand message, CancellationToken cancellationToken)
+    {
+        // <architect:region name="handler-body">
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        var job = await dbContext.ServiceJobs.FirstOrDefaultAsync(j => j.Id == message.Id, cancellationToken);
+        if (job is null)
+        {
+            return Result<StartJobResult>.Failure(Error.NotFound($"ServiceJob '{message.Id}' was not found."));
+        }
+
+        if (job.Status != ServiceJobStatus.Booked)
+        {
+            return Result<StartJobResult>.Failure(Error.Conflict($"ServiceJob '{message.Id}' is {job.Status}, not Booked."));
+        }
+
+        job.Status = ServiceJobStatus.InProgress;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        // From is generated and follows ServiceJob's fields.
+        return Result<StartJobResult>.Success(StartJobResult.From(job));
+        // </architect:region>
+    }
+}

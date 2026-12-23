@@ -305,6 +305,13 @@ public static partial class SpecLoader
             reader.Error(node, $"{path}.returns", SpecErrorCodes.InvalidValue, "name an entity, or list at least one field.");
         }
 
+        if (node is YamlMappingNode)
+        {
+            // returns: { fields: [...] } is an easy guess; the fields go straight under returns.
+            reader.Error(node, $"{path}.returns", SpecErrorCodes.WrongShape, "name an entity (returns: Invoice), or list the fields directly: returns: [Number: string, Total: decimal].");
+            return (null, null);
+        }
+
         return (null, reader.Items(map, "returns", path, (n, p) =>
             ReadField(reader, n, p, ResultFieldKeys) is { } f ? new ParamSpec(f.Name, f.Type) : null));
     }
@@ -374,6 +381,8 @@ public static partial class SpecLoader
                 var readOnly = keys.Contains("readOnly") && reader.Flag(map, "readOnly", path);
                 var references = keys.Contains("references") && reader.Child(map, "references") is not null ? reader.RequiredIdentifier(map, "references", path) : null;
                 var unique = keys.Contains("unique") && reader.Flag(map, "unique", path);
+                var index = keys.Contains("index") && reader.Flag(map, "index", path);
+                var renamedFrom = keys.Contains("renamedFrom") && reader.Child(map, "renamedFrom") is not null ? reader.RequiredIdentifier(map, "renamedFrom", path) : null;
                 var values = keys.Contains("values") && reader.Child(map, "values") is not null ? reader.StringList(map, "values", path, "a name such as Available") : null;
                 var defaultValue = keys.Contains("default") ? reader.OptionalString(map, "default", path) : null;
                 if (string.IsNullOrEmpty(defaultValue) && map.Children.FirstOrDefault(kv => (kv.Key as YamlScalarNode)?.Value == "default").Value is YamlScalarNode empty)
@@ -381,7 +390,7 @@ public static partial class SpecLoader
                     reader.Error(empty, $"{path}.default", SpecErrorCodes.InvalidValue, "default is empty; give it a value or leave it out.");
                 }
 
-                return name is null || type is null ? null : new FieldSpec(name, type, rules, readOnly, references, unique, values, defaultValue);
+                return name is null || type is null ? null : new FieldSpec(name, type, rules, readOnly, references, unique, values, defaultValue, renamedFrom, index);
             }
 
             default:

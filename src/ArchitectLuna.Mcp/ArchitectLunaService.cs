@@ -136,7 +136,7 @@ public sealed class ArchitectLunaService(WorkspaceRoots roots)
 
     // ---------- specs ----------
 
-    public Task<JsonObject> InitSpecAsync(string? path, string? solution, string? adapter, string? persistence, string? architecture, string? apiStyle, bool overwrite, bool writeSchema, CancellationToken cancellationToken) =>
+    public Task<JsonObject> InitSpecAsync(string? path, string? solution, string? adapter, string? persistence, string? architecture, string? apiStyle, bool overwrite, bool writeSchema, CancellationToken cancellationToken, string? framework = null) =>
         RunAsync("init_spec", () =>
         {
             var target = roots.Resolve(path ?? "architect.yaml", "Spec path");
@@ -146,7 +146,7 @@ public sealed class ArchitectLunaService(WorkspaceRoots roots)
             }
 
             var name = solution ?? SpecInitCommand.SolutionNameFrom(Path.GetDirectoryName(target)!);
-            var text = SpecInitCommand.Starter(name, adapter, persistence, architecture, apiStyle, writeSchemaHint: writeSchema);
+            var text = SpecInitCommand.Starter(name, adapter, persistence, architecture, apiStyle, writeSchemaHint: writeSchema, framework: framework);
             var loaded = SpecInitCommand.CheckStarter(text);
             if (!loaded.Success)
             {

@@ -45,8 +45,9 @@ public sealed class ArchitectLunaTools(ArchitectLunaService service)
         [Description("clean-architecture (default) or vertical-slice.")] string architecture = "",
         [Description("minimal-api (default) or controllers.")] string apiStyle = "",
         [Description("Replace the file if it already exists.")] bool overwrite = false,
+        [Description("net10.0 (default) or net11.0.")] string framework = "",
         CancellationToken cancellationToken = default) =>
-        ToResult(await service.InitSpecAsync(N(path), N(solution), N(adapter), N(persistence), N(architecture), N(apiStyle), overwrite, writeSchema: true, cancellationToken));
+        ToResult(await service.InitSpecAsync(N(path), N(solution), N(adapter), N(persistence), N(architecture), N(apiStyle), overwrite, writeSchema: true, cancellationToken, N(framework)));
 
     [McpServerTool(Name = "write_spec", Title = "Save a spec file", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Saves spec YAML to a file inside the workspace (creating or replacing it) and validates it. Use one file per feature: write features/<feature>.yaml (or features/<module>/<feature>.yaml) for each, then the solution spec with 'include: [features]'. A feature file is checked on its own; validate the solution spec to check them together. For clients that can't write files themselves. The result is validate_spec's: fix any errors (each has a line, column, path and often a suggestion) and write again.")]

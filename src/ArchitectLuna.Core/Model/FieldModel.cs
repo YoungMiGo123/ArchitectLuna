@@ -49,4 +49,15 @@ public sealed class FieldModel
     /// <summary>Entity fields only: no two rows may have the same value. Empty values don't count.</summary>
     [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
     public bool Unique { get; init; }
+
+    /// <summary>
+    /// Entity fields only: the name this field had before, so a rename keeps the column and its data
+    /// (the migration renames it) instead of dropping one field and adding another (docs/plans/017).
+    /// </summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
+    public string? RenamedFrom { get; init; }
+
+    /// <summary>Entity fields only: the database gets a (non-unique) index on it, for fields you search or sort by.</summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
+    public bool Index { get; init; }
 }

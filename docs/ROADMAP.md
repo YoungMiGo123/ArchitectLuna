@@ -239,7 +239,16 @@
   a broken database constraint answers 409; `apply` backs up edits outside regions; unknown types and rules
   give a warning; the CLI and the MCP server share one version.
 
+- **Evolving a solution safely (plan 017).** Entity results carry generated `From`/`Projection`, so
+  hand-written handlers survive field changes; a migration that couldn't be added is retried; `renamedFrom`
+  renames a column with its data; `index: true`; warnings for rows a schema change fills; number rules on
+  small types; `spec init --framework`; clean .NET 11 builds. Proven by `samples/auto-workshop`.
+
 ## Near-term — get to a demoable prototype
+
+- **Left from plan 017 (AutoWorkshop).** Filter an entity's list by a link (`GET /vehicles?customerId=`,
+  story 9.3) so "X's Ys" needs no hand-written query; rename an entity (its table) with its rows;
+  `MaximumLength` sizing the column; a generated smoke test that doesn't wait ~60 s on a missing database.
 
 - **Language-neutral Core (before the first non-C# language).** Core still carries C# in its
   vocabulary: field types are C# names (`Guid`, `long`, `DateTime?`, CRUD's `Id: Guid`), rules are

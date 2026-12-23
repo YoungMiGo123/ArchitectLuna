@@ -43,7 +43,7 @@ public static class SpecDefinition
     public static readonly IReadOnlyList<SpecKey> Entity = new SpecKey[]
     {
         new("name", "Entity name, a singular C# name such as Invoice. An Id (Guid) is added automatically.", Required: true),
-        new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, default, rules, readOnly, references and unique."),
+        new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, default, rules, readOnly, references, unique, index and renamedFrom."),
         new("behaviours", "Common behaviour the entity implements: 'audit' (IAudit: created/updated at and by), 'correlation' (ICorrelation: the request that last wrote the row), 'softDelete' (ISoftDelete: DELETE marks the row and reads leave it out). Default: [audit, correlation]. Use [] for none."),
     };
 
@@ -62,6 +62,8 @@ public static class SpecDefinition
         new("readOnly", "true for a field only your own command handlers set, such as CancelledAt. It is stored and returned by GetById and GetAll, but Create and Update don't accept it. Default: false."),
         new("references", "The entity this Guid is the id of, such as Customer. Create and Update answer 400 when it doesn't exist, and EF Core gets a foreign key."),
         new("unique", "true when no two rows may have the same value, such as a serial number. Create and Update answer 409 for a duplicate, and the database gets a unique index. Empty values and soft-deleted rows don't count. Default: false."),
+        new("index", "true for a field you search or sort by, such as a date or a status: the database gets a (non-unique) index on it. A unique field already has one. Default: false."),
+        new("renamedFrom", "The field's previous name, to rename it and keep its data: the migration renames the column instead of dropping it. Keep the same type for the rename. Harmless to leave in once applied."),
     }).ToList();
 
     public static readonly IReadOnlyList<SpecKey> Command = new SpecKey[]

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ArchitectLuna.Core.Model;
 
 namespace ArchitectLuna.Cli.Scaffolding;
@@ -39,12 +40,27 @@ public static class EfMigrations
         return files;
     }
 
+    /// <summary>
+    /// Where an `apply` that couldn't add its migration leaves the migration's name, so that the next `apply`
+    /// tries again even when the entities don't change any more (docs/plans/017, gap 2).
+    /// </summary>
+    public static string PendingMarker(string root) => Path.Combine(root, ".architect", "pending-migration");
+
+    /// <summary>The name of a migration an earlier `apply` couldn't add, or null.</summary>
+    public static string? Pending(string root)
+    {
+        var marker = PendingMarker(root);
+        return File.Exists(marker) ? File.ReadAllText(marker).Trim() is { Length: > 0 } name ? name : "UpdateSchema" : null;
+    }
+
     internal static MigrationResult? AddIfNeeded(string root, ArchitectModel model, IReadOnlyDictionary<string, string> before)
     {
         if (!model.Database.MigrationsProject || !MigrationsFiles.IsEfCore(model.Persistence))
         {
             return null;
         }
+
+        var pending = Pending(root);
 
         var project = MigrationsFiles.ProjectRoot(model.SolutionName);
         var folder = Path.Combine(root, project, "Migrations");
@@ -56,13 +72,14 @@ public static class EfMigrations
             .Concat(before.Keys.Where(path => !after.ContainsKey(path)))
             .ToList();
         var hasEntities = model.Features.Any(f => f.Entities.Count > 0);
-        if (existing.Count == 0 ? !hasEntities : changed.Count == 0)
+        if (existing.Count == 0 ? !hasEntities : changed.Count == 0 && pending is null)
         {
             return null;
         }
 
-        var name = MigrationName(model, before, changed, existing);
+        var name = changed.Count == 0 && pending is not null && !existing.Contains(pending) ? pending : MigrationName(model, before, changed, existing);
         var command = $"dotnet ef migrations add {name} --project {project}";
+        var addOutput = string.Empty;
         try
         {
             SolutionScaffolder.RunDotnet(root, "tool", "restore");
@@ -70,21 +87,123 @@ public static class EfMigrations
             SolutionScaffolder.RunDotnet(root, "build", MigrationsFiles.Csproj(model.SolutionName), "--no-restore", "-v", "quiet");
             if (existing.Count > 0 && !HasPendingChanges(root, project))
             {
+                ClearPending(root);
                 return null;
             }
 
-            SolutionScaffolder.RunDotnet(root, "ef", "migrations", "add", name, "--project", project, "--startup-project", project, "--no-build");
+            addOutput = SolutionScaffolder.RunDotnet(root, "ef", "migrations", "add", name, "--project", project, "--startup-project", project, "--no-build");
         }
         catch (InvalidOperationException ex)
         {
-            return new MigrationResult(null, false, ex.Message, $"the entities changed, but the EF Core migration could not be added. Fix the problem below, then run: {command}\n{ex.Message}");
+            Directory.CreateDirectory(Path.GetDirectoryName(PendingMarker(root))!);
+            File.WriteAllText(PendingMarker(root), name + Environment.NewLine);
+            var problem = ErrorsOnly(ex.Message).Replace(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, string.Empty, StringComparison.Ordinal);
+            return new MigrationResult(null, false, problem,
+                $"the entities changed, but the EF Core migration '{name}' could not be added, so the database won't follow the code yet. "
+                + $"Fix the problem below, then run apply again (it adds the migration), or run: {command}\n{problem}");
         }
 
-        var up = File.ReadAllText(Directory.GetFiles(folder, $"*_{name}.cs").Single()).Split("protected override void Down")[0];
-        var losesData = up.Contains(".DropColumn(", StringComparison.Ordinal) || up.Contains(".DropTable(", StringComparison.Ordinal);
-        return new MigrationResult(name, losesData, null, losesData
+        ClearPending(root);
+
+        var file = Directory.GetFiles(folder, $"*_{name}.cs").Single();
+        var renames = model.Features.SelectMany(f => f.Entities).SelectMany(e => e.Fields)
+            .Where(f => f.RenamedFrom is not null)
+            .Select(f => (f.RenamedFrom!, f.Name))
+            .ToList();
+        if (renames.Count > 0)
+        {
+            File.WriteAllText(file, RenameColumns(File.ReadAllText(file), renames));
+        }
+
+        var up = File.ReadAllText(file).Split("protected override void Down")[0];
+        var drops = up.Contains(".DropColumn(", StringComparison.Ordinal) || up.Contains(".DropTable(", StringComparison.Ordinal);
+        var losesData = drops || addOutput.Contains("may result in the loss of data", StringComparison.OrdinalIgnoreCase);
+        return new MigrationResult(name, losesData, null, drops
             ? $"Added the EF Core migration '{name}'. It drops a table or column WITH ITS DATA: check it in {project}/Migrations before you run it."
-            : $"Added the EF Core migration '{name}'. Apply it with: dotnet run --project {project}");
+            : losesData
+                ? $"Added the EF Core migration '{name}'. EF Core says it may lose data (such as a narrower type): check it in {project}/Migrations before you run it."
+                : $"Added the EF Core migration '{name}'. Apply it with: dotnet run --project {project}");
+    }
+
+    /// <summary>
+    /// EF Core can't tell a renamed property from a dropped one plus a new one, so its migration drops the
+    /// column with its data and adds an empty one. For each field renamed with <c>renamedFrom</c>, this turns
+    /// that drop and add (on the same table) into one <c>RenameColumn</c>, in Up and, reversed, in Down
+    /// (docs/plans/017, gap 3). Code without such a pair comes back as it was.
+    /// </summary>
+    public static string RenameColumns(string migration, IEnumerable<(string From, string To)> renames)
+    {
+        const string Down = "protected override void Down";
+        var parts = migration.Split(Down, 2);
+        foreach (var (from, to) in renames)
+        {
+            parts[0] = RenameColumn(parts[0], from, to);
+            if (parts.Length > 1)
+            {
+                parts[1] = RenameColumn(parts[1], to, from);
+            }
+        }
+
+        return string.Join(Down, parts);
+    }
+
+    private static string RenameColumn(string code, string from, string to)
+    {
+        var drop = Regex.Match(
+            code,
+            @"(?<indent>[ \t]*)migrationBuilder\.DropColumn\(\s*name: """ + Regex.Escape(from) + @""",\s*table: ""(?<table>[^""]+)""(?<schema>,\s*schema: ""[^""]*"")?\s*\);[ \t]*\r?\n");
+        if (!drop.Success)
+        {
+            return code;
+        }
+
+        var table = drop.Groups["table"].Value;
+        var add = Regex.Match(
+            code,
+            @"[ \t]*migrationBuilder\.AddColumn<[^>]+>\(\s*name: """ + Regex.Escape(to) + @""",\s*table: """ + Regex.Escape(table) + @""",(?:[^;""]|""(?:[^""\\]|\\.)*"")*\);[ \t]*\r?\n(?:[ \t]*\r?\n)?");
+        if (!add.Success)
+        {
+            return code;
+        }
+
+        var indent = drop.Groups["indent"].Value;
+        var schema = drop.Groups["schema"].Success ? $",\n{indent}    schema: {drop.Groups["schema"].Value.Split(':', 2)[1].Trim()}" : string.Empty;
+        var rename = $"{indent}migrationBuilder.RenameColumn(\n{indent}    name: \"{from}\",\n{indent}    table: \"{table}\"{schema},\n{indent}    newName: \"{to}\");\n";
+
+        // Take out the later one first, so the earlier one's position still holds.
+        return drop.Index > add.Index
+            ? code.Remove(drop.Index, drop.Length).Insert(drop.Index, rename).Remove(add.Index, add.Length)
+            : code.Remove(add.Index, add.Length).Remove(drop.Index, drop.Length).Insert(drop.Index, rename);
+    }
+
+    private static void ClearPending(string root)
+    {
+        if (File.Exists(PendingMarker(root)))
+        {
+            File.Delete(PendingMarker(root));
+        }
+    }
+
+    /// <summary>
+    /// A failed build's message holds the whole log, warnings twice. Keep the command line and each
+    /// distinct error, so the reason is readable (docs/plans/017, gap 11).
+    /// </summary>
+    public static string ErrorsOnly(string message)
+    {
+        var lines = message.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var errors = lines.Where(l => l.Contains(" error ", StringComparison.Ordinal) || l.StartsWith("error", StringComparison.OrdinalIgnoreCase))
+            .Select(l => System.Text.RegularExpressions.Regex.Replace(l, @"\s*\[[^\]]+\.csproj\]$", string.Empty))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (errors.Count == 0)
+        {
+            return message.Trim();
+        }
+
+        var first = lines[0].Contains("failed with exit code", StringComparison.Ordinal) ? lines[0] + "\n" : string.Empty;
+        const int Cap = 20;
+        var shown = string.Join("\n", errors.Take(Cap));
+        return first + shown + (errors.Count > Cap ? $"\n... and {errors.Count - Cap} more error(s)." : string.Empty);
     }
 
     /// <summary>`has-pending-model-changes` exits with 1 when there are some, and also when it fails.</summary>

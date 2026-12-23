@@ -331,7 +331,7 @@ public static class SolutionScaffolder
         File.WriteAllText(Path.Combine(apiProjectDir, "appsettings.Development.json"), InfrastructureFiles.AppSettingsDevelopment(context.RootNamespace, persistenceProvider));
     }
 
-    internal static void RunDotnet(string workingDirectory, params string[] arguments) =>
+    internal static string RunDotnet(string workingDirectory, params string[] arguments) =>
         RunDotnet(workingDirectory, timeout: null, arguments);
 
     /// <summary>
@@ -340,7 +340,8 @@ public static class SolutionScaffolder
     /// fills the other pipe), stdin is closed so a child can never sit waiting on input, and an
     /// optional <paramref name="timeout"/> kills the whole process tree instead of hanging the CLI.
     /// </summary>
-    internal static void RunDotnet(string workingDirectory, TimeSpan? timeout, params string[] arguments)
+    /// <returns>What it wrote to stdout and stderr.</returns>
+    internal static string RunDotnet(string workingDirectory, TimeSpan? timeout, params string[] arguments)
     {
         var psi = new ProcessStartInfo("dotnet")
         {
@@ -391,5 +392,7 @@ public static class SolutionScaffolder
             throw new InvalidOperationException(
                 $"'dotnet {string.Join(' ', arguments)}' failed with exit code {process.ExitCode}.\n{stdout}\n{stderr}");
         }
+
+        return stdout + "\n" + stderr;
     }
 }

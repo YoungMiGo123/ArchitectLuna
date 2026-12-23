@@ -9,7 +9,15 @@ namespace ArchitectLuna.Core.Spec;
 /// </summary>
 public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string> Removed, IReadOnlyList<string> Changed)
 {
-    public bool IsEmpty => Added.Count == 0 && Removed.Count == 0 && Changed.Count == 0;
+    /// <summary>Fields renamed with <c>renamedFrom</c>: <c>field Customers.Customer.Phone -> MobileNumber</c>. Not removals.</summary>
+    public IReadOnlyList<string> Renamed { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Problems with a <c>renamedFrom</c>, in the model-error form (<c>entity 'Customers.Customer': field 'MobileNumber' ...</c>).
+    /// </summary>
+    public IReadOnlyList<string> RenameErrors { get; init; } = Array.Empty<string>();
+
+    public bool IsEmpty => Added.Count == 0 && Removed.Count == 0 && Changed.Count == 0 && Renamed.Count == 0;
 
     /// <summary>
     /// Compares the features of <paramref name="current"/> (the solution's model) with
@@ -24,6 +32,8 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
         var added = new List<string>();
         var removed = new List<string>();
         var changed = new List<string>();
+        var renamed = new List<string>();
+        var renameErrors = new List<string>();
 
         if (current.Database.ApplyMode != desired.Database.ApplyMode)
         {
@@ -48,7 +58,36 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
                     changed.Add($"entity {prefix}.{newEntity.Name} behaviours: {Describe(oldEntity)} -> {Describe(newEntity)}");
                 }
 
-                Match(oldEntity.Fields, newEntity.Fields, f => f.Name, $"field {prefix}.{newEntity.Name}.", added, removed, (oldField, newField) =>
+                // A rename (renamedFrom) is matched with the old field under its new name: no removal, no addition.
+                var oldFields = oldEntity.Fields.ToList();
+                foreach (var field in newEntity.Fields.Where(f => f.RenamedFrom is not null && oldEntity.Fields.All(o => o.Name != f.Name)))
+                {
+                    var where = $"entity '{prefix}.{newEntity.Name}': field '{field.Name}'";
+                    var old = oldFields.FirstOrDefault(o => o.Name == field.RenamedFrom);
+                    if (newEntity.Fields.Any(f => f.Name == field.RenamedFrom))
+                    {
+                        renameErrors.Add($"{where} is renamedFrom '{field.RenamedFrom}', which is still a field. Remove '{field.RenamedFrom}' to rename it.");
+                    }
+                    else if (old is null)
+                    {
+                        renameErrors.Add($"{where} is renamedFrom '{field.RenamedFrom}', which isn't a field of {newEntity.Name}. Fields: {string.Join(", ", oldEntity.Fields.Select(o => o.Name))}.");
+                    }
+                    else if (old.Type != field.Type || old.Default != field.Default)
+                    {
+                        renameErrors.Add($"{where} is renamedFrom '{field.RenamedFrom}' but changes its type or default ({Describe(old)} -> {Describe(field)}). Rename it first with the same type and default, then change it in another apply.");
+                    }
+                    else
+                    {
+                        renamed.Add($"field {prefix}.{newEntity.Name}.{old.Name} -> {field.Name}");
+                        oldFields[oldFields.IndexOf(old)] = new FieldModel
+                        {
+                            Name = field.Name, Type = old.Type, Values = old.Values, Default = old.Default, Rules = old.Rules,
+                            ReadOnly = old.ReadOnly, References = old.References, Unique = old.Unique, Index = old.Index,
+                        };
+                    }
+                }
+
+                Match(oldFields, newEntity.Fields, f => f.Name, $"field {prefix}.{newEntity.Name}.", added, removed, (oldField, newField) =>
                 {
                     if (Describe(oldField) != Describe(newField))
                     {
@@ -74,7 +113,7 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
             });
         });
 
-        return new SpecDiff(added, removed, changed);
+        return new SpecDiff(added, removed, changed) { Renamed = renamed, RenameErrors = renameErrors };
     }
 
     private static void Match<T>(
@@ -119,6 +158,7 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
         + (field.Default is null ? string.Empty : $" default '{field.Default}'")
         + (field.ReadOnly ? " readOnly" : string.Empty)
         + (field.Unique ? " unique" : string.Empty)
+        + (field.Index ? " index" : string.Empty)
         + (field.References is null ? string.Empty : $" references {field.References}")
         + (field.Rules.Count == 0 ? string.Empty : $" [{string.Join(", ", field.Rules)}]");
 

@@ -246,7 +246,7 @@
           "$ref": "#/$defs/identifier"
         },
         "fields": {
-          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, default, rules, readOnly, references and unique.",
+          "description": "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, default, rules, readOnly, references, unique, index and renamedFrom.",
           "type": [
             "array",
             "null"
@@ -272,7 +272,7 @@
       }
     },
     "entityField": {
-      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default, rules, readOnly, references and unique.",
+      "description": "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default, rules, readOnly, references, unique, index and renamedFrom.",
       "anyOf": [
         {
           "type": "object",
@@ -290,7 +290,9 @@
                 "rules",
                 "readOnly",
                 "references",
-                "unique"
+                "unique",
+                "index",
+                "renamedFrom"
               ]
             }
           },
@@ -359,6 +361,14 @@
             "unique": {
               "description": "true when no two rows may have the same value, such as a serial number. Create and Update answer 409 for a duplicate, and the database gets a unique index. Empty values and soft-deleted rows don't count. Default: false.",
               "type": "boolean"
+            },
+            "index": {
+              "description": "true for a field you search or sort by, such as a date or a status: the database gets a (non-unique) index on it. A unique field already has one. Default: false.",
+              "type": "boolean"
+            },
+            "renamedFrom": {
+              "description": "The field's previous name, to rename it and keep its data: the migration renames the column instead of dropping it. Keep the same type for the rename. Harmless to leave in once applied.",
+              "$ref": "#/$defs/identifier"
             }
           }
         }

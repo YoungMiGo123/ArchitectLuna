@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AutoWorkshop.Api/AutoWorkshop.Api.csproj" />
+    <Project Path="src/AutoWorkshop.AppHost/AutoWorkshop.AppHost.csproj" />
+    <Project Path="src/AutoWorkshop.Application/AutoWorkshop.Application.csproj" />
+    <Project Path="src/AutoWorkshop.Domain/AutoWorkshop.Domain.csproj" />
+    <Project Path="src/AutoWorkshop.Infrastructure/AutoWorkshop.Infrastructure.csproj" />
+    <Project Path="src/AutoWorkshop.Migrations/AutoWorkshop.Migrations.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AutoWorkshop.Api.Tests/AutoWorkshop.Api.Tests.csproj" />
+    <Project Path="tests/AutoWorkshop.Application.Tests/AutoWorkshop.Application.Tests.csproj" />
+    <Project Path="tests/AutoWorkshop.Infrastructure.Tests/AutoWorkshop.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

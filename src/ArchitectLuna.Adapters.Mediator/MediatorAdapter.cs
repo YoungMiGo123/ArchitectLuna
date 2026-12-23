@@ -152,6 +152,8 @@ public sealed class MediatorAdapter : IFrameworkAdapter
                 Namespace = slice.ApplicationNamespace,
                 RecordName = names.Result,
                 Fields = resultFields,
+                FromEntityType = ResultFactory.EntityType(context, command.Returns, null, command.ResultFields),
+                FromArguments = ResultFactory.Arguments(command.ResultFields),
             })),
             new($"{slice.ApplicationPath}/{names.Handler}.cs", RenderAdapter("Handler.cs.sbn", messageModel)),
         };
@@ -295,6 +297,8 @@ public sealed class MediatorAdapter : IFrameworkAdapter
                 Namespace = slice.ApplicationNamespace,
                 RecordName = names.Result,
                 Fields = resultFields,
+                FromEntityType = ResultFactory.EntityType(context, query.Returns, query.EntityName, query.ResultFields),
+                FromArguments = ResultFactory.Arguments(query.ResultFields),
             })),
             new($"{slice.ApplicationPath}/{names.Handler}.cs", RenderAdapter("Handler.cs.sbn", messageModel)),
             new($"{slice.ContractsPath}/{names.Response}.cs", RenderShared("Record.cs.sbn", new RecordRenderModel

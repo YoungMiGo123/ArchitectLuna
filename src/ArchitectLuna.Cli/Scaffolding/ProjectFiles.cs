@@ -75,7 +75,10 @@ public static class ProjectFiles
     /// </summary>
     public static string WithPackageReferences(string csprojContent, IEnumerable<string> packages, string targetFramework)
     {
-        var ids = packages.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
+        var ids = packages.Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(p => !TargetFrameworks.IsInBox(targetFramework, p))
+            .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+            .ToList();
         if (ids.Count == 0)
         {
             return csprojContent;

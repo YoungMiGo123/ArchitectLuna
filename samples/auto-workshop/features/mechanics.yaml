@@ -1,0 +1,6 @@
+name: Mechanics
+entities:
+  - name: Mechanic
+    fields:
+      - FullName: string
+      - { name: HourlyRateCents, type: long, rules: [GreaterThan(0)] }

@@ -73,6 +73,7 @@ public static class SpecReports
     {
         ["added"] = CliOutput.Strings(diff?.Added ?? Array.Empty<string>()),
         ["changed"] = CliOutput.Strings(diff?.Changed ?? Array.Empty<string>()),
+        ["renamed"] = CliOutput.Strings(diff?.Renamed ?? Array.Empty<string>()),
         ["removed"] = CliOutput.Strings(diff?.Removed ?? Array.Empty<string>()),
     };
 
@@ -217,7 +218,7 @@ public static class SpecReports
             else
             {
                 AnsiConsole.MarkupLine("[bold]Changes:[/]");
-                foreach (var (label, items) in new[] { ("added", diff.Added), ("changed", diff.Changed), ("removed", diff.Removed) })
+                foreach (var (label, items) in new[] { ("added", diff.Added), ("changed", diff.Changed), ("renamed", diff.Renamed), ("removed", diff.Removed) })
                 {
                     foreach (var item in items)
                     {
@@ -320,7 +321,7 @@ public static class SpecReports
             ["message"] = r.Migration.Message,
         };
         json["errors"] = CliOutput.Diagnostics(r.Errors);
-        json["warnings"] = CliOutput.Diagnostics(a.Warnings);
+        json["warnings"] = CliOutput.Diagnostics(r.Warnings);
         json["next"] = r.ExitCode == ExitCodes.Ok && a.Root is not null
             ? CliOutput.Strings(new[] { $"dotnet build \"{a.Root}\"", $"dotnet test \"{a.Root}\"" })
             : new JsonArray();
@@ -352,7 +353,7 @@ public static class SpecReports
         else
         {
             AnsiConsole.MarkupLineInterpolated($"[green]Updated {spec.Solution} from {file}:[/]");
-            foreach (var (label, items) in new[] { ("added", a.Diff.Added), ("changed", a.Diff.Changed), ("removed", a.Diff.Removed) })
+            foreach (var (label, items) in new[] { ("added", a.Diff.Added), ("changed", a.Diff.Changed), ("renamed", a.Diff.Renamed), ("removed", a.Diff.Removed) })
             {
                 foreach (var item in items)
                 {
