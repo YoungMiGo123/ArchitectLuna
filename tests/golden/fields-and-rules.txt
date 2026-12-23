@@ -750,8 +750,8 @@ d6dd0f1e5206a4ca  (scaffold) src/MembershipService.Api/Services/HttpUserContext.
 5b1faebb01ed01de  (scaffold) src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  (scaffold) src/MembershipService.Domain/Common/EntityStamp.cs
 ec8b05ae5b91c1aa  (scaffold) src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 966390732c407c03  (scaffold) src/MembershipService.Infrastructure/PersistenceRegistration.cs
 8f4248f4d68a945f  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -820,8 +820,8 @@ cfe4856164d9492e  src/MembershipService.Application/Features/Members/MembersInTi
 5b1faebb01ed01de  src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  src/MembershipService.Domain/Common/EntityStamp.cs
 4a361b02935d993d  src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 966390732c407c03  src/MembershipService.Infrastructure/PersistenceRegistration.cs
 b368addd7e51adee  src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -859,8 +859,8 @@ a725c893dae20df9  (scaffold) src/MembershipService.Api/Results/ResultActionExten
 5b1faebb01ed01de  (scaffold) src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  (scaffold) src/MembershipService.Domain/Common/EntityStamp.cs
 ec8b05ae5b91c1aa  (scaffold) src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 966390732c407c03  (scaffold) src/MembershipService.Infrastructure/PersistenceRegistration.cs
 8f4248f4d68a945f  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -924,8 +924,8 @@ fae55445d2709b1f  src/MembershipService.Api/Features/Members/MembersController.c
 5b1faebb01ed01de  src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  src/MembershipService.Domain/Common/EntityStamp.cs
 4a361b02935d993d  src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 966390732c407c03  src/MembershipService.Infrastructure/PersistenceRegistration.cs
 b368addd7e51adee  src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -961,8 +961,8 @@ ddaf3d83ad332880  (scaffold) src/MembershipService.Api/Persistence/Common/ICorre
 4f9354bf11cce567  (scaffold) src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  (scaffold) src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 8a3a55fe1fefacdd  (scaffold) src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 e1df2a80f10e4467  (scaffold) src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 6007f6c0be1049ff  (scaffold) src/MembershipService.Migrations/MembershipService.Migrations.csproj
 d1258d9b47a4a7b6  (scaffold) src/MembershipService.Migrations/Program.cs
@@ -1028,8 +1028,8 @@ ddaf3d83ad332880  src/MembershipService.Api/Persistence/Common/ICorrelation.cs
 4f9354bf11cce567  src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 d08338c41d3e752c  src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 e1df2a80f10e4467  src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 
 [mediator efcore-postgres vertical-slice controllers]
@@ -1064,8 +1064,8 @@ ddaf3d83ad332880  (scaffold) src/MembershipService.Api/Persistence/Common/ICorre
 4f9354bf11cce567  (scaffold) src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  (scaffold) src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 8a3a55fe1fefacdd  (scaffold) src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 e1df2a80f10e4467  (scaffold) src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 6007f6c0be1049ff  (scaffold) src/MembershipService.Migrations/MembershipService.Migrations.csproj
 d1258d9b47a4a7b6  (scaffold) src/MembershipService.Migrations/Program.cs
@@ -1126,8 +1126,8 @@ ddaf3d83ad332880  src/MembershipService.Api/Persistence/Common/ICorrelation.cs
 4f9354bf11cce567  src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 d08338c41d3e752c  src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 e1df2a80f10e4467  src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 
 [mediator efcore-sqlserver clean-architecture minimal-api]
@@ -1160,8 +1160,8 @@ d6dd0f1e5206a4ca  (scaffold) src/MembershipService.Api/Services/HttpUserContext.
 5b1faebb01ed01de  (scaffold) src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  (scaffold) src/MembershipService.Domain/Common/EntityStamp.cs
 e8379bea19754814  (scaffold) src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 1fa6188dc4161e5b  (scaffold) src/MembershipService.Infrastructure/PersistenceRegistration.cs
 8f4248f4d68a945f  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -1230,8 +1230,8 @@ cfe4856164d9492e  src/MembershipService.Application/Features/Members/MembersInTi
 5b1faebb01ed01de  src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  src/MembershipService.Domain/Common/EntityStamp.cs
 d633f84ec8a96c60  src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 1fa6188dc4161e5b  src/MembershipService.Infrastructure/PersistenceRegistration.cs
 b368addd7e51adee  src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -1269,8 +1269,8 @@ a725c893dae20df9  (scaffold) src/MembershipService.Api/Results/ResultActionExten
 5b1faebb01ed01de  (scaffold) src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  (scaffold) src/MembershipService.Domain/Common/EntityStamp.cs
 e8379bea19754814  (scaffold) src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 1fa6188dc4161e5b  (scaffold) src/MembershipService.Infrastructure/PersistenceRegistration.cs
 8f4248f4d68a945f  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -1334,8 +1334,8 @@ fae55445d2709b1f  src/MembershipService.Api/Features/Members/MembersController.c
 5b1faebb01ed01de  src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  src/MembershipService.Domain/Common/EntityStamp.cs
 d633f84ec8a96c60  src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 1fa6188dc4161e5b  src/MembershipService.Infrastructure/PersistenceRegistration.cs
 b368addd7e51adee  src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -1371,8 +1371,8 @@ ddaf3d83ad332880  (scaffold) src/MembershipService.Api/Persistence/Common/ICorre
 4f9354bf11cce567  (scaffold) src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  (scaffold) src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 4269e3737eff643b  (scaffold) src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 f5ac71dcb168bdc0  (scaffold) src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 6007f6c0be1049ff  (scaffold) src/MembershipService.Migrations/MembershipService.Migrations.csproj
 d1258d9b47a4a7b6  (scaffold) src/MembershipService.Migrations/Program.cs
@@ -1438,8 +1438,8 @@ ddaf3d83ad332880  src/MembershipService.Api/Persistence/Common/ICorrelation.cs
 4f9354bf11cce567  src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 ddc04739deabebed  src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 f5ac71dcb168bdc0  src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 
 [mediator efcore-sqlserver vertical-slice controllers]
@@ -1474,8 +1474,8 @@ ddaf3d83ad332880  (scaffold) src/MembershipService.Api/Persistence/Common/ICorre
 4f9354bf11cce567  (scaffold) src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  (scaffold) src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 4269e3737eff643b  (scaffold) src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 f5ac71dcb168bdc0  (scaffold) src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 6007f6c0be1049ff  (scaffold) src/MembershipService.Migrations/MembershipService.Migrations.csproj
 d1258d9b47a4a7b6  (scaffold) src/MembershipService.Migrations/Program.cs
@@ -1536,8 +1536,8 @@ ddaf3d83ad332880  src/MembershipService.Api/Persistence/Common/ICorrelation.cs
 4f9354bf11cce567  src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 ddc04739deabebed  src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 f5ac71dcb168bdc0  src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 
 [mediator marten clean-architecture minimal-api]
@@ -2671,8 +2671,8 @@ d6dd0f1e5206a4ca  (scaffold) src/MembershipService.Api/Services/HttpUserContext.
 5b1faebb01ed01de  (scaffold) src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  (scaffold) src/MembershipService.Domain/Common/EntityStamp.cs
 ec8b05ae5b91c1aa  (scaffold) src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 966390732c407c03  (scaffold) src/MembershipService.Infrastructure/PersistenceRegistration.cs
 8f4248f4d68a945f  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -2741,8 +2741,8 @@ bed55174a0d5c6ea  src/MembershipService.Api/Features/Members/MembersInTier/Membe
 5b1faebb01ed01de  src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  src/MembershipService.Domain/Common/EntityStamp.cs
 4a361b02935d993d  src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 966390732c407c03  src/MembershipService.Infrastructure/PersistenceRegistration.cs
 b368addd7e51adee  src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -2779,8 +2779,8 @@ a725c893dae20df9  (scaffold) src/MembershipService.Api/Results/ResultActionExten
 5b1faebb01ed01de  (scaffold) src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  (scaffold) src/MembershipService.Domain/Common/EntityStamp.cs
 ec8b05ae5b91c1aa  (scaffold) src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 966390732c407c03  (scaffold) src/MembershipService.Infrastructure/PersistenceRegistration.cs
 8f4248f4d68a945f  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -2844,8 +2844,8 @@ d1d082437bbd3d85  src/MembershipService.Api/Features/Members/MembersController.c
 5b1faebb01ed01de  src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  src/MembershipService.Domain/Common/EntityStamp.cs
 4a361b02935d993d  src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 966390732c407c03  src/MembershipService.Infrastructure/PersistenceRegistration.cs
 b368addd7e51adee  src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -2880,8 +2880,8 @@ ddaf3d83ad332880  (scaffold) src/MembershipService.Api/Persistence/Common/ICorre
 4f9354bf11cce567  (scaffold) src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  (scaffold) src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 8a3a55fe1fefacdd  (scaffold) src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 e1df2a80f10e4467  (scaffold) src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 6007f6c0be1049ff  (scaffold) src/MembershipService.Migrations/MembershipService.Migrations.csproj
 43ce7aaca724618a  (scaffold) src/MembershipService.Migrations/Program.cs
@@ -2947,8 +2947,8 @@ ddaf3d83ad332880  src/MembershipService.Api/Persistence/Common/ICorrelation.cs
 4f9354bf11cce567  src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 d08338c41d3e752c  src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 e1df2a80f10e4467  src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 
 [wolverine efcore-postgres vertical-slice controllers]
@@ -2982,8 +2982,8 @@ ddaf3d83ad332880  (scaffold) src/MembershipService.Api/Persistence/Common/ICorre
 4f9354bf11cce567  (scaffold) src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  (scaffold) src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 8a3a55fe1fefacdd  (scaffold) src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 e1df2a80f10e4467  (scaffold) src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 6007f6c0be1049ff  (scaffold) src/MembershipService.Migrations/MembershipService.Migrations.csproj
 43ce7aaca724618a  (scaffold) src/MembershipService.Migrations/Program.cs
@@ -3044,8 +3044,8 @@ ddaf3d83ad332880  src/MembershipService.Api/Persistence/Common/ICorrelation.cs
 4f9354bf11cce567  src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 d08338c41d3e752c  src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 e1df2a80f10e4467  src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 
 [wolverine efcore-sqlserver clean-architecture minimal-api]
@@ -3077,8 +3077,8 @@ d6dd0f1e5206a4ca  (scaffold) src/MembershipService.Api/Services/HttpUserContext.
 5b1faebb01ed01de  (scaffold) src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  (scaffold) src/MembershipService.Domain/Common/EntityStamp.cs
 e8379bea19754814  (scaffold) src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 1fa6188dc4161e5b  (scaffold) src/MembershipService.Infrastructure/PersistenceRegistration.cs
 8f4248f4d68a945f  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -3147,8 +3147,8 @@ bed55174a0d5c6ea  src/MembershipService.Api/Features/Members/MembersInTier/Membe
 5b1faebb01ed01de  src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  src/MembershipService.Domain/Common/EntityStamp.cs
 d633f84ec8a96c60  src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 1fa6188dc4161e5b  src/MembershipService.Infrastructure/PersistenceRegistration.cs
 b368addd7e51adee  src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -3185,8 +3185,8 @@ a725c893dae20df9  (scaffold) src/MembershipService.Api/Results/ResultActionExten
 5b1faebb01ed01de  (scaffold) src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  (scaffold) src/MembershipService.Domain/Common/EntityStamp.cs
 e8379bea19754814  (scaffold) src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  (scaffold) src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  (scaffold) src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 1fa6188dc4161e5b  (scaffold) src/MembershipService.Infrastructure/PersistenceRegistration.cs
 8f4248f4d68a945f  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  (scaffold) src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -3250,8 +3250,8 @@ d1d082437bbd3d85  src/MembershipService.Api/Features/Members/MembersController.c
 5b1faebb01ed01de  src/MembershipService.Domain/Common/ISoftDelete.cs
 98bc4433cc7d8dba  src/MembershipService.Domain/Common/EntityStamp.cs
 d633f84ec8a96c60  src/MembershipService.Infrastructure/MembershipServiceDbContext.cs
-4999d3aa3b198cd6  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
-56f3c6311e247a15  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
+655e749e145676ae  src/MembershipService.Infrastructure/DatabaseSchemaCheck.cs
+e63c837c0bc1c981  src/MembershipService.Infrastructure/DatabaseHealthCheck.cs
 1fa6188dc4161e5b  src/MembershipService.Infrastructure/PersistenceRegistration.cs
 b368addd7e51adee  src/MembershipService.Application/Persistence/IMembershipServiceDbContext.cs
 05735da5f31acac3  src/MembershipService.Application/Persistence/IMembershipServiceDbContextFactory.cs
@@ -3286,8 +3286,8 @@ ddaf3d83ad332880  (scaffold) src/MembershipService.Api/Persistence/Common/ICorre
 4f9354bf11cce567  (scaffold) src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  (scaffold) src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 4269e3737eff643b  (scaffold) src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 f5ac71dcb168bdc0  (scaffold) src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 6007f6c0be1049ff  (scaffold) src/MembershipService.Migrations/MembershipService.Migrations.csproj
 60d19935c138d173  (scaffold) src/MembershipService.Migrations/Program.cs
@@ -3353,8 +3353,8 @@ ddaf3d83ad332880  src/MembershipService.Api/Persistence/Common/ICorrelation.cs
 4f9354bf11cce567  src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 ddc04739deabebed  src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 f5ac71dcb168bdc0  src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 
 [wolverine efcore-sqlserver vertical-slice controllers]
@@ -3388,8 +3388,8 @@ ddaf3d83ad332880  (scaffold) src/MembershipService.Api/Persistence/Common/ICorre
 4f9354bf11cce567  (scaffold) src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  (scaffold) src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 4269e3737eff643b  (scaffold) src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  (scaffold) src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  (scaffold) src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 f5ac71dcb168bdc0  (scaffold) src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 6007f6c0be1049ff  (scaffold) src/MembershipService.Migrations/MembershipService.Migrations.csproj
 60d19935c138d173  (scaffold) src/MembershipService.Migrations/Program.cs
@@ -3450,8 +3450,8 @@ ddaf3d83ad332880  src/MembershipService.Api/Persistence/Common/ICorrelation.cs
 4f9354bf11cce567  src/MembershipService.Api/Persistence/Common/ISoftDelete.cs
 53ef4409a35ac57f  src/MembershipService.Api/Persistence/Common/EntityStamp.cs
 ddc04739deabebed  src/MembershipService.Api/Persistence/MembershipServiceDbContext.cs
-a6a3c9bfded0dd04  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
-bc3fd8592de76d31  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
+fb3539a19471d295  src/MembershipService.Api/Persistence/DatabaseSchemaCheck.cs
+0fbfab0afbdebe71  src/MembershipService.Api/Persistence/DatabaseHealthCheck.cs
 f5ac71dcb168bdc0  src/MembershipService.Api/Persistence/PersistenceRegistration.cs
 
 [wolverine marten clean-architecture minimal-api]

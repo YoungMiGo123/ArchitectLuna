@@ -87,6 +87,34 @@ public sealed class ModulesAndSplitFilesTests : IDisposable
         Assert.True(SpecLoader.Load("solution: Shop\nfeatures:\n  - name: A\n    entities:\n      - name: B\n        fields:\n          - name: N\n            type: int\n            rules: [\"InclusiveBetween(5, 240)\"]\n", SpecTestData.Vocabulary).Success);
     }
 
+    [Theory]
+    [InlineData("[NotEmpty]", "NotEmpty()")]
+    [InlineData("NotEmpty", "NotEmpty()")]
+    [InlineData("[NotEmpty, EmailAddress]", "NotEmpty(),EmailAddress()")]
+    [InlineData("[NotEmpty(), \"MaximumLength(20)\"]", "NotEmpty(),MaximumLength(20)")]
+    public void RuleWithoutArguments_GetsItsBrackets(string rules, string expected)
+    {
+        var result = SpecLoader.Load($"solution: Shop\nfeatures:\n  - name: A\n    entities:\n      - name: B\n        fields:\n          - {{ name: N, type: string, rules: {rules} }}\n    commands:\n      - {{ name: C, fields: [{{ name: Why, type: string, rules: {rules} }}] }}\n", SpecTestData.Vocabulary);
+
+        Assert.True(result.Success, string.Join("; ", result.Errors));
+        Assert.Equal(expected.Split(','), result.Spec!.Features[0].Entities[0].Fields[0].Rules);
+        Assert.Equal(expected.Split(','), result.Spec.Features[0].Commands[0].Fields[0].Rules);
+    }
+
+    [Theory]
+    [InlineData("[GreaterThan]", "'GreaterThan' needs its arguments in brackets, like 'GreaterThan(0)'.", "GreaterThan(0)")]
+    [InlineData("[InclusiveBetween]", "'InclusiveBetween' needs its arguments in brackets, like 'InclusiveBetween(1, 10)'.", "InclusiveBetween(1, 10)")]
+    [InlineData("[Positive]", "'Positive' isn't a rule call: each rule ends in brackets, like 'NotEmpty()' or 'GreaterThan(0)'.", null)]
+    [InlineData("[NotEmpty().WithMessage]", "'NotEmpty().WithMessage' isn't a rule call: each rule ends in brackets, like 'NotEmpty()' or 'GreaterThan(0)'.", null)]
+    public void RuleThatNeedsBrackets_IsAnErrorNotABrokenValidator(string rules, string message, string? suggestion)
+    {
+        var result = SpecLoader.Load($"solution: Shop\nfeatures:\n  - name: A\n    entities:\n      - name: B\n        fields:\n          - {{ name: N, type: int, rules: {rules} }}\n", SpecTestData.Vocabulary);
+
+        var error = Assert.Single(result.Diagnostics);
+        Assert.Equal((SpecErrorCodes.InvalidValue, message, suggestion, 7), (error.Code, error.Message, error.Suggestion, error.Line));
+        Assert.EndsWith(".rules[0]", error.Path);
+    }
+
     [Fact]
     public void Include_FromAString_IsRefused()
     {

@@ -2082,8 +2082,8 @@ cedfff14a322860d  (scaffold) src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  (scaffold) src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  (scaffold) src/AutoWorkshop.Domain/Common/EntityStamp.cs
 545965be344cd71f  (scaffold) src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 4d12e1cdc71feba6  (scaffold) src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 f6950ddaaeb7727e  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -2337,8 +2337,8 @@ cedfff14a322860d  src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  src/AutoWorkshop.Domain/Common/EntityStamp.cs
 29dbd446c99444bf  src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 4d12e1cdc71feba6  src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 8aefa16ab49f3e9e  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -2376,8 +2376,8 @@ cedfff14a322860d  (scaffold) src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  (scaffold) src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  (scaffold) src/AutoWorkshop.Domain/Common/EntityStamp.cs
 545965be344cd71f  (scaffold) src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 4d12e1cdc71feba6  (scaffold) src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 f6950ddaaeb7727e  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -2604,8 +2604,8 @@ cedfff14a322860d  src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  src/AutoWorkshop.Domain/Common/EntityStamp.cs
 29dbd446c99444bf  src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 4d12e1cdc71feba6  src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 8aefa16ab49f3e9e  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -2641,8 +2641,8 @@ ae9cd1d10c0b10fb  (scaffold) src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  (scaffold) src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  (scaffold) src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 dcd98c5286e64ce1  (scaffold) src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 a64e66b1fc74ed76  (scaffold) src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 f5617e7353483c67  (scaffold) src/AutoWorkshop.Migrations/AutoWorkshop.Migrations.csproj
 07afca175b84daff  (scaffold) src/AutoWorkshop.Migrations/Program.cs
@@ -2893,8 +2893,8 @@ ae9cd1d10c0b10fb  src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 0f86c723080cf9d5  src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 a64e66b1fc74ed76  src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 
 [mediator efcore-postgres vertical-slice controllers]
@@ -2929,8 +2929,8 @@ ae9cd1d10c0b10fb  (scaffold) src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  (scaffold) src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  (scaffold) src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 dcd98c5286e64ce1  (scaffold) src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 a64e66b1fc74ed76  (scaffold) src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 f5617e7353483c67  (scaffold) src/AutoWorkshop.Migrations/AutoWorkshop.Migrations.csproj
 07afca175b84daff  (scaffold) src/AutoWorkshop.Migrations/Program.cs
@@ -3154,8 +3154,8 @@ ae9cd1d10c0b10fb  src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 0f86c723080cf9d5  src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 a64e66b1fc74ed76  src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 
 [mediator efcore-sqlserver clean-architecture minimal-api]
@@ -3188,8 +3188,8 @@ cedfff14a322860d  (scaffold) src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  (scaffold) src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  (scaffold) src/AutoWorkshop.Domain/Common/EntityStamp.cs
 2f14197211f6d72e  (scaffold) src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 a8510ff58de4e40c  (scaffold) src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 f6950ddaaeb7727e  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -3443,8 +3443,8 @@ cedfff14a322860d  src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  src/AutoWorkshop.Domain/Common/EntityStamp.cs
 c4f782b53d12a0fe  src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 a8510ff58de4e40c  src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 8aefa16ab49f3e9e  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -3482,8 +3482,8 @@ cedfff14a322860d  (scaffold) src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  (scaffold) src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  (scaffold) src/AutoWorkshop.Domain/Common/EntityStamp.cs
 2f14197211f6d72e  (scaffold) src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 a8510ff58de4e40c  (scaffold) src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 f6950ddaaeb7727e  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -3710,8 +3710,8 @@ cedfff14a322860d  src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  src/AutoWorkshop.Domain/Common/EntityStamp.cs
 c4f782b53d12a0fe  src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 a8510ff58de4e40c  src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 8aefa16ab49f3e9e  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -3747,8 +3747,8 @@ ae9cd1d10c0b10fb  (scaffold) src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  (scaffold) src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  (scaffold) src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 0c8b7c4f32646426  (scaffold) src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 3833a97b74b1d0af  (scaffold) src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 f5617e7353483c67  (scaffold) src/AutoWorkshop.Migrations/AutoWorkshop.Migrations.csproj
 07afca175b84daff  (scaffold) src/AutoWorkshop.Migrations/Program.cs
@@ -3999,8 +3999,8 @@ ae9cd1d10c0b10fb  src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 9f9ae6457caaf71a  src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 3833a97b74b1d0af  src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 
 [mediator efcore-sqlserver vertical-slice controllers]
@@ -4035,8 +4035,8 @@ ae9cd1d10c0b10fb  (scaffold) src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  (scaffold) src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  (scaffold) src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 0c8b7c4f32646426  (scaffold) src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 3833a97b74b1d0af  (scaffold) src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 f5617e7353483c67  (scaffold) src/AutoWorkshop.Migrations/AutoWorkshop.Migrations.csproj
 07afca175b84daff  (scaffold) src/AutoWorkshop.Migrations/Program.cs
@@ -4260,8 +4260,8 @@ ae9cd1d10c0b10fb  src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 9f9ae6457caaf71a  src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 3833a97b74b1d0af  src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 
 [mediator marten clean-architecture minimal-api]
@@ -7403,8 +7403,8 @@ cedfff14a322860d  (scaffold) src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  (scaffold) src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  (scaffold) src/AutoWorkshop.Domain/Common/EntityStamp.cs
 545965be344cd71f  (scaffold) src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 4d12e1cdc71feba6  (scaffold) src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 f6950ddaaeb7727e  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -7658,8 +7658,8 @@ cedfff14a322860d  src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  src/AutoWorkshop.Domain/Common/EntityStamp.cs
 29dbd446c99444bf  src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 4d12e1cdc71feba6  src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 8aefa16ab49f3e9e  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -7696,8 +7696,8 @@ cedfff14a322860d  (scaffold) src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  (scaffold) src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  (scaffold) src/AutoWorkshop.Domain/Common/EntityStamp.cs
 545965be344cd71f  (scaffold) src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 4d12e1cdc71feba6  (scaffold) src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 f6950ddaaeb7727e  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -7924,8 +7924,8 @@ cedfff14a322860d  src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  src/AutoWorkshop.Domain/Common/EntityStamp.cs
 29dbd446c99444bf  src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 4d12e1cdc71feba6  src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 8aefa16ab49f3e9e  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -7960,8 +7960,8 @@ ae9cd1d10c0b10fb  (scaffold) src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  (scaffold) src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  (scaffold) src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 dcd98c5286e64ce1  (scaffold) src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 a64e66b1fc74ed76  (scaffold) src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 f5617e7353483c67  (scaffold) src/AutoWorkshop.Migrations/AutoWorkshop.Migrations.csproj
 6312ce713e022737  (scaffold) src/AutoWorkshop.Migrations/Program.cs
@@ -8212,8 +8212,8 @@ ae9cd1d10c0b10fb  src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 0f86c723080cf9d5  src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 a64e66b1fc74ed76  src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 
 [wolverine efcore-postgres vertical-slice controllers]
@@ -8247,8 +8247,8 @@ ae9cd1d10c0b10fb  (scaffold) src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  (scaffold) src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  (scaffold) src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 dcd98c5286e64ce1  (scaffold) src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 a64e66b1fc74ed76  (scaffold) src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 f5617e7353483c67  (scaffold) src/AutoWorkshop.Migrations/AutoWorkshop.Migrations.csproj
 6312ce713e022737  (scaffold) src/AutoWorkshop.Migrations/Program.cs
@@ -8472,8 +8472,8 @@ ae9cd1d10c0b10fb  src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 0f86c723080cf9d5  src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 a64e66b1fc74ed76  src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 
 [wolverine efcore-sqlserver clean-architecture minimal-api]
@@ -8505,8 +8505,8 @@ cedfff14a322860d  (scaffold) src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  (scaffold) src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  (scaffold) src/AutoWorkshop.Domain/Common/EntityStamp.cs
 2f14197211f6d72e  (scaffold) src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 a8510ff58de4e40c  (scaffold) src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 f6950ddaaeb7727e  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -8760,8 +8760,8 @@ cedfff14a322860d  src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  src/AutoWorkshop.Domain/Common/EntityStamp.cs
 c4f782b53d12a0fe  src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 a8510ff58de4e40c  src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 8aefa16ab49f3e9e  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -8798,8 +8798,8 @@ cedfff14a322860d  (scaffold) src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  (scaffold) src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  (scaffold) src/AutoWorkshop.Domain/Common/EntityStamp.cs
 2f14197211f6d72e  (scaffold) src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  (scaffold) src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 a8510ff58de4e40c  (scaffold) src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 f6950ddaaeb7727e  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  (scaffold) src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -9026,8 +9026,8 @@ cedfff14a322860d  src/AutoWorkshop.Domain/Common/IEntity.cs
 6d32074952eee79b  src/AutoWorkshop.Domain/Common/ISoftDelete.cs
 505433b71151fb56  src/AutoWorkshop.Domain/Common/EntityStamp.cs
 c4f782b53d12a0fe  src/AutoWorkshop.Infrastructure/AutoWorkshopDbContext.cs
-d194ad09a882e20c  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
-17cb8be5969f9b1c  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
+8bb8c96c2a2ab5fb  src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs
+69d6225d69c4fc01  src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs
 a8510ff58de4e40c  src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs
 8aefa16ab49f3e9e  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContext.cs
 3538924a35ecda6a  src/AutoWorkshop.Application/Persistence/IAutoWorkshopDbContextFactory.cs
@@ -9062,8 +9062,8 @@ ae9cd1d10c0b10fb  (scaffold) src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  (scaffold) src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  (scaffold) src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 0c8b7c4f32646426  (scaffold) src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 3833a97b74b1d0af  (scaffold) src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 f5617e7353483c67  (scaffold) src/AutoWorkshop.Migrations/AutoWorkshop.Migrations.csproj
 0c86d2fac7fa3bb9  (scaffold) src/AutoWorkshop.Migrations/Program.cs
@@ -9314,8 +9314,8 @@ ae9cd1d10c0b10fb  src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 9f9ae6457caaf71a  src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 3833a97b74b1d0af  src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 
 [wolverine efcore-sqlserver vertical-slice controllers]
@@ -9349,8 +9349,8 @@ ae9cd1d10c0b10fb  (scaffold) src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  (scaffold) src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  (scaffold) src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 0c8b7c4f32646426  (scaffold) src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  (scaffold) src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 3833a97b74b1d0af  (scaffold) src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 f5617e7353483c67  (scaffold) src/AutoWorkshop.Migrations/AutoWorkshop.Migrations.csproj
 0c86d2fac7fa3bb9  (scaffold) src/AutoWorkshop.Migrations/Program.cs
@@ -9574,8 +9574,8 @@ ae9cd1d10c0b10fb  src/AutoWorkshop.Api/Persistence/Common/IAudit.cs
 1df2f0cf44797be7  src/AutoWorkshop.Api/Persistence/Common/ISoftDelete.cs
 e13a86ef6d84b4ac  src/AutoWorkshop.Api/Persistence/Common/EntityStamp.cs
 9f9ae6457caaf71a  src/AutoWorkshop.Api/Persistence/AutoWorkshopDbContext.cs
-0922b2fe7159f9ed  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
-f7bbf4743fa487f6  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
+87caf1ccbd71c497  src/AutoWorkshop.Api/Persistence/DatabaseSchemaCheck.cs
+90a92d7239700b36  src/AutoWorkshop.Api/Persistence/DatabaseHealthCheck.cs
 3833a97b74b1d0af  src/AutoWorkshop.Api/Persistence/PersistenceRegistration.cs
 
 [wolverine marten clean-architecture minimal-api]

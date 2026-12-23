@@ -162,8 +162,8 @@
     "src/CatalogService.Api/Persistence/Common/ISoftDelete.cs": "388CB9658A706043171959474AE7AFDD:",
     "src/CatalogService.Api/Persistence/Configurations/CategoryConfiguration.cs": "1EBEF66C2D4868CCB286BB1DF3A30C30:096A0743,D8EE62B4,DC097F1D",
     "src/CatalogService.Api/Persistence/Configurations/ProductConfiguration.cs": "6DB44628F88FCDFF9C95FD7350142B24:096A0743,D8EE62B4,DC097F1D",
-    "src/CatalogService.Api/Persistence/DatabaseHealthCheck.cs": "849C62E8312587A21B35B6B3692F356B:C95D1B77,D8EE62B4",
-    "src/CatalogService.Api/Persistence/DatabaseSchemaCheck.cs": "C29098B38FFB8BB77DD045B8D401F7BD:395F4876,846DD6AF,A878CA2C,D8EE62B4",
+    "src/CatalogService.Api/Persistence/DatabaseHealthCheck.cs": "50A72A002EBC3618345CAFBC2492E551:C95D1B77,D8EE62B4",
+    "src/CatalogService.Api/Persistence/DatabaseSchemaCheck.cs": "CACF7F1A6EF8DFAF63FC43EC7595BD3E:395F4876,846DD6AF,855C4233,A878CA2C,D8EE62B4",
     "src/CatalogService.Api/Persistence/Entities/Category.cs": "323948784717AC107D9D270656C22267:7E505B35",
     "src/CatalogService.Api/Persistence/Entities/Product.cs": "8D0C83C7BB5CE84008AA71A8547D8358:7E505B35",
     "src/CatalogService.Api/Persistence/PersistenceRegistration.cs": "624C058A3AED7268AE35764C909B6868:D8EE62B4"

@@ -408,7 +408,10 @@ rules:
   - GreaterThan(x => x.StartDate)                 # compares with another field or query parameter
 ```
 
-Rules are not checked by the tool; a mistake shows up as a compile error in the generated
+A rule that takes nothing may leave off its brackets (`NotEmpty`, `NotNull`, `Empty`, `Null`,
+`EmailAddress`, `CreditCard`, `IsInEnum`): they are added for you. Any other rule without its
+closing bracket (`GreaterThan`, `NotEmpty().WithMessage`) is an `invalid-value` error from
+`validate`. Beyond that, rules are not checked by the tool; a mistake shows up as a compile error in the generated
 `<Operation>Validator.cs` when you build. Some rules are added for you, before yours:
 
 | Field | Rule added automatically |

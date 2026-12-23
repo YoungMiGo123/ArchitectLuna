@@ -45,7 +45,7 @@ about. This plan lists what broke, ranked, and fixes it in three parallel tracks
 | 9 | **.NET 11 build warnings.** `NU1510` x3 in Infrastructure: `Microsoft.Extensions.*.Abstractions` package references are pruned on net11.0. | round 1 | C |
 | 10 | **`spec init` has no `--framework`.** You must edit the file to get `net11.0`. | round 1 | C |
 | 11 | **`apply`'s failure message dumps the whole build log**, warnings twice, instead of the errors. | rounds 2, 3 | B |
-| 12 | **Smoke test takes ~60 s** with no database (it waits on the database check). | round 1 | remains |
+| 12 | **Smoke test takes ~60 s** with no database (it waits on the database check). | round 1 | fixed in Sprint 4 (Story 9.12): the checks try the database once |
 | 13 | **Entity (table) rename** loses the table, like gap 3. | not tried | remains |
 | 14 | **`MaximumLength` doesn't size the column** (`text`, not `varchar(n)`). | round 1 | remains |
 
