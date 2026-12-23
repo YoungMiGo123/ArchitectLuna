@@ -220,6 +220,26 @@ public static class ElementSchema
                     }
                 }
 
+                if (s["minProperties"]?.GetValue<int>() is { } minProperties && obj.Count < minProperties)
+                {
+                    errors.Add((pointer, SpecErrorCodes.InvalidValue, $"{at} needs at least {minProperties} key{(minProperties == 1 ? string.Empty : "s")}.", null));
+                }
+
+                if (s["maxProperties"]?.GetValue<int>() is { } maxProperties && obj.Count > maxProperties)
+                {
+                    errors.Add((pointer, SpecErrorCodes.InvalidValue, $"{at} takes at most {maxProperties} key{(maxProperties == 1 ? string.Empty : "s")}.", null));
+                }
+
+                if (s["propertyNames"] is { } names)
+                {
+                    foreach (var name in obj.Select(p => p.Key))
+                    {
+                        var found = new List<(string, string, string, string?)>();
+                        Check(JsonValue.Create(name), names, root, $"{pointer}/{SpecExtensions.Escape(name)}", found, depth + 1);
+                        errors.AddRange(found.Select(f => (f.Item1, f.Item2, $"the key {f.Item3.Replace($"'{Describe($"{pointer}/{SpecExtensions.Escape(name)}")}'", $"'{name}'")}", f.Item4)));
+                    }
+                }
+
                 foreach (var (name, child) in obj)
                 {
                     var childPointer = $"{pointer}/{SpecExtensions.Escape(name)}";
@@ -310,7 +330,11 @@ public static class ElementSchema
     }
 
     private static decimal? Number(JsonValue value) =>
-        value.GetValueKind() == JsonValueKind.Number ? value.GetValue<decimal>() : null;
+        value.GetValueKind() == JsonValueKind.Number ? AsDecimal(value) : null;
+
+    /// <summary>A JSON number as a decimal, whatever .NET type holds it (a long read from YAML, a JsonElement read from a file).</summary>
+    public static decimal AsDecimal(JsonValue value) =>
+        decimal.Parse(value.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture);
 
     private static bool Is(JsonNode? value, string type) => type switch
     {
@@ -318,7 +342,7 @@ public static class ElementSchema
         "array" => value is JsonArray,
         "string" => value is JsonValue v && v.GetValueKind() == JsonValueKind.String,
         "boolean" => value is JsonValue b && b.GetValueKind() is JsonValueKind.True or JsonValueKind.False,
-        "integer" => value is JsonValue i && i.GetValueKind() == JsonValueKind.Number && i.GetValue<decimal>() % 1 == 0,
+        "integer" => value is JsonValue i && i.GetValueKind() == JsonValueKind.Number && AsDecimal(i) % 1 == 0,
         "number" => value is JsonValue n && n.GetValueKind() == JsonValueKind.Number,
         "null" => value is null,
         _ => true,

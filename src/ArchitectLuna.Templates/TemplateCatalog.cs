@@ -38,6 +38,7 @@ public sealed class TemplateCatalog
     private readonly ConditionalWeakTable<string, string[]> _attribution = new();
     private ScriptObject? _bound;
     private ScriptObject? _current;
+    private ScriptObject? _tests;
 
     private TemplateCatalog(IReadOnlyList<PackLayer> layers)
     {
@@ -243,6 +244,14 @@ public sealed class TemplateCatalog
             solutionObject[key] = value;
         }
 
+        solutionObject["extensions"] = ExtensionsOf(model) is { } solutionExtensions ? ToScript(solutionExtensions) : new ScriptObject();
+        _tests = new ScriptObject
+        {
+            ["api"] = $"tests/{model.SolutionName}.Api.Tests",
+            ["application"] = model.Layout == SolutionLayout.CleanArchitecture ? $"tests/{model.SolutionName}.Application.Tests" : null,
+            ["infrastructure"] = model.Layout == SolutionLayout.CleanArchitecture ? $"tests/{model.SolutionName}.Infrastructure.Tests" : null,
+        };
+
         _bound = new ScriptObject
         {
             ["solution"] = solutionObject,
@@ -252,6 +261,7 @@ public sealed class TemplateCatalog
                 ["application"] = Target(context.Application),
                 ["domain"] = Target(context.Domain),
                 ["infrastructure"] = Target(context.Infrastructure),
+                ["tests"] = _tests,
             },
             ["features"] = new ScriptArray(model.Features.Select(feature => FeatureObject(feature, context))),
             ["extensions"] = ExtensionsOf(model) is { } extensions ? ToScript(extensions) : new ScriptObject(),
@@ -368,6 +378,11 @@ public sealed class TemplateCatalog
         };
         var used = new HashSet<string>(StringComparer.Ordinal);
         var text = RenderEntry(_templates["shared/pack-registrations"], model, used, "for the solution");
+        if (used.Count == 0)
+        {
+            used.UnionWith(_fills.Where(f => f.Key.StartsWith("registrations.", StringComparison.Ordinal)).SelectMany(f => f.Value).Select(e => e.Pack!.Id));
+        }
+
         return new GeneratedFile($"{context.Api.ProjectRoot}/PackRegistrations.cs", text) { Packs = used.Order(StringComparer.Ordinal).ToArray() };
     }
 
@@ -389,12 +404,15 @@ public sealed class TemplateCatalog
             ["application"] = Target(context.Application),
             ["domain"] = Target(context.Domain),
             ["infrastructure"] = Target(context.Infrastructure),
+            ["tests"] = _tests ?? new ScriptObject(),
         };
         var solutionObject = new ScriptObject();
         foreach (var (key, value) in solution)
         {
             solutionObject[key] = value;
         }
+
+        solutionObject["extensions"] = ExtensionsOf(model) is { } solutionExtensions ? ToScript(solutionExtensions) : new ScriptObject();
 
         foreach (var (template, entry) in _added)
         {
@@ -656,8 +674,8 @@ public sealed class TemplateCatalog
         {
             System.Text.Json.JsonValueKind.True => true,
             System.Text.Json.JsonValueKind.False => false,
-            System.Text.Json.JsonValueKind.Number when value.GetValue<decimal>() is var n && n % 1 == 0 && n is >= int.MinValue and <= int.MaxValue => (int)n,
-            System.Text.Json.JsonValueKind.Number => value.GetValue<decimal>(),
+            System.Text.Json.JsonValueKind.Number when ElementSchema.AsDecimal(value) is var n && n % 1 == 0 && n is >= int.MinValue and <= int.MaxValue => (int)n,
+            System.Text.Json.JsonValueKind.Number => ElementSchema.AsDecimal(value),
             _ => value.GetValue<string>(),
         },
         _ => null,
@@ -796,7 +814,7 @@ public sealed class TemplateCatalog
         {
             if (inner is TemplateRenderException fill)
             {
-                return new TemplateRenderException($"{fill.Message} (a hook in {entry.SourceName})", fill);
+                return new TemplateRenderException(fill.Message.Contains(entry.SourceName, StringComparison.Ordinal) ? fill.Message : $"{fill.Message} (inside {entry.SourceName})", fill);
             }
         }
 
