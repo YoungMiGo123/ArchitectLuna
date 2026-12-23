@@ -70,7 +70,7 @@ Spec keys (names settled in story 11.4's plan): `deploy: azure-container-apps | 
 | A: Run and deploy | 11.1 integration tests on a real database, 11.2 migrations as a deploy step, 11.3 generated CI pipeline, 11.4 deploy to Azure Container Apps |
 | B: Production hardening | 12.1 authentication and authorization, 12.2 rate limits, CORS and security headers, 12.3 optimistic concurrency and timeouts |
 | C: Markers | 6.1 header on generated files; 6.2 record where each file came from; 6.3 markers tools understand; 6.4 warn before generated code is edited |
-| D: Pack foundation (plan 019) | 14.1 golden corpus; 13.1 render every file, then write; 14.2 pack manifest; 14.3 template lookup by id, hooks and overrides; 14.4 packs in the spec and a lock |
+| D: Pack foundation (plan 019) | 14.1 golden corpus; 13.1 render every file, then write; 14.2 pack manifest; 14.3 template lookup by id, hooks and overrides; 14.4 packs in the spec, a lock and the local prototype loop; 14.17 packs from a URL |
 
 A and B both change the generated Api project and its samples: merge one, regenerate the samples on
 top of it, then merge the other.

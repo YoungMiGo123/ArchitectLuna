@@ -14,7 +14,7 @@
 | A: Run and deploy | 11.1 integration tests on a real database; 11.2 migrations as a deploy step; 11.3 generated CI pipeline; 11.4 deploy to Azure Container Apps | generated tests, AppHost, pipeline files, README |
 | B: Production hardening | 12.1 authentication and authorization; 12.2 rate limits, CORS and security headers; 12.3 concurrency and timeouts | generated Api project, spec keys |
 | C: Markers | 6.1 header on generated files; 6.2 record where each file came from (pack and template id too); 6.3 markers tools understand; 6.4 warn before generated code is edited | file headers, manifest, markers |
-| D: Pack foundation | 14.1 golden output corpus; 13.1 render every file, then write; 14.2 pack manifest and loader; 14.3 template lookup by id, hooks and team overrides; 14.4 packs in the spec and a lock file | the engine (Core, template host), not the generated Api |
+| D: Pack foundation | 14.1 golden output corpus; 13.1 render every file, then write; 14.2 pack manifest and loader; 14.3 template lookup by id, hooks and team overrides; 14.4 packs in the spec, a lock file and the local prototype loop; 14.17 packs from a URL | the engine (Core, template host), not the generated Api |
 
 A and B both change the generated Api project and the samples: merge one, regenerate the samples on
 top of it, then merge the other. C changes every generated file's header: merge it last, or
@@ -41,7 +41,8 @@ first (14.3 can start from plan 019).
 | 13.1 | Render every file, then write | D | ready-for-dev |
 | 14.2 | Pack manifest and loader | D | ready-for-dev |
 | 14.3 | Template lookup by id, hooks and team overrides | D | ready-for-dev |
-| 14.4 | Packs in the spec and a lock file | D | ready-for-dev |
+| 14.4 | Packs in the spec, a lock file and the local prototype loop | D | ready-for-dev |
+| 14.17 | Packs from a URL | D | ready-for-dev |
 
 ## Sprint 6 (proposed)
 
