@@ -178,6 +178,17 @@ public static partial class SpecApplier
             };
         }
 
+        var keyErrors = PackElements.Check(spec.ExtensionUses, packs.Catalog.Layers.Select(l => l.Pack).ToList());
+        if (keyErrors.Count > 0)
+        {
+            return assessment with
+            {
+                ExitCode = ExitCodes.InvalidSpec,
+                Heading = "The spec's pack keys aren't right. Nothing was written:",
+                Errors = keyErrors,
+            };
+        }
+
         IReadOnlyList<PackChange> changes = !packs.HasPacks && existingLock is null
             ? Array.Empty<PackChange>()
             : PackChange.Compare(existingLock, packs.Entries).Where(c => existingLock is not null || c.Id != PackEngine.BuiltInPackId).ToList();

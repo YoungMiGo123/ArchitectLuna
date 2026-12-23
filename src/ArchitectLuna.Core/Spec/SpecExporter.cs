@@ -26,12 +26,12 @@ public static class SpecExporter
             SolutionFormat: solutionFormat,
             DatabaseApplyMode: DatabaseApplyModeParser.ToKebabCase(model.Database.ApplyMode),
             Features: model.Features.Select(ExportFeature).ToList())
-        { ApiVersion = model.ApiVersion };
+        { ApiVersion = model.ApiVersion, Extensions = SpecExtensions.FromModel(model.Extensions) };
 
     private static FeatureSpec ExportFeature(FeatureModel feature) =>
-        new(
+        new FeatureSpec(
             feature.Name,
-            feature.Entities.Select(e => new EntitySpec(e.Name, e.Fields.Select(ToFieldSpec).ToList(), e.Behaviours, NoOverlap: e.NoOverlap is { } o ? new NoOverlapSpec(o.From, o.To, o.Per, o.EndTaken) : null)).ToList(),
+            feature.Entities.Select(e => new EntitySpec(e.Name, e.Fields.Select(ToFieldSpec).ToList(), e.Behaviours, NoOverlap: e.NoOverlap is { } o ? new NoOverlapSpec(o.From, o.To, o.Per, o.EndTaken) : null) { Extensions = SpecExtensions.FromModel(e.Extensions) }).ToList(),
             feature.Commands.Where(c => c.EntityName is null).Select(ExportCommand).ToList(),
             feature.Queries.Where(q => q.EntityName is null)
                 .Select(q => new QuerySpec(
@@ -41,9 +41,9 @@ public static class SpecExporter
                     q.Returns,
                     q.Returns is null && q.ResultFields.Count > 0 ? ToParamSpecs(q.ResultFields) : null,
                     Collection: q.IsCollection && !q.IsPaged,
-                    Paged: q.IsPaged))
+                    Paged: q.IsPaged) { Extensions = SpecExtensions.FromModel(q.Extensions) })
                 .ToList(),
-            feature.Module);
+            feature.Module) { Extensions = SpecExtensions.FromModel(feature.Extensions) };
 
     private static List<ParamSpec> ToParamSpecs(IEnumerable<ParamModel> fields) =>
         fields.Select(p => new ParamSpec(p.Name, p.Type, p.Rules.ToList())).ToList();
@@ -72,7 +72,7 @@ public static class SpecExporter
             command.Route,
             command.Returns,
             command.Returns is null && command.ResultFields.Count > 0 ? ToParamSpecs(command.ResultFields) : null,
-            command.IsCollection);
+            command.IsCollection) { Extensions = SpecExtensions.FromModel(command.Extensions) };
     }
 
     private static bool IsInjectedId(FieldModel field) => field is { Name: "Id", Type: "Guid", Rules.Count: 0 };

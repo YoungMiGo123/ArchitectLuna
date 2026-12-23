@@ -10,7 +10,7 @@ namespace ArchitectLuna.Templates;
 /// </summary>
 public static class BuiltInPack
 {
-    public static readonly PackVersion Version = new(1, 0, 0);
+    public static readonly PackVersion Version = new(1, 1, 0);
 
     /// <summary>Template id → embedded resource (folder and file under Templates/).</summary>
     public static readonly IReadOnlyDictionary<string, (string Folder, string File)> Templates = new Dictionary<string, (string, string)>(StringComparer.Ordinal)
@@ -25,6 +25,7 @@ public static class BuiltInPack
         ["shared/feature-controller"] = ("Shared", "FeatureController.cs.sbn"),
         ["shared/record"] = ("Shared", "Record.cs.sbn"),
         ["shared/mappings"] = ("Shared", "Mappings.cs.sbn"),
+        ["shared/pack-registrations"] = ("Shared", "PackRegistrations.cs.sbn"),
     };
 
     /// <summary>The hooks in the built-in templates, and where each one is. Empty until a pack fills it.</summary>
@@ -33,10 +34,14 @@ public static class BuiltInPack
         ["handler.usings"] = "after the usings of every handler (both adapters)",
         ["handler.members"] = "inside every handler class, before Handle (both adapters)",
         ["handler.before-body"] = "inside Handle, before the handler-body region (both adapters)",
+        ["handler.services"] = "services the handler gets, one 'Type name' per line: a constructor parameter and _name field (mediator) or a Handle parameter (wolverine); use handler_service \"name\" to refer to one",
         ["validator.rules"] = "inside every validator's constructor, after the generated rules",
         ["endpoint.metadata"] = "in every Minimal API endpoint, before .WithTags(...): e.g. '            .RequireAuthorization()'",
         ["controller.attributes"] = "above every controller class: e.g. '[Authorize]'",
         ["mappings.members"] = "inside every mappings class, after the generated mapping methods",
+        ["registrations.usings"] = "usings of PackRegistrations.cs in the Api project (written only when a pack fills a registrations hook)",
+        ["registrations.services"] = "inside PackRegistrations: service registrations, with 'services' and 'configuration' in scope (12 spaces of indent)",
+        ["registrations.app"] = "inside PackRegistrations' startup filter: request pipeline steps on 'app' before the app's own (12 spaces of indent)",
     };
 
     /// <summary>The id of a built-in template from its folder and file (<c>Shared</c>, <c>Validator.cs.sbn</c> → <c>shared/validator</c>).</summary>

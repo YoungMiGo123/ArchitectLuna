@@ -65,6 +65,7 @@ public static partial class SpecWriter
             }
         }
 
+        WriteExtensions(sb, string.Empty, spec.Extensions);
         if (spec.Features.Count == 0)
         {
             sb.AppendLine("features: []");
@@ -84,6 +85,8 @@ public static partial class SpecWriter
             {
                 sb.AppendLine($"  - name: {Scalar(feature.Name)}");
             }
+
+            WriteExtensions(sb, "    ", feature.Extensions);
             if (feature.Entities.Count > 0)
             {
                 sb.AppendLine("    entities:");
@@ -106,6 +109,7 @@ public static partial class SpecWriter
                     }
 
                     WriteFields(sb, "        ", "fields", entity.Fields);
+                    WriteExtensions(sb, "        ", entity.Extensions);
                 }
             }
 
@@ -127,6 +131,8 @@ public static partial class SpecWriter
                     {
                         sb.AppendLine($"        route: {Scalar(command.Route)}");
                     }
+
+                    WriteExtensions(sb, "        ", command.Extensions);
                 }
             }
 
@@ -147,11 +153,22 @@ public static partial class SpecWriter
                     {
                         sb.AppendLine($"        route: {Scalar(query.Route)}");
                     }
+
+                    WriteExtensions(sb, "        ", query.Extensions);
                 }
             }
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>Pack keys (docs/plans/024-pattern-packs.md), each value written as JSON, which is YAML too.</summary>
+    private static void WriteExtensions(StringBuilder sb, string indent, IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonNode?>? extensions)
+    {
+        foreach (var (key, value) in extensions ?? new Dictionary<string, System.Text.Json.Nodes.JsonNode?>())
+        {
+            sb.AppendLine($"{indent}{key}: {SpecExtensions.ToText(value)}");
+        }
     }
 
     private static void WriteReturns(StringBuilder sb, string? entity, IReadOnlyList<ParamSpec>? fields)

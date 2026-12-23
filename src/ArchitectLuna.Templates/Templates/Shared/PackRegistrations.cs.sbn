@@ -1,0 +1,37 @@
+{{~ hook "registrations.usings" ~}}
+using Microsoft.AspNetCore.Hosting;
+
+[assembly: HostingStartup(typeof({{ namespace }}.PackRegistrations))]
+
+namespace {{ namespace }};
+
+/// <summary>
+/// What the solution's packs add to the app (architect-luna packs, docs/packs.md): their services
+/// and, first in the request pipeline, their steps. ASP.NET Core runs this hosting startup as the app
+/// starts, in tests (WebApplicationFactory) too. Regenerated on every apply: change the packs, not
+/// this file.
+/// </summary>
+public sealed class PackRegistrations : IHostingStartup
+{
+    public void Configure(IWebHostBuilder builder)
+    {
+        builder.ConfigureServices((context, services) =>
+        {
+            var configuration = context.Configuration;
+{{ hook "registrations.services" }}        });
+        {{~ if has_pipeline ~}}
+        builder.ConfigureServices(services => services.AddTransient<IStartupFilter, PackPipeline>());
+        {{~ end ~}}
+    }
+    {{~ if has_pipeline ~}}
+
+    /// <summary>The packs' request pipeline steps, ahead of the app's own.</summary>
+    private sealed class PackPipeline : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+{{ hook "registrations.app" }}            next(app);
+        };
+    }
+    {{~ end ~}}
+}

@@ -63,6 +63,7 @@ public static class SpecSchema
             ["additionalProperties"] = false,
             ["required"] = Required(SpecDefinition.Root),
             ["properties"] = rootProperties,
+            ["patternProperties"] = PackKeys(),
             ["$defs"] = new JsonObject
             {
                 ["identifier"] = new JsonObject
@@ -95,25 +96,25 @@ public static class SpecSchema
                         ["additionalProperties"] = new JsonObject { ["type"] = new JsonArray("string", "boolean", "number") },
                     }, k),
                 }),
-                ["feature"] = MappingOf(SpecDefinition.Feature, k => k.Name switch
+                ["feature"] = WithPackKeys(MappingOf(SpecDefinition.Feature, k => k.Name switch
                 {
                     "module" or "name" => Described(Ref("identifier"), k),
                     "entities" => Described(ListOf(Ref("entity")), k),
                     "commands" => Described(ListOf(Ref("command")), k),
                     _ => Described(ListOf(Ref("query")), k),
-                }),
-                ["entity"] = MappingOf(SpecDefinition.Entity, k => k.Name switch
+                })),
+                ["entity"] = WithPackKeys(MappingOf(SpecDefinition.Entity, k => k.Name switch
                 {
                     "name" or "renamedFrom" => Described(Ref("identifier"), k),
                     "behaviours" => Described(ListOf(new JsonObject { ["enum"] = Strings(Model.EntityBehaviours.Names) }), k),
                     "noOverlap" => Described(MappingOf(SpecDefinition.NoOverlap, o => o.Name == "endTaken" ? Described(new JsonObject { ["type"] = "boolean" }, o) : Described(Ref("identifier"), o)), k),
                     _ => Described(ListOf(Ref("entityField")), k),
-                }),
+                })),
                 ["entityField"] = Field(SpecDefinition.EntityField, "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default, rules, readOnly, references, unique, index and renamedFrom."),
                 ["field"] = Field(SpecDefinition.Field, "A field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default and rules."),
                 ["param"] = Field(SpecDefinition.Param, "A parameter: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type and rules."),
                 ["resultField"] = Field(SpecDefinition.ResultField, "A returned field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name and type."),
-                ["command"] = MappingOf(SpecDefinition.Command, k => k.Name switch
+                ["command"] = WithPackKeys(MappingOf(SpecDefinition.Command, k => k.Name switch
                 {
                     "name" => Described(Ref("identifier"), k),
                     "kind" => Option(new SpecOption(SpecVocabulary.CommandKinds, "create"), k),
@@ -121,15 +122,15 @@ public static class SpecSchema
                     "returns" => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("identifier"), ListOf(Ref("resultField"))) }, k),
                     "collection" => Described(new JsonObject { ["type"] = "boolean" }, k),
                     _ => Described(new JsonObject { ["type"] = "string", ["pattern"] = "^/" }, k),
-                }),
-                ["query"] = MappingOf(SpecDefinition.Query, k => k.Name switch
+                })),
+                ["query"] = WithPackKeys(MappingOf(SpecDefinition.Query, k => k.Name switch
                 {
                     "name" => Described(Ref("identifier"), k),
                     "params" => Described(ListOf(Ref("param")), k),
                     "returns" => Described(new JsonObject { ["anyOf"] = new JsonArray(Ref("identifier"), ListOf(Ref("resultField"))) }, k),
                     "collection" or "paged" => Described(new JsonObject { ["type"] = "boolean" }, k),
                     _ => Described(new JsonObject { ["type"] = "string", ["pattern"] = "^/" }, k),
-                }),
+                })),
             },
         };
 
@@ -202,6 +203,23 @@ public static class SpecSchema
         }
 
         mapping["properties"] = properties;
+        return mapping;
+    }
+
+    /// <summary>Pack keys (<c>pack-id/name</c>): any value here; 'validate' checks each against its pack's schema (docs/plans/024-pattern-packs.md).</summary>
+    private static JsonObject PackKeys() => new()
+    {
+        [PackKeyPattern] = new JsonObject
+        {
+            ["description"] = "A key a pack adds, such as luna-saga/sagas: written as <pack id>/<name>. 'architect-luna validate' checks it against the pack's own schema.",
+        },
+    };
+
+    private const string PackKeyPattern = "^[a-z0-9][a-z0-9.-]*(/[a-z0-9][a-z0-9.-]*)*/[a-z][a-zA-Z0-9-]*$";
+
+    private static JsonObject WithPackKeys(JsonObject mapping)
+    {
+        mapping["patternProperties"] = PackKeys();
         return mapping;
     }
 

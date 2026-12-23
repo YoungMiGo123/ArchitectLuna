@@ -1,3 +1,5 @@
+using ArchitectLuna.Core.Packs;
+using ArchitectLuna.Cli.Packs;
 using System.ComponentModel;
 using ArchitectLuna.Cli.Adapters;
 using ArchitectLuna.Cli.Output;
@@ -78,6 +80,21 @@ public sealed class ValidateCommand : Command<ValidateCommandSettings>
 
             source = loaded.Source;
             spec = SpecApplier.WithApiVersion(loaded.Spec!, SpecApplier.ResolveRoot(fullPath, loaded.Spec!, null));
+        }
+
+        if (featureFile is null && (spec.Packs.Count > 0 || spec.ExtensionUses.Count > 0))
+        {
+            var root = SpecApplier.ResolveRoot(fullPath, spec, null);
+            var (packs, packErrors) = PackSet.Resolve(spec.Packs, Path.GetDirectoryName(fullPath)!, root, PackLock.Load(root));
+            if (packs is null)
+            {
+                return Failed(packErrors.Select(e => new SpecDiagnostic(CliErrorCodes.PackInvalid, e, "spec.packs")).ToList(), spec);
+            }
+
+            if (PackElements.Check(spec.ExtensionUses, packs.Catalog.Layers.Select(l => l.Pack).ToList()) is { Count: > 0 } keyErrors)
+            {
+                return Failed(keyErrors, spec);
+            }
         }
 
         var warnings = SpecWarnings.Check(spec, source).ToList();
