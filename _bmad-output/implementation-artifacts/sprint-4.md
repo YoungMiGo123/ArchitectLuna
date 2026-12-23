@@ -42,4 +42,4 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 
 | Story | Commit | Notes |
 |---|---|---|
-| 9.10, 9.11 | `5c58265` | track B: entity `renamedFrom` (snapshot rename, moved regions), `HasMaxLength`, `column-shortened`; samples regenerated |
+| 9.10, 9.11 | `44bb7f4`, `b895fe1`, `bfb796d` | track B: entity `renamedFrom` (snapshot rename, moved regions), `HasMaxLength`, `column-shortened`; samples regenerated |
