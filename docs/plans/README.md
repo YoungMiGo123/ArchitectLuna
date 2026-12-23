@@ -30,3 +30,5 @@ delete completed plans — they are the design history of the project.
 | 017 | [Evolving a solution safely (the AutoWorkshop gaps)](017-evolving-a-solution-safely.md) | Done (gaps 6, 12, 13, 14 are stories 9.3, 9.12, 9.10, 9.11 for Sprint 4) |
 | 018 | [C# first: run, deploy, harden and extend, with language plumbing only](018-csharp-production-ready.md) | Proposed (Sprint 5) |
 | 019 | [Packs: extensible generation, C# only](019-packs-extensible-generation.md) ([background design](019-packs-background-design.md)) | Proposed (Sprint 5 track D, Sprint 6) |
+| 020 | [Filter lists by a link](020-filter-lists-by-link.md) | Done (Sprint 4 track A, story 9.3) |
+| 021 | [No overlapping periods (`noOverlap`)](021-no-overlapping-periods.md) | Done (Sprint 4 track A, story 8.1) |

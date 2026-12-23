@@ -12,7 +12,7 @@ See Story 9.3 in `../planning-artifacts/epics.md` (Epic 9) — kept there as the
 
 ## Tasks / Subtasks
 
-- [x] Plan: `docs/plans/018-filter-lists-by-link.md` (no route-inference change was needed)
+- [x] Plan: `docs/plans/020-filter-lists-by-link.md` (no route-inference change was needed)
 - [x] Optional query parameter per `references` field on the paged list
 - [x] Tests per adapter and provider; AutoWorkshop uses it in place of its hand-written query (round 5)
 - [x] Guide, schema, MCP (serves the guide and schema) and sample
@@ -46,7 +46,7 @@ Claude Opus 5.5 (Sprint 4, track A)
 - `src/ArchitectLuna.Persistence.EfCore/EfCorePersistenceGenerator.cs`, `.InMemory/InMemoryPersistenceGenerator.cs`,
   `.Marten/MartenPersistenceGenerator.cs`
 - `tests/ArchitectLuna.Template.Tests/ListFilterTests.cs` (new)
-- Guide, `docs/guide/spec-reference.md`, `docs/guide/known-limits.md`, skill, schema, `docs/plans/018-filter-lists-by-link.md`
+- Guide, `docs/guide/spec-reference.md`, `docs/guide/known-limits.md`, skill, schema, `docs/plans/020-filter-lists-by-link.md`
 - `samples/auto-workshop/` (round 5), `generated-samples/AutoWorkshop/`
 
 ## Change Log
@@ -54,4 +54,4 @@ Claude Opus 5.5 (Sprint 4, track A)
 | Date | Change |
 |---|---|
 | 2026-12-23 | Story created |
-| 2026-12-23 | Done on Sprint 4 track A (plan 018) |
+| 2026-12-23 | Done on Sprint 4 track A (plan 020) |

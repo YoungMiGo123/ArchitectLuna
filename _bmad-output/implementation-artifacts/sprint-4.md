@@ -42,5 +42,5 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 
 | Story | Commit | Notes |
 |---|---|---|
-| 9.3 | track A PR | Lists filter by each link (`?customerId=`); plan 018; AutoWorkshop round 5 drops its two hand-written list queries |
-| 8.1 | track A PR | `noOverlap`: 409 naming the row; PostgreSQL exclusion constraint, SQL Server and Marten locks; plan 019; sample equipment-rental |
+| 9.3 | track A PR | Lists filter by each link (`?customerId=`); plan 020; AutoWorkshop round 5 drops its two hand-written list queries |
+| 8.1 | track A PR | `noOverlap`: 409 naming the row; PostgreSQL exclusion constraint, SQL Server and Marten locks; plan 021; sample equipment-rental |
