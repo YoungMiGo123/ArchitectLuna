@@ -23,8 +23,9 @@ generated CRUD handlers in the new solution.
 ## Links between entities are checked, not navigable
 
 `references: Customer` on a `Guid` field makes Create and Update check that the customer exists, blocks
-deleting a row others still use (409), and adds a foreign key with EF Core. Marten gets the checks but no
-foreign key. There are no navigation properties, nested resources or cascades: joins and cascades go in
+deleting a row others still use (409), adds a foreign key with EF Core, and makes the field a filter on the
+entity's list (`GET /api/v1/vehicles?customerId=...`). Marten gets the checks but no foreign key. There are no
+navigation properties, nested routes (`/customers/{id}/vehicles`) or cascades: joins and cascades go in
 handler regions.
 
 ## No collections as field types

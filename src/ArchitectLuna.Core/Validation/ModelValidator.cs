@@ -245,6 +245,12 @@ public static partial class ModelValidator
                     {
                         errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' references an entity, so its type must be Guid or Guid?, not '{field.Type}'.");
                     }
+
+                    // A link is also a filter on the entity's list, next to Page and PageSize (docs/plans/018).
+                    if (field.Name is "Page" or "PageSize")
+                    {
+                        errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' references an entity, so it filters the list; rename it, because the list already has a '{field.Name}' for paging.");
+                    }
                 }
             }
         }

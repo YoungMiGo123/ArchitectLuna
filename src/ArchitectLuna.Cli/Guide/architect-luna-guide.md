@@ -291,6 +291,10 @@ Write only the operations CRUD doesn't cover.
   customer doesn't exist (or is soft-deleted), and deleting a row that others still use answers 409.
   EF Core also gets a foreign key. An empty optional link isn't checked, and without `references`
   nothing is. There are no navigation properties.
+- **Lists filter by their links.** Every `references` field is also an optional filter on the entity's list:
+  `GET /api/v1/vehicles?customerId=<id>` lists one customer's vehicles, with paging and the total count of
+  what matches; several filters combine (`?customerId=...&mechanicId=...`). So don't write a "list X for Y"
+  query; write one only for another order, shape or filter.
 - **A state-changing command** (cancel, approve, void): add the nullable fields it sets to the
   entity and set them in the command's handler. Mark them `readOnly`, so that they are stored and
   returned but an ordinary Create or Update can't change them:

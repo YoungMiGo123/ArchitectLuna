@@ -20,10 +20,6 @@ commands:
   - { name: StartJob, kind: update, returns: ServiceJob }
   - { name: CompleteJob, kind: update, returns: ServiceJob }
 queries:
-  - name: ListJobsForVehicle
-    params: [VehicleId: Guid]
-    returns: ServiceJob
-    collection: true
   - name: GetJobCost
     params: [Id: Guid]
     returns: [LabourCents: long, PartsCents: long, TotalCents: long]

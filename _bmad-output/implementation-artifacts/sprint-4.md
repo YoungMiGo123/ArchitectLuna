@@ -23,8 +23,8 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 
 | Story | Title | Track | Status |
 |---|---|---|---|
-| 9.3 | Filter lists by a link | A | ready-for-dev |
-| 8.1 | No overlapping periods (`noOverlap`) | A | ready-for-dev |
+| 9.3 | Filter lists by a link | A | done |
+| 8.1 | No overlapping periods (`noOverlap`) | A | in-progress |
 | 9.10 | Rename an entity and keep its table | B | ready-for-dev |
 | 9.11 | Column size from maximum length | B | ready-for-dev |
 | 9.13 | Fix the two plan-output tests | C | ready-for-dev |
@@ -42,3 +42,4 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 
 | Story | Commit | Notes |
 |---|---|---|
+| 9.3 | track A PR | Lists filter by each link (`?customerId=`); plan 018; AutoWorkshop round 5 drops its two hand-written list queries |

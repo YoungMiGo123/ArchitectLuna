@@ -355,7 +355,7 @@
               "type": "boolean"
             },
             "references": {
-              "description": "The entity this Guid is the id of, such as Customer. Create and Update answer 400 when it doesn't exist, and EF Core gets a foreign key.",
+              "description": "The entity this Guid is the id of, such as Customer. Create and Update answer 400 when it doesn't exist, EF Core gets a foreign key, and the entity's list takes it as a filter (?customerId=).",
               "$ref": "#/$defs/identifier"
             },
             "unique": {

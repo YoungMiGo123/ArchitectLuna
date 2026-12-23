@@ -255,6 +255,10 @@ fields:
 - EF Core also gets a foreign key. On an existing database that is a new migration, which fails while
   rows with an unknown id are there. Marten gets the checks but no foreign key.
 - `Customer` can be in any feature. Without `references` nothing is checked.
+- The entity's list takes the link as an optional filter: `GET /api/v1/vehicles?customerId=<id>` lists
+  one customer's vehicles (paged, with the count of what matches), and filters combine
+  (`?customerId=...&mechanicId=...`). A link can't be named `Page` or `PageSize`, which the list uses for
+  paging.
 
 ### Unique fields
 

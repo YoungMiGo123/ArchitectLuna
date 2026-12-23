@@ -54,6 +54,8 @@ Things the request implies but the spec can't say directly (see the guide's *Wha
 - "Rename X to Y" on an existing field: `{ name: Y, type: <same type>, renamedFrom: X }`, never a removal plus an addition (that drops the column with its data).
 - In a handler you write, build an entity's result with `XResult.From(entity)` or `.Select(XResult.Projection)`, not `new XResult(...)`, so it survives field changes.
 - Links between entities are `Guid` `<Entity>Id` fields with `references: <Entity>` (existence is checked).
+  Each link is also a filter on the entity's list (`GET /api/v1/vehicles?customerId=...`), so don't add a
+  "list X for Y" query.
 - "Starts as / unless stated otherwise": `default: Open` on the field; add `readOnly: true` when clients may not set it.
 - A fixed set of values (a status, a type): `{ name: Status, type: enum, values: [Open, Closed] }`; elsewhere use it as `<Entity>Status`.
 
