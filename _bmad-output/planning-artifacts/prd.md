@@ -248,3 +248,32 @@ Stories: Epic 8.
 ## Functional requirements
 
 - **FR44** A spec can say that periods of the same thing, such as bookings of a machine, never overlap.
+
+# Initiative 8: C# production ready (direction set 2026-12-23)
+
+Martin: "We need to focus on making this perfect for c# and production ready and actually using it in
+a day to day. Once its proven to work fully and can handle extending systems, markers etc. then we can
+look at the multiple languages." Initiatives 3 and 4 are parked until then; only the plumbing for
+languages is built (FR57). Design: `docs/plans/018-csharp-production-ready.md`. Stories: Epics 11, 12, 13.
+
+## Functional requirements
+
+- **FR45** A generated solution has integration tests that run against a real database.
+- **FR46** Database changes are applied by the pipeline before a deploy, never at startup in production.
+- **FR47** A generated solution has a CI pipeline (GitHub Actions by default, Azure DevOps as an option) that builds, tests and publishes a container image.
+- **FR48** A generated solution can be deployed to Azure Container Apps with a managed database and Key Vault, by the pipeline.
+- **FR49** The container image runs on any container host, with its settings documented.
+- **FR50** The spec can require authentication and per-operation authorization.
+- **FR51** Generated services have rate limits, CORS, security headers and request limits by default.
+- **FR52** Entities can use optimistic concurrency; requests have timeouts and shutdown is graceful.
+- **FR53** Traces, metrics and logs reach a monitoring service from a deployed service.
+- **FR54** `apply` writes nothing when any file fails to render.
+- **FR55** A team can override built-in templates by id without forking the tool.
+- **FR56** Custom code can live outside generated files.
+- **FR57** The C# specifics sit behind one seam, so a language can be added later without reworking Core.
+
+## Non-functional requirements
+
+- An existing solution that sets none of the new keys is unchanged by `apply`, except where a story's pull request says so.
+- No secrets in generated files or pipelines: OpenID Connect and Key Vault.
+

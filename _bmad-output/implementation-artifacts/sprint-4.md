@@ -33,11 +33,9 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 
 ## Not in this sprint
 
-- **Epics 3, 5, 6 (languages, modules from a core repo, markers):** wait on Martin's answers to
-  plan 016's "Decisions needed", and on a choice between plan 016 and the template-packs design on
-  branch `claude/project-thread-bupy9l` (its plan is numbered 008 and its stories 3.1–3.18, which
-  clash with master's numbering; not merged).
-- **Epic 7 (versions and upgrades):** backlog; can be scheduled without those decisions.
+- **Next:** Sprint 5 (`sprint-5.md`, plan 018): run and deploy, production hardening, extend safely.
+- **Parked 2026-12-23 (Martin):** Epic 3 (languages) and Epic 5 (modules from a core repo); plan 016
+  and the template-packs design no longer wait on decisions.
 - **10.2 macOS and Windows:** needs those machines.
 
 ## Stories that have gone in

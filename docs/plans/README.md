@@ -26,5 +26,6 @@ delete completed plans — they are the design history of the project.
 | 013 | [DbContext factories, entity behaviour interfaces, always-formatted output](013-db-factory-entity-interfaces-formatting.md) | Done |
 | 014 | [Close nine engine gaps](014-close-engine-gaps.md) | Done |
 | 015 | [Migrations project and the RentalService gaps](015-migrations-project-and-rental-gaps.md) | Done |
-| 016 | [Reusable modules from a core repo, in any language](016-reusable-modules-and-languages.md) | Proposed: waiting on the decisions at its end (Epics 3, 5, 6) |
+| 016 | [Reusable modules from a core repo, in any language](016-reusable-modules-and-languages.md) | Parked (2026-12-23): C# comes first, see plan 018 |
 | 017 | [Evolving a solution safely (the AutoWorkshop gaps)](017-evolving-a-solution-safely.md) | Done (gaps 6, 12, 13, 14 are stories 9.3, 9.12, 9.10, 9.11 for Sprint 4) |
+| 018 | [C# first: run, deploy, harden and extend, with language plumbing only](018-csharp-production-ready.md) | Proposed (Sprint 5) |
