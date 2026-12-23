@@ -33,3 +33,4 @@ delete completed plans — they are the design history of the project.
 | 020 | [Packs foundation](020-packs-foundation.md) | Done (Sprint 5 track D) |
 | 021 | [Filter lists by a link](021-filter-lists-by-link.md) | Done (Sprint 4 track A, story 9.3) |
 | 022 | [No overlapping periods (`noOverlap`)](022-no-overlapping-periods.md) | Done (Sprint 4 track A, story 8.1) |
+| 023 | [Packs from any store (pluggable pack sources)](023-pack-sources.md) | Done (stories 14.14, 14.18) |

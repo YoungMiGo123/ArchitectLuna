@@ -128,8 +128,20 @@ public sealed class PacksPackSettings : PacksJsonSettings
     public required string Folder { get; init; }
 
     [CommandOption("-o|--output")]
-    [Description("Where to write the .zip and its .sha256 (default: the current folder).")]
+    [Description("Where to write the archive and its .sha256 (default: the current folder).")]
     public string? Output { get; init; }
+
+    [CommandOption("--format")]
+    [Description("zip (default: any web server, S3, Azure Blob Storage) or nupkg (a NuGet package for any feed; the pack goes in architect-pack/).")]
+    [DefaultValue("zip")]
+    public string Format { get; init; } = "zip";
+
+    [CommandOption("--package-id")]
+    [Description("With --format nupkg: the NuGet package id (default: the pack id with '/' as '.', e.g. acme.house-rules).")]
+    public string? PackageId { get; init; }
+
+    public override ValidationResult Validate() =>
+        Format is "zip" or "nupkg" ? ValidationResult.Success() : ValidationResult.Error("--format is zip or nupkg.");
 }
 
 /// <summary>`packs pack`: zip a pack folder, ready to put on any web server or release page, with its SHA-256.</summary>
@@ -142,7 +154,8 @@ public sealed class PacksPackCommand : Command<PacksPackSettings>
             CliOutput.UseJson();
         }
 
-        var result = PackOperations.Pack(settings.Folder, settings.Output);
+        var format = settings.Format == "nupkg" ? PackOperations.Format.Nupkg : PackOperations.Format.Zip;
+        var result = PackOperations.Pack(settings.Folder, settings.Output, format, settings.PackageId);
         if (settings.Json)
         {
             var json = CliOutput.Envelope("packs pack", result.ExitCode);
@@ -150,6 +163,7 @@ public sealed class PacksPackCommand : Command<PacksPackSettings>
             json["version"] = result.Version;
             json["archive"] = result.ArchivePath;
             json["sha256"] = result.Sha256;
+            json["packageId"] = result.PackageId;
             json["errors"] = CliOutput.Strings(result.Errors);
             CliOutput.WriteJson(json);
             return result.ExitCode;
@@ -168,8 +182,15 @@ public sealed class PacksPackCommand : Command<PacksPackSettings>
 
         AnsiConsole.MarkupLineInterpolated($"[green]Wrote {result.ArchivePath} ({result.Id} {result.Version}).[/]");
         AnsiConsole.MarkupLineInterpolated($"SHA-256: {result.Sha256}");
-        AnsiConsole.MarkupLine("Put it on any web server or release page, then in the spec:");
-        AnsiConsole.MarkupLineInterpolated($"  packs:\n    - source: https://<host>/{Path.GetFileName(result.ArchivePath!)}\n      sha256: {result.Sha256}");
+        if (format == PackOperations.Format.Nupkg)
+        {
+            AnsiConsole.MarkupLine("Push it to any NuGet feed ('dotnet nuget push'), then in the spec:");
+            AnsiConsole.MarkupLineInterpolated($"  packs:\n    - source: nuget:{result.PackageId}\n      version: {result.Version}\n      feed: <feed address or nuget.config source name>");
+            return ExitCodes.Ok;
+        }
+
+        AnsiConsole.MarkupLine("Put it on any web server, release page, S3 bucket or Azure Blob container, then in the spec:");
+        AnsiConsole.MarkupLineInterpolated($"  packs:\n    - source: https://<host>/{Path.GetFileName(result.ArchivePath!)}   (or s3://<bucket>/..., azblob://<account>/<container>/...)\n      sha256: {result.Sha256}");
         return ExitCodes.Ok;
     }
 }

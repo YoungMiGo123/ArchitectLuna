@@ -203,6 +203,7 @@ Marten's registration chains `IntegrateWithWolverine` (message tables in the `wo
 | Project | Responsibility |
 |---|---|
 | `ArchitectLuna.Core` | Intent Model, `ModelEditor` (ordering/duplicate rules for all model mutations), naming/route inference, validation, protected-region merge, manifest (and `ManifestPruner`), solution spec files (`Spec/`), `IFrameworkAdapter`/`IPersistenceGenerator` contracts. No knowledge of Mediator/Wolverine/EF Core/Marten/Scriban. |
+| `ArchitectLuna.PackSources` | Where packs come from (plan 023): `IPackSource` per store (folder, https, git, NuGet, S3, Azure Blob Storage) in `PackSourceRegistry`, picked by the source's scheme; `PackResolver` pins, caches, checks and unpacks the same way for every store. Holds the store client libraries (NuGet.Protocol, AWSSDK.S3, Azure.Storage.Blobs, Azure.Identity) so `Core` never does. |
 | `ArchitectLuna.Templates` | Scriban engine wrapper, embedded `.sbn` templates, and the `TemplateCatalog` that layers packs over them (`BuiltInPack` lists the public template ids and hooks). No knowledge of the CLI or the Intent Model's YAML shape. |
 | `ArchitectLuna.Adapters.Mediator` / `ArchitectLuna.Adapters.Wolverine` | Implement `IFrameworkAdapter`; each depends only on `Core` and `Templates`, not on each other, so a third-party adapter can be added the same way without touching existing ones. |
 | `ArchitectLuna.Persistence.InMemory` / `ArchitectLuna.Persistence.EfCore` / `ArchitectLuna.Persistence.Marten` | Implement `IPersistenceGenerator`; same independence property as the messaging adapters — a provider only ever adds new files, it never needs to modify another provider or adapter. InMemory is the `new api` default: zero NuGet packages, zero external process, real CRUD backed by a generated in-process store. |
@@ -235,9 +236,10 @@ the same files (`tests/golden/`). Templates a pack adds (`id` + `for` + `output`
 `TemplateCatalog.RenderAddedFiles` per solution, feature, entity, command or query.
 
 `Core/Packs/` reads `pack.yaml` (`PackLoader`), versions and ranges, the content hash, the lock
-(`.architect/packs.lock`) and pack archives; it knows nothing of Scriban or HTTP. The CLI's `Packs/`
-resolves sources (a folder read fresh, or an https zip cached under `~/.architect-luna/packs`) into a
-`PackSet`, which `SpecApplier` compares with the lock and hands to `GenerationRunner.Produce`.
+(`.architect/packs.lock`) and pack archives; it knows nothing of Scriban or HTTP.
+`ArchitectLuna.PackSources` fetches packs (a folder read fresh; https, git, NuGet, S3 or Azure Blob
+pinned in the lock and cached under `~/.architect-luna/packs`; plan 023), and the CLI's `Packs/`
+layers them into a `PackSet`, which `SpecApplier` compares with the lock and hands to `GenerationRunner.Produce`.
 `Produce` renders everything in memory, marks each `GeneratedFile` with the packs that shaped it, and
 throws `TemplateRenderException` (naming pack, file, line and element) before anything is written.
 

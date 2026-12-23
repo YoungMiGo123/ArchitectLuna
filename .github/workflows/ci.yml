@@ -15,6 +15,11 @@ jobs:
     name: Build & fast tests (Core + Template + Mcp)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Emulators for the S3 and Azure Blob pack sources (docs/plans/023-pack-sources.md), started in a
+    # step below; the tests that use them skip themselves when the LUNA_TEST_* variables are not set.
+    env:
+      LUNA_TEST_S3_ENDPOINT: http://127.0.0.1:9090
+      LUNA_TEST_AZURITE: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,6 +39,12 @@ jobs:
 
       - name: Core unit tests
         run: dotnet test tests/ArchitectLuna.Core.Tests --no-build --configuration Release
+
+      - name: Start pack source emulators (S3, Azure Blob)
+        run: |
+          docker run -d -p 9090:9090 adobe/s3mock
+          docker run -d -p 10000:10000 mcr.microsoft.com/azure-storage/azurite azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck --loose
+          sleep 10
 
       - name: Template snapshot tests
         run: dotnet test tests/ArchitectLuna.Template.Tests --no-build --configuration Release

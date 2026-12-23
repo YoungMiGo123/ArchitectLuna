@@ -126,7 +126,7 @@
       }
     },
     "packs": {
-      "description": "Packs that change what is generated: templates that replace built-in ones, fill hooks or add files. Each is a folder (relative to the spec, read fresh on every apply) or an https address of a zipped pack. Pinned in .architect/packs.lock.",
+      "description": "Packs that change what is generated: templates that replace built-in ones, fill hooks or add files. Each is a folder (relative to the spec, read fresh on every apply) or comes from a store: an https address, a git repository, a NuGet feed, S3 or Azure Blob Storage. Pinned in .architect/packs.lock.",
       "type": [
         "array",
         "null"
@@ -213,12 +213,12 @@
       ],
       "properties": {
         "source": {
-          "description": "A pack folder, relative to the spec (../packs/house-rules) or absolute, or an https address of a .zip or .tar.gz pack.",
+          "description": "Where the pack comes from: a folder, relative to the spec (../packs/house-rules) or absolute; or an address whose scheme picks the store: https://host/acme-saga-1.2.0.zip, git+https://host/org/repo.git (also git+ssh://, git+file://), nuget:Acme.Packs.Saga, s3://bucket/key.zip, azblob://account/container/blob.zip. Sign-in comes from the environment, never the spec (docs/packs.md).",
           "type": "string",
           "minLength": 1
         },
         "sha256": {
-          "description": "For a URL: the SHA-256 the downloaded file must have (what 'architect-luna packs pack' prints). A different file stops apply before anything is written.",
+          "description": "For a downloaded file (https, NuGet, S3, Azure Blob): the SHA-256 it must have (what 'architect-luna packs pack' prints). A different file stops apply before anything is written.",
           "type": "string",
           "pattern": "^[0-9a-fA-F]{64}$"
         },
@@ -232,6 +232,26 @@
               "number"
             ]
           }
+        },
+        "ref": {
+          "description": "Git: the tag, branch or commit to use (default: the repository's default branch). The lock records the exact commit.",
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "description": "NuGet: the package version (1.2.0, exact) or a range (1.*, [1.0,2.0)). The lock records the exact version.",
+          "type": "string",
+          "minLength": 1
+        },
+        "feed": {
+          "description": "NuGet: the feed: an address (https://.../index.json), the name of a source in nuget.config, or a folder. Default: nuget.org.",
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "description": "The pack's folder inside what is fetched: a repository, an archive or a package (e.g. packs/saga).",
+          "type": "string",
+          "minLength": 1
         }
       }
     },

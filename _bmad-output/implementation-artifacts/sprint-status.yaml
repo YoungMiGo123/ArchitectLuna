@@ -183,7 +183,8 @@ development_status:
   14-11-mapping-as-a-choice: backlog
   14-12-architecture-packs: backlog
   14-13-slots-and-library-packs: backlog
-  14-14-share-packs-from-git: backlog
+  14-14-share-packs-from-git: done   # pulled forward 2026-12-23 with 14.18, plan 023
+  14-18-packs-from-nuget-s3-and-azure-blob: done   # added 2026-12-23 (Martin), plan 023
   14-15-packs-new-test-and-check: backlog
   14-16-pack-authoring-guide-mcp-and-skill: backlog
   epic-14-retrospective: optional

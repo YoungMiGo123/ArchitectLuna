@@ -71,7 +71,7 @@ framework: net10.0                  # net10.0 | net11.0
 solutionFormat: slnx                # slnx | sln
 database: { applyMode: manual }     # manual | on-generate | on-startup
 # include: [features]               # optional: more features, one per file, in files/folders beside the spec
-# packs: [{ source: ./packs/house-rules }]   # optional: team templates (docs/packs.md); folder or https zip
+# packs: [{ source: ./packs/house-rules }]   # optional: team templates (docs/packs.md); folder, https, git+, nuget:, s3://, azblob://
 
 features:
   - name: Invoices                  # plural; routes /api/v1/invoices
@@ -207,7 +207,9 @@ Targets .NET 10. E2E tests shell out to the real `dotnet` CLI.
    unconditionally `async`; Wolverine handlers declare `CancellationToken` explicitly.
 7. Packs (`docs/plans/020-packs-foundation.md`): templates render through `TemplateCatalog` by id;
    a new built-in template or hook goes in `BuiltInPack` (ids and hooks are public API). A spec with
-   no `packs:` produces byte-for-byte the same output (golden corpus). Packs carry no executable
+   no `packs:` produces byte-for-byte the same output (golden corpus). Where packs come from is
+   `ArchitectLuna.PackSources` (plan 023): a store is one `IPackSource` in `PackSourceRegistry`;
+   sign-in only from the environment, every remote pack pinned in the lock. Packs carry no executable
    code, and a failing template writes nothing.
 
 ## Conventions

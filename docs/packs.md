@@ -9,9 +9,11 @@ templates. With a pack a team can, without forking the tool:
 - **add files**: once for the solution, or once per feature, entity, command or query.
 
 Packs hold templates and settings only. Nothing in a pack ever runs on your machine: the loader
-refuses scripts, binaries and MSBuild files, and templates can only produce text. Design and
-decisions: [plan 019](plans/019-packs-extensible-generation.md) and
-[plan 020](plans/020-packs-foundation.md). The working example is
+refuses scripts, binaries and MSBuild files, and templates can only produce text. A pack can live
+in a folder next to the spec or wherever your team keeps things: a web server, a git repository, a
+NuGet feed, Amazon S3 or Azure Blob Storage (*Using packs from a spec*). Design and decisions:
+[plan 019](plans/019-packs-extensible-generation.md), [plan 020](plans/020-packs-foundation.md) and
+[plan 023](plans/023-pack-sources.md). The working example is
 [`packs/examples/house-rules`](../packs/examples/house-rules).
 
 ## Your first pack in five minutes
@@ -156,50 +158,167 @@ layers.
 
 ## Using packs from a spec
 
+A pack's `source` says where it comes from. A folder has no scheme; anything else starts with one,
+and the scheme picks the store:
+
 ```yaml
 packs:
   - ./packs/house-rules                    # shorthand: a folder, relative to the spec
   - source: /shared/packs/logging           # an absolute folder
-  - source: https://packs.example.com/acme-saga-1.2.0.zip
+
+  - source: https://packs.example.com/acme-saga-1.2.0.zip   # a zip or tar.gz on any web server
     sha256: 0f355aee20b594127f19f20bd38e153fd4b008ae2e4b7b9120b5c4e580ddfab1
     options:
       auditLog: false
+
+  - source: git+https://github.com/acme/packs.git   # a git repository (also git+ssh://, git+file://)
+    ref: v1.4.0                                     # a tag, branch or full commit (default: the default branch)
+    path: packs/saga                                # the pack's folder in the repository
+
+  - source: nuget:Acme.Packs.Audit          # a NuGet package
+    version: 2.*                            # exact (2.1.0) or a range (2.*, [2.0,3.0)); default: the latest
+    feed: acme                              # an address, a nuget.config source name, or a folder; default nuget.org
+
+  - source: s3://acme-packs/team/house-rules-1.0.0.zip              # Amazon S3, or any S3-compatible store
+  - source: azblob://acmepacks/packs/team/house-rules-1.0.0.zip     # Azure Blob Storage: account/container/blob
 ```
 
-- **Folders** are read fresh every run (the prototype loop).
-- **URLs** must be https (plain http only for `localhost`, for testing). The file is a `.zip` or
-  `.tar.gz` with `pack.yaml` at its root or in its one top folder. It is downloaded once into a cache
-  outside the solution (`~/.architect-luna/packs`, or `ARCHITECT_LUNA_PACK_CACHE`) and used from there,
-  offline too. With `sha256:` the download must match; without it the lock pins the first download.
-  A different file stops `apply` before anything is written.
+| Store | `source` | Also takes | The lock pins |
+|---|---|---|---|
+| Folder | `./path`, `../path`, `/abs/path` | `path` | nothing: read fresh every run (the prototype loop) |
+| Web | `https://host/file.zip` (`.tar.gz` too) | `sha256`, `path` | the file's SHA-256 |
+| Git | `git+https://host/org/repo.git`, `git+ssh://git@host/org/repo.git`, `git+file:///path` | `ref`, `path` | the commit |
+| NuGet | `nuget:<package id>` | `version`, `feed`, `sha256`, `path` | the exact version and the package's SHA-256 |
+| Amazon S3 | `s3://bucket/key` | `sha256`, `path` | the file's SHA-256 |
+| Azure Blob Storage | `azblob://account/container/blob` | `sha256`, `path` | the file's SHA-256 |
+
+- `path` is the pack's folder inside what is fetched: a repository, an archive with several packs, a
+  package. Without it, `pack.yaml` is at the root (or in the one top folder of an archive). A NuGet
+  package keeps its pack in `architect-pack/` (see *Sharing a pack*).
+- A key a store doesn't take (`ref` on a NuGet pack, `sha256` on a folder) is an error that says
+  which keys that store takes.
+- **Remote packs are pinned and cached.** The first run resolves the request (a tag to a commit, a
+  range to a version) and downloads the pack into a cache outside the solution
+  (`~/.architect-luna/packs`, or `ARCHITECT_LUNA_PACK_CACHE`). The lock records exactly what it got.
+  Later runs use exactly that, from the cache when it is there (offline too), even if the tag moved
+  or a newer version came out, until `architect-luna packs update` moves the pin on purpose.
+- With `sha256:` (or the lock's SHA-256) a downloaded file must match; a different file stops `apply`
+  before anything is written.
+- Web addresses must be https (plain http only for `localhost`, for testing); git sources are
+  `git+https`, `git+ssh` or `git+file` (no other git transports).
 - `generate` and the `add` commands use the packs the model lists, so the step-by-step workflow gets
   them too.
 
+## Signing in to private stores
+
+Sign-in never goes in the spec, so the spec (and the lock) can be committed and shared. Each store
+uses its own standard credentials from the machine or the CI job:
+
+| Store | Where the sign-in comes from |
+|---|---|
+| Web | `ARCHITECT_LUNA_PACK_TOKEN_<HOST>`: the host upper-cased with anything but letters and digits as `_` (`packs.acme.com` → `ARCHITECT_LUNA_PACK_TOKEN_PACKS_ACME_COM`). A bare token is sent as `Bearer <token>`; a value with a space (`Basic dXNlcjpwYXNz`, `token ghp_...`) is sent as it is. It goes only to that host, and only over https. |
+| Git | Your own git sign-in: credential helpers (Git Credential Manager, `gh auth setup-git`), SSH keys and agents, or in CI a token in an `insteadOf` rule (`git config --global url."https://x-access-token:${TOKEN}@github.com/".insteadOf "https://github.com/"`). Git never prompts: a missing sign-in is an error. |
+| NuGet | NuGet's own: `packageSourceCredentials` in a nuget.config next to the spec or above it, or in your user config (a password there can be `%ENV_VAR%`); `NuGetPackageSourceCredentials_<source name>`; or a credential provider (the Azure Artifacts provider, `VSS_NUGET_EXTERNAL_FEED_ENDPOINTS` in CI). Name the feed by its nuget.config source name to use that source's credentials. |
+| Amazon S3 | The AWS SDK's default chain: `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_SESSION_TOKEN`, `AWS_PROFILE` and the shared config files (SSO too), web identity (GitHub OIDC), the ECS/EKS/EC2 role. Region from `AWS_REGION` or the profile (default us-east-1). With no sign-in at all, a public bucket is read anonymously. For an S3-compatible store (MinIO, Cloudflare R2, a local emulator) set `AWS_ENDPOINT_URL_S3` (or `AWS_ENDPOINT_URL`). |
+| Azure Blob Storage | `AZURE_STORAGE_CONNECTION_STRING` (when it is for that account), else `AZURE_STORAGE_SAS_TOKEN`, else Azure's default chain (`AZURE_CLIENT_ID`/`AZURE_TENANT_ID`/`AZURE_CLIENT_SECRET`, workload identity, managed identity, `az login`, `azd auth login`, Visual Studio). With none, a public container is read anonymously. `ARCHITECT_LUNA_AZURE_BLOB_ENDPOINT` points at another endpoint (an emulator such as Azurite: `http://127.0.0.1:10000/devstoreaccount1`). |
+
+When a private store refuses, the error says which sign-in it looked for.
+
 ## The lock: `.architect/packs.lock`
 
-`apply` writes it whenever a spec has packs: the id, version, source and content hash of each pack,
-the built-in `dotnet-api` first (so a tool upgrade that changes the built-in templates shows up too),
-and a URL pack's archive SHA-256. Commit it with the solution.
+`apply` writes it whenever a spec has packs: for each pack its id, version, content hash and where it
+came from (the source and the spec's `ref`, `version`, `feed` and `path`), what that resolved to (a
+git commit, a NuGet version) and a downloaded file's SHA-256, the built-in `dotnet-api` first (so a
+tool upgrade that changes the built-in templates shows up too). Commit it with the solution.
+
+```json
+{
+  "id": "acme/saga",
+  "version": "1.4.0",
+  "source": "git+https://github.com/acme/packs.git",
+  "contentHash": "sha256:58a9e8c7...",
+  "ref": "v1.4.0",
+  "path": "packs/saga",
+  "resolved": "8e7bd2ba3771aed6ec239d86a3ecb4759f6f7cbf"
+}
+```
 
 - `plan` and `apply` list each pack that is new, changed or removed since the lock, and the files it
   shapes.
 - `apply --locked` (and `plan --locked`) is for CI: any difference stops the run (exit code 2,
   `packs-not-locked`).
-- `architect-luna packs update [id]` accepts a change on purpose (it downloads a named URL pack again).
+- `architect-luna packs update [id]` accepts a change on purpose: it fetches the named packs again
+  (a tag or branch to its current commit, a range to its newest version, a URL downloaded again).
 - `architect-luna packs list` shows each pack, what it overrides, fills and adds, and whether it
   matches the lock.
 
-## Sharing a pack from a URL
+## Sharing a pack
 
 ```bash
 architect-luna packs pack ./packs/house-rules --output ./dist
 # Wrote ./dist/acme-house-rules-1.0.0.zip
 # SHA-256: 0f355aee...
+
+architect-luna packs pack ./packs/house-rules --format nupkg --output ./dist
+# Wrote ./dist/acme.house-rules.1.0.0.nupkg   (the pack in architect-pack/; --package-id to choose the id)
 ```
 
-The zip is reproducible: the same folder always gives the same bytes and SHA-256. Put it on any web
-server or release page, and give people the `source` and `sha256` lines. Git sources come in
-Sprint 6 (story 14.14).
+- **A zip** goes anywhere a file can: a web server, a release page, an S3 bucket
+  (`aws s3 cp`), an Azure Blob container (`az storage blob upload`). The zip is reproducible: the
+  same folder always gives the same bytes and SHA-256. Give people the `source` and `sha256` lines.
+- **A NuGet package** goes on any feed: `dotnet nuget push ./dist/acme.house-rules.1.0.0.nupkg
+  --source <feed>` (nuget.org, Azure Artifacts, GitHub Packages, a folder feed). Then
+  `source: nuget:acme.house-rules` with `version` and `feed`.
+- **A git repository** needs no packing: push the pack folder, tag a release, and reference it with
+  `ref` and `path`. One repository can hold many packs, each in its own folder.
+
+## Adding a pack source
+
+A store is one class. Implement `IPackSource` (`src/ArchitectLuna.PackSources/IPackSource.cs`) and add
+it to `PackSourceRegistry.Default`:
+
+```csharp
+public sealed class ArtifactoryPackSource : IPackSource
+{
+    public string Name => "artifactory";                                  // messages and the cache folder
+    public IReadOnlyCollection<string> Settings { get; } = new[] { "sha256" };   // spec keys it takes (path is always taken)
+    public bool Handles(string source) => PackSourceRegistry.SchemeOf(source) == "artifactory";
+
+    public PackFetch Fetch(PackSourceRequest request, CancellationToken cancellationToken)
+    {
+        // Read request.Source (and Ref/Version/Feed); sign in from the environment, never the spec.
+        // request.Locked is the lock's entry for this request: fetch exactly what it resolved to.
+        byte[] zip = ...;
+        return new PackFetch.Archive(zip) { Resolved = "the exact version, if there is one" };
+        // or new PackFetch.Directory(folder) for a folder on disk, or new PackFetch.Failed("why, and what to do").
+    }
+}
+```
+
+`PackResolver` does the rest the same way for every store: it refuses spec keys the store doesn't
+take, uses the cache when the lock (or `sha256`) pins a file, checks the SHA-256, unpacks the archive
+safely (no paths outside it, no links, nothing that would run), applies `path`, loads and checks the
+pack, and writes the lock entry. A source only fetches. Add a test beside
+`tests/ArchitectLuna.Template.Tests/Packs/PackSourceTests.cs` (the `MemoryStore` there is a complete
+example) and a row to the tables above.
+
+## Testing pack sources
+
+`PackSourceTests` proves the folder, web, git and NuGet sources against real local servers and
+repositories (a git repository on disk; a NuGet folder feed; a NuGet v3 feed over http that needs a
+sign-in from nuget.config; a web server that needs a token). The S3 and Azure Blob tests run when an
+emulator is there, and skip themselves otherwise:
+
+```bash
+docker run -d -p 9090:9090 adobe/s3mock
+docker run -d -p 10000:10000 mcr.microsoft.com/azure-storage/azurite azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck --loose
+export LUNA_TEST_S3_ENDPOINT=http://127.0.0.1:9090
+export LUNA_TEST_AZURITE="DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;"
+export LUNA_TEST_REAL_SERVICES=1    # also try github.com, a public S3 bucket and nuget.org (needs the network)
+dotnet test tests/ArchitectLuna.Template.Tests --filter PackSourceTests
+```
+
+CI (`.github/workflows/ci.yml`) starts both emulators for the fast tests.
 
 ## Testing a pack
 

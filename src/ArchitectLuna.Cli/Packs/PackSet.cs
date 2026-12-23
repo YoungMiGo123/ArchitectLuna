@@ -1,6 +1,7 @@
 using ArchitectLuna.Core.Model;
 using ArchitectLuna.Core.Packs;
 using ArchitectLuna.Core.Spec;
+using ArchitectLuna.PackSources;
 using ArchitectLuna.Templates;
 
 namespace ArchitectLuna.Cli.Packs;
@@ -33,7 +34,11 @@ public sealed class PackSet
     public static (PackSet? Packs, IReadOnlyList<string> Errors) ForModel(ArchitectModel model, string root) =>
         model.Packs is not { Count: > 0 } references
             ? (None, Array.Empty<string>())
-            : Resolve(references.Select(r => new PackSpec(r.Source, r.Sha256, r.Options)).ToList(), root, root, PackLock.Load(root));
+            : Resolve(references.Select(FromModel).ToList(), root, root, PackLock.Load(root));
+
+    /// <summary>A model's pack reference as a spec entry (relative to the solution root).</summary>
+    public static PackSpec FromModel(PackReference reference) =>
+        new(reference.Source, reference.Sha256, reference.Options) { Ref = reference.Ref, Version = reference.Version, Feed = reference.Feed, Path = reference.Path };
 
     /// <summary>
     /// Loads each pack (folders relative to <paramref name="baseDirectory"/>, the spec's folder or the
@@ -51,8 +56,15 @@ public sealed class PackSet
         var entries = new List<PackLockEntry> { BuiltInPack.LockEntry };
         foreach (var pack in packs)
         {
-            var lockSource = PackSources.IsUrl(pack.Source) ? pack.Source : FolderSource(pack.Source, baseDirectory, root);
-            var (resolved, problems) = PackSources.Resolve(pack.Source, baseDirectory, lockSource, pack.Sha256, existingLock);
+            var request = new PackSourceRequest(pack.Source, baseDirectory, pack.Ref, pack.Version, pack.Feed, pack.Path, pack.Sha256);
+            var lockKey = new PackLockEntry(string.Empty, string.Empty, Rebase(pack.Source, baseDirectory, root), string.Empty)
+            {
+                Ref = pack.Ref,
+                PackageVersion = pack.Version,
+                Feed = RebaseFeed(pack.Feed, baseDirectory, root),
+                Path = pack.Path,
+            };
+            var (resolved, problems) = PackResolver.Resolve(request, lockKey, existingLock);
             errors.AddRange(problems);
             if (resolved is not null)
             {
@@ -76,19 +88,34 @@ public sealed class PackSet
             ? null
             : packs.Select(p => new PackReference
             {
-                Source = PackSources.IsUrl(p.Source) ? p.Source : FolderSource(p.Source, specDirectory, root),
+                Source = Rebase(p.Source, specDirectory, root),
                 Sha256 = p.Sha256,
                 Options = p.Options is { Count: > 0 } options ? new Dictionary<string, string>(options, StringComparer.Ordinal) : null,
+                Ref = p.Ref,
+                Version = p.Version,
+                Feed = RebaseFeed(p.Feed, specDirectory, root),
+                Path = p.Path,
             }).ToList();
 
     /// <summary>The model's packs as a spec in <paramref name="specDirectory"/> writes them (for <c>spec export</c>).</summary>
     public static IReadOnlyList<PackSpec> ForSpec(List<PackReference>? packs, string root, string specDirectory) =>
         packs is not { Count: > 0 }
             ? Array.Empty<PackSpec>()
-            : packs.Select(p => new PackSpec(
-                PackSources.IsUrl(p.Source) ? p.Source : FolderSource(p.Source, root, specDirectory),
-                p.Sha256,
-                p.Options)).ToList();
+            : packs.Select(p => FromModel(p) with
+            {
+                Source = Rebase(p.Source, root, specDirectory),
+                Feed = RebaseFeed(p.Feed, root, specDirectory),
+            }).ToList();
+
+    /// <summary>A source written relative to <paramref name="from"/>, relative to <paramref name="to"/>: folders move, addresses stay.</summary>
+    private static string Rebase(string source, string from, string to) =>
+        PackSourceRegistry.IsFolder(source) ? FolderSource(source, from, to) : source;
+
+    /// <summary>A NuGet feed that is a folder moves like a folder source; an address or a nuget.config source name stays.</summary>
+    private static string? RebaseFeed(string? feed, string from, string to) =>
+        feed is not null && PackSourceRegistry.IsFolder(feed) && (Path.IsPathRooted(feed) || feed.StartsWith('.') || feed.Contains('/') || feed.Contains('\\'))
+            ? FolderSource(feed, from, to)
+            : feed;
 
     /// <summary>
     /// A folder source written relative to <paramref name="from"/>, rewritten relative to <paramref name="to"/>.

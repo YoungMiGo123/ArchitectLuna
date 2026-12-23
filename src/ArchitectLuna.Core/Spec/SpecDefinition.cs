@@ -24,14 +24,18 @@ public static class SpecDefinition
         new("database", "Database settings. Can change on an existing solution."),
         new("include", "Files or folders inside the spec's folder that hold more features, one feature per file. A folder means every *.yaml/*.yml file beneath it."),
         new("features", "The solution's features. Each feature is a group of entities, commands and queries that share a route prefix and a folder."),
-        new("packs", "Packs that change what is generated: templates that replace built-in ones, fill hooks or add files. Each is a folder (relative to the spec, read fresh on every apply) or an https address of a zipped pack. Pinned in .architect/packs.lock."),
+        new("packs", "Packs that change what is generated: templates that replace built-in ones, fill hooks or add files. Each is a folder (relative to the spec, read fresh on every apply) or comes from a store: an https address, a git repository, a NuGet feed, S3 or Azure Blob Storage. Pinned in .architect/packs.lock."),
     };
 
     public static readonly IReadOnlyList<SpecKey> Pack = new SpecKey[]
     {
-        new("source", "A pack folder, relative to the spec (../packs/house-rules) or absolute, or an https address of a .zip or .tar.gz pack.", Required: true),
-        new("sha256", "For a URL: the SHA-256 the downloaded file must have (what 'architect-luna packs pack' prints). A different file stops apply before anything is written."),
+        new("source", "Where the pack comes from: a folder, relative to the spec (../packs/house-rules) or absolute; or an address whose scheme picks the store: https://host/acme-saga-1.2.0.zip, git+https://host/org/repo.git (also git+ssh://, git+file://), nuget:Acme.Packs.Saga, s3://bucket/key.zip, azblob://account/container/blob.zip. Sign-in comes from the environment, never the spec (docs/packs.md).", Required: true),
+        new("sha256", "For a downloaded file (https, NuGet, S3, Azure Blob): the SHA-256 it must have (what 'architect-luna packs pack' prints). A different file stops apply before anything is written."),
         new("options", "Values for the pack's options, e.g. { auditing: true }. Each must be one the pack declares."),
+        new("ref", "Git: the tag, branch or commit to use (default: the repository's default branch). The lock records the exact commit."),
+        new("version", "NuGet: the package version (1.2.0, exact) or a range (1.*, [1.0,2.0)). The lock records the exact version."),
+        new("feed", "NuGet: the feed: an address (https://.../index.json), the name of a source in nuget.config, or a folder. Default: nuget.org."),
+        new("path", "The pack's folder inside what is fetched: a repository, an archive or a package (e.g. packs/saga)."),
     };
 
     public static readonly IReadOnlyList<SpecKey> Database = new SpecKey[]

@@ -37,10 +37,22 @@ public sealed record SolutionSpec(
 }
 
 /// <summary>
-/// One <c>packs:</c> entry: a folder (relative to the spec, or absolute) or an https address of a
-/// zipped pack, the SHA-256 a downloaded file must have, and values for the pack's options.
+/// One <c>packs:</c> entry: where the pack comes from (a folder relative to the spec or absolute, or an
+/// address whose scheme picks the store: <c>https://</c>, <c>git+https://</c>, <c>nuget:</c>, <c>s3://</c>,
+/// <c>azblob://</c>; docs/plans/023-pack-sources.md), the SHA-256 a downloaded file must have, and values
+/// for the pack's options. <see cref="Ref"/> (git), <see cref="Version"/> and <see cref="Feed"/> (NuGet)
+/// and <see cref="Path"/> (a folder inside what is fetched) are read by the sources that take them.
 /// </summary>
-public sealed record PackSpec(string Source, string? Sha256 = null, IReadOnlyDictionary<string, string>? Options = null);
+public sealed record PackSpec(string Source, string? Sha256 = null, IReadOnlyDictionary<string, string>? Options = null)
+{
+    public string? Ref { get; init; }
+
+    public string? Version { get; init; }
+
+    public string? Feed { get; init; }
+
+    public string? Path { get; init; }
+}
 
 /// <summary>A feature; <see cref="Module"/> is its bounded context, or null for none.</summary>
 public sealed record FeatureSpec(

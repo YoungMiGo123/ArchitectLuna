@@ -60,6 +60,11 @@ public static class PackOperations
             ["id"] = p.Entry.Id,
             ["version"] = p.Entry.Version,
             ["source"] = p.Entry.Source,
+            ["ref"] = p.Entry.Ref,
+            ["packageVersion"] = p.Entry.PackageVersion,
+            ["feed"] = p.Entry.Feed,
+            ["path"] = p.Entry.Path,
+            ["resolved"] = p.Entry.Resolved,
             ["contentHash"] = p.Entry.ContentHash,
             ["archiveSha256"] = p.Entry.ArchiveSha256,
             ["lock"] = p.LockStatus,
@@ -82,7 +87,7 @@ public static class PackOperations
         var model = ModelSerializer.Load(Path.Combine(root, ".architect", "model.yaml"));
         var locked = PackLock.Load(root);
         var keep = locked is null ? null : new PackLock { Packs = locked.Packs.Where(p => ids.Count > 0 && !ids.Contains(p.Id)).ToList() };
-        var references = (model.Packs ?? new()).Select(r => new Core.Spec.PackSpec(r.Source, r.Sha256, r.Options)).ToList();
+        var references = (model.Packs ?? new()).Select(PackSet.FromModel).ToList();
         var (packs, errors) = PackSet.Resolve(references, root, root, keep);
         if (packs is null)
         {
@@ -102,10 +107,24 @@ public static class PackOperations
         return new UpdateResult(ExitCodes.Ok, changes, Array.Empty<string>());
     }
 
-    public sealed record PackResult(int ExitCode, string? ArchivePath, string? Sha256, string? Id, string? Version, IReadOnlyList<string> Errors);
+    public sealed record PackResult(int ExitCode, string? ArchivePath, string? Sha256, string? Id, string? Version, IReadOnlyList<string> Errors)
+    {
+        /// <summary>For a NuGet package: its id, the spec's <c>nuget:&lt;id&gt;</c>.</summary>
+        public string? PackageId { get; init; }
+    }
 
-    /// <summary>Zips a pack folder (reproducibly) into <paramref name="outputDirectory"/>, with a <c>.sha256</c> file beside it.</summary>
-    public static PackResult Pack(string folder, string? outputDirectory)
+    /// <summary>What `packs pack` writes: a zip (any web server, S3, Azure Blob) or a NuGet package (any feed).</summary>
+    public enum Format
+    {
+        Zip,
+        Nupkg,
+    }
+
+    /// <summary>
+    /// Writes a pack folder into <paramref name="outputDirectory"/> as a reproducible zip, or as a NuGet
+    /// package with the pack in <c>architect-pack/</c>, with a <c>.sha256</c> file beside it.
+    /// </summary>
+    public static PackResult Pack(string folder, string? outputDirectory, Format format = Format.Zip, string? packageId = null)
     {
         var loaded = PackLoader.LoadFolder(folder);
         if (!loaded.Success)
@@ -123,13 +142,24 @@ public static class PackOperations
             return new PackResult(ExitCodes.InvalidSpec, null, null, pack.Id, pack.Manifest.Version.ToString(), errors);
         }
 
-        var bytes = PackArchive.Create(pack);
+        var nugetId = packageId ?? PackSources.PackNupkg.DefaultPackageId(pack.Id);
+        if (format == Format.Nupkg && !PackSources.PackNupkg.IsValidPackageId(nugetId))
+        {
+            return new PackResult(ExitCodes.InvalidSpec, null, null, pack.Id, pack.Manifest.Version.ToString(), new[] { $"'{nugetId}' isn't a NuGet package id: letters, digits, '.', '-' and '_' only. Pass one with --package-id." });
+        }
+
+        var (bytes, name) = format == Format.Nupkg
+            ? (PackSources.PackNupkg.Create(pack, nugetId), PackSources.PackNupkg.FileName(nugetId, pack.Manifest))
+            : (PackArchive.Create(pack), PackArchive.FileName(pack.Manifest));
         var sha256 = PackHash.OfBytes(bytes);
         var directory = Path.GetFullPath(outputDirectory ?? Directory.GetCurrentDirectory());
         Directory.CreateDirectory(directory);
-        var archive = Path.Combine(directory, PackArchive.FileName(pack.Manifest));
+        var archive = Path.Combine(directory, name);
         File.WriteAllBytes(archive, bytes);
         File.WriteAllText(archive + ".sha256", $"{sha256}  {Path.GetFileName(archive)}\n");
-        return new PackResult(ExitCodes.Ok, archive, sha256, pack.Id, pack.Manifest.Version.ToString(), Array.Empty<string>());
+        return new PackResult(ExitCodes.Ok, archive, sha256, pack.Id, pack.Manifest.Version.ToString(), Array.Empty<string>())
+        {
+            PackageId = format == Format.Nupkg ? nugetId : null,
+        };
     }
 }

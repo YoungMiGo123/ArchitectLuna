@@ -493,8 +493,10 @@ a spec and a building solution. Every generated solution has its own `AGENTS.md`
 A pack is a folder of templates (with a `pack.yaml`) that replaces built-in templates, fills hooks
 inside them, or adds files per solution, feature, entity, command or query, so a team's patterns
 and conventions are generated everywhere without forking the tool. List packs in the spec, from a
-local folder (read fresh on every `apply`, so you can prototype) or an https address of a zipped
-pack; `.architect/packs.lock` pins them, and `apply` says which pack changed and which files it
+local folder (read fresh on every `apply`, so you can prototype) or wherever your team keeps them:
+an https address, a git repository, a NuGet feed, Amazon S3 or Azure Blob Storage, private ones
+included (sign-in comes from your environment, never the spec). `.architect/packs.lock` pins each
+one to an exact commit, version or SHA-256, and `apply` says which pack changed and which files it
 shapes. Packs hold templates and settings only; nothing in them runs.
 
 ```yaml
@@ -502,6 +504,9 @@ packs:
   - source: ./packs/house-rules
   - source: https://packs.example.com/acme-saga-1.2.0.zip
     sha256: 0f355aee...
+  - { source: git+https://github.com/acme/packs.git, ref: v1.4.0, path: packs/audit }
+  - { source: nuget:Acme.Packs.Logging, version: 2.*, feed: acme }
+  - source: s3://acme-packs/naming-1.0.0.zip      # or azblob://account/container/blob.zip
 ```
 
 `architect-luna packs list | update | pack`. Guide: [docs/packs.md](docs/packs.md); example:

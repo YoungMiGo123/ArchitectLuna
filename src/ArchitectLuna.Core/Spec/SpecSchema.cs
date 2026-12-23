@@ -87,7 +87,7 @@ public static class SpecSchema
                 },
                 ["pack"] = MappingOf(SpecDefinition.Pack, k => k.Name switch
                 {
-                    "source" => Described(NonEmptyString(), k),
+                    "source" or "ref" or "version" or "feed" or "path" => Described(NonEmptyString(), k),
                     "sha256" => Described(new JsonObject { ["type"] = "string", ["pattern"] = "^[0-9a-fA-F]{64}$" }, k),
                     _ => Described(new JsonObject
                     {

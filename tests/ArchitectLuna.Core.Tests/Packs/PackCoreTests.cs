@@ -339,7 +339,7 @@ public sealed class PackArchiveTests
 
     [Fact]
     public void NotAnArchive_IsRefused() =>
-        Assert.Contains("not a .zip or .tar.gz", PackArchive.Extract("<html>not found</html>"u8.ToArray(), Path.GetTempPath()).Errors.Single());
+        Assert.Contains("not a .zip, .tar or .tar.gz", PackArchive.Extract("<html>not found</html>"u8.ToArray(), Path.GetTempPath()).Errors.Single());
 
     private static void Add(TarWriter tar, string name, string text)
     {

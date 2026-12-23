@@ -10,6 +10,7 @@
     <Project Path="src/ArchitectLuna.Cli/ArchitectLuna.Cli.csproj" />
     <Project Path="src/ArchitectLuna.Core/ArchitectLuna.Core.csproj" />
     <Project Path="src/ArchitectLuna.Mcp/ArchitectLuna.Mcp.csproj" />
+    <Project Path="src/ArchitectLuna.PackSources/ArchitectLuna.PackSources.csproj" />
     <Project Path="src/ArchitectLuna.Persistence.EfCore/ArchitectLuna.Persistence.EfCore.csproj" />
     <Project Path="src/ArchitectLuna.Persistence.InMemory/ArchitectLuna.Persistence.InMemory.csproj" />
     <Project Path="src/ArchitectLuna.Persistence.Marten/ArchitectLuna.Persistence.Marten.csproj" />
