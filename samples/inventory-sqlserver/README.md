@@ -30,7 +30,12 @@ Without Docker, start SQL Server yourself, set `ConnectionStrings__Default` to p
 
 With the database running, `dotnet test` runs the generated tests.
 
-Not run against SQL Server here (no SQL Server was available). Being Clean Architecture with EF Core, it likely needs the same one-line package pin as [clinic-booking](../clinic-booking/) to start.
+Run against SQL Server 2022 through its AppHost (`dotnet run --project src/InventoryService.AppHost`) on
+2026-12-23 (Story 10.1): the Migrations project created the tables, then create, read, list, update and
+delete answered as expected, a negative quantity got 400, and the warehouse was still there after a
+restart. `AdjustStock` answers 500 until its handler body is written. The AutoWorkshop sample was run the
+same way on SQL Server, in both layouts and through all four rounds (links, unique fields, enums,
+hand-written handlers, a field rename that kept its data and a removal).
 
 ## What to look at
 
