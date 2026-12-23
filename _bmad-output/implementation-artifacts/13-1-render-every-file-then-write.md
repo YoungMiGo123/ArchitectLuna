@@ -15,7 +15,7 @@ See Story 13.1 in `../planning-artifacts/epics.md` (Epic 13) — kept there as t
 ## Dev Notes
 
 - Design and direction: `docs/plans/018-csharp-production-ready.md`.
-- Sprint 5, track C (`sprint-5.md`).
+- Sprint 5, track D (`sprint-5.md`): moved from C, it is the first step of the pack engine (plan 019).
 - Follow `AGENTS.md` invariants; an existing solution that doesn't set a new key is unchanged by `apply` unless the PR says so.
 
 ## Dev Agent Record
@@ -31,3 +31,4 @@ See Story 13.1 in `../planning-artifacts/epics.md` (Epic 13) — kept there as t
 | Date | Change |
 |---|---|
 | 2026-12-23 | Story created for Sprint 5 |
+| 2026-12-23 | Moved to Sprint 5 track D (pack foundation) |
