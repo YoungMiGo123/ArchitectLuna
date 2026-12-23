@@ -141,6 +141,87 @@ Functions: `pascal`, `camel`, `kebab`, `snake`, `plural`, `hook "name"`, plus Sc
 (`string.upcase`, `array.size`, ...). `include "id"` includes any template by id, through the same
 layers.
 
+## Pattern packs: your own spec keys
+
+A pack can add keys to the spec, so a pattern is declared where it is used and generated from there
+(story 14.10, [plan 024](plans/024-pattern-packs.md)). A key is written `<pack id>/<name>`:
+
+```yaml
+features:
+  - name: Loans
+    commands:
+      - name: ApproveLoan
+        kind: update
+        luna-chain/chain: [CheckCreditLimit, CheckFraudScore]   # a key of the luna-chain pack
+```
+
+The pack declares each key, where it may be written, and a JSON Schema for its value:
+
+```yaml
+# pack.yaml
+elements:
+  schema: schema/elements.schema.json     # JSON Schema; each key points into it
+  keys:
+    chain:                                # the spec key luna-chain/chain
+      on: [command, query]                # solution | feature | entity | command | query (one or a list)
+      schema: "#/$defs/chain"
+      description: The operation's links, in the order they run.
+```
+
+- `validate`, `plan` and `apply` check every pack key: it must belong to a pack in `packs:`, be one
+  that pack declares, sit where the pack says, and match its schema. Errors name the spec line, with a
+  "did you mean" for a misspelt key or value. The schema subset: `type`, `properties`, `required`,
+  `additionalProperties`, `items`, `enum`, `const`, `pattern` (with `x-pattern-hint` for the message),
+  `minLength`/`maxLength`, `minItems`/`maxItems`, `uniqueItems`, `minimum`/`maximum`, `oneOf`/`anyOf`
+  and local `$ref`.
+- The value is kept in `.architect/model.yaml` (as JSON under `extensions`), compared by `plan`
+  ("luna-chain/chain on command Loans.ApproveLoan changed") and written back by `spec export`.
+- A template `for: <key>` runs once per use of the key, and once per item when the value is a list:
+  it sees `element` (the item or value), `element_index`, `element_key` and the element the key is on
+  (`feature`, and `entity`, `command`, `query` or `operation`; the others are null). Its files are
+  generated files: remove the key and they are removed through the removal guard.
+- Any pack template can read a key with `ext <element> "<key>"`, which is null when the key isn't
+  there: `{{ if ext command "luna-chain/chain" }}`. `command`, `query` and `entity` templates use it in
+  `when:` to run only for elements that have the key.
+
+## Packages, wiring and handler services
+
+Generated code from a pack usually needs a library, a registration, or a service in the handler.
+
+```yaml
+packages:                                  # added to the generated projects on every apply
+  - { id: Polly.Core, version: 8.5.2, project: infrastructure }   # api | application | domain | infrastructure
+  - { id: Mapster, version: 7.4.0, project: application, when: options.mapster }
+templates:
+  - fill: registrations.services           # services and configuration are in scope
+    path: templates/registrations.sbn
+  - fill: handler.services                 # one "Type name" per line
+    path: templates/handler-services.sbn
+  - fill: handler.before-body
+    path: templates/handler-before-body.sbn
+```
+
+- **Packages** go in one `<ItemGroup Label="architect-luna packs">` per project file, rewritten on
+  every apply and removed when no pack asks for a package there. A package the project already
+  references elsewhere is left out of it. Versions are exact: packs pin what they use. In a vertical
+  slice every project is the Api project.
+- **Registrations**: when a pack fills `registrations.services` (or `registrations.app`, request
+  pipeline steps ahead of the app's own), the Api project gets `PackRegistrations.cs`, an ASP.NET Core
+  hosting startup that registers them as the app starts, in `WebApplicationFactory` tests too. Program.cs
+  is never edited. Use full type names (`global::Acme.Application.Features...`) or `registrations.usings`.
+- **Handler services**: each line of a `handler.services` fill becomes a constructor parameter and a
+  `_name` field (Mediator) or a `Handle` parameter (Wolverine). Refer to it with
+  `{{ handler_service "name" }}`, which gives the right one for the adapter. In a bespoke handler the
+  services sit in its `services` region: an untouched region gets them on the next apply; one you
+  edited is kept, and apply names it as stale.
+- `error "message"` stops the run with the pack, file and element: use it for a combination the pack
+  doesn't support (`{{ if solution.persistence == "none" }}{{ error "luna-saga needs a database" }}{{ end }}`).
+
+Every pack template (overrides and fills too) sees `solution`, `layout`, `features` (each with `path`
+and `namespace` of its Application slice) and, while a command, query or controller is generated,
+`feature` and `command`/`query`/`operation`. The worked example is
+[`packs/luna-chain`](../packs/luna-chain).
+
 ## Rules the engine enforces
 
 - **Strict mode.** A misspelt variable or member in a pack template stops the run with the pack, the

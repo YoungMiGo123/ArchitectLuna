@@ -406,6 +406,11 @@ public sealed class TemplateCatalog
                     globals[key] = value;
                 }
 
+                foreach (var name in new[] { "feature", "entity", "command", "query", "operation" }.Where(n => !globals.ContainsKey(n)))
+                {
+                    globals[name] = name == "operation" ? globals["command"] ?? globals["query"] : null; // defined, so a template can test it in strict mode
+                }
+
                 var owner = template.Target;
                 if (template.When is { } when && !IsTrue(Evaluate(entry, $"{{{{ if ({when}) }}}}true{{{{ end }}}}", "when", globals, where)))
                 {
@@ -497,6 +502,11 @@ public sealed class TemplateCatalog
             if (extensions is null || !extensions.TryGetValue(key, out var text))
             {
                 yield break;
+            }
+
+            foreach (var name in new[] { "feature", "entity", "command", "query", "operation" }.Where(n => !owner.ContainsKey(n)))
+            {
+                owner[name] = null; // defined, so a template can test it in strict mode
             }
 
             var value = SpecExtensions.Parse(text);
@@ -760,11 +770,14 @@ public sealed class TemplateCatalog
         var text = new System.Text.StringBuilder();
         foreach (var fill in fills)
         {
-            var rendered = RenderEntry(fill, model, used, where);
+            var shapedBy = new HashSet<string>(StringComparer.Ordinal);
+            var rendered = RenderEntry(fill, model, shapedBy, where);
             if (rendered.Length == 0)
             {
-                continue;
+                continue; // a fill that adds nothing here doesn't shape this file
             }
+
+            used.UnionWith(shapedBy);
 
             text.Append(rendered);
             if (!rendered.EndsWith('\n'))

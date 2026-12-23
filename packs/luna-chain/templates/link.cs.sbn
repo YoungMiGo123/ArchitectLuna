@@ -1,0 +1,19 @@
+{{~ message = operation.name + (command ? "Command" : "Query") ~}}
+using {{ layout.application.namespace }}.Common.Chains;
+using {{ layout.application.namespace }}.Common.Results;
+
+namespace {{ feature.namespace }}.{{ operation.name }}.Links;
+
+/// <summary>
+/// Link {{ element_index + 1 }} of the {{ operation.name }} chain (luna-chain pack). This file is yours:
+/// it was written once and is never regenerated. Inject what you need through the constructor.
+/// </summary>
+public sealed class {{ element }} : IChainLink<{{ message }}>
+{
+    public ValueTask<Error?> HandleAsync({{ message }} request, ChainNext next, CancellationToken cancellationToken)
+    {
+        // Stop the request:   return ValueTask.FromResult<Error?>(Error.Validation("..."));
+        // Let it through:     return next();
+        return next();
+    }
+}

@@ -1,0 +1,8 @@
+{{~ if operation && (ext operation "luna-chain/chain") ~}}
+        // The {{ operation.name }} chain (luna-chain): {{ ext operation "luna-chain/chain" | array.join " -> " }}.
+        if (await {{ handler_service (camel operation.name + "Chain") }}.RunAsync(message, cancellationToken) is { } stoppedByChain)
+        {
+            return {{ result_type }}.Failure(stoppedByChain);
+        }
+
+{{~ end ~}}

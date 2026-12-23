@@ -1,0 +1,56 @@
+using System.Diagnostics;
+using {{ layout.application.namespace }}.Common.Results;
+
+namespace {{ layout.application.namespace }}.Common.Chains;
+
+/// <summary>Passes the request to the next link; null when every link after this one let it through.</summary>
+public delegate ValueTask<Error?> ChainNext();
+
+/// <summary>
+/// One link of a chain of responsibility (luna-chain pack): handle the request and stop it with an
+/// <see cref="Error"/>, or pass it on with <c>next()</c>. A link may also do work before and after
+/// <c>next()</c>, such as timing the links after it.
+/// </summary>
+public interface IChainLink<in TRequest>
+{
+    ValueTask<Error?> HandleAsync(TRequest request, ChainNext next, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Runs its links in order until one stops the request. The order is the spec's (luna-chain/chain on
+/// the operation); each link runs inside its own trace span, named after it.
+/// </summary>
+public abstract class Chain<TRequest>
+{
+    public static readonly ActivitySource Tracing = new("Luna.Chains");
+
+    private readonly IReadOnlyList<IChainLink<TRequest>> _links;
+
+    protected Chain(params IChainLink<TRequest>[] links) => _links = links;
+
+    /// <summary>The links, in the order they run.</summary>
+    public IReadOnlyList<IChainLink<TRequest>> Links => _links;
+
+    /// <summary>Runs the chain: null when every link let the request through, else the error that stopped it.</summary>
+    public ValueTask<Error?> RunAsync(TRequest request, CancellationToken cancellationToken = default) =>
+        RunFrom(0, request, cancellationToken);
+
+    private async ValueTask<Error?> RunFrom(int index, TRequest request, CancellationToken cancellationToken)
+    {
+        if (index == _links.Count)
+        {
+            return null;
+        }
+
+        var link = _links[index];
+        using var span = Tracing.StartActivity(link.GetType().Name);
+        var error = await link.HandleAsync(request, () => RunFrom(index + 1, request, cancellationToken), cancellationToken);
+        if (error is not null && span is not null)
+        {
+            span.SetTag("chain.stopped", true);
+            span.SetTag("chain.error", error.Code);
+        }
+
+        return error;
+    }
+}

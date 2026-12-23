@@ -1,0 +1,12 @@
+{{~ for feature in features ~}}
+{{~ for op in (array.concat feature.commands feature.queries) ~}}
+{{~ links = ext op "luna-chain/chain" ~}}
+{{~ if links ~}}
+            // luna-chain: the {{ op.name }} chain and its links.
+            {{~ for link in links ~}}
+            services.AddScoped<global::{{ feature.namespace }}.{{ op.name }}.Links.{{ link }}>();
+            {{~ end ~}}
+            services.AddScoped<global::{{ feature.namespace }}.{{ op.name }}.{{ op.name }}Chain>();
+{{~ end ~}}
+{{~ end ~}}
+{{~ end ~}}
