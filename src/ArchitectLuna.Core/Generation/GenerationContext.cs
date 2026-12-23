@@ -87,6 +87,13 @@ public sealed record GenerationContext(
     /// </summary>
     public IReadOnlyList<EntityReference> Entities { get; init; } = Array.Empty<EntityReference>();
 
+    /// <summary>
+    /// The namespace of the generated entity classes (Entities, or Documents with Marten); null when the
+    /// solution has none (persistence none). A result that returns an entity is built from one there
+    /// (<see cref="ResultFactory"/>). The CLI sets it.
+    /// </summary>
+    public string? EntityTypeNamespace { get; init; }
+
     /// <summary>Every feature in the solution: each is a namespace an entity's name can clash with (<see cref="EntityAliases"/>). The CLI sets it.</summary>
     public IReadOnlyList<FeatureModel> Features { get; init; } = Array.Empty<FeatureModel>();
 }

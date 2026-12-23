@@ -12,4 +12,13 @@ public sealed class RecordRenderModel
     public required string RecordName { get; init; }
 
     public required IReadOnlyList<MessageFieldRenderModel> Fields { get; init; }
+
+    /// <summary>
+    /// For a result that holds one entity's fields: the entity's full type name. The record then gets
+    /// <c>From(entity)</c> and <c>Projection</c> (docs/plans/017). Null for every other record.
+    /// </summary>
+    public string? FromEntityType { get; init; }
+
+    /// <summary>The constructor arguments that copy <c>entity</c> into the record.</summary>
+    public string? FromArguments { get; init; }
 }

@@ -211,23 +211,31 @@ public static class GenerationRunner
         return files;
     }
 
-    internal static GenerationContext ContextFor(ArchitectModel model) =>
-        (model.Layout == SolutionLayout.CleanArchitecture
+    internal static GenerationContext ContextFor(ArchitectModel model)
+    {
+        var context = (model.Layout == SolutionLayout.CleanArchitecture
             ? GenerationContext.ForCleanArchitecture(
                 model.Namespace,
                 $"src/{model.SolutionName}.Api",
                 $"src/{model.SolutionName}.Application",
                 $"src/{model.SolutionName}.Domain",
                 $"src/{model.SolutionName}.Infrastructure")
-            : GenerationContext.ForVerticalSlice(model.Namespace, $"src/{model.SolutionName}.Api"))
-        with
+            : GenerationContext.ForVerticalSlice(model.Namespace, $"src/{model.SolutionName}.Api"));
+        return context with
         {
             MessagingIntegration = MessagingIntegration.Applies(model.Adapter, model.Persistence),
             ApiVersion = model.ApiVersion,
             MigrationsProjectRoot = model.Database.MigrationsProject ? MigrationsFiles.ProjectRoot(model.SolutionName) : null,
             Entities = model.Features.SelectMany(f => f.Entities.Select(e => new EntityReference(f, e))).ToList(),
             Features = model.Features,
+            EntityTypeNamespace = model.Persistence switch
+            {
+                PersistenceProvider.None => null,
+                PersistenceProvider.Marten => $"{context.Domain.RootNamespace}.Documents",
+                _ => $"{context.Domain.RootNamespace}.Entities",
+            },
         };
+    }
 
     /// <summary>
     /// docs/requirements/003-improvements.md §9.1: `on-generate` applies database changes as part
