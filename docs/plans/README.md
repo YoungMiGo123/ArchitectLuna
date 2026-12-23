@@ -31,3 +31,5 @@ delete completed plans — they are the design history of the project.
 | 018 | [C# first: run, deploy, harden and extend, with language plumbing only](018-csharp-production-ready.md) | Proposed (Sprint 5) |
 | 019 | [Packs: extensible generation, C# only](019-packs-extensible-generation.md) ([background design](019-packs-background-design.md)) | Foundation done (plan 020); Sprint 6 next |
 | 020 | [Packs foundation](020-packs-foundation.md) | Done (Sprint 5 track D) |
+| 021 | [Filter lists by a link](021-filter-lists-by-link.md) | Done (Sprint 4 track A, story 9.3) |
+| 022 | [No overlapping periods (`noOverlap`)](022-no-overlapping-periods.md) | Done (Sprint 4 track A, story 8.1) |

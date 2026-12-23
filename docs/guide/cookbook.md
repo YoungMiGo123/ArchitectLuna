@@ -350,8 +350,10 @@ builder.ToTable(t => t.HasCheckConstraint("CK_Booking_Dates", "\"EndDate\" >= \"
 // </architect:region>
 ```
 
-Add an EF Core migration afterwards. What EF Core can't describe goes in the migration itself, for example a
-PostgreSQL exclusion constraint against overlapping bookings:
+Add an EF Core migration afterwards. What EF Core can't describe goes in the migration itself. (For overlapping
+bookings you don't need this: `noOverlap` in the spec adds the check, the constraint and its migration, see
+[no overlapping periods](spec-reference.md#no-overlapping-periods).) For example, a PostgreSQL exclusion
+constraint written by hand:
 
 ```csharp
 migrationBuilder.Sql("""

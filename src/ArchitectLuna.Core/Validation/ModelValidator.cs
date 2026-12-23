@@ -82,6 +82,8 @@ public static partial class ModelValidator
                     errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' can't be unique, because '{field.Type}' holds several values.");
                 }
 
+                ValidateNoOverlap(feature, entity, errors);
+
                 foreach (var behaviour in EntityBehaviours.Of(entity))
                 {
                     foreach (var field in entity.Fields.Where(f => behaviour.Properties.Any(p => p.Name == f.Name)))
@@ -236,6 +238,60 @@ public static partial class ModelValidator
             ? $" It was renamed to '{renamed.Name}': write '{renamed.Name}'."
             : string.Empty;
 
+    /// <summary>The types a <c>noOverlap</c> period can be of (docs/plans/022).</summary>
+    public static readonly IReadOnlyList<string> PeriodTypes = new[] { "DateOnly", "DateTime", "DateTimeOffset" };
+
+    private static void ValidateNoOverlap(FeatureModel feature, EntityModel entity, List<string> errors)
+    {
+        if (entity.NoOverlap is not { } overlap)
+        {
+            return;
+        }
+
+        var owner = $"entity '{feature.Name}.{entity.Name}'";
+        FieldModel? Find(string key, string name)
+        {
+            var field = entity.Fields.FirstOrDefault(f => f.Name == name);
+            if (field is null)
+            {
+                errors.Add($"{owner}: noOverlap.{key} '{name}' is not one of {entity.Name}'s fields ({string.Join(", ", entity.Fields.Select(f => f.Name))}).");
+            }
+            else if (field.ReadOnly)
+            {
+                errors.Add($"{owner}: noOverlap.{key} '{name}' is readOnly, so Create and Update can't check it; remove readOnly or pick another field.");
+            }
+
+            return field;
+        }
+
+        var from = Find("from", overlap.From);
+        var to = Find("to", overlap.To);
+        var per = overlap.Per is null ? null : Find("per", overlap.Per);
+        if (from is not null && from.Type.EndsWith('?'))
+        {
+            errors.Add($"{owner}: noOverlap.from '{from.Name}' must be required ({from.Type.TrimEnd('?')}, not {from.Type}): a period needs a start.");
+        }
+
+        if (from is not null && !PeriodTypes.Contains(from.Type.TrimEnd('?')))
+        {
+            errors.Add($"{owner}: noOverlap.from '{from.Name}' is {from.Type}; a period is a {string.Join(", ", PeriodTypes.SkipLast(1))} or {PeriodTypes[^1]}.");
+        }
+        else if (from is not null && to is not null && from.Type.TrimEnd('?') != to.Type.TrimEnd('?'))
+        {
+            errors.Add($"{owner}: noOverlap.to '{to.Name}' is {to.Type}, but from '{from.Name}' is {from.Type}; give both the same type.");
+        }
+
+        if (from is not null && to is not null && from.Name == to.Name)
+        {
+            errors.Add($"{owner}: noOverlap.to is '{to.Name}', the same as from; the period needs a start and an end.");
+        }
+
+        if (per is not null && (per.Type.EndsWith('?') || per.Type.Contains('[') || per.Type.Contains('<')))
+        {
+            errors.Add($"{owner}: noOverlap.per '{per.Name}' is {per.Type}; it must be a required single value, such as Guid.");
+        }
+    }
+
     private static void ValidateReferences(ArchitectModel model, bool isWholeSolution, List<string> errors)
     {
         var entities = model.Features.SelectMany(f => f.Entities).Select(e => e.Name).ToHashSet(StringComparer.Ordinal);
@@ -260,6 +316,12 @@ public static partial class ModelValidator
                     if (field.Type.Trim() is not ("Guid" or "Guid?"))
                     {
                         errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' references an entity, so its type must be Guid or Guid?, not '{field.Type}'.");
+                    }
+
+                    // A link is also a filter on the entity's list, next to Page and PageSize (docs/plans/021).
+                    if (field.Name is "Page" or "PageSize")
+                    {
+                        errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' references an entity, so it filters the list; rename it, because the list already has a '{field.Name}' for paging.");
                     }
                 }
             }

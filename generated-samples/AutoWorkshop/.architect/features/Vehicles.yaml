@@ -130,29 +130,3 @@ queries:
   isPaged: true
   route: 
   entityName: Vehicle
-- name: ListVehiclesForCustomer
-  params:
-  - name: CustomerId
-    type: Guid
-  resultFields:
-  - name: Id
-    type: Guid
-  - name: CustomerId
-    type: Guid
-  - name: Registration
-    type: string
-  - name: Make
-    type: string
-  - name: Year
-    type: short
-  - name: Mileage
-    type: int
-  - name: Colour
-    type: string?
-  - name: Vin
-    type: string
-  returns: Vehicle
-  isCollection: true
-  isPaged: false
-  route: /api/customers/{customerId}/vehicles
-  entityName: 

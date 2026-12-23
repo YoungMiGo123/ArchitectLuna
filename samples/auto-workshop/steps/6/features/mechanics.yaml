@@ -1,0 +1,7 @@
+name: Mechanics
+entities:
+  - name: Technician
+    renamedFrom: Mechanic
+    fields:
+      - { name: FullName, type: string, rules: [MaximumLength(120)] }
+      - { name: HourlyRateCents, type: long, rules: [GreaterThan(0)] }

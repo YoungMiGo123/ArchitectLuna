@@ -1,6 +1,6 @@
 # Sprint 4: Finish evolving safely, and prove what is only built
 
-- **Status:** proposed 2026-12-23, not started. Starts when Martin says go.
+- **Status:** done 2026-12-23. Started on Martin's word ("Start Sprint 4"); three tracks in parallel, each merged through its own pull request: A #29, B #30, C #32.
 - **Goal:** close what Sprint 3 left open (lists filtered by a link, entity renames, column sizes),
   get the fast suites green on master, and run SQL Server for real.
 - **Design:** `docs/plans/017-evolving-a-solution-safely.md` (gaps 6, 12, 13, 14); 9.3 and 8.1 each
@@ -23,8 +23,8 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 
 | Story | Title | Track | Status |
 |---|---|---|---|
-| 9.3 | Filter lists by a link | A | ready-for-dev |
-| 8.1 | No overlapping periods (`noOverlap`) | A | ready-for-dev |
+| 9.3 | Filter lists by a link | A | done |
+| 8.1 | No overlapping periods (`noOverlap`) | A | done |
 | 9.10 | Rename an entity and keep its table | B | done |
 | 9.11 | Column size from maximum length | B | done |
 | 9.13 | Fix the two plan-output tests | C | done |
@@ -45,3 +45,4 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 |---|---|---|
 | 9.10, 9.11 | `44bb7f4`, `b895fe1`, `bfb796d` | track B: entity `renamedFrom` (snapshot rename, moved regions), `HasMaxLength`, `column-shortened`; samples regenerated |
 | 9.13, 9.14, 9.12, 10.1 | `8b9a964`, `dcfa5cb`, `9436cb1`, `a13bab6` | track C: plan-output test off the shared console; bare `NotEmpty` gets brackets, other bare rules refused; schema and health checks try the database once (smoke test 58 s → 1 s); AutoWorkshop (5 rounds, both layouts) and inventory-sqlserver run on SQL Server 2022 |
+| 9.3, 8.1 | PR #29 | track A: every link filters its list (`?customerId=`, plan 021; AutoWorkshop round 6 drops its two hand-written list queries); `noOverlap` (plan 022: PostgreSQL exclusion constraint, SQL Server and Marten locks, sample equipment-rental) |

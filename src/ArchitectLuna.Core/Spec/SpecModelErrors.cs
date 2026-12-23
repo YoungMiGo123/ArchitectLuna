@@ -42,6 +42,13 @@ public static partial class SpecModelErrors
         var name = match.Groups["name"].Value;
         var fieldName = FieldPattern().Match(error).Groups["field"].Value;
         var step = StepFor(error);
+        if (NoOverlapPattern().Match(error) is { Success: true } overlap
+            && match.Groups["kind"].Value == "entity"
+            && Pick(features.SelectMany(f => f.Entities).Where(e => e.Name == name)) is { } owner)
+        {
+            return At(owner, "noOverlap", overlap.Groups["key"].Value);
+        }
+
         switch (match.Groups["kind"].Value)
         {
             case "entity" when Pick(features.SelectMany(f => f.Entities).Where(e => e.Name == name)) is { } entity:
@@ -96,6 +103,9 @@ public static partial class SpecModelErrors
 
     [GeneratedRegex(@"^(?:duplicate )?(?<kind>feature|entity|command|query)(?: name)? '(?<feature>\w+)(?:\.(?<name>\w+))?'")]
     private static partial Regex ElementPattern();
+
+    [GeneratedRegex(@": noOverlap\.(?<key>\w+)")]
+    private static partial Regex NoOverlapPattern();
 
     [GeneratedRegex(@"\b(?:field|param|returns) '(?<field>\w+)'")]
     private static partial Regex FieldPattern();

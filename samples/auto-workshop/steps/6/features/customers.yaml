@@ -1,0 +1,13 @@
+name: Customers
+entities:
+  - name: Customer
+    fields:
+      - name: FullName
+        type: string
+        rules: [MaximumLength(200)]
+      - name: Email
+        type: string
+        unique: true
+        rules: [EmailAddress()]
+      - { name: MobileNumber, type: string, renamedFrom: Phone }
+      - { name: PreferredContact, type: enum, values: [Email, Phone, WhatsApp], default: Email }

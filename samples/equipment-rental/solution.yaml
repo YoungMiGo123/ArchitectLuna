@@ -1,0 +1,28 @@
+# Sample domain: renting out equipment by the day, where one item can't be rented twice on the same day.
+# Wolverine, EF Core + PostgreSQL, Clean Architecture, minimal APIs.
+# Build it with:   architect-luna apply samples/equipment-rental/solution.yaml
+solution: EquipmentRental
+adapter: wolverine
+persistence: efcore-postgres
+
+features:
+  - name: Equipment
+    entities:
+      - name: Item
+        fields:
+          - Name: string
+          - { name: SerialNumber, type: string, unique: true }
+          - { name: DailyRateCents, type: long, rules: [GreaterThan(0)] }
+
+  - name: Rentals
+    entities:
+      - name: Rental
+        behaviours: [audit, softDelete]   # a deleted rental frees its days again
+        # Two rentals of one item can't share a day. Days are whole, so a rental until the 5th takes the 5th
+        # (endTaken: true); the next one can start on the 6th. PostgreSQL gets an exclusion constraint.
+        noOverlap: { from: FirstDay, to: LastDay, per: ItemId, endTaken: true }
+        fields:
+          - { name: ItemId, type: Guid, references: Item }
+          - CustomerName: string
+          - FirstDay: DateOnly
+          - LastDay: DateOnly

@@ -239,6 +239,11 @@ public sealed class WolverineAdapter : IFrameworkAdapter
             parameters = parameters.Concat(PagingFields).ToList();
         }
 
+        // A CRUD list's optional filters, one per link (?customerId=): query string only, like paging.
+        parameters = parameters
+            .Concat(ListFilters.For(feature, query).Select(f => new MessageFieldRenderModel { Name = f.Name, Type = ListFilters.ParameterType(f), DefaultValue = "null" }))
+            .ToList();
+
         var wrappedResultType = QueryResultType(names, query);
 
         var binding = BindQuery(context, feature, query);

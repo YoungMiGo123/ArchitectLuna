@@ -76,7 +76,8 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
 
         var links = EntityLinks.TargetChecks(context, feature, entity, resultName, (target, id) =>
             $"await session.LoadAsync<{target.Name}>({id}, cancellationToken) {(EntityBehaviours.IsSoftDeleted(target) ? "is not { IsDeleted: false }" : "is null")}")
-            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"await session.Query<{entity.Name}>(){Filter(entity)}.AnyAsync({match}, cancellationToken)");
+            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"await session.Query<{entity.Name}>(){Filter(entity)}.AnyAsync({match}, cancellationToken)")
+            + NoOverlap.Checks(entity, command.Kind, resultName, match => $"await session.Query<{entity.Name}>(){Filter(entity)}.Where({match}).FirstOrDefaultAsync(cancellationToken)");
         var usages = EntityLinks.UsageChecks(context, feature, entity, resultName, (user, field) =>
             $"await session.Query<{user.Name}>().AnyAsync(x => x.{field.Name} == message.Id, cancellationToken)");
 
@@ -88,6 +89,16 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
             _ => "throw new NotImplementedException();",
         };
 
+        if (entity.NoOverlap is not null && command.Kind is CommandKind.Create or CommandKind.Update)
+        {
+            // Documents have no exclusion constraint. A transaction-scoped advisory lock on the group, taken
+            // before the check and released when SaveChangesAsync commits, makes overlapping requests take turns.
+            body = "// noOverlap: the check and the save hold a lock on the group until they commit.\n"
+                + "await session.BeginTransactionAsync(cancellationToken);\n"
+                + $"await session.QueryAsync<int>(\"select 1 from pg_advisory_xact_lock(hashtextextended(?, 0))\", cancellationToken, {NoOverlap.LockKey(entity)});\n\n"
+                + body;
+        }
+
         return Bind(context, feature, body);
     }
 
@@ -96,7 +107,7 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         var resultName = $"{query.Name}Result";
 
         var body = query.IsPaged
-            ? RenderGetAllPagedBody(entity, resultName)
+            ? RenderGetAllPagedBody(entity, resultName, ListFilters.For(entity, query))
             : query.IsCollection
                 ? RenderGetAllBody(entity, resultName)
                 : RenderGetByIdBody(entity, resultName);
@@ -454,15 +465,26 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
         return sb.ToString();
     }
 
-    private static string RenderGetAllPagedBody(EntityModel entity, string resultName)
+    private static string RenderGetAllPagedBody(EntityModel entity, string resultName, IReadOnlyList<FieldModel> filters)
     {
         var args = string.Join(", ", new[] { "entity.Id" }.Concat(entity.Fields.Select(f => $"entity.{f.Name}")));
         var sb = new StringBuilder();
         sb.AppendLine("var page = message.Page <= 0 ? 1 : message.Page;");
         // Capped, not just defaulted: an unbounded ?pageSize= is a resource-exhaustion vector.
         sb.AppendLine("var pageSize = message.PageSize <= 0 ? 20 : Math.Min(message.PageSize, 100);");
-        sb.AppendLine($"var totalCount = await session.Query<{entity.Name}>(){Filter(entity)}.CountAsync(cancellationToken);");
-        sb.AppendLine($"var entities = await session.Query<{entity.Name}>(){Filter(entity)}.OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);");
+        if (filters.Count == 0)
+        {
+            sb.AppendLine($"var totalCount = await session.Query<{entity.Name}>(){Filter(entity)}.CountAsync(cancellationToken);");
+            sb.AppendLine($"var entities = await session.Query<{entity.Name}>(){Filter(entity)}.OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);");
+        }
+        else
+        {
+            sb.AppendLine($"IQueryable<{entity.Name}> query = session.Query<{entity.Name}>(){Filter(entity)};");
+            sb.Append(ListFilters.Apply(filters, "query"));
+            sb.AppendLine("var totalCount = await query.CountAsync(cancellationToken);");
+            sb.AppendLine("var entities = await query.OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);");
+        }
+
         sb.AppendLine($"var items = entities.Select(entity => new {resultName}({args})).ToList();");
         sb.Append($"return Result<PagedResult<{resultName}>>.Success(new PagedResult<{resultName}>(items, page, pageSize, (long)totalCount));");
         return sb.ToString();

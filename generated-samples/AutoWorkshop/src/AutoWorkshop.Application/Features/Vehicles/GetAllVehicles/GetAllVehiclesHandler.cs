@@ -21,8 +21,14 @@ public sealed class GetAllVehiclesHandler : IRequestHandler<GetAllVehiclesQuery,
         // <architect:region name="handler-body">
         var page = message.Page <= 0 ? 1 : message.Page;
         var pageSize = message.PageSize <= 0 ? 20 : Math.Min(message.PageSize, 100);
-        var totalCount = await dbContext.Vehicles.LongCountAsync(cancellationToken);
-        var entities = await dbContext.Vehicles.AsNoTracking().OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        var query = dbContext.Vehicles.AsNoTracking();
+        if (message.CustomerId is { } customerId)
+        {
+            query = query.Where(x => x.CustomerId == customerId);
+        }
+
+        var totalCount = await query.LongCountAsync(cancellationToken);
+        var entities = await query.OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
         var items = entities.Select(entity => new GetAllVehiclesResult(entity.Id, entity.CustomerId, entity.Registration, entity.Make, entity.Year, entity.Mileage, entity.Colour, entity.Vin)).ToList();
         return Result<PagedResult<GetAllVehiclesResult>>.Success(new PagedResult<GetAllVehiclesResult>(items, page, pageSize, totalCount));
         // </architect:region>

@@ -194,6 +194,7 @@ them placeholders for you to fill in (see the [custom-operations sample](../../s
 | `fields` | list of [fields](#fields) | no | The entity's properties. `Id` (a `Guid`) is added for you, and so are the fields of its behaviours; don't list them. |
 | `behaviours` | list | no | Common behaviour, each an interface the entity implements. Default `[audit, correlation]`; `[]` for none. See below. |
 | `renamedFrom` | C# name | no | The entity's previous name, to rename it and keep its rows. See [renaming an entity](#renaming-an-entity). |
+| `noOverlap` | mapping | no | Two rows' periods may not overlap, such as two bookings of one machine. See [no overlapping periods](#no-overlapping-periods). |
 
 | Behaviour | Interface | What it does |
 |---|---|---|
@@ -211,7 +212,7 @@ For each entity you get:
 | `Update<Entity>` | `PUT /api/v1/<feature>/{id}` | 200 OK |
 | `Delete<Entity>` | `DELETE /api/v1/<feature>/{id}` | 204 No Content |
 | `Get<Entity>ById` | `GET /api/v1/<feature>/{id}` | 200 OK |
-| `GetAll<Entities>` | `GET /api/v1/<feature>?page=1&pageSize=20` | 200 OK, paged |
+| `GetAll<Entities>` | `GET /api/v1/<feature>?page=1&pageSize=20` | 200 OK, paged; each [link](#links-between-entities) is also a filter (`&customerId=...`) |
 
 Those URLs are for the feature's first entity. Later entities in the same feature nest under it:
 see [Routes](#routes).
@@ -238,6 +239,36 @@ of every old file in `.architect/removed/`. Code of yours outside those files th
 names. A `references:` or `returns:` that still names the old entity is an error that says what to write.
 With Marten the documents stay in the old entity's table, `mt_doc_customer`, and the renamed one starts empty.
 Leaving `renamedFrom` in the spec afterwards is harmless; take it out before you give another entity the old name.
+
+### No overlapping periods
+
+```yaml
+- name: Booking
+  behaviours: [audit, softDelete]
+  noOverlap: { from: StartsAt, to: EndsAt, per: MachineId }
+  fields:
+    - { name: MachineId, type: Guid, references: Machine }
+    - StartsAt: DateTimeOffset
+    - EndsAt: DateTimeOffset?
+```
+
+| Key | Required | Meaning |
+|---|---|---|
+| `from` | yes | The field the period starts at: a required `DateOnly`, `DateTime` or `DateTimeOffset`. |
+| `to` | yes | The field it ends at, of the same type. Optional (`DateTimeOffset?`) means an empty end is no end. |
+| `per` | no | The field that groups rows, such as `MachineId`: only rows with the same value can clash. Left out, every row is compared. A required single value. |
+| `endTaken` | no | `true` when the end itself is taken: a booking until the 5th and one from the 5th clash. Default `false`, so back-to-back periods are fine. Use `true` for whole days (`DateOnly`). |
+
+- Create and Update answer **409** when another row's period overlaps, and say which row and its period.
+  A `to` before `from` (or equal to it, unless `endTaken`) answers 400.
+- Soft-deleted rows don't count; neither does the row being updated.
+- Under load it still holds: of many requests for the same period, exactly one succeeds, with every provider.
+  EF Core on PostgreSQL gets an **exclusion constraint** in the migration (`EX_<Table>_NoOverlap`, with the
+  `btree_gist` extension); a migration that adds it to a table whose rows already overlap stops with a
+  message and changes nothing. SQL Server and Marten take a lock on the group (`sp_getapplock`, a
+  PostgreSQL advisory lock) for the check and the save; in-memory takes a lock in the process.
+- Changing the rule (another `per`, `endTaken`) adds a migration that replaces the constraint; removing it
+  drops the constraint.
 
 ## fields
 
@@ -280,6 +311,10 @@ fields:
 - EF Core also gets a foreign key. On an existing database that is a new migration, which fails while
   rows with an unknown id are there. Marten gets the checks but no foreign key.
 - `Customer` can be in any feature. Without `references` nothing is checked.
+- The entity's list takes the link as an optional filter: `GET /api/v1/vehicles?customerId=<id>` lists
+  one customer's vehicles (paged, with the count of what matches), and filters combine
+  (`?customerId=...&mechanicId=...`). A link can't be named `Page` or `PageSize`, which the list uses for
+  paging.
 
 ### Unique fields
 

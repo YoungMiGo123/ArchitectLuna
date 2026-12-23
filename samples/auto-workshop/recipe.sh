@@ -3,7 +3,7 @@
 # one: new entities and links, fields added, made required, narrowed, renamed and removed, with handlers
 # written by hand in between. .NET 11, EF Core, PostgreSQL. samples/regenerate.sh runs this in an empty
 # folder with `architect-luna` on PATH. solution.yaml stays the same; steps/<n>/features/ holds the feature
-# files of each round, copied into features/ as you would edit them (features/ as committed is round 5).
+# files of each round, copied into features/ as you would edit them (features/ as committed is round 6).
 # Needs the .NET 11 SDK.
 set -euo pipefail
 
@@ -77,3 +77,17 @@ grep -q "this note moves with the handler" "$app/Mechanics/CreateTechnician/Crea
 test ! -e "$app/Mechanics/CreateMechanic"
 build
 test "$(ls "$root"/src/$root.Migrations/Migrations/*.cs | grep -vc -e Designer -e Snapshot)" -eq 5
+
+say "Round 6: the hand-written 'list X for Y' queries go; every list filters by its links (GET /vehicles?customerId=)"
+# ListVehiclesForCustomer and ListJobsForVehicle were written by hand in round 1. GetAllVehicles now takes
+# ?customerId= and GetAllServiceJobs ?vehicleId= and ?mechanicId=, so removing them loses nothing.
+use_step 6
+if architect-luna apply solution.yaml; then
+  echo "expected apply to refuse removing the two queries without --allow-removals" >&2
+  exit 1
+fi
+architect-luna apply solution.yaml --allow-removals
+grep -q 'Guid? CustomerId = null' "$app/Vehicles/GetAllVehicles/GetAllVehiclesQuery.cs"
+grep -q 'Guid? VehicleId = null, Guid? MechanicId = null' "$app/ServiceJobs/GetAllServiceJobs/GetAllServiceJobsQuery.cs"
+build
+test "$(ls "$root"/src/$root.Migrations/Migrations/*.cs | grep -vc -e Designer -e Snapshot)" -eq 5  # round 6 changes no table

@@ -23,9 +23,20 @@ generated CRUD handlers in the new solution.
 ## Links between entities are checked, not navigable
 
 `references: Customer` on a `Guid` field makes Create and Update check that the customer exists, blocks
-deleting a row others still use (409), and adds a foreign key with EF Core. Marten gets the checks but no
-foreign key. There are no navigation properties, nested resources or cascades: joins and cascades go in
+deleting a row others still use (409), adds a foreign key with EF Core, and makes the field a filter on the
+entity's list (`GET /api/v1/vehicles?customerId=...`). Marten gets the checks but no foreign key. There are no
+navigation properties, nested routes (`/customers/{id}/vehicles`) or cascades: joins and cascades go in
 handler regions.
+
+## `noOverlap` is about time, within one table
+
+`noOverlap` compares `DateOnly`, `DateTime` or `DateTimeOffset` periods of one entity, grouped by at most one
+field. Numbers, several groups, overlaps across two entities, or "at most N at once" are yours to write, in a
+handler region and (EF Core) the configuration region plus a migration. Only EF Core on PostgreSQL gets a
+database constraint; SQL Server and Marten rely on a lock taken by the generated Create and Update, so a row
+written another way (SQL by hand, a bespoke handler that doesn't take the lock) isn't checked. In-memory's lock
+is per process. A solution from before the Migrations project (no migrations) gets the check but not the
+constraint. Changing the type of `from` or `to` later needs the constraint dropped and added by hand.
 
 ## No collections as field types
 

@@ -9,9 +9,3 @@ entities:
       - Mileage: int
       - Colour: string?
       - Vin: string
-queries:
-  - name: ListVehiclesForCustomer
-    params: [CustomerId: Guid]
-    returns: Vehicle
-    collection: true
-    route: /api/customers/{customerId}/vehicles
