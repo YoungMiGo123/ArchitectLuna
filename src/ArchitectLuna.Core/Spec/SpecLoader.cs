@@ -383,7 +383,7 @@ public static partial class SpecLoader
                 reader.CheckKeys(map, path, keys);
                 var name = reader.RequiredIdentifier(map, "name", path);
                 var type = reader.RequiredString(map, "type", path);
-                var rules = keys.Contains("rules") ? reader.StringList(map, "rules", path) : Array.Empty<string>();
+                var rules = keys.Contains("rules") ? reader.StringList(map, "rules", path, check: reader.Rule) : Array.Empty<string>();
                 var readOnly = keys.Contains("readOnly") && reader.Flag(map, "readOnly", path);
                 var references = keys.Contains("references") && reader.Child(map, "references") is not null ? reader.RequiredIdentifier(map, "references", path) : null;
                 var unique = keys.Contains("unique") && reader.Flag(map, "unique", path);
@@ -625,7 +625,7 @@ public static partial class SpecLoader
             return option.Default;
         }
 
-        public IReadOnlyList<string> StringList(YamlMappingNode map, string key, string path, string expected = "a rule expression such as 'GreaterThan(0)'")
+        public IReadOnlyList<string> StringList(YamlMappingNode map, string key, string path, string expected = "a rule expression such as 'GreaterThan(0)'", Func<YamlNode, string, string, string?>? check = null)
         {
             var result = new List<string>();
             if (Child(map, key) is not { } node)
@@ -635,7 +635,11 @@ public static partial class SpecLoader
 
             if (node is YamlScalarNode { Value: { Length: > 0 } single })
             {
-                result.Add(single.Trim());
+                if ((check is null ? single.Trim() : check(node, $"{path}.{key}", single.Trim())) is { } checkedSingle)
+                {
+                    result.Add(checkedSingle);
+                }
+
                 return result;
             }
 
@@ -656,7 +660,10 @@ public static partial class SpecLoader
                         continue;
                     }
 
-                    result.Add(value.Trim());
+                    if ((check is null ? value.Trim() : check(sequence.Children[i], $"{path}.{key}[{i}]", value.Trim())) is { } checkedValue)
+                    {
+                        result.Add(checkedValue);
+                    }
                 }
                 else
                 {
@@ -665,6 +672,32 @@ public static partial class SpecLoader
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// A validation rule is spliced after <c>RuleFor(x =&gt; x.Field).</c>, so it must end in a call.
+        /// A rule that takes nothing (<c>NotEmpty</c>) gets its brackets added; any other rule without
+        /// them is an error here instead of a generated validator that doesn't build.
+        /// </summary>
+        public string? Rule(YamlNode node, string path, string rule)
+        {
+            if (rule.EndsWith(')'))
+            {
+                return rule;
+            }
+
+            var bare = rule.Length > 0 && rule.All(c => char.IsLetterOrDigit(c) || c == '_');
+            if (bare && SpecDefinition.RulesWithoutArguments.Contains(rule))
+            {
+                return rule + "()";
+            }
+
+            var example = SpecDefinition.RuleExamples.FirstOrDefault(e => e.StartsWith(rule + "(", StringComparison.Ordinal));
+            var message = bare && SpecDefinition.KnownRules.Contains(rule)
+                ? $"'{rule}' needs its arguments in brackets, like '{example ?? rule + "(...)"}'."
+                : $"'{rule}' isn't a rule call: each rule ends in brackets, like 'NotEmpty()' or 'GreaterThan(0)'.";
+            Error(node, path, SpecErrorCodes.InvalidValue, message, example);
+            return null;
         }
     }
 }

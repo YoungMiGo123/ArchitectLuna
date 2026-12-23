@@ -1,3 +1,4 @@
+using System.Data;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -29,13 +30,12 @@ public sealed class DatabaseSchemaCheck : IHostedLifecycleService
 
     public static async Task EnsureUpToDateAsync(DbContext dbContext, CancellationToken cancellationToken)
     {
-        if (!await dbContext.Database.CanConnectAsync(cancellationToken))
+        if (!await CanConnectNowAsync(dbContext, cancellationToken))
         {
             return;
         }
 
         var sql = dbContext.GetService<ISqlGenerationHelper>();
-        await dbContext.Database.OpenConnectionAsync(cancellationToken);
         foreach (var table in dbContext.Model.GetRelationalModel().Tables)
         {
             await using var command = dbContext.Database.GetDbConnection().CreateCommand();
@@ -54,6 +54,30 @@ public sealed class DatabaseSchemaCheck : IHostedLifecycleService
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
+    /// Whether the database answers now: one try, leaving its connection open. Not
+    /// Database.CanConnectAsync, which goes through the connection resilience and retries for about
+    /// a minute when nothing is listening; that held up every start (and test) without a database.
+    /// </summary>
+    public static async Task<bool> CanConnectNowAsync(DbContext dbContext, CancellationToken cancellationToken)
+    {
+        var connection = dbContext.Database.GetDbConnection();
+        if (connection.State == ConnectionState.Open)
+        {
+            return true;
+        }
+
+        try
+        {
+            await connection.OpenAsync(cancellationToken);
+            return true;
+        }
+        catch (DbException)
+        {
+            return false;
+        }
+    }
 
     public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

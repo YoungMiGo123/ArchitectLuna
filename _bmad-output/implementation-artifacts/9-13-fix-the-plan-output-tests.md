@@ -1,6 +1,6 @@
 # Story 9.13: Fix the two plan-output tests
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -12,8 +12,8 @@ See Story 9.13 in `../planning-artifacts/epics.md` (Epic 9) — kept there as th
 
 ## Tasks / Subtasks
 
-- [ ] Make `RemovalMessageTests.Plan_AsksForTheFlag_OnlyWhenApplyWouldRefuse` read the printed plan without the shared console recording
-- [ ] Core, Mcp and Template suites all pass
+- [x] Make `RemovalMessageTests.Plan_AsksForTheFlag_OnlyWhenApplyWouldRefuse` read the printed plan without the shared console recording
+- [x] Core, Mcp and Template suites all pass
 
 ## Dev Notes
 
@@ -25,12 +25,20 @@ See Story 9.13 in `../planning-artifacts/epics.md` (Epic 9) — kept there as th
 
 ### Agent Model Used
 
+Claude Opus 5.5 (Sprint 4, track C thread)
+
 ### Completion Notes
 
+With no terminal Spectre's width is -1 and `AnsiConsole.Record()` held nothing, so both cases failed even run alone. The plan's Files line is now `SpecReports.FilesLine`, which `PrintPlan` prints and the test checks directly. Core 242, Mcp 26, Template 731 on master `a24b247`; 283/26/742 after rebasing on track B.
+
 ### File List
+
+- `src/ArchitectLuna.Cli/Output/SpecReports.cs`
+- `tests/ArchitectLuna.Template.Tests/AiNative/RemovalMessageTests.cs`
 
 ## Change Log
 
 | Date | Change |
 |---|---|
 | 2026-12-23 | Story created |
+| 2026-12-23 | Done (Sprint 4, track C) |

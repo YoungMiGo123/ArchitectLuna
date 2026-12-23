@@ -27,9 +27,10 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 | 8.1 | No overlapping periods (`noOverlap`) | A | ready-for-dev |
 | 9.10 | Rename an entity and keep its table | B | done |
 | 9.11 | Column size from maximum length | B | done |
-| 9.13 | Fix the two plan-output tests | C | ready-for-dev |
-| 9.12 | Faster smoke test | C | ready-for-dev |
-| 10.1 | SQL Server at runtime | C | ready-for-dev |
+| 9.13 | Fix the two plan-output tests | C | done |
+| 9.12 | Faster smoke test | C | done |
+| 10.1 | SQL Server at runtime | C | done |
+| 9.14 | Rules without brackets (found by the demo) | C | done |
 
 ## Not in this sprint
 
@@ -43,3 +44,4 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 | Story | Commit | Notes |
 |---|---|---|
 | 9.10, 9.11 | `44bb7f4`, `b895fe1`, `bfb796d` | track B: entity `renamedFrom` (snapshot rename, moved regions), `HasMaxLength`, `column-shortened`; samples regenerated |
+| 9.13, 9.14, 9.12, 10.1 | `8b9a964`, `dcfa5cb`, `9436cb1`, `a13bab6` | track C: plan-output test off the shared console; bare `NotEmpty` gets brackets, other bare rules refused; schema and health checks try the database once (smoke test 58 s → 1 s); AutoWorkshop (5 rounds, both layouts) and inventory-sqlserver run on SQL Server 2022 |

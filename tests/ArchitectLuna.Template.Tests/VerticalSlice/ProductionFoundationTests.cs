@@ -310,7 +310,7 @@ public sealed class ProductionFoundationTests
         Assert.Contains("CreateTablesAsync", initializer); // not EnsureCreated: it skips a database Wolverine already put tables in
 
         var health = GenerationTestHarness.ContentOf(files, "src/BillingService.Api/Persistence/DatabaseHealthCheck.cs");
-        Assert.Contains("CanConnectAsync", health);
+        Assert.Contains("CanConnectNowAsync", health);
     }
 
     [Fact]

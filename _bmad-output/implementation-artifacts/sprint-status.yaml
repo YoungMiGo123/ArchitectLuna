@@ -124,15 +124,16 @@ development_status:
   9-9-auto-workshop-sample: done
   9-10-rename-an-entity-and-keep-its-table: done
   9-11-column-size-from-maximum-length: done
-  9-12-faster-smoke-test: ready-for-dev
-  9-13-fix-the-plan-output-tests: ready-for-dev
+  9-12-faster-smoke-test: done
+  9-13-fix-the-plan-output-tests: done
+  9-14-rules-without-brackets: done
   epic-9-retrospective: optional
 
   # Epic 10: Proven on every database and platform it claims (gaps in verification, 2026-12-23).
   # 10.1 proposed for Sprint 4, track C. 10.2 needs a Mac and a Windows machine.
   # GitHub Actions stay manual-only by Martin's choice (2026-12-22); not a story.
-  epic-10: backlog
-  10-1-sql-server-at-runtime: ready-for-dev
+  epic-10: in-progress
+  10-1-sql-server-at-runtime: done
   10-2-install-and-run-on-mac-and-windows: backlog
   epic-10-retrospective: optional
 

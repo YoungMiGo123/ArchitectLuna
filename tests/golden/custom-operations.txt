@@ -1170,8 +1170,8 @@ b96d88a7eb9f1a75  (scaffold) src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  (scaffold) src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  (scaffold) src/ApprovalsService.Domain/Common/EntityStamp.cs
 81abc4aae11c7001  (scaffold) src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 2cc3c6937e138198  (scaffold) src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 8feff064c7e2074a  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -1296,8 +1296,8 @@ b96d88a7eb9f1a75  src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  src/ApprovalsService.Domain/Common/EntityStamp.cs
 0c7b5eafaa16472a  src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 2cc3c6937e138198  src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 cf6698d9f218cada  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -1335,8 +1335,8 @@ b96d88a7eb9f1a75  (scaffold) src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  (scaffold) src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  (scaffold) src/ApprovalsService.Domain/Common/EntityStamp.cs
 81abc4aae11c7001  (scaffold) src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 2cc3c6937e138198  (scaffold) src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 8feff064c7e2074a  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -1449,8 +1449,8 @@ b96d88a7eb9f1a75  src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  src/ApprovalsService.Domain/Common/EntityStamp.cs
 0c7b5eafaa16472a  src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 2cc3c6937e138198  src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 cf6698d9f218cada  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -1486,8 +1486,8 @@ ecd23f6761650b60  (scaffold) src/ApprovalsService.Api/Persistence/Common/ICorrel
 3092856a67a9d7b1  (scaffold) src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  (scaffold) src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 75f73baf30e265e0  (scaffold) src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 8e5db9e2af664fcc  (scaffold) src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 0ce9db0cd30d71ee  (scaffold) src/ApprovalsService.Migrations/ApprovalsService.Migrations.csproj
 cb2cc64706286f66  (scaffold) src/ApprovalsService.Migrations/Program.cs
@@ -1609,8 +1609,8 @@ ecd23f6761650b60  src/ApprovalsService.Api/Persistence/Common/ICorrelation.cs
 3092856a67a9d7b1  src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 72ffc8203a230344  src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 8e5db9e2af664fcc  src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 
 [mediator efcore-postgres vertical-slice controllers]
@@ -1645,8 +1645,8 @@ ecd23f6761650b60  (scaffold) src/ApprovalsService.Api/Persistence/Common/ICorrel
 3092856a67a9d7b1  (scaffold) src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  (scaffold) src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 75f73baf30e265e0  (scaffold) src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 8e5db9e2af664fcc  (scaffold) src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 0ce9db0cd30d71ee  (scaffold) src/ApprovalsService.Migrations/ApprovalsService.Migrations.csproj
 cb2cc64706286f66  (scaffold) src/ApprovalsService.Migrations/Program.cs
@@ -1756,8 +1756,8 @@ ecd23f6761650b60  src/ApprovalsService.Api/Persistence/Common/ICorrelation.cs
 3092856a67a9d7b1  src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 72ffc8203a230344  src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 8e5db9e2af664fcc  src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 
 [mediator efcore-sqlserver clean-architecture minimal-api]
@@ -1790,8 +1790,8 @@ b96d88a7eb9f1a75  (scaffold) src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  (scaffold) src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  (scaffold) src/ApprovalsService.Domain/Common/EntityStamp.cs
 5db0d1f044fe7cd5  (scaffold) src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 22b4029cb16e12cb  (scaffold) src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 8feff064c7e2074a  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -1916,8 +1916,8 @@ b96d88a7eb9f1a75  src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  src/ApprovalsService.Domain/Common/EntityStamp.cs
 9be540810e3b0fe1  src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 22b4029cb16e12cb  src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 cf6698d9f218cada  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -1955,8 +1955,8 @@ b96d88a7eb9f1a75  (scaffold) src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  (scaffold) src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  (scaffold) src/ApprovalsService.Domain/Common/EntityStamp.cs
 5db0d1f044fe7cd5  (scaffold) src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 22b4029cb16e12cb  (scaffold) src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 8feff064c7e2074a  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -2069,8 +2069,8 @@ b96d88a7eb9f1a75  src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  src/ApprovalsService.Domain/Common/EntityStamp.cs
 9be540810e3b0fe1  src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 22b4029cb16e12cb  src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 cf6698d9f218cada  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -2106,8 +2106,8 @@ ecd23f6761650b60  (scaffold) src/ApprovalsService.Api/Persistence/Common/ICorrel
 3092856a67a9d7b1  (scaffold) src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  (scaffold) src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 7384b04f80ec9ae1  (scaffold) src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 9a750c081ae66354  (scaffold) src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 0ce9db0cd30d71ee  (scaffold) src/ApprovalsService.Migrations/ApprovalsService.Migrations.csproj
 cb2cc64706286f66  (scaffold) src/ApprovalsService.Migrations/Program.cs
@@ -2229,8 +2229,8 @@ ecd23f6761650b60  src/ApprovalsService.Api/Persistence/Common/ICorrelation.cs
 3092856a67a9d7b1  src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 9ba766c768e9e50e  src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 9a750c081ae66354  src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 
 [mediator efcore-sqlserver vertical-slice controllers]
@@ -2265,8 +2265,8 @@ ecd23f6761650b60  (scaffold) src/ApprovalsService.Api/Persistence/Common/ICorrel
 3092856a67a9d7b1  (scaffold) src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  (scaffold) src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 7384b04f80ec9ae1  (scaffold) src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 9a750c081ae66354  (scaffold) src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 0ce9db0cd30d71ee  (scaffold) src/ApprovalsService.Migrations/ApprovalsService.Migrations.csproj
 cb2cc64706286f66  (scaffold) src/ApprovalsService.Migrations/Program.cs
@@ -2376,8 +2376,8 @@ ecd23f6761650b60  src/ApprovalsService.Api/Persistence/Common/ICorrelation.cs
 3092856a67a9d7b1  src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 9ba766c768e9e50e  src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 9a750c081ae66354  src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 
 [mediator marten clean-architecture minimal-api]
@@ -4141,8 +4141,8 @@ b96d88a7eb9f1a75  (scaffold) src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  (scaffold) src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  (scaffold) src/ApprovalsService.Domain/Common/EntityStamp.cs
 81abc4aae11c7001  (scaffold) src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 2cc3c6937e138198  (scaffold) src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 8feff064c7e2074a  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -4267,8 +4267,8 @@ b96d88a7eb9f1a75  src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  src/ApprovalsService.Domain/Common/EntityStamp.cs
 0c7b5eafaa16472a  src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 2cc3c6937e138198  src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 cf6698d9f218cada  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -4305,8 +4305,8 @@ b96d88a7eb9f1a75  (scaffold) src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  (scaffold) src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  (scaffold) src/ApprovalsService.Domain/Common/EntityStamp.cs
 81abc4aae11c7001  (scaffold) src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 2cc3c6937e138198  (scaffold) src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 8feff064c7e2074a  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -4419,8 +4419,8 @@ b96d88a7eb9f1a75  src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  src/ApprovalsService.Domain/Common/EntityStamp.cs
 0c7b5eafaa16472a  src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 2cc3c6937e138198  src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 cf6698d9f218cada  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -4455,8 +4455,8 @@ ecd23f6761650b60  (scaffold) src/ApprovalsService.Api/Persistence/Common/ICorrel
 3092856a67a9d7b1  (scaffold) src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  (scaffold) src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 75f73baf30e265e0  (scaffold) src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 8e5db9e2af664fcc  (scaffold) src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 0ce9db0cd30d71ee  (scaffold) src/ApprovalsService.Migrations/ApprovalsService.Migrations.csproj
 6472c4ad2ab9e0c4  (scaffold) src/ApprovalsService.Migrations/Program.cs
@@ -4578,8 +4578,8 @@ ecd23f6761650b60  src/ApprovalsService.Api/Persistence/Common/ICorrelation.cs
 3092856a67a9d7b1  src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 72ffc8203a230344  src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 8e5db9e2af664fcc  src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 
 [wolverine efcore-postgres vertical-slice controllers]
@@ -4613,8 +4613,8 @@ ecd23f6761650b60  (scaffold) src/ApprovalsService.Api/Persistence/Common/ICorrel
 3092856a67a9d7b1  (scaffold) src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  (scaffold) src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 75f73baf30e265e0  (scaffold) src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 8e5db9e2af664fcc  (scaffold) src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 0ce9db0cd30d71ee  (scaffold) src/ApprovalsService.Migrations/ApprovalsService.Migrations.csproj
 6472c4ad2ab9e0c4  (scaffold) src/ApprovalsService.Migrations/Program.cs
@@ -4724,8 +4724,8 @@ ecd23f6761650b60  src/ApprovalsService.Api/Persistence/Common/ICorrelation.cs
 3092856a67a9d7b1  src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 72ffc8203a230344  src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 8e5db9e2af664fcc  src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 
 [wolverine efcore-sqlserver clean-architecture minimal-api]
@@ -4757,8 +4757,8 @@ b96d88a7eb9f1a75  (scaffold) src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  (scaffold) src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  (scaffold) src/ApprovalsService.Domain/Common/EntityStamp.cs
 5db0d1f044fe7cd5  (scaffold) src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 22b4029cb16e12cb  (scaffold) src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 8feff064c7e2074a  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -4883,8 +4883,8 @@ b96d88a7eb9f1a75  src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  src/ApprovalsService.Domain/Common/EntityStamp.cs
 9be540810e3b0fe1  src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 22b4029cb16e12cb  src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 cf6698d9f218cada  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -4921,8 +4921,8 @@ b96d88a7eb9f1a75  (scaffold) src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  (scaffold) src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  (scaffold) src/ApprovalsService.Domain/Common/EntityStamp.cs
 5db0d1f044fe7cd5  (scaffold) src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  (scaffold) src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  (scaffold) src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 22b4029cb16e12cb  (scaffold) src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 8feff064c7e2074a  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  (scaffold) src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -5035,8 +5035,8 @@ b96d88a7eb9f1a75  src/ApprovalsService.Domain/Common/ICorrelation.cs
 11da1357fcad3cd9  src/ApprovalsService.Domain/Common/ISoftDelete.cs
 7cbb0d91f763dd51  src/ApprovalsService.Domain/Common/EntityStamp.cs
 9be540810e3b0fe1  src/ApprovalsService.Infrastructure/ApprovalsServiceDbContext.cs
-1c41e428ee3e82f1  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
-5862feaf7aaa7b7e  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
+485f666056cb40ab  src/ApprovalsService.Infrastructure/DatabaseSchemaCheck.cs
+e3cefe26c312cce5  src/ApprovalsService.Infrastructure/DatabaseHealthCheck.cs
 22b4029cb16e12cb  src/ApprovalsService.Infrastructure/PersistenceRegistration.cs
 cf6698d9f218cada  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContext.cs
 4fcd90195d9b7b56  src/ApprovalsService.Application/Persistence/IApprovalsServiceDbContextFactory.cs
@@ -5071,8 +5071,8 @@ ecd23f6761650b60  (scaffold) src/ApprovalsService.Api/Persistence/Common/ICorrel
 3092856a67a9d7b1  (scaffold) src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  (scaffold) src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 7384b04f80ec9ae1  (scaffold) src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 9a750c081ae66354  (scaffold) src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 0ce9db0cd30d71ee  (scaffold) src/ApprovalsService.Migrations/ApprovalsService.Migrations.csproj
 a924038e5eb8a5db  (scaffold) src/ApprovalsService.Migrations/Program.cs
@@ -5194,8 +5194,8 @@ ecd23f6761650b60  src/ApprovalsService.Api/Persistence/Common/ICorrelation.cs
 3092856a67a9d7b1  src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 9ba766c768e9e50e  src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 9a750c081ae66354  src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 
 [wolverine efcore-sqlserver vertical-slice controllers]
@@ -5229,8 +5229,8 @@ ecd23f6761650b60  (scaffold) src/ApprovalsService.Api/Persistence/Common/ICorrel
 3092856a67a9d7b1  (scaffold) src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  (scaffold) src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 7384b04f80ec9ae1  (scaffold) src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  (scaffold) src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 9a750c081ae66354  (scaffold) src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 0ce9db0cd30d71ee  (scaffold) src/ApprovalsService.Migrations/ApprovalsService.Migrations.csproj
 a924038e5eb8a5db  (scaffold) src/ApprovalsService.Migrations/Program.cs
@@ -5340,8 +5340,8 @@ ecd23f6761650b60  src/ApprovalsService.Api/Persistence/Common/ICorrelation.cs
 3092856a67a9d7b1  src/ApprovalsService.Api/Persistence/Common/ISoftDelete.cs
 32bf9eb09c912a91  src/ApprovalsService.Api/Persistence/Common/EntityStamp.cs
 9ba766c768e9e50e  src/ApprovalsService.Api/Persistence/ApprovalsServiceDbContext.cs
-c930259c8747ea03  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
-4ee954c641d341b7  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
+a505307ca32f4290  src/ApprovalsService.Api/Persistence/DatabaseSchemaCheck.cs
+308aa231fe5bb013  src/ApprovalsService.Api/Persistence/DatabaseHealthCheck.cs
 9a750c081ae66354  src/ApprovalsService.Api/Persistence/PersistenceRegistration.cs
 
 [wolverine marten clean-architecture minimal-api]
