@@ -97,6 +97,10 @@ app.Configure(config =>
             .WithDescription("Accept pack changes on purpose: re-read the packs (download URL packs again) and rewrite .architect/packs.lock.")
             .WithExample("packs", "update")
             .WithExample("packs", "update", "acme/house-rules");
+        packsBranch.AddCommand<PacksCheckCommand>("check")
+            .WithDescription("Check a pack before publishing it: it loads and layers over the built-in pack, its fixture specs validate and render, and its version fits the change since the version published before.")
+            .WithExample("packs", "check", "./packs/luna-saga", "--spec", "./samples/shop.yaml")
+            .WithExample("packs", "check", "./packs/luna-saga", "--previous", "nuget:luna-saga@1.0.0");
         packsBranch.AddCommand<PacksPackCommand>("pack")
             .WithDescription("Zip a pack folder into <id>-<version>.zip with its SHA-256, ready to share from a URL.")
             .WithExample("packs", "pack", "./packs/house-rules", "--output", "./dist");

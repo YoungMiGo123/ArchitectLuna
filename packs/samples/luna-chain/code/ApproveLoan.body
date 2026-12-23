@@ -1,0 +1,5 @@
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var loan = await dbContext.Loans.FirstAsync(l => l.Id == message.Id, cancellationToken);
+        loan.Status = LoanStatus.Approved;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Result<ApproveLoanResult>.Success(ApproveLoanResult.From(loan));

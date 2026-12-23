@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+LUNA_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"   # the ArchitectLuna repo; build it first: dotnet build ArchitectLuna.slnx
 # Proves the luna-mapster pack end to end:
 #   1. applies bookshop.yaml twice: with the pack, and the same spec with its packs: entry dropped;
 #   2. writes the three bespoke handler bodies into both (fill_handlers.py), builds and tests both;
@@ -15,7 +16,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LUNA=(dotnet "${LUNA_CLI:-/tmp/luna-cli/architect-luna.dll}")
+LUNA=(dotnet "${LUNA_CLI:-$LUNA_REPO/src/ArchitectLuna.Cli/bin/Debug/net10.0/architect-luna.dll}")
 WORK="${WORK:-/tmp/luna-mapster/prove}"
 PG_CONTAINER=luna-luna-mapster-pg
 PG_PORT=55435

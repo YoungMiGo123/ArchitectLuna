@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+LUNA_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"   # the ArchitectLuna repo; build it first: dotnet build ArchitectLuna.slnx
 # Proves the luna-resilience pack end to end: applies storefront.yaml, writes the three handlers,
 # builds and tests the solution, runs it on PostgreSQL against a stub of the payments and shipping
 # services (stub.py), and shows with curl that retries, timeouts and the circuit breaker work. Then
@@ -9,7 +10,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-LUNA="${LUNA:-dotnet /tmp/luna-cli/architect-luna.dll}"
+LUNA="${LUNA:-dotnet $LUNA_REPO/src/ArchitectLuna.Cli/bin/Debug/net10.0/architect-luna.dll}"
 WORK=/tmp/luna-resilience/prove
 APP=Storefront
 SOL="$WORK/$APP"

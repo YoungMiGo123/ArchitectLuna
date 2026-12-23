@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+LUNA_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"   # the ArchitectLuna repo; build it first: dotnet build ArchitectLuna.slnx
 # Proves the luna-saga pack end to end on the shop sample (shop.yaml):
 #   apply -> write the hand-written code (code/) -> apply again -> build (no warnings) -> test ->
 #   Postgres -> migrations -> run the Api, then
@@ -15,7 +16,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PACK="$(cd "$HERE/../../luna-saga" && pwd)"
-LUNA="${LUNA:-dotnet /tmp/luna-cli/architect-luna.dll}"
+LUNA="${LUNA:-dotnet $LUNA_REPO/src/ArchitectLuna.Cli/bin/Debug/net10.0/architect-luna.dll}"
 WORK="${WORK:-/tmp/luna-saga/prove}"
 APP=Shop
 SOL="$WORK/$APP"

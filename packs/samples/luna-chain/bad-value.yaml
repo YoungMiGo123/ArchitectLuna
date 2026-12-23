@@ -1,0 +1,28 @@
+# Bad on purpose: a link that isn't a class name, and one listed twice.
+solution: Lending
+adapter: mediator
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-chain
+
+features:
+  - name: Loans
+    entities:
+      - name: Loan
+        fields:
+          - CustomerId: Guid
+          - { name: AmountCents, type: long, rules: [GreaterThan(0)] }
+          - { name: Status, type: enum, values: [Requested, Approved, Rejected], default: Requested, readOnly: true }
+    commands:
+      - name: ApproveLoan
+        kind: update
+        returns: Loan
+        luna-chain/chain: [CheckCreditLimit, checkFraudScore, CheckCreditLimit]
+        fields:
+          - ApproverId: Guid
+          - SecondApproverId: Guid?
+    queries:
+      - name: QuoteLoan
+        params: [AmountCents: long, Months: int]
+        returns: [MonthlyCents: long]
+        luna-chain/chain: [CapLoanTerm]

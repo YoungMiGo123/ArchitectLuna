@@ -1,0 +1,2 @@
+        await Task.CompletedTask;
+        return Result<QuoteLoanResult>.Success(new QuoteLoanResult((message.AmountCents + message.Months - 1) / message.Months));

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+LUNA_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"   # the ArchitectLuna repo; build it first: dotnet build ArchitectLuna.slnx
 # Proves the luna-audit pack end to end: applies membership.yaml, builds and tests the solution,
 # runs it on PostgreSQL, and shows with curl and psql that creates, updates and (soft) deletes of
 # audited entities write audit rows in the same transaction, that excluded fields and non-audited
@@ -11,7 +12,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-LUNA="${LUNA:-dotnet /tmp/luna-cli/architect-luna.dll}"
+LUNA="${LUNA:-dotnet $LUNA_REPO/src/ArchitectLuna.Cli/bin/Debug/net10.0/architect-luna.dll}"
 WORK=/tmp/luna-audit/prove
 APP=Membership
 SOL="$WORK/$APP"

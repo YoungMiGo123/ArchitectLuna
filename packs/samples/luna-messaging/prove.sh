@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+LUNA_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"   # the ArchitectLuna repo; build it first: dotnet build ArchitectLuna.slnx
 # Proves the luna-messaging pack end to end on the shopfront sample:
 #   apply -> write the hand-written code -> build -> test -> Postgres -> migrations -> run the Api, then
 #   1. a command saves its data and its outbox row in one transaction (a failing save leaves neither)
@@ -16,7 +17,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LUNA="${LUNA:-dotnet /tmp/luna-cli/architect-luna.dll}"
+LUNA="${LUNA:-dotnet $LUNA_REPO/src/ArchitectLuna.Cli/bin/Debug/net10.0/architect-luna.dll}"
 WORK="${WORK:-/tmp/luna-messaging/prove}"
 APP=Shopfront
 SOL="$WORK/$APP"

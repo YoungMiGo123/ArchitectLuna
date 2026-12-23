@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+LUNA_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"   # the ArchitectLuna repo; build it first: dotnet build ArchitectLuna.slnx
 # Proves the luna-auth pack end to end:
 #   1. payroll.yaml (Mediator, clean architecture, Minimal API): apply, write the sample's own logic,
 #      build (no warnings), test (the pack's generated AccessTests too), run the Api and check every
@@ -13,7 +14,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LUNA="${LUNA:-dotnet /tmp/luna-cli/architect-luna.dll}"
+LUNA="${LUNA:-dotnet $LUNA_REPO/src/ArchitectLuna.Cli/bin/Debug/net10.0/architect-luna.dll}"
 WORK="${WORK:-/tmp/luna-auth/prove}"
 PORT="${PORT:-5103}"
 BASE="http://127.0.0.1:${PORT}"
