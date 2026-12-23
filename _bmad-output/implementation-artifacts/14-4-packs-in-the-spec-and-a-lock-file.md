@@ -42,4 +42,4 @@ src/ArchitectLuna.Cli/Packs/*, src/ArchitectLuna.Cli/Commands/PacksCommands.cs, 
 |---|---|
 | 2026-12-23 | Story created for Sprint 5 |
 | 2026-12-23 | Local prototype loop made explicit (Martin: prototype, import and build quickly) |
-| 2026-12-23 | Done (plan 020, packs foundation PR) |
+| 2026-12-23 | Done (plan 020, PR #31) |

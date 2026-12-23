@@ -63,5 +63,5 @@ Epic 3 (languages) and Epic 5 (modules from a core repo), until the pilot shows 
 
 | Story | Commit | Notes |
 |---|---|---|
-| 14.1 | 3717d25 (PR: packs foundation) | Golden corpus: 3 sample specs × 40 combinations in `tests/golden/`, `update.sh`. Moved ahead of the rest of Sprint 5 at Martin's ask. |
-| 13.1, 14.2, 14.3, 14.4, 14.17 | PR: packs foundation | Plan 020. Pack manifest and loader, `TemplateCatalog` (ids, 7 hooks, overrides, added files, strict mode), `packs:` in the spec, lock with `--locked`, folder and URL sources with a cache, `packs list/update/pack`, MCP `list_packs`/`update_packs`, render before write. Example `packs/examples/house-rules`. |
+| 14.1 | 59c4d23 (PR #31) | Golden corpus: 3 sample specs × 40 combinations in `tests/golden/`, `update.sh`. Moved ahead of the rest of Sprint 5 at Martin's ask. |
+| 13.1, 14.2, 14.3, 14.4, 14.17 | c9aa14f, ca4a058 (PR #31) | Plan 020. Pack manifest and loader, `TemplateCatalog` (ids, 7 hooks, overrides, added files, strict mode), `packs:` in the spec, lock with `--locked`, folder and URL sources with a cache, `packs list/update/pack`, MCP `list_packs`/`update_packs`, render before write. Example `packs/examples/house-rules`. |

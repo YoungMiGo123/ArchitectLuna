@@ -38,4 +38,4 @@ src/ArchitectLuna.Cli/Scaffolding/{SpecApplier,GenerationRunner,SpecPlanner}.cs,
 |---|---|
 | 2026-12-23 | Story created for Sprint 5 |
 | 2026-12-23 | Moved to Sprint 5 track D (pack foundation) |
-| 2026-12-23 | Done (plan 020, packs foundation PR) |
+| 2026-12-23 | Done (plan 020, PR #31) |

@@ -39,4 +39,4 @@ src/ArchitectLuna.Core/Packs/PackArchive.cs, src/ArchitectLuna.Cli/Packs/PackSou
 | Date | Change |
 |---|---|
 | 2026-12-23 | Story created for Sprint 5 |
-| 2026-12-23 | Done (plan 020, packs foundation PR) |
+| 2026-12-23 | Done (plan 020, PR #31) |
