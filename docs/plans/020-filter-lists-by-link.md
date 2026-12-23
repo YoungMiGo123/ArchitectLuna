@@ -1,4 +1,4 @@
-# Plan 018: Filter lists by a link
+# Plan 020: Filter lists by a link
 
 - **Status:** Done
 - **Complexity:** L (a new file under `ArchitectLuna.Core/Generation/`; spans both adapters, four providers and both API styles)

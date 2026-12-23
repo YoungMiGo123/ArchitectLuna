@@ -155,7 +155,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     /// <summary>
     /// SQL Server has no exclusion constraint, so a noOverlap check and its save run inside the DbContext's
     /// <c>RunLockedAsync</c>: one transaction holding an application lock on the group (<c>Booking:&lt;MachineId&gt;</c>),
-    /// so a second request for the same group waits, then sees the first one's row (docs/plans/019).
+    /// so a second request for the same group waits, then sees the first one's row (docs/plans/021).
     /// </summary>
     private static string LockedForNoOverlap(EntityModel entity, string body)
     {
@@ -505,7 +505,7 @@ public sealed class EfCorePersistenceGenerator : IPersistenceGenerator
     }
 
     /// <summary>
-    /// noOverlap (docs/plans/019). On PostgreSQL an index under the name of the exclusion constraint, which `apply`
+    /// noOverlap (docs/plans/021). On PostgreSQL an index under the name of the exclusion constraint, which `apply`
     /// turns into that constraint in the migration (EF Core has no exclusion constraints of its own); on SQL
     /// Server a plain index for the overlap check.
     /// </summary>

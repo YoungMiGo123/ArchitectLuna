@@ -5,7 +5,7 @@ using ArchitectLuna.Core.Naming;
 namespace ArchitectLuna.Core.Generation;
 
 /// <summary>
-/// The code that keeps an entity's <see cref="EntityModel.NoOverlap"/> periods apart (docs/plans/019-no-overlapping-periods.md).
+/// The code that keeps an entity's <see cref="EntityModel.NoOverlap"/> periods apart (docs/plans/021-no-overlapping-periods.md).
 /// Create and Update check for a row that overlaps and answer 409 naming it; each provider then makes the check
 /// hold under load: an exclusion constraint (EF Core on PostgreSQL), a lock held until the save commits (SQL
 /// Server, Marten) or a process-wide lock (in-memory).

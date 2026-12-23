@@ -9,7 +9,7 @@ using Xunit;
 namespace ArchitectLuna.Template.Tests;
 
 /// <summary>
-/// Story 8.1 (docs/plans/019-no-overlapping-periods.md): <c>noOverlap</c> keeps two rows' periods apart, with a
+/// Story 8.1 (docs/plans/021-no-overlapping-periods.md): <c>noOverlap</c> keeps two rows' periods apart, with a
 /// 409 that names the row in the way and a guarantee under load from every provider.
 /// </summary>
 public sealed class NoOverlapTests

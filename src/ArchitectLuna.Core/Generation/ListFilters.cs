@@ -7,7 +7,7 @@ namespace ArchitectLuna.Core.Generation;
 /// <summary>
 /// The optional query-string filters on an entity's paged list: one per link to another entity
 /// (<see cref="FieldModel.References"/>), so <c>GET /vehicles?customerId=...</c> lists one customer's
-/// vehicles (docs/plans/018-filter-lists-by-link.md). Like Page and PageSize they never join
+/// vehicles (docs/plans/020-filter-lists-by-link.md). Like Page and PageSize they never join
 /// <see cref="QueryModel.Params"/>, so they don't change the route.
 /// </summary>
 public static class ListFilters

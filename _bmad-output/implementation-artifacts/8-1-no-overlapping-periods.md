@@ -12,7 +12,7 @@ See Story 8.1 in `../planning-artifacts/epics.md` (Epic 8) — kept there as the
 
 ## Tasks / Subtasks
 
-- [x] Plan: `docs/plans/019-no-overlapping-periods.md` (the guarantee per provider; the end is free by default, `endTaken: true` takes it)
+- [x] Plan: `docs/plans/021-no-overlapping-periods.md` (the guarantee per provider; the end is free by default, `endTaken: true` takes it)
 - [x] Spec key end to end (loader, schema, export, diff, guide, MCP serves guide and schema, sample `equipment-rental`)
 - [x] Constraint or lock per provider (PostgreSQL exclusion constraint; SQL Server `sp_getapplock`; Marten advisory lock; in-memory lock)
 - [x] Test with simultaneous requests (every provider, against real PostgreSQL and SQL Server)
@@ -47,7 +47,7 @@ Claude Opus 5.5 (Sprint 4, track A)
 - `src/ArchitectLuna.Persistence.EfCore/EfCorePersistenceGenerator.cs`, `.Marten/MartenPersistenceGenerator.cs`,
   `.InMemory/InMemoryPersistenceGenerator.cs`, `src/ArchitectLuna.Cli/Scaffolding/EfMigrations.cs`
 - `tests/ArchitectLuna.Template.Tests/NoOverlapTests.cs` (new), `tests/ArchitectLuna.Core.Tests/Spec/SpecModelErrorsTests.cs`
-- Guide, spec reference, cookbook, known limits, skill, schema, `docs/plans/019-no-overlapping-periods.md`,
+- Guide, spec reference, cookbook, known limits, skill, schema, `docs/plans/021-no-overlapping-periods.md`,
   `samples/equipment-rental/` (new)
 
 ## Change Log
@@ -56,4 +56,4 @@ Claude Opus 5.5 (Sprint 4, track A)
 |---|---|
 | 2026-12-22 | Story created (backlog) |
 | 2026-12-23 | Proposed for Sprint 4, track A (ready-for-dev) |
-| 2026-12-23 | Done on Sprint 4 track A (plan 019) |
+| 2026-12-23 | Done on Sprint 4 track A (plan 021) |
