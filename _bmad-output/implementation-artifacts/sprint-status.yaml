@@ -11,7 +11,7 @@ project: ArchitectLuna
 project_key: architectluna
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts
-current_sprint: 3
+current_sprint: 4   # proposed 2026-12-23, not started (sprint-4.md)
 
 development_status:
   # Epic 1: One spec file in, whole solution out (Sprint 1)
@@ -28,13 +28,14 @@ development_status:
 
   # Epic 2: AI native, and easy to learn (Sprint 2, two parallel tracks)
   # Track A (AI-native surface): 2.1-2.4, 2.7. Track B (samples and human docs): 2.5, 2.6.
-  epic-2: in-progress
+  # Track B merged via PR #18 (54cd95f), 2026-12-22.
+  epic-2: done
   2-1-agent-guide: done
   2-2-json-schema-and-validate: done
   2-3-one-surface-for-humans-and-agents: done
   2-4-claude-skill: done
-  2-5-sample-gallery: ready-for-dev
-  2-6-user-guide-and-cookbook: ready-for-dev
+  2-5-sample-gallery: done
+  2-6-user-guide-and-cookbook: done
   2-7-prove-both-flows: done
   # Added 2026-12-22 (Martin: "the aspire app host project should be included in every item"); plan docs/plans/011.
   2-8-aspire-apphost-and-solution-readme: done
@@ -44,6 +45,13 @@ development_status:
   # (docs/plans/012-modules-split-specs-wolverine-db.md) — delivered 2026-12-22 outside a sprint.
   epic-4: done
 
+  # Delivered outside a sprint, 2026-12-22 (delivered-outside-sprints.md): PR #15 controllers,
+  # validation, Problem Details (plan 010); #16 MCP server (plan 009); #17 faster apply; #19 Wolverine
+  # apps start outside Development; #21/#22 plans 012-013; #23 plans 014-015 (links, enums, returns:,
+  # storage in hand-written handlers, Migrations project, unique, default, kind: action, ...).
+
+  # Epics 3, 5 and 6 wait on Martin's answers to plan 016's "Decisions needed" (and on choosing
+  # between plan 016 and the unmerged template-packs design on branch claude/project-thread-bupy9l).
   # Epic 3: Language-neutral core (multi-language readiness) — stories only, not scheduled yet.
   epic-3: backlog
   3-1-neutral-field-type-vocabulary: backlog
@@ -93,22 +101,35 @@ development_status:
   7-9-see-which-solutions-are-behind: backlog
   epic-7-retrospective: optional
 
-  # Epic 8: Business rules in the spec — stories only, not scheduled yet.
+  # Epic 8: Business rules in the spec. 8.1 proposed for Sprint 4, track A.
   epic-8: backlog
-  8-1-no-overlapping-periods: backlog
+  8-1-no-overlapping-periods: ready-for-dev
   epic-8-retrospective: optional
 
   # Epic 9: Evolving a solution safely (Sprint 3, three parallel tracks) — docs/plans/017.
   # Found by building samples/auto-workshop from scratch (Martin, 2026-12-23).
-  # Planned as three tracks; ran in one thread (sprint-3.md). 9.3 moved to the backlog.
+  # Planned as three tracks; ran in one thread (sprint-3.md). Sprint 3 closed 2026-12-23 (PR #24).
+  # 9.3 and the gaps plan 017 left open (9.10-9.13) are proposed for Sprint 4 (sprint-4.md).
   epic-9: in-progress
   9-1-results-built-from-entities: done
   9-2-number-rules-on-small-types: done
-  9-3-filter-lists-by-link: backlog
+  9-3-filter-lists-by-link: ready-for-dev
   9-4-retry-a-migration-that-could-not-be-added: done
   9-5-rename-a-field-and-keep-its-data: done
   9-6-warn-about-risky-schema-changes: done
   9-7-index-a-field: done
   9-8-small-fixes-net11-spec-init-guide: done
   9-9-auto-workshop-sample: done
+  9-10-rename-an-entity-and-keep-its-table: ready-for-dev
+  9-11-column-size-from-maximum-length: ready-for-dev
+  9-12-faster-smoke-test: ready-for-dev
+  9-13-fix-the-plan-output-tests: ready-for-dev
   epic-9-retrospective: optional
+
+  # Epic 10: Proven on every database and platform it claims (gaps in verification, 2026-12-23).
+  # 10.1 proposed for Sprint 4, track C. 10.2 needs a Mac and a Windows machine.
+  # GitHub Actions stay manual-only by Martin's choice (2026-12-22); not a story.
+  epic-10: backlog
+  10-1-sql-server-at-runtime: ready-for-dev
+  10-2-install-and-run-on-mac-and-windows: backlog
+  epic-10-retrospective: optional

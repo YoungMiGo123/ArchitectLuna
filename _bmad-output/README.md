@@ -10,6 +10,7 @@ default output folder, so its workflows find these files if the BMAD tooling is 
 | Epics and their stories, with acceptance criteria | `planning-artifacts/epics.md` |
 | **Sprint status** (one line per epic and story, the live tracker) | `implementation-artifacts/sprint-status.yaml` |
 | Sprint record (goal, what landed, commits) | `implementation-artifacts/sprint-N.md` |
+| Work merged between sprints | `implementation-artifacts/delivered-outside-sprints.md` |
 | One file per story (story, acceptance criteria, tasks, dev record, change log) | `implementation-artifacts/{epic}-{story}-{slug}.md` |
 
 ## How work flows
