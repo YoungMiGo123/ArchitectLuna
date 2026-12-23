@@ -48,12 +48,13 @@ public sealed class WolverineAdapter : IFrameworkAdapter
         new MessageFieldRenderModel { Name = "PageSize", Type = "int", DefaultValue = "20" },
     };
 
-    private readonly TemplateEngine _templateEngine = new();
-    private readonly EmbeddedTemplateProvider _templateProvider = new();
+    private readonly TemplateCatalog _templates;
     private readonly IPersistenceGenerator _persistence;
 
-    public WolverineAdapter(IPersistenceGenerator? persistence = null)
+    /// <param name="templates">The templates to render with: the built-in ones, or packs layered over them (plan 020).</param>
+    public WolverineAdapter(IPersistenceGenerator? persistence = null, TemplateCatalog? templates = null)
     {
+        _templates = templates ?? TemplateCatalog.BuiltIn;
         _persistence = persistence ?? new NullPersistenceGenerator();
     }
 
@@ -653,7 +654,6 @@ public sealed class WolverineAdapter : IFrameworkAdapter
 
     private string Render(string folder, string templateFileName, object model)
     {
-        var templateText = _templateProvider.GetTemplate(folder, templateFileName);
-        return _templateEngine.Render(templateText, $"{folder}/{templateFileName}", model);
+        return _templates.Render(folder, templateFileName, model);
     }
 }

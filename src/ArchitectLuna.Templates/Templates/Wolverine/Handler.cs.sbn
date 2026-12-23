@@ -5,6 +5,7 @@
 {{~ for u in handler_usings ~}}
 using {{ u }};
 {{~ end ~}}
+{{~ hook "handler.usings" ~}}
 {{~ if manages_own_transaction ~}}
 using Wolverine.Attributes;
 {{~ end ~}}
@@ -28,6 +29,7 @@ using {{ alias }};
 {{~ end ~}}
 public static class {{ handler_name }}
 {
+    {{~ hook "handler.members" ~}}
     {{~ if is_bespoke ~}}
     public static async Task<{{ result_type }}> Handle(
         {{ message_name }} message,
@@ -46,6 +48,7 @@ public static class {{ handler_name }}
         {{ handler_open }}
 
         {{~ end ~}}
+        {{~ hook "handler.before-body" ~}}
         // <architect:region name="handler-body">
         {{ handler_body }}
         // </architect:region>

@@ -31,6 +31,12 @@ public static class SpecPlanner
 
         /// <summary>Hand-edited files of a renamed entity whose code apply carries to the file with the new name: (old, new).</summary>
         public IReadOnlyList<(string From, string To)> Moved { get; init; } = Array.Empty<(string, string)>();
+
+        /// <summary>How the packs differ from .architect/packs.lock, with the files each one shapes.</summary>
+        public IReadOnlyList<Core.Packs.PackChange> PackChanges { get; init; } = Array.Empty<Core.Packs.PackChange>();
+
+        /// <summary>Why rendering failed (a template error, or two templates writing one path); apply would write nothing. Null when it renders.</summary>
+        public string? RenderError { get; init; }
     }
 
     /// <summary>Null when the assessment never got as far as a model (invalid spec, target taken).</summary>
@@ -41,10 +47,24 @@ public static class SpecPlanner
             return null;
         }
 
-        var produced = GenerationRunner.Produce(assessment.Desired);
+        IReadOnlyList<Core.Generation.GeneratedFile> produced;
+        try
+        {
+            produced = GenerationRunner.Produce(assessment.Desired, assessment.Packs);
+        }
+        catch (ArchitectLuna.Templates.TemplateRenderException ex)
+        {
+            return new FilePlan(assessment.Action == "create", Array.Empty<string>(), 0, Array.Empty<FileToDelete>(), Array.Empty<string>(), Array.Empty<string>())
+            {
+                RenderError = ex.Message,
+                PackChanges = assessment.PackChanges,
+            };
+        }
+
+        var packChanges = SpecApplier.WithFiles(assessment.PackChanges, produced);
         if (assessment.Action == "create")
         {
-            return new FilePlan(true, produced.Select(f => f.RelativePath).ToList(), 0, Array.Empty<FileToDelete>(), Array.Empty<string>(), Array.Empty<string>());
+            return new FilePlan(true, produced.Select(f => f.RelativePath).ToList(), 0, Array.Empty<FileToDelete>(), Array.Empty<string>(), Array.Empty<string>()) { PackChanges = packChanges };
         }
 
         var root = assessment.Root;
@@ -89,9 +109,10 @@ public static class SpecPlanner
 
         return new FilePlan(false, create, regenerate, delete, kept, stale)
         {
-            OverwrittenEdits = HandEdits.FindOverwritten(root, produced, manifest),
+            OverwrittenEdits = HandEdits.FindOverwritten(root, produced.Where(f => !(f.WriteOnce && File.Exists(FullPath(root, f.RelativePath)))).ToList(), manifest),
             Leftovers = leftovers,
             Moved = moved,
+            PackChanges = packChanges,
         };
     }
 

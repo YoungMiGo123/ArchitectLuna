@@ -35,6 +35,27 @@ public static partial class SpecWriter
         sb.AppendLine($"solutionFormat: {Scalar(spec.SolutionFormat)}");
         sb.AppendLine("database:");
         sb.AppendLine($"  applyMode: {Scalar(spec.DatabaseApplyMode)}");
+        if (spec.Packs.Count > 0)
+        {
+            sb.AppendLine("packs:");
+            foreach (var pack in spec.Packs)
+            {
+                sb.AppendLine($"  - source: {Scalar(pack.Source)}");
+                if (pack.Sha256 is { } sha256)
+                {
+                    sb.AppendLine($"    sha256: {sha256}");
+                }
+
+                if (pack.Options is { Count: > 0 } options)
+                {
+                    sb.AppendLine("    options:");
+                    foreach (var (name, value) in options.OrderBy(o => o.Key, StringComparer.Ordinal))
+                    {
+                        sb.AppendLine($"      {name}: {Scalar(value)}");
+                    }
+                }
+            }
+        }
 
         if (spec.Features.Count == 0)
         {

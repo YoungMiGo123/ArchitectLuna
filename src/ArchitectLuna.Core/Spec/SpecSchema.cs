@@ -48,6 +48,7 @@ public static class SpecSchema
                 }, key),
                 "include" => Described(new JsonObject { ["anyOf"] = new JsonArray(NonEmptyString(), ListOf(NonEmptyString())) }, key),
                 "features" => Described(ListOf(Ref("feature")), key),
+                "packs" => Described(ListOf(new JsonObject { ["anyOf"] = new JsonArray(NonEmptyString(), Ref("pack")) }), key),
                 _ => Option(options[key.Name], key),
             };
         }
@@ -84,6 +85,16 @@ public static class SpecSchema
                     ["description"] = "A FluentValidation rule expression.",
                     ["examples"] = Strings(SpecDefinition.RuleExamples),
                 },
+                ["pack"] = MappingOf(SpecDefinition.Pack, k => k.Name switch
+                {
+                    "source" => Described(NonEmptyString(), k),
+                    "sha256" => Described(new JsonObject { ["type"] = "string", ["pattern"] = "^[0-9a-fA-F]{64}$" }, k),
+                    _ => Described(new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["additionalProperties"] = new JsonObject { ["type"] = new JsonArray("string", "boolean", "number") },
+                    }, k),
+                }),
                 ["feature"] = MappingOf(SpecDefinition.Feature, k => k.Name switch
                 {
                     "module" or "name" => Described(Ref("identifier"), k),
