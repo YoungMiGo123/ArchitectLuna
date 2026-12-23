@@ -1,4 +1,4 @@
-# AutoWorkshop: built from scratch, then grown over four rounds
+# AutoWorkshop: built from scratch, then grown over five rounds
 
 A car-service workshop API (customers, their vehicles, service jobs, parts used on a job, mechanics)
 made with ArchitectLuna alone, on **.NET 11, EF Core and PostgreSQL**, run through the Aspire AppHost.
@@ -9,7 +9,7 @@ handlers that keep building and a database that keeps its data.
 [`recipe.sh`](recipe.sh) does it; [`samples/regenerate.sh`](../regenerate.sh) runs it in an empty folder.
 `solution.yaml` holds the settings and `include: [features]`; each round copies its feature files from
 [`steps/<n>/features/`](steps/) into `features/`, as you would edit them. [`features/`](features/) holds the
-spec as it stands after round 4. The only code not written by the tool
+spec as it stands after round 5. The only code not written by the tool
 is in [`steps/handlers/`](steps/handlers/): the bodies of five bespoke handlers, put in their
 `handler-body` regions.
 
@@ -19,14 +19,15 @@ is in [`steps/handlers/`](steps/handlers/): the bodies of five bespoke handlers,
 | 2 | Parts; a `JobPart` entity linking jobs and parts; `PreferredContact` enum; `Phone` made required; `Year` from `int` to `short` with a range rule; new required `Mileage` and `Vin`; `GetJobCost` returning its own fields | `plan` warns what existing rows get (`existing-rows-filled`); the migration says EF Core may lose data; the round-1 handlers still build although Vehicle and ServiceJob gained fields |
 | 3 | `Phone` renamed to `MobileNumber` with `renamedFrom: Phone`; `Vehicle.Model` removed; `index: true` on `BookedFor`; Mechanics and an optional `MechanicId` link | the removal needs `--allow-removals`, the rename doesn't; the migration renames the column (data kept) and adds the index |
 | 4 | two optional fields | every handler still builds; one migration per round |
+| 5 | `Mechanic` renamed to `Technician` with `renamedFrom: Mechanic` (`MechanicId` now `references: Technician`); its `FullName` gets `MaximumLength(120)` | no `--allow-removals`; `plan` says `renamed: entity Mechanics.Mechanic -> Technician` and warns `column-shortened`; the migration `RenameMechanicToTechnician` renames the table, its key and the link to it (rows kept) and sizes `FullName` to `varchar(120)`; a hand edit in `CreateMechanicHandler` moves to `CreateTechnicianHandler` |
 
-[`AutoWorkshop/`](../../generated-samples/AutoWorkshop/) is the solution after round 4. Run it:
+[`AutoWorkshop/`](../../generated-samples/AutoWorkshop/) is the solution after round 5. Run it:
 
 ```bash
 dotnet run --project generated-samples/AutoWorkshop/src/AutoWorkshop.AppHost   # PostgreSQL in Docker, the migrations, the API
 ```
 
-The AppHost runs the Migrations project (all four migrations) before the API starts. Then, for example:
+The AppHost runs the Migrations project (all five migrations) before the API starts. Then, for example:
 `POST /api/v1/customers`, `POST /api/v1/vehicles`, `POST /api/v1/service-jobs`,
 `PUT /api/v1/service-jobs/{id}/start-job`, `GET /api/v1/service-jobs/get-job-cost/{id}` and
 `GET /api/v1/customers/{customerId}/vehicles`.

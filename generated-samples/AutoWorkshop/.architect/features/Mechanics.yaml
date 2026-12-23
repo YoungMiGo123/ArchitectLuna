@@ -1,30 +1,33 @@
 name: Mechanics
 module: 
 entities:
-- name: Mechanic
+- name: Technician
   fields:
   - name: FullName
     type: string
-    rules: []
+    rules:
+    - MaximumLength(120)
   - name: HourlyRateCents
     type: long
     rules:
     - GreaterThan(0)
   behaviours: 
+  renamedFrom: Mechanic
 commands:
-- name: CreateMechanic
+- name: CreateTechnician
   kind: Create
   fields:
   - name: FullName
     type: string
-    rules: []
+    rules:
+    - MaximumLength(120)
   - name: HourlyRateCents
     type: long
     rules:
     - GreaterThan(0)
   route: 
-  entityName: Mechanic
-- name: UpdateMechanic
+  entityName: Technician
+- name: UpdateTechnician
   kind: Update
   fields:
   - name: Id
@@ -32,23 +35,24 @@ commands:
     rules: []
   - name: FullName
     type: string
-    rules: []
+    rules:
+    - MaximumLength(120)
   - name: HourlyRateCents
     type: long
     rules:
     - GreaterThan(0)
   route: 
-  entityName: Mechanic
-- name: DeleteMechanic
+  entityName: Technician
+- name: DeleteTechnician
   kind: Delete
   fields:
   - name: Id
     type: Guid
     rules: []
   route: 
-  entityName: Mechanic
+  entityName: Technician
 queries:
-- name: GetMechanicById
+- name: GetTechnicianById
   params:
   - &o0
     name: Id
@@ -62,11 +66,11 @@ queries:
   isCollection: false
   isPaged: false
   route: 
-  entityName: Mechanic
-- name: GetAllMechanics
+  entityName: Technician
+- name: GetAllTechnicians
   params: []
   resultFields: *o1
   isCollection: true
   isPaged: true
   route: 
-  entityName: Mechanic
+  entityName: Technician

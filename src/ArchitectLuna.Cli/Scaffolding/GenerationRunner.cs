@@ -37,6 +37,9 @@ public static class GenerationRunner
         /// <summary>Files no longer generated that were kept because they may be hand-edited.</summary>
         public IReadOnlyList<string> Leftovers { get; init; } = Array.Empty<string>();
 
+        /// <summary>Files of a renamed entity whose hand-written code went to the file with the new name.</summary>
+        public IReadOnlyList<MovedFile> Moved { get; init; } = Array.Empty<MovedFile>();
+
         /// <summary>The EF Core migration this run added, or why it couldn't; null when none was needed.</summary>
         public MigrationResult? Migration { get; init; }
 
@@ -82,6 +85,9 @@ public static class GenerationRunner
         Timings.Report($"render {files.Count} file(s)", renderTimer.Elapsed);
 
         var schemaBefore = EfMigrations.ReadSchemaFiles(root, model);
+
+        // A renamed entity's files get new names: carry hand-written code to them before they are written.
+        var moved = RenamedFiles.Move(root, manifest, files.Select(f => f.RelativePath).ToHashSet(StringComparer.Ordinal), EfMigrations.EntityRenames(model), EntityNames(model));
         var overwritten = HandEdits.FindOverwritten(root, files, manifest)
             .Select(path => new BackedUpFile(path, HandEdits.BackUp(root, HandEdits.OverwrittenFolder, path)))
             .ToList();
@@ -126,6 +132,15 @@ public static class GenerationRunner
             }
         }
 
+        if (moved.Count > 0)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[yellow]Moved hand-written code of {moved.Count} file(s) of a renamed entity to the file with the new name, with the entity's name changed in it. Check it (a copy of each old file was kept):[/]");
+            foreach (var file in moved)
+            {
+                AnsiConsole.MarkupLineInterpolated($"  [yellow]- {file.From} -> {file.To} (copy: {file.BackupPath})[/]");
+            }
+        }
+
         foreach (var path in leftovers)
         {
             AnsiConsole.MarkupLineInterpolated($"[yellow]Warning: {path} is no longer generated, but may hold code of yours, so it was kept and is still in use. Delete it if you don't need it.[/]");
@@ -161,8 +176,12 @@ public static class GenerationRunner
         }
 
         AnsiConsole.MarkupLineInterpolated($"[green]Generated {fileCount} file(s) using the '{model.Adapter}' adapter (persistence: {model.Persistence}).[/]");
-        return new Outcome(true, fileCount, pruned) { StaleRegions = staleRegions, OverwrittenEdits = overwritten, Leftovers = leftovers, Migration = migration };
+        return new Outcome(true, fileCount, pruned) { StaleRegions = staleRegions, OverwrittenEdits = overwritten, Leftovers = leftovers, Moved = moved, Migration = migration };
     }
+
+    /// <summary>Every entity's name, so a rename leaves alone another entity whose name contains the renamed one.</summary>
+    internal static IReadOnlyCollection<string> EntityNames(ArchitectModel model) =>
+        model.Features.SelectMany(f => f.Entities).Select(e => e.Name).ToList();
 
     /// <summary>
     /// Every file a (valid) model generates, in generation order, without touching disk: enums, entity

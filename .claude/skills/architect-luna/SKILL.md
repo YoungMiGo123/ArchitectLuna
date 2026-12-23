@@ -52,6 +52,7 @@ Things the request implies but the spec can't say directly (see the guide's *Wha
 - "No two may have the same" (serial numbers, usernames): `unique: true` on the field; a duplicate answers 409.
 - A field they search or sort by (a date, a status): `index: true`.
 - "Rename X to Y" on an existing field: `{ name: Y, type: <same type>, renamedFrom: X }`, never a removal plus an addition (that drops the column with its data).
+- "Rename entity X to Y": `- name: Y` with `renamedFrom: X` in the same feature, and change every `references: X` and `returns: X` to Y in the same edit; the table and its rows are kept.
 - In a handler you write, build an entity's result with `XResult.From(entity)` or `.Select(XResult.Projection)`, not `new XResult(...)`, so it survives field changes.
 - Links between entities are `Guid` `<Entity>Id` fields with `references: <Entity>` (existence is checked).
 - "Starts as / unless stated otherwise": `default: Open` on the field; add `readOnly: true` when clients may not set it.

@@ -1,0 +1,8 @@
+name: Parts
+entities:
+  - name: Part
+    fields:
+      - { name: Sku, type: string, unique: true, rules: [MaximumLength(40)] }
+      - Name: string
+      - { name: PriceCents, type: long, rules: [GreaterThan(0)] }
+      - { name: StockQuantity, type: int, default: 0, rules: [GreaterThanOrEqualTo(0)] }

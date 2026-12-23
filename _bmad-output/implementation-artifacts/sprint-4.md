@@ -25,8 +25,8 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 |---|---|---|---|
 | 9.3 | Filter lists by a link | A | ready-for-dev |
 | 8.1 | No overlapping periods (`noOverlap`) | A | ready-for-dev |
-| 9.10 | Rename an entity and keep its table | B | ready-for-dev |
-| 9.11 | Column size from maximum length | B | ready-for-dev |
+| 9.10 | Rename an entity and keep its table | B | done |
+| 9.11 | Column size from maximum length | B | done |
 | 9.13 | Fix the two plan-output tests | C | ready-for-dev |
 | 9.12 | Faster smoke test | C | ready-for-dev |
 | 10.1 | SQL Server at runtime | C | ready-for-dev |
@@ -42,3 +42,4 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 
 | Story | Commit | Notes |
 |---|---|---|
+| 9.10, 9.11 | `44bb7f4`, `b895fe1`, `bfb796d` | track B: entity `renamedFrom` (snapshot rename, moved regions), `HasMaxLength`, `column-shortened`; samples regenerated |

@@ -77,4 +77,58 @@ public sealed class SchemaChangeWarningTests : IDisposable
         Assert.Contains("changes its type or default", error.Message);
         Assert.Equal(7, error.Line);
     }
+
+    [Fact]
+    public void ShorterColumns_AreNamed()
+    {
+        var a = Assess("efcore-postgres",
+            "{ name: Name, type: string, rules: [MaximumLength(200)] }, Code: string, Notes: string?, Wide: string",
+            "{ name: Name, type: string, rules: [MaximumLength(100)] }, { name: Code, type: string, rules: [MaximumLength(10)] }, { name: Notes, type: string?, rules: [MaximumLength(500)] }, { name: Wide, type: string, rules: [MaximumLength(300)] }");
+        var warnings = a.Warnings.Where(w => w.Code == CliErrorCodes.ColumnShortened).Select(w => w.Message).ToList();
+
+        Assert.Equal(0, a.ExitCode);
+        Assert.Equal(4, warnings.Count);
+        Assert.Contains(warnings, w => w.StartsWith("field Customers.Customer.Name goes from a maximum length of 200 to 100: the migration sizes its column to 100 and fails if a stored value is longer.", StringComparison.Ordinal));
+        Assert.Contains(warnings, w => w.StartsWith("field Customers.Customer.Code gets a maximum length of 10:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ALongerColumn_IsNoWarning() =>
+        Assert.DoesNotContain(
+            Assess("efcore-postgres", "{ name: Name, type: string, rules: [MaximumLength(100)] }", "{ name: Name, type: string, rules: [MaximumLength(200)] }").Warnings,
+            w => w.Code == CliErrorCodes.ColumnShortened);
+
+    [Fact]
+    public void EntityRename_NeedsNoFlag_AndKeepsItsWarnings()
+    {
+        var root = Path.Combine(_folder, "Shop");
+        Directory.CreateDirectory(Path.Combine(root, ".architect"));
+        ModelSerializer.Save(Path.Combine(root, ".architect", "model.yaml"), GenerationTestHarness.ModelFrom(Yaml("efcore-postgres", "Name: string, Phone: string?")));
+        var spec = Path.Combine(_folder, "renamed.yaml");
+        File.WriteAllText(spec, Yaml("efcore-postgres", "Name: string, Phone: string").Replace("- name: Customer\n", "- name: Client\n        renamedFrom: Customer\n"));
+
+        var renamed = SpecApplier.Assess(spec, null, allowRemovals: false);
+
+        Assert.Equal(0, renamed.ExitCode);
+        Assert.Equal(new[] { "entity Customers.Customer -> Client" }, renamed.Diff!.Renamed);
+        Assert.Empty(renamed.Diff.Removed);
+        Assert.Contains(renamed.Warnings, w => w.Code == CliErrorCodes.ExistingRowsFilled && w.Message.StartsWith("field Customers.Client.Phone was optional", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BadEntityRename_IsAnInvalidSpec_WithItsLine()
+    {
+        var root = Path.Combine(_folder, "Shop");
+        Directory.CreateDirectory(Path.Combine(root, ".architect"));
+        ModelSerializer.Save(Path.Combine(root, ".architect", "model.yaml"), GenerationTestHarness.ModelFrom(Yaml("efcore-postgres", "Name: string")));
+        var spec = Path.Combine(_folder, "renamed.yaml");
+        File.WriteAllText(spec, Yaml("efcore-postgres", "Name: string").Replace("- name: Customer\n", "- name: Client\n        renamedFrom: Buyer\n"));
+
+        var a = SpecApplier.Assess(spec, null, allowRemovals: false);
+
+        Assert.Equal(1, a.ExitCode);
+        var error = Assert.Single(a.Errors);
+        Assert.Contains("is renamedFrom 'Buyer', which isn't an entity of feature Customers", error.Message);
+        Assert.Equal(7, error.Line);
+    }
 }

@@ -56,7 +56,7 @@ How the multi-file layout works:
 | [clinic-booking](clinic-booking/) | patients, practitioners, appointments | Mediator, EF Core + PostgreSQL, Clean Architecture, minimal APIs |
 | [fintech-ledger](fintech-ledger/) | accounts, journal entries, postings, transfers | Wolverine, Marten, Clean Architecture, controllers |
 | [ecommerce](ecommerce/) | catalog, customers, orders | Mediator, EF Core + PostgreSQL, vertical slice, controllers, `.sln` |
-| [auto-workshop](auto-workshop/) | customers, vehicles, service jobs, parts, mechanics, grown over four rounds (rename, removal, new links, narrowed types) | Mediator, EF Core + PostgreSQL, Clean Architecture, minimal APIs, **.NET 11** |
+| [auto-workshop](auto-workshop/) | customers, vehicles, service jobs, parts, mechanics, grown over five rounds (field and entity renames, removal, new links, narrowed types, column sizes) | Mediator, EF Core + PostgreSQL, Clean Architecture, minimal APIs, **.NET 11** |
 | [support-desk](support-desk/) | tickets, comments, agents | Mediator, Marten, vertical slice, minimal APIs |
 
 ## One option at a time

@@ -1,3 +1,5 @@
+using YamlDotNet.Serialization;
+
 namespace ArchitectLuna.Core.Model;
 
 /// <summary>
@@ -13,4 +15,11 @@ public sealed class EntityModel
 
     /// <summary>Names from <see cref="EntityBehaviours"/>; null means <see cref="EntityBehaviours.Default"/>.</summary>
     public List<string>? Behaviours { get; init; }
+
+    /// <summary>
+    /// The name this entity had before, so a rename keeps its table and rows (the migration renames the
+    /// table) instead of dropping one entity and adding another (docs/plans/017, gap 13).
+    /// </summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
+    public string? RenamedFrom { get; init; }
 }

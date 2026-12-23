@@ -45,6 +45,7 @@ public static class SpecDefinition
         new("name", "Entity name, a singular C# name such as Invoice. An Id (Guid) is added automatically.", Required: true),
         new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, default, rules, readOnly, references, unique, index and renamedFrom."),
         new("behaviours", "Common behaviour the entity implements: 'audit' (IAudit: created/updated at and by), 'correlation' (ICorrelation: the request that last wrote the row), 'softDelete' (ISoftDelete: DELETE marks the row and reads leave it out). Default: [audit, correlation]. Use [] for none."),
+        new("renamedFrom", "The entity's previous name, to rename it and keep its rows: the migration renames the table (and its keys and indexes) instead of dropping it. Rename it within its feature, and change references to it in the same apply. Harmless to leave in once applied."),
     };
 
     public static readonly IReadOnlyList<SpecKey> Field = new SpecKey[]

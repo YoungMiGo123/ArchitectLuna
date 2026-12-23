@@ -9,7 +9,10 @@ namespace ArchitectLuna.Core.Spec;
 /// </summary>
 public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string> Removed, IReadOnlyList<string> Changed)
 {
-    /// <summary>Fields renamed with <c>renamedFrom</c>: <c>field Customers.Customer.Phone -> MobileNumber</c>. Not removals.</summary>
+    /// <summary>
+    /// Entities and fields renamed with <c>renamedFrom</c>: <c>entity Customers.Customer -> Client</c>,
+    /// <c>field Customers.Customer.Phone -> MobileNumber</c>. Not removals.
+    /// </summary>
     public IReadOnlyList<string> Renamed { get; init; } = Array.Empty<string>();
 
     /// <summary>
@@ -46,12 +49,40 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
             changed.Add($"apiVersion {Text(current.ApiVersion)} -> {Text(desired.ApiVersion)} (every route changes)");
         }
 
+        // Entities renamed with renamedFrom, old name -> new name, across the whole model: links (references)
+        // and results (returns) that follow a renamed entity are not a change of their own.
+        var entityRenames = EntityRenames(current, desired);
+
         // Keyed on module + name: moving a feature to another module moves all of its files, so it is
         // reported (and guarded) as a removal plus an addition.
         Match(current.Features, desired.Features, f => f.Module is null ? f.Name : $"{f.Module}/{f.Name}", "feature", added, removed, (oldFeature, newFeature) =>
         {
             var prefix = newFeature.Name;
-            Match(oldFeature.Entities, newFeature.Entities, e => e.Name, $"entity {prefix}.", added, removed, (oldEntity, newEntity) =>
+
+            // A renamed entity is matched with the old one under its new name: no removal, no addition.
+            var oldEntities = oldFeature.Entities.Select(e => Follow(e, entityRenames)).ToList();
+            foreach (var entity in newFeature.Entities.Where(e => e.RenamedFrom is not null && oldFeature.Entities.All(o => o.Name != e.Name)))
+            {
+                var old = oldFeature.Entities.FirstOrDefault(o => o.Name == entity.RenamedFrom);
+                if (old is not null && entityRenames.GetValueOrDefault(old.Name) == entity.Name)
+                {
+                    renamed.Add($"entity {prefix}.{old.Name} -> {entity.Name}");
+                    oldEntities[oldFeature.Entities.IndexOf(old)] = Follow(old, entityRenames, entity.Name);
+                }
+                else if (old is not null)
+                {
+                    renameErrors.Add($"entity '{prefix}.{entity.Name}' is renamedFrom '{entity.RenamedFrom}', but '{entity.Name}' is already an entity of this solution.");
+                }
+                else if (!desired.Features.SelectMany(f => f.Entities).Any(e => e.Name == entity.RenamedFrom))
+                {
+                    var elsewhere = current.Features.FirstOrDefault(f => f != oldFeature && f.Entities.Any(e => e.Name == entity.RenamedFrom));
+                    renameErrors.Add(elsewhere is not null
+                        ? $"entity '{prefix}.{entity.Name}' is renamedFrom '{entity.RenamedFrom}', which is in feature '{elsewhere.Name}'. Rename it there first, then move it in another apply (a move is a removal plus an addition)."
+                        : $"entity '{prefix}.{entity.Name}' is renamedFrom '{entity.RenamedFrom}', which isn't an entity of feature {prefix}. Entities: {(oldFeature.Entities.Count == 0 ? "none" : string.Join(", ", oldFeature.Entities.Select(o => o.Name)))}.");
+                }
+            }
+
+            Match(oldEntities, newFeature.Entities, e => e.Name, $"entity {prefix}.", added, removed, (oldEntity, newEntity) =>
             {
                 if (Describe(oldEntity) != Describe(newEntity))
                 {
@@ -98,7 +129,7 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
 
             Match(Bespoke(oldFeature.Commands), Bespoke(newFeature.Commands), c => c.Name, $"command {prefix}.", added, removed, (oldCommand, newCommand) =>
             {
-                if (Describe(oldCommand) != Describe(newCommand))
+                if (Describe(oldCommand, entityRenames) != Describe(newCommand))
                 {
                     changed.Add($"command {prefix}.{newCommand.Name}");
                 }
@@ -106,7 +137,7 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
 
             Match(Bespoke(oldFeature.Queries), Bespoke(newFeature.Queries), q => q.Name, $"query {prefix}.", added, removed, (oldQuery, newQuery) =>
             {
-                if (Describe(oldQuery) != Describe(newQuery))
+                if (Describe(oldQuery, entityRenames) != Describe(newQuery))
                 {
                     changed.Add($"query {prefix}.{newQuery.Name}");
                 }
@@ -145,6 +176,51 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
         removed.AddRange(oldByKey.Keys.Where(k => !newKeys.Contains(k)).Select(k => $"{label}{separator}{k}"));
     }
 
+    /// <summary>
+    /// Old name -> new name for each entity of <paramref name="desired"/> whose <c>renamedFrom</c> is an entity
+    /// of <paramref name="current"/> in the same feature, when no entity of <paramref name="desired"/> has the old
+    /// name any more and the new name is new.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> EntityRenames(ArchitectModel current, ArchitectModel desired)
+    {
+        var renames = new Dictionary<string, string>(StringComparer.Ordinal);
+        var currentNames = current.Features.SelectMany(f => f.Entities).Select(e => e.Name).ToHashSet(StringComparer.Ordinal);
+        var desiredNames = desired.Features.SelectMany(f => f.Entities).Select(e => e.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var feature in desired.Features)
+        {
+            var oldFeature = current.Features.FirstOrDefault(f => f.Name == feature.Name && f.Module == feature.Module);
+            foreach (var entity in feature.Entities.Where(e => e.RenamedFrom is not null))
+            {
+                if (oldFeature is not null
+                    && oldFeature.Entities.Any(e => e.Name == entity.RenamedFrom)
+                    && !currentNames.Contains(entity.Name)
+                    && !desiredNames.Contains(entity.RenamedFrom!))
+                {
+                    renames[entity.RenamedFrom!] = entity.Name;
+                }
+            }
+        }
+
+        return renames;
+    }
+
+    /// <summary>The old entity as it reads after the renames: its links and, with <paramref name="name"/>, its own name.</summary>
+    private static EntityModel Follow(EntityModel entity, IReadOnlyDictionary<string, string> renames, string? name = null) =>
+        renames.Count == 0 && name is null
+            ? entity
+            : new EntityModel
+            {
+                Name = name ?? entity.Name,
+                Behaviours = entity.Behaviours,
+                Fields = entity.Fields.Select(f => f.References is { } target && renames.TryGetValue(target, out var to)
+                    ? new FieldModel
+                    {
+                        Name = f.Name, Type = f.Type, Values = f.Values, Default = f.Default, Rules = f.Rules, ReadOnly = f.ReadOnly,
+                        References = to, Unique = f.Unique, Index = f.Index, RenamedFrom = f.RenamedFrom,
+                    }
+                    : f).ToList(),
+            };
+
     private static IEnumerable<CommandModel> Bespoke(IEnumerable<CommandModel> commands) => commands.Where(c => c.EntityName is null);
 
     private static IEnumerable<QueryModel> Bespoke(IEnumerable<QueryModel> queries) => queries.Where(q => q.EntityName is null);
@@ -162,11 +238,14 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
         + (field.References is null ? string.Empty : $" references {field.References}")
         + (field.Rules.Count == 0 ? string.Empty : $" [{string.Join(", ", field.Rules)}]");
 
-    private static string Describe(CommandModel command) =>
-        $"{command.Kind}|{command.Route}|{string.Join(";", command.Fields.Select(f => $"{f.Name}:{Describe(f)}"))}|{command.Returns ?? Describe(command.ResultFields)}|{command.IsCollection}";
+    private static string Describe(CommandModel command, IReadOnlyDictionary<string, string>? renames = null) =>
+        $"{command.Kind}|{command.Route}|{string.Join(";", command.Fields.Select(f => $"{f.Name}:{Describe(f)}"))}|{Returns(command.Returns, renames) ?? Describe(command.ResultFields)}|{command.IsCollection}";
 
-    private static string Describe(QueryModel query) =>
-        $"{query.Route}|{Describe(query.Params)}|{query.Returns ?? Describe(query.ResultFields)}|{query.IsCollection}|{query.IsPaged}";
+    private static string Describe(QueryModel query, IReadOnlyDictionary<string, string>? renames = null) =>
+        $"{query.Route}|{Describe(query.Params)}|{Returns(query.Returns, renames) ?? Describe(query.ResultFields)}|{query.IsCollection}|{query.IsPaged}";
+
+    private static string? Returns(string? returns, IReadOnlyDictionary<string, string>? renames) =>
+        returns is not null && renames is not null && renames.TryGetValue(returns, out var to) ? to : returns;
 
     private static string Describe(IEnumerable<ParamModel> fields) => string.Join(";", fields.Select(p => $"{p.Name}:{p.Type}[{string.Join(", ", p.Rules)}]"));
 }

@@ -63,7 +63,7 @@ public static class ManifestPruner
         return pruned;
     }
 
-    private static void DeleteEmptyParents(string rootDirectory, string? directory)
+    internal static void DeleteEmptyParents(string rootDirectory, string? directory)
     {
         var root = Path.GetFullPath(rootDirectory).TrimEnd(Path.DirectorySeparatorChar);
         while (directory is not null

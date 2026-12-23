@@ -93,7 +93,7 @@ public static class SpecSchema
                 }),
                 ["entity"] = MappingOf(SpecDefinition.Entity, k => k.Name switch
                 {
-                    "name" => Described(Ref("identifier"), k),
+                    "name" or "renamedFrom" => Described(Ref("identifier"), k),
                     "behaviours" => Described(ListOf(new JsonObject { ["enum"] = Strings(Model.EntityBehaviours.Names) }), k),
                     _ => Described(ListOf(Ref("entityField")), k),
                 }),

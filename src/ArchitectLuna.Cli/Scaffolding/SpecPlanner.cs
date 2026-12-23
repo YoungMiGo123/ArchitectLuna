@@ -28,6 +28,9 @@ public static class SpecPlanner
 
         /// <summary>Files no longer generated that apply keeps, because they may be hand-edited and nobody allowed removals.</summary>
         public IReadOnlyList<string> Leftovers { get; init; } = Array.Empty<string>();
+
+        /// <summary>Hand-edited files of a renamed entity whose code apply carries to the file with the new name: (old, new).</summary>
+        public IReadOnlyList<(string From, string To)> Moved { get; init; } = Array.Empty<(string, string)>();
     }
 
     /// <summary>Null when the assessment never got as far as a model (invalid spec, target taken).</summary>
@@ -68,7 +71,10 @@ public static class SpecPlanner
         }
 
         var producedPaths = produced.Select(f => f.RelativePath).ToHashSet(StringComparer.Ordinal);
-        var staleFiles = ManifestPruner.FindStale(manifest, producedPaths);
+        var moved = RenamedFiles.Pairs(manifest, producedPaths, EfMigrations.EntityRenames(assessment.Desired), GenerationRunner.EntityNames(assessment.Desired))
+            .Where(p => File.Exists(FullPath(root, p.From)) && !File.Exists(FullPath(root, p.To)) && HandEdits.In(File.ReadAllText(FullPath(root, p.From)), manifest, p.From))
+            .ToList();
+        var staleFiles = ManifestPruner.FindStale(manifest, producedPaths).Where(path => moved.All(m => m.From != path)).ToList();
         var leftovers = assessment.AllowRemovals || assessment.Diff?.Removed.Count > 0
             ? new List<string>()
             : staleFiles.Where(path => !ManifestPruner.IsUnedited(root, manifest, path)).ToList();
@@ -85,6 +91,7 @@ public static class SpecPlanner
         {
             OverwrittenEdits = HandEdits.FindOverwritten(root, produced, manifest),
             Leftovers = leftovers,
+            Moved = moved,
         };
     }
 

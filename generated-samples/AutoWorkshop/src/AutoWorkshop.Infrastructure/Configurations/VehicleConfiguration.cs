@@ -9,6 +9,7 @@ public sealed class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
     public void Configure(EntityTypeBuilder<Vehicle> builder)
     {
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Registration).HasMaxLength(20);
         builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.Registration).IsUnique();
 

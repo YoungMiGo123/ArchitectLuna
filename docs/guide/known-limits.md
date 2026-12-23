@@ -92,10 +92,13 @@ them. `.slnx` (the default) has no ids. `samples/regenerate.sh` ignores the ids 
 `database.applyMode: on-generate` runs the Migrations project after each `apply`. If the database
 can't be reached that is a warning, not an error, and the database stays as it was.
 
-## A renamed field loses its data
+## Renames keep data only with `renamedFrom`
 
-A rename is a removal plus an addition to the tool, so the EF Core migration drops the old column.
-`apply` says so. Edit the migration to use `RenameColumn` before you run it.
+A field or entity renamed with `renamedFrom` keeps its column or table and its rows. Any other rename (a feature,
+command or query, or a field or entity without `renamedFrom`) is a removal plus an addition, so the EF Core migration
+drops the old column or table, and `apply` asks for `--allow-removals`. An entity can only be renamed within its
+feature; to move it, rename it first, then move it in another apply. With Marten, a renamed entity's documents stay in
+the old table (`mt_doc_<old name>`): copy them over yourself if you need them.
 
 ## Things you can only check by building
 

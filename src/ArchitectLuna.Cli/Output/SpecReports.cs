@@ -188,6 +188,7 @@ public static class SpecReports
             ["staleRegions"] = CliOutput.Strings(files.StaleRegions),
             ["overwrittenEdits"] = CliOutput.Strings(files.OverwrittenEdits),
             ["leftovers"] = CliOutput.Strings(files.Leftovers),
+            ["moved"] = new JsonArray(files.Moved.Select(m => (JsonNode)new JsonObject { ["from"] = m.From, ["to"] = m.To }).ToArray()),
         };
         json["errors"] = CliOutput.Diagnostics(a.Errors);
         json["warnings"] = CliOutput.Diagnostics(a.Warnings);
@@ -261,6 +262,11 @@ public static class SpecReports
                     AnsiConsole.MarkupLineInterpolated($"  [yellow]kept: {path} (no longer generated, but may hold code of yours; delete it if you don't need it)[/]");
                 }
 
+                foreach (var (from, to) in files.Moved)
+                {
+                    AnsiConsole.MarkupLineInterpolated($"  [yellow]move hand-written code: {from} -> {to} (renamed entity; a copy goes to .architect/removed/)[/]");
+                }
+
                 foreach (var region in files.KeptRegions)
                 {
                     AnsiConsole.MarkupLineInterpolated($"  keep hand edits: {region}");
@@ -313,6 +319,7 @@ public static class SpecReports
             ["staleRegions"] = CliOutput.Strings(r.StaleRegions),
             ["overwrittenEdits"] = new JsonArray(r.OverwrittenEdits.Select(f => (JsonNode)new JsonObject { ["path"] = f.RelativePath, ["backup"] = f.BackupPath }).ToArray()),
             ["leftovers"] = CliOutput.Strings(r.Leftovers),
+            ["moved"] = new JsonArray(r.Moved.Select(m => (JsonNode)new JsonObject { ["from"] = m.From, ["to"] = m.To, ["backup"] = m.BackupPath }).ToArray()),
         };
         json["migration"] = r.Migration is null ? null : new JsonObject
         {

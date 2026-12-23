@@ -48,6 +48,7 @@ public static class CliErrorCodes
     public const string MigrationNotAdded = "migration-not-added";
     public const string MigrationPending = "migration-pending";
     public const string ExistingRowsFilled = "existing-rows-filled";
+    public const string ColumnShortened = "column-shortened";
     public const string FileExists = "file-exists";
     public const string Usage = "usage";
     public const string Unexpected = "unexpected";

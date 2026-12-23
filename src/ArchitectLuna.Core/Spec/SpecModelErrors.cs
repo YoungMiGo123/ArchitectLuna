@@ -59,6 +59,7 @@ public static partial class SpecModelErrors
     /// <summary>The key a message is about, when it is about one; ignored where the spec doesn't have it.</summary>
     private static string StepFor(string error) =>
         error.Contains("must be Guid or Guid?") ? "type"
+        : error.Contains(" is renamedFrom '") ? "renamedFrom"
         : error.Contains("' references '") ? "references"
         : error.Contains(": returns '") ? "returns"
         : error.Contains("Page and PageSize params") ? "params"

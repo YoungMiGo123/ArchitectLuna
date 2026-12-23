@@ -21,7 +21,7 @@ public sealed class AutoWorkshopDbContext : DbContext, IAutoWorkshopDbContext
     }
 
     public DbSet<Customer> Customers => Set<Customer>();
-    public DbSet<Mechanic> Mechanics => Set<Mechanic>();
+    public DbSet<Technician> Technicians => Set<Technician>();
     public DbSet<Part> Parts => Set<Part>();
     public DbSet<ServiceJob> ServiceJobs => Set<ServiceJob>();
     public DbSet<JobPart> JobParts => Set<JobPart>();

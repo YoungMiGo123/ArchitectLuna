@@ -46,7 +46,8 @@ partial class _20261223023640_UpdateSchema
 
                 b.Property<string>("FullName")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
                 b.Property<string>("Phone")
                     .IsRequired()
@@ -137,7 +138,8 @@ partial class _20261223023640_UpdateSchema
 
                 b.Property<string>("Sku")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
 
                 b.Property<int>("StockQuantity")
                     .HasColumnType("integer")
@@ -237,7 +239,8 @@ partial class _20261223023640_UpdateSchema
 
                 b.Property<string>("Registration")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
 
                 b.Property<DateTime?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");

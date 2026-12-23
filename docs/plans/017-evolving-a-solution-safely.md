@@ -132,3 +132,82 @@ commit), merged to master by pull request.
   lists, both adapters, three providers and both API styles, and deserves its own plan.
 - **Still open:** gaps 6, 12, 13, 14 (see the table). `RemovalMessageTests.Plan_AsksForTheFlag_*` fails in
   this sandbox on master too (console recording); not touched.
+
+## Sprint 4, track B: gaps 13 and 14 (stories 9.10, 9.11)
+
+Classified **L** (model-schema change, `Core/Generation`, every EF Core provider). Design written before the code.
+
+### Gap 13: rename an entity and keep its table
+
+- **Spec and model.** `renamedFrom: <OldName>` on an entity (loader, `SpecDefinition`, schema, writer;
+  `EntityModel.RenamedFrom`, omitted when null). Same rule as fields: say the rename, never guess it.
+- **Diff.** `SpecDiff.EntityRenames` pairs a new entity with the old one of that name in the *same feature*
+  (a move to another feature stays a removal plus an addition; the error says to rename first, then move).
+  `Renamed` gets `entity Customers.Customer -> Client`; nothing is removed or added. Fields and bespoke
+  operations are compared with the old entity's links and results read through the renames, so
+  `references: Client` / `returns: Client` that follow it are not changes. Errors (line and column through
+  `SpecModelErrors`): renamedFrom an entity the feature doesn't have, or one in another feature, or a new name
+  that already exists. `ModelValidator`: renamedFrom an entity that is still there, or its own name; a link or
+  result that still names the old entity says `It was renamed to 'Client': write 'Client'.`
+- **EF Core migration.** Rewriting EF's output (as `RenameColumns` does for fields) would mean rewriting
+  `DropTable`/`CreateTable`, every index, the primary key and each foreign key that points at the table, in
+  Up and Down. Instead, before the Migrations project is built, `EfMigrations.RenameEntitiesInSnapshot`
+  changes the entity's type name in the model snapshot (`"Shop.Domain.Entities.Customer"` ->
+  `...Client`, in `Entity(...)` and `HasOne(...)`), keeping `ToTable("Customers")`. EF Core then compares
+  the renamed entity with itself and produces `RenameTable`, `DropPrimaryKey`/`AddPrimaryKey`,
+  `RenameIndex` and the foreign keys to it, in Up and Down, on PostgreSQL and SQL Server. It only acts when the
+  snapshot has the old name and not the new one, so it runs once; a snapshot rewritten for a migration that then
+  couldn't be added is still true (the database has the old table) and the retry (gap 2) adds it. The
+  migration is named `Rename<Old>To<New>`.
+- **Hand-written code.** Every file of the entity gets a new path (`CreateCustomerHandler.cs` ->
+  `CreateClientHandler.cs`). Without help, an edited old file would stay as a leftover, still compiled and
+  naming deleted types. `RenamedFiles` (Core/Manifest) pairs each stale manifest path with the one new path
+  that matches once the old name (singular or plural, as a word of a PascalCase name) is read as the new one
+  on both sides (so a feature folder named after the entity matches either way). An edited old file is
+  copied to `.architect/removed/`, its regions are written to the new path with the entity's name changed
+  (`ProtectedRegionMerger.TransformRegions`: edited regions keep their known hash, so they stay edited and are
+  reported stale for review; untouched ones get the hash of their new body, so they refresh), and its manifest
+  entries move. Then the normal render merges over it. `plan` and `apply` list these (`files.moved`).
+  Unedited old files are pruned as before. Code outside the renamed files that names the old classes is the
+  person's to change (the build says where; `migration-not-added` covers a migration blocked by it).
+- **Marten.** Documents stay in `mt_doc_<old>`; the guide says so. No `DocumentAlias` trick: it would hold
+  only while `renamedFrom` stays in the spec.
+
+### Gap 14: column size from the maximum length
+
+- `ColumnSizes.MaxLength` (Core/Generation): the smallest of `MaximumLength(n)`, `Length(n)` and
+  `Length(min, n)` among the rules the validator checks (`DefaultValidationRules.RulesFor`, so a currency's
+  default `MaximumLength(3)` counts), for `string`/`string?` fields only (not enums).
+- EF Core configuration: `builder.Property(x => x.Name).HasMaxLength(n)`, chained with the conversion and
+  default where a field has them: `character varying(n)` on PostgreSQL, `nvarchar(n)` on SQL Server.
+- Warning `column-shortened` (EF Core, `plan` and `apply`): an existing field gets a limit or a smaller one;
+  the migration fails if a stored value is longer. A longer limit is no warning. `Tables()` includes the size,
+  so solutions without a Migrations project get `database-needs-update`.
+- **Every existing EF Core solution with a `MaximumLength` gets a migration on its next `apply`** that changes
+  those columns from `text`/`nvarchar(max)` to sized ones. Values written through the API already fit.
+
+### Tests
+
+Core: `EntityRenameTests` (diff, errors, hints, loader/writer), `RenamedFilesTests` (token rename, pairing,
+move, hashes), `ColumnSizesTests`. Template: `EntityRenameApplyTests` (plan and apply on a real folder, both
+architectures, re-apply is a no-op), `RenameTableTests` (snapshot rewrite), `ColumnSizeTests` (both providers),
+`SchemaChangeWarningTests` (column-shortened, entity rename keeps the existing-rows warnings, bad rename's line).
+
+### Outcome
+
+- Exploratory run on PostgreSQL 16 (net10.0, Mediator, Clean Architecture): a customer and a vehicle linked to
+  it were created, then `Customer` was renamed `Client` while `FullName` went from 200 to 150 and `Email` got
+  `MaximumLength(100)`. `plan` warned `column-shortened` twice and listed the hand-edited `CreateCustomerHandler`
+  as moved; `apply` added `RenameCustomerToClient` (drop FK, drop PK, `RenameTable`, `RenameIndex`,
+  `AlterColumn` x2, add PK, add FK). After the Migrations project ran, the table was `Clients` with the same row,
+  `PK_Clients`, `IX_Clients_Email`, `FK_Vehicles_Clients_CustomerId`, `varchar(150)`/`varchar(100)`; the API
+  served the old row, the hand-written lower-casing still ran in `CreateClientHandler`, the bespoke query
+  still found the vehicle, and a 151-character name answered 400. A second `apply` changed nothing.
+- `samples/auto-workshop` round 5 renames `Mechanic` to `Technician` (with a hand edit in `CreateMechanicHandler`
+  and a new `MaximumLength(120)`); the recipe checks the migration (`RenameTable`, no `DropTable`, the renamed FK,
+  `varchar(120)`), the moved hand edit and the build. On PostgreSQL 16 the committed solution was migrated to round
+  4, a mechanic inserted, then migrated to round 5: the row is in `Technicians`, the API lists it, a 121-character
+  name answers 400, and migrating back down to round 4 restores `Mechanics` with the row.
+- SQL Server: an entity rename together with a field rename gives `RenameTable` + `RenameColumn` +
+  `RenameIndex` and the PK/FK pair in Up and Down; `MaximumLength(200)` gives `nvarchar(200)`. Running it on SQL
+  Server is story 10.1 (track C).

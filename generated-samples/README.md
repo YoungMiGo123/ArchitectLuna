@@ -1,7 +1,7 @@
 # Generated samples
 
 What `architect-luna` produces from the specs in [`samples/`](../samples/README.md), one folder per
-solution, each with its own README on how to run it. Only `CatalogService` and `AutoWorkshop` (four rounds of changes, .NET 11) are committed. Make the
+solution, each with its own README on how to run it. Only `CatalogService` and `AutoWorkshop` (five rounds of changes, .NET 11) are committed. Make the
 others with:
 
 ```bash

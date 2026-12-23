@@ -268,6 +268,10 @@
               "softDelete"
             ]
           }
+        },
+        "renamedFrom": {
+          "description": "The entity's previous name, to rename it and keep its rows: the migration renames the table (and its keys and indexes) instead of dropping it. Rename it within its feature, and change references to it in the same apply. Harmless to leave in once applied.",
+          "$ref": "#/$defs/identifier"
         }
       }
     },

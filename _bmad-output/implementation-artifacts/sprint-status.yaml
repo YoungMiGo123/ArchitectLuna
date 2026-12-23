@@ -122,8 +122,8 @@ development_status:
   9-7-index-a-field: done
   9-8-small-fixes-net11-spec-init-guide: done
   9-9-auto-workshop-sample: done
-  9-10-rename-an-entity-and-keep-its-table: ready-for-dev
-  9-11-column-size-from-maximum-length: ready-for-dev
+  9-10-rename-an-entity-and-keep-its-table: done
+  9-11-column-size-from-maximum-length: done
   9-12-faster-smoke-test: ready-for-dev
   9-13-fix-the-plan-output-tests: ready-for-dev
   epic-9-retrospective: optional
