@@ -3,7 +3,7 @@ solution: Lending
 adapter: mediator
 persistence: efcore-postgres
 packs:
-  - source: ../
+  - source: ../../luna-chain
 
 features:
   - name: Loans
