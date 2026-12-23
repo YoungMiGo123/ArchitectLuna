@@ -58,6 +58,11 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
                     changed.Add($"entity {prefix}.{newEntity.Name} behaviours: {Describe(oldEntity)} -> {Describe(newEntity)}");
                 }
 
+                if (DescribeOverlap(oldEntity) != DescribeOverlap(newEntity))
+                {
+                    changed.Add($"entity {prefix}.{newEntity.Name} noOverlap: {DescribeOverlap(oldEntity)} -> {DescribeOverlap(newEntity)}");
+                }
+
                 // A rename (renamedFrom) is matched with the old field under its new name: no removal, no addition.
                 var oldFields = oldEntity.Fields.ToList();
                 foreach (var field in newEntity.Fields.Where(f => f.RenamedFrom is not null && oldEntity.Fields.All(o => o.Name != f.Name)))
@@ -148,6 +153,9 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
     private static IEnumerable<CommandModel> Bespoke(IEnumerable<CommandModel> commands) => commands.Where(c => c.EntityName is null);
 
     private static IEnumerable<QueryModel> Bespoke(IEnumerable<QueryModel> queries) => queries.Where(q => q.EntityName is null);
+
+    private static string DescribeOverlap(EntityModel entity) =>
+        entity.NoOverlap is { } o ? SpecWriter.NoOverlapText(new NoOverlapSpec(o.From, o.To, o.Per, o.EndTaken)) : "none";
 
     private static string Describe(EntityModel entity) =>
         $"[{string.Join(", ", EntityBehaviours.Of(entity).Select(b => b.Name))}]";

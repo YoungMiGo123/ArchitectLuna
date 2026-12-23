@@ -31,6 +31,7 @@ public static partial class SpecLoader
     private static readonly string[] DatabaseKeys = SpecDefinition.Names(SpecDefinition.Database);
     private static readonly string[] FeatureKeys = SpecDefinition.Names(SpecDefinition.Feature);
     private static readonly string[] EntityKeys = SpecDefinition.Names(SpecDefinition.Entity);
+    private static readonly string[] NoOverlapKeys = SpecDefinition.Names(SpecDefinition.NoOverlap);
     private static readonly string[] FieldKeys = SpecDefinition.Names(SpecDefinition.Field);
     private static readonly string[] EntityFieldKeys = SpecDefinition.Names(SpecDefinition.EntityField);
     private static readonly string[] CommandKeys = SpecDefinition.Names(SpecDefinition.Command);
@@ -267,7 +268,19 @@ public static partial class SpecLoader
             }
         }
 
-        return name is null ? null : new EntitySpec(name, fields, behaviours);
+        NoOverlapSpec? noOverlap = null;
+        if (reader.Child(map, "noOverlap") is { } overlapNode && reader.AsMapping(overlapNode, $"{path}.noOverlap") is { } overlap)
+        {
+            var overlapPath = $"{path}.noOverlap";
+            reader.CheckKeys(overlap, overlapPath, NoOverlapKeys);
+            var from = reader.RequiredIdentifier(overlap, "from", overlapPath);
+            var to = reader.RequiredIdentifier(overlap, "to", overlapPath);
+            var per = reader.Child(overlap, "per") is null ? null : reader.RequiredIdentifier(overlap, "per", overlapPath);
+            var endTaken = reader.Flag(overlap, "endTaken", overlapPath);
+            noOverlap = from is null || to is null ? null : new NoOverlapSpec(from, to, per, endTaken);
+        }
+
+        return name is null ? null : new EntitySpec(name, fields, behaviours, noOverlap);
     }
 
     private static CommandSpec? ReadCommand(Reader reader, YamlNode node, string path)

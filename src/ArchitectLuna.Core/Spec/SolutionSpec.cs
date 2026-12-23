@@ -42,7 +42,10 @@ public sealed record FeatureSpec(
     string? Module = null);
 
 /// <summary>An entity; null <see cref="Behaviours"/> means the defaults (<see cref="Model.EntityBehaviours"/>).</summary>
-public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields, IReadOnlyList<string>? Behaviours = null);
+public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields, IReadOnlyList<string>? Behaviours = null, NoOverlapSpec? NoOverlap = null);
+
+/// <summary>An entity's <c>noOverlap</c>: the fields a period runs from and to, what groups rows, and whether the end is taken.</summary>
+public sealed record NoOverlapSpec(string From, string To, string? Per = null, bool EndTaken = false);
 
 /// <summary>
 /// A field with optional FluentValidation rule expressions (same format as <c>--rule</c>).

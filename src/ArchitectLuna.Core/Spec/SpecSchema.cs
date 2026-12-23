@@ -95,6 +95,7 @@ public static class SpecSchema
                 {
                     "name" => Described(Ref("identifier"), k),
                     "behaviours" => Described(ListOf(new JsonObject { ["enum"] = Strings(Model.EntityBehaviours.Names) }), k),
+                    "noOverlap" => Described(MappingOf(SpecDefinition.NoOverlap, o => o.Name == "endTaken" ? Described(new JsonObject { ["type"] = "boolean" }, o) : Described(Ref("identifier"), o)), k),
                     _ => Described(ListOf(Ref("entityField")), k),
                 }),
                 ["entityField"] = Field(SpecDefinition.EntityField, "An entity's field: 'Name: Type' (shorthand), \"Name:Type\", or a mapping with name, type, values, default, rules, readOnly, references, unique, index and renamedFrom."),

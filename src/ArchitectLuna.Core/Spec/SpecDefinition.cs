@@ -45,6 +45,16 @@ public static class SpecDefinition
         new("name", "Entity name, a singular C# name such as Invoice. An Id (Guid) is added automatically.", Required: true),
         new("fields", "The entity's fields. Shorthand 'Name: Type', or the long form with name, type, values, default, rules, readOnly, references, unique, index and renamedFrom."),
         new("behaviours", "Common behaviour the entity implements: 'audit' (IAudit: created/updated at and by), 'correlation' (ICorrelation: the request that last wrote the row), 'softDelete' (ISoftDelete: DELETE marks the row and reads leave it out). Default: [audit, correlation]. Use [] for none."),
+        new("noOverlap", "Two rows' periods may not overlap, such as two bookings of one machine: { from: StartsAt, to: EndsAt, per: MachineId }. Create and Update answer 409 and say which row overlaps; the database guarantees it under load too. Soft-deleted rows don't count."),
+    };
+
+    /// <summary>The keys of an entity's <c>noOverlap</c>.</summary>
+    public static readonly IReadOnlyList<SpecKey> NoOverlap = new SpecKey[]
+    {
+        new("from", "The field the period starts at: a required DateOnly, DateTime or DateTimeOffset.", Required: true),
+        new("to", "The field the period ends at, of the same type. Optional (DateOnly? and the like) means an empty end is no end. Create and Update answer 400 when it is before 'from'.", Required: true),
+        new("per", "The field that groups rows, such as MachineId: only rows with the same value can clash. Leave it out to compare every row."),
+        new("endTaken", "true when the end itself is taken, so a booking until the 5th and one from the 5th clash. Default: false, so back-to-back periods are fine."),
     };
 
     public static readonly IReadOnlyList<SpecKey> Field = new SpecKey[]

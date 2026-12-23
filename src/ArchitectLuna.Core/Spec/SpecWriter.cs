@@ -66,6 +66,11 @@ public static partial class SpecWriter
                         sb.AppendLine($"        behaviours: [{string.Join(", ", entity.Behaviours)}]");
                     }
 
+                    if (entity.NoOverlap is { } overlap)
+                    {
+                        sb.AppendLine($"        noOverlap: {NoOverlapText(overlap)}");
+                    }
+
                     WriteFields(sb, "        ", "fields", entity.Fields);
                 }
             }
@@ -201,4 +206,11 @@ public static partial class SpecWriter
 
     [GeneratedRegex(@"^[A-Za-z0-9_/(][A-Za-z0-9_ ()<>,.?/{}\[\]=-]*$")]
     private static partial Regex PlainSafe();
+
+    /// <summary>An entity's <c>noOverlap</c> on one line: <c>{ from: StartsAt, to: EndsAt, per: MachineId }</c>.</summary>
+    public static string NoOverlapText(NoOverlapSpec overlap) =>
+        $"{{ from: {overlap.From}, to: {overlap.To}"
+        + (overlap.Per is null ? string.Empty : $", per: {overlap.Per}")
+        + (overlap.EndTaken ? ", endTaken: true" : string.Empty)
+        + " }";
 }

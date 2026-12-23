@@ -13,4 +13,8 @@ public sealed class EntityModel
 
     /// <summary>Names from <see cref="EntityBehaviours"/>; null means <see cref="EntityBehaviours.Default"/>.</summary>
     public List<string>? Behaviours { get; init; }
+
+    /// <summary>Periods of this entity that may not overlap; null for none.</summary>
+    [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitNull)]
+    public NoOverlapModel? NoOverlap { get; init; }
 }

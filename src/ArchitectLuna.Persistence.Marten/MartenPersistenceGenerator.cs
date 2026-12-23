@@ -76,7 +76,8 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
 
         var links = EntityLinks.TargetChecks(context, feature, entity, resultName, (target, id) =>
             $"await session.LoadAsync<{target.Name}>({id}, cancellationToken) {(EntityBehaviours.IsSoftDeleted(target) ? "is not { IsDeleted: false }" : "is null")}")
-            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"await session.Query<{entity.Name}>(){Filter(entity)}.AnyAsync({match}, cancellationToken)");
+            + UniqueFields.Checks(entity, command.Kind, resultName, match => $"await session.Query<{entity.Name}>(){Filter(entity)}.AnyAsync({match}, cancellationToken)")
+            + NoOverlap.Checks(entity, command.Kind, resultName, match => $"await session.Query<{entity.Name}>(){Filter(entity)}.Where({match}).FirstOrDefaultAsync(cancellationToken)");
         var usages = EntityLinks.UsageChecks(context, feature, entity, resultName, (user, field) =>
             $"await session.Query<{user.Name}>().AnyAsync(x => x.{field.Name} == message.Id, cancellationToken)");
 
@@ -87,6 +88,16 @@ public sealed class MartenPersistenceGenerator : IPersistenceGenerator
             CommandKind.Delete => RenderDeleteBody(entity, resultName, usages),
             _ => "throw new NotImplementedException();",
         };
+
+        if (entity.NoOverlap is not null && command.Kind is CommandKind.Create or CommandKind.Update)
+        {
+            // Documents have no exclusion constraint. A transaction-scoped advisory lock on the group, taken
+            // before the check and released when SaveChangesAsync commits, makes overlapping requests take turns.
+            body = "// noOverlap: the check and the save hold a lock on the group until they commit.\n"
+                + "await session.BeginTransactionAsync(cancellationToken);\n"
+                + $"await session.QueryAsync<int>(\"select 1 from pg_advisory_xact_lock(hashtextextended(?, 0))\", cancellationToken, {NoOverlap.LockKey(entity)});\n\n"
+                + body;
+        }
 
         return Bind(context, feature, body);
     }
