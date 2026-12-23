@@ -547,8 +547,8 @@
     "src/AutoWorkshop.Infrastructure/Configurations/ServiceJobConfiguration.cs": "778A3FF85B9467F261D555E410718E29:5F1BD67A,D8EE62B4,DC097F1D",
     "src/AutoWorkshop.Infrastructure/Configurations/TechnicianConfiguration.cs": "59CB0BFA3C005471674092833900D350:5F1BD67A,D8EE62B4,DC097F1D",
     "src/AutoWorkshop.Infrastructure/Configurations/VehicleConfiguration.cs": "5AF3CE292FDCDD1E75170D7A861D6029:5F1BD67A,D8EE62B4,DC097F1D",
-    "src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs": "0B375D8AA6B01F790F953E6F8E168460:C95D1B77,D8EE62B4",
-    "src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs": "4FD0839588DD8E57F3E958C0163FECDB:28A9D394,395F4876,7F2E4B48,846DD6AF,A878CA2C,D8EE62B4",
+    "src/AutoWorkshop.Infrastructure/DatabaseHealthCheck.cs": "540B635CD6990F45D6B129B70546DEF8:C95D1B77,D8EE62B4",
+    "src/AutoWorkshop.Infrastructure/DatabaseSchemaCheck.cs": "0862921043D446215F512F12CC95E690:28A9D394,395F4876,7F2E4B48,846DD6AF,855C4233,A878CA2C,D8EE62B4",
     "src/AutoWorkshop.Infrastructure/Persistence/RequestDbContextFactory.cs": "7190DDA7DA57527E795520BB8BF9FB2B:2D1C9148,D8EE62B4",
     "src/AutoWorkshop.Infrastructure/PersistenceRegistration.cs": "FF6FA7F42A0130F5E08F1BB85B56D00C:11F2A0CA,2D1C9148,362F35E6,7F2E4B48,D8EE62B4"
   }
