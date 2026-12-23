@@ -1,0 +1,21 @@
+# validate must refuse this: an http authority, a policy name that isn't kebab-case, a role with a
+# comma, and anonymous mixed with a policy.
+solution: Payroll
+packs:
+  - source: ../../luna-auth
+luna-auth/signin:
+  authority: http://login.example.com/realms/payroll
+  audience: payroll-api
+luna-auth/policies:
+  PayrollAdmin: { roles: [payroll-admin] }
+features:
+  - name: Payslips
+    commands:
+      - name: RunPayroll
+        kind: action
+        fields: [Period: string]
+        luna-auth/requires: { roles: ["payroll-admin,hr"] }
+    queries:
+      - name: GetMyPayslips
+        returns: [Count: int]
+        luna-auth/requires: { anonymous: true, policy: payroll-admin }

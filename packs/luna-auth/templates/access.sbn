@@ -1,0 +1,103 @@
+{{~ # Shared helpers of the luna-auth templates (included, never written to a file). ~}}
+{{~
+# A solution-level luna-auth key, or null.
+func luna_solution_key(key)
+  if object.has_key extensions key
+    ret extensions[key]
+  end
+  ret null
+end
+
+# A default (luna-auth/default) for one operation: the whole value, or its reads/writes half; null when it says nothing.
+func luna_pick(value, is_write)
+  if value == null
+    ret null
+  end
+  if (object.has_key value "reads") || (object.has_key value "writes")
+    side = "reads"
+    if is_write
+      side = "writes"
+    end
+    if object.has_key value side
+      ret value[side]
+    end
+    ret null
+  end
+  ret value
+end
+
+# What an operation needs and where that was decided: { need, from }. The operation's own
+# luna-auth/requires, then its entity's default (CRUD operations), its feature's, the solution's;
+# signed in when none of them says.
+func luna_access(feature, op, is_write)
+  found = ext op "luna-auth/requires"
+  if found
+    ret { need: found, from: "luna-auth/requires" }
+  end
+  if op.entity_name
+    for e in feature.entities
+      if e.name == op.entity_name
+        found = luna_pick(ext(e, "luna-auth/default"), is_write)
+        if found
+          ret { need: found, from: "the " + e.name + " entity's luna-auth/default" }
+        end
+      end
+    end
+  end
+  found = luna_pick(ext(feature, "luna-auth/default"), is_write)
+  if found
+    ret { need: found, from: "the " + feature.name + " feature's luna-auth/default" }
+  end
+  found = luna_pick(luna_solution_key("luna-auth/default"), is_write)
+  if found
+    ret { need: found, from: "the solution's luna-auth/default" }
+  end
+  ret { need: { signedIn: true }, from: "luna-auth's default" }
+end
+
+# The kind of a requirement: anonymous, signed-in or restricted (a policy and/or roles).
+func luna_kind(need)
+  if object.has_key need "anonymous"
+    ret "anonymous"
+  end
+  if object.has_key need "signedIn"
+    ret "signed-in"
+  end
+  ret "restricted"
+end
+
+# A short readable description of a requirement.
+func luna_describe(need)
+  kind = luna_kind(need)
+  if kind == "anonymous"
+    ret "anyone"
+  end
+  if kind == "signed-in"
+    ret "signed in"
+  end
+  parts = []
+  if object.has_key need "policy"
+    parts = parts | array.add ("policy " + need.policy)
+  end
+  if object.has_key need "roles"
+    parts = parts | array.add ("role " + (need.roles | array.join " or "))
+  end
+  ret parts | array.join " and "
+end
+
+# Stops the run when a requirement names a policy the spec doesn't define.
+func luna_check_policy(need, where, from)
+  if !(object.has_key need "policy")
+    ret ""
+  end
+  policies = luna_solution_key("luna-auth/policies")
+  if policies == null || !(object.has_key policies need.policy)
+    known = "none yet"
+    if policies != null
+      known = object.keys policies | array.join ", "
+    end
+    error (where + " needs policy '" + need.policy + "' (from " + from + "), which isn't in luna-auth/policies (policies: " + known + ").")
+  end
+  ret ""
+end
+~}}

@@ -1,0 +1,3 @@
+{{~ if operation && (ext operation "luna-chain/chain") ~}}
+{{ operation.name }}Chain {{ camel operation.name }}Chain
+{{~ end ~}}

@@ -1,0 +1,8 @@
+{{~
+# Every client an operation uses is checked against luna-resilience/clients by the registration
+# template (a hook fill cannot read a solution-level key).
+uses = operation ? (ext operation "luna-resilience/uses") : null
+for client in uses ?? []
+~}}
+global::{{ layout.application.namespace }}.Common.Clients.{{ client }}.I{{ client }}Client {{ camel client }}Client
+{{~ end ~}}

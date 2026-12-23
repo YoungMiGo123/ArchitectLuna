@@ -82,7 +82,7 @@ public static partial class SpecLoader
 
         var source = new SpecSource();
         var reader = new Reader(errors, source);
-        reader.CheckKeys(root, "spec", RootKeys);
+        reader.CheckKeys(root, "spec", RootKeys, packKeys: true);
 
         var solution = reader.RequiredIdentifier(root, "solution", "spec") ?? string.Empty;
         var adapter = reader.Option(root, "adapter", "spec", vocabulary.Adapter);
@@ -134,6 +134,7 @@ public static partial class SpecLoader
             }
         }
 
+        var extensions = reader.Extensions(root, "spec", SpecLevel.Solution, solution);
         var packs = reader.Child(root, "packs") is { } packsNode && reader.AsSequence(packsNode, "spec.packs") is { } packItems
             ? packItems.Children.Select((node, i) => ReadPack(reader, node, $"packs[{i}]")).OfType<PackSpec>().ToList()
             : new List<PackSpec>();
@@ -144,7 +145,7 @@ public static partial class SpecLoader
         }
 
         return new SpecLoadResult(
-            new SolutionSpec(solution, adapter, persistence, architecture, apiStyle, framework, solutionFormat, applyMode, features) { ApiVersion = apiVersion, Packs = packs },
+            new SolutionSpec(solution, adapter, persistence, architecture, apiStyle, framework, solutionFormat, applyMode, features) { ApiVersion = apiVersion, Packs = packs, Extensions = extensions, ExtensionUses = source.ExtensionUses.ToList() },
             Array.Empty<SpecDiagnostic>())
         {
             Source = source,
@@ -237,7 +238,7 @@ public static partial class SpecLoader
             return null;
         }
 
-        reader.CheckKeys(map, path, FeatureKeys);
+        reader.CheckKeys(map, path, FeatureKeys, packKeys: true);
         var module = reader.Child(map, "module") is null ? null : reader.RequiredIdentifier(map, "module", path);
         var name = reader.RequiredIdentifier(map, "name", path);
         var entities = reader.Items(map, "entities", path, (n, p) => ReadEntity(reader, n, p));
@@ -248,7 +249,7 @@ public static partial class SpecLoader
             return null;
         }
 
-        var feature = new FeatureSpec(name, entities, commands, queries, module);
+        var feature = new FeatureSpec(name, entities, commands, queries, module) { Extensions = reader.Extensions(map, path, SpecLevel.Feature, name) };
         reader.Source.Add(feature, path, node);
         return feature;
     }
@@ -260,7 +261,7 @@ public static partial class SpecLoader
             return null;
         }
 
-        reader.CheckKeys(map, path, EntityKeys);
+        reader.CheckKeys(map, path, EntityKeys, packKeys: true);
         var name = reader.RequiredIdentifier(map, "name", path);
         var fields = reader.Items(map, "fields", path, (n, p) => ReadField(reader, n, p, EntityFieldKeys));
         List<string>? behaviours = null;
@@ -286,7 +287,7 @@ public static partial class SpecLoader
             noOverlap = from is null || to is null ? null : new NoOverlapSpec(from, to, per, endTaken);
         }
 
-        return name is null ? null : new EntitySpec(name, fields, behaviours, renamedFrom, noOverlap);
+        return name is null ? null : new EntitySpec(name, fields, behaviours, renamedFrom, noOverlap) { Extensions = reader.Extensions(map, path, SpecLevel.Entity, name) };
     }
 
     private static CommandSpec? ReadCommand(Reader reader, YamlNode node, string path)
@@ -296,14 +297,14 @@ public static partial class SpecLoader
             return null;
         }
 
-        reader.CheckKeys(map, path, CommandKeys);
+        reader.CheckKeys(map, path, CommandKeys, packKeys: true);
         var name = reader.RequiredIdentifier(map, "name", path);
         var kind = reader.Option(map, "kind", path, new SpecOption(SpecVocabulary.CommandKinds, "create"));
         var fields = reader.Items(map, "fields", path, (n, p) => ReadField(reader, n, p, FieldKeys));
         var (returns, resultFields) = ReadReturns(reader, map, path);
         var collection = reader.Flag(map, "collection", path);
         var route = reader.OptionalString(map, "route", path);
-        return name is null ? null : new CommandSpec(name, kind, fields, route, returns, resultFields, collection);
+        return name is null ? null : new CommandSpec(name, kind, fields, route, returns, resultFields, collection) { Extensions = reader.Extensions(map, path, SpecLevel.Command, name) };
     }
 
     /// <summary>What an operation returns: an entity's name, or a list of fields. Both null when it doesn't say.</summary>
@@ -342,7 +343,7 @@ public static partial class SpecLoader
             return null;
         }
 
-        reader.CheckKeys(map, path, QueryKeys);
+        reader.CheckKeys(map, path, QueryKeys, packKeys: true);
         var name = reader.RequiredIdentifier(map, "name", path);
         var parameters = reader.Items(map, "params", path, (n, p) =>
             ReadField(reader, n, p, ParamKeys) is { } f ? new ParamSpec(f.Name, f.Type, f.Rules) : null);
@@ -350,7 +351,7 @@ public static partial class SpecLoader
         var collection = reader.Flag(map, "collection", path);
         var paged = reader.Flag(map, "paged", path);
         var route = reader.OptionalString(map, "route", path);
-        return name is null ? null : new QuerySpec(name, parameters, route, returns, resultFields, collection, paged);
+        return name is null ? null : new QuerySpec(name, parameters, route, returns, resultFields, collection, paged) { Extensions = reader.Extensions(map, path, SpecLevel.Query, name) };
     }
 
     /// <summary>
@@ -480,16 +481,42 @@ public static partial class SpecLoader
         public void Error(YamlNode node, string path, string code, string message, string? suggestion = null) =>
             errors.Add(new SpecDiagnostic(code, message, path, (int)node.Start.Line, (int)node.Start.Column, suggestion));
 
-        public void CheckKeys(YamlMappingNode map, string path, string[] allowed)
+        public void CheckKeys(YamlMappingNode map, string path, string[] allowed, bool packKeys = false)
         {
             foreach (var key in map.Children.Keys)
             {
                 var name = (key as YamlScalarNode)?.Value;
+                if (packKeys && SpecExtensions.IsPackKey(name))
+                {
+                    continue; // a pack's key: checked against the pack's schema once the packs are loaded
+                }
+
                 if (name is null || !allowed.Contains(name, StringComparer.Ordinal))
                 {
-                    Error(key, path, SpecErrorCodes.UnknownKey, $"unknown key '{name}'. Allowed keys: {string.Join(", ", allowed)}.", SpecSuggestions.Closest(name, allowed));
+                    var where = SpecExtensions.IsPackKey(name) ? " Pack keys (like this one) go on the solution, a feature, an entity, a command or a query." : string.Empty;
+                    Error(key, path, SpecErrorCodes.UnknownKey, $"unknown key '{name}'. Allowed keys: {string.Join(", ", allowed)}.{where}", SpecSuggestions.Closest(name, allowed));
                 }
             }
+        }
+
+        /// <summary>The pack keys of <paramref name="map"/> as JSON (null for none), each recorded with where it was written.</summary>
+        public IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonNode?>? Extensions(YamlMappingNode map, string path, SpecLevel level, string? owner)
+        {
+            Dictionary<string, System.Text.Json.Nodes.JsonNode?>? result = null;
+            foreach (var (key, value) in map.Children)
+            {
+                if ((key as YamlScalarNode)?.Value is not { } name || !SpecExtensions.IsPackKey(name))
+                {
+                    continue;
+                }
+
+                var positions = new Dictionary<string, (int Line, int Column)>(StringComparer.Ordinal);
+                var json = SpecExtensions.ToJson(value, positions);
+                (result ??= new Dictionary<string, System.Text.Json.Nodes.JsonNode?>(StringComparer.Ordinal))[name] = json;
+                source.ExtensionUses.Add(new SpecExtensionUse(level, path == "spec" ? string.Empty : path, owner ?? string.Empty, name, json, (int)key.Start.Line, (int)key.Start.Column, positions));
+            }
+
+            return result;
         }
 
         public YamlNode? Child(YamlMappingNode map, string key)

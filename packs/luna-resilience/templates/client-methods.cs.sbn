@@ -1,0 +1,17 @@
+{{~ client_ns = (solution.architecture == "vertical-slice" ? layout.application.namespace + ".Common" : layout.infrastructure.namespace) + ".Clients" ~}}
+namespace {{ client_ns }}.{{ element.name }};
+
+/// <summary>
+/// Your own {{ element.name }} calls (luna-resilience pack). This file is yours: it was written once and is
+/// never regenerated. Implement here what you declare in I{{ element.name }}Client.Methods.cs. Use
+/// <c>_http</c> (base address, retries, timeouts and circuit breaker are already on it) and
+/// <c>DownstreamResponse</c> to check the status and read the body.
+/// </summary>
+public sealed partial class {{ element.name }}Client
+{
+    // public async Task<bool> IsHealthyAsync(CancellationToken cancellationToken = default)
+    // {
+    //     using var response = await _http.GetAsync("health", cancellationToken);
+    //     return response.IsSuccessStatusCode;
+    // }
+}

@@ -1,0 +1,48 @@
+# Deliberately wrong: shows validate's messages for bad values. Not for apply.
+# A shop's order service with a transactional outbox and an idempotent inbox (luna-messaging pack).
+# PlaceOrder saves the order and its OrderPlaced event in one transaction; the dispatcher delivers the
+# event to the inbox endpoint (here the service's own, standing in for a fulfilment service), where
+# CreateShipment runs exactly once per message id.
+# Try it:  architect-luna apply packs/samples/luna-messaging/shopfront.yaml --output /tmp/shopfront
+#          (prove.sh does that and runs every check)
+solution: Shopfront
+adapter: mediator
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-messaging
+
+features:
+  - name: Orders
+    entities:
+      - name: Order
+        fields:
+          - { name: Reference, type: string, unique: true, rules: [NotEmpty(), MaximumLength(40)] }
+          - CustomerId: Guid
+          - { name: TotalCents, type: long, rules: [GreaterThan(0)] }
+    luna-messaging/events:
+      - name: OrderPlaced
+        type: orders.order-placed.v1
+        description: A customer placed an order.
+        feilds: [OrderId: Guid, Reference: string, CustomerId: Guid, TotalCents: long]
+    commands:
+      - name: PlaceOrder
+        kind: create
+        luna-messaging/publishes: [OrderPlaced]
+        fields:
+          - Reference: string
+          - CustomerId: Guid
+          - TotalCents: long
+
+  - name: Fulfilment
+    entities:
+      - name: Shipment
+        fields:
+          - OrderId: Guid
+          - Reference: string
+          - Status: string
+    luna-messaging/consumes:
+      - message: OrderPlaced
+        type: orders.order-placed.v1
+        consumer: createShipment
+        description: Opens a shipment for each placed order.
+        fields: [OrderId: Guid, Reference: string, CustomerId: Guid Guid]

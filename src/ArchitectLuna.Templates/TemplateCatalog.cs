@@ -5,6 +5,7 @@ using ArchitectLuna.Core.Generation;
 using ArchitectLuna.Core.Model;
 using ArchitectLuna.Core.Naming;
 using ArchitectLuna.Core.Packs;
+using ArchitectLuna.Core.Spec;
 using Scriban;
 using Scriban.Parsing;
 using Scriban.Runtime;
@@ -35,6 +36,9 @@ public sealed class TemplateCatalog
     private readonly Dictionary<string, ScriptObject> _options = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Template> _parsed = new(StringComparer.Ordinal);
     private readonly ConditionalWeakTable<string, string[]> _attribution = new();
+    private ScriptObject? _bound;
+    private ScriptObject? _current;
+    private ScriptObject? _tests;
 
     private TemplateCatalog(IReadOnlyList<PackLayer> layers)
     {
@@ -141,6 +145,15 @@ public sealed class TemplateCatalog
             loaded[manifest.Id] = manifest.Version;
         }
 
+        var declaredKeys = layers.SelectMany(l => l.Pack.Manifest.Elements).Select(e => e.Key).ToHashSet(StringComparer.Ordinal);
+        foreach (var (pack, _) in layers)
+        {
+            foreach (var template in pack.Manifest.Templates.Where(t => t.Scope == PackScope.Element && !declaredKeys.Contains(t.Element!)))
+            {
+                errors.Add($"{pack.DisplayName}: template '{template.Target}' is for '{template.Element}', which no pack in packs: declares. Declared keys: {(declaredKeys.Count == 0 ? "none" : string.Join(", ", declaredKeys.Order(StringComparer.Ordinal)))}.");
+            }
+        }
+
         if (errors.Count > 0)
         {
             return (null, errors);
@@ -214,6 +227,166 @@ public sealed class TemplateCatalog
         _attribution.TryGetValue(renderedText, out var packs) ? packs : Array.Empty<string>();
 
     /// <summary>
+    /// Gives pack templates the solution they render for (docs/plans/024-pattern-packs.md): every pack
+    /// template, override and fill too, then sees <c>solution</c> and <c>layout</c>. Call once per run,
+    /// before rendering; does nothing for a catalog without packs.
+    /// </summary>
+    public void Bind(ArchitectModel model, GenerationContext context, IReadOnlyDictionary<string, object?> solution)
+    {
+        if (!HasPacks)
+        {
+            return;
+        }
+
+        var solutionObject = new ScriptObject();
+        foreach (var (key, value) in solution)
+        {
+            solutionObject[key] = value;
+        }
+
+        solutionObject["extensions"] = ExtensionsOf(model) is { } solutionExtensions ? ToScript(solutionExtensions) : new ScriptObject();
+        _tests = new ScriptObject
+        {
+            ["api"] = $"tests/{model.SolutionName}.Api.Tests",
+            ["application"] = model.Layout == SolutionLayout.CleanArchitecture ? $"tests/{model.SolutionName}.Application.Tests" : null,
+            ["infrastructure"] = model.Layout == SolutionLayout.CleanArchitecture ? $"tests/{model.SolutionName}.Infrastructure.Tests" : null,
+        };
+
+        _bound = new ScriptObject
+        {
+            ["solution"] = solutionObject,
+            ["layout"] = new ScriptObject
+            {
+                ["api"] = Target(context.Api),
+                ["application"] = Target(context.Application),
+                ["domain"] = Target(context.Domain),
+                ["infrastructure"] = Target(context.Infrastructure),
+                ["tests"] = _tests,
+            },
+            ["features"] = new ScriptArray(model.Features.Select(feature => FeatureObject(feature, context))),
+            ["extensions"] = ExtensionsOf(model) is { } extensions ? ToScript(extensions) : new ScriptObject(),
+        };
+    }
+
+    /// <summary>A feature as pack templates see it, with <c>path</c> and <c>namespace</c> of its Application slice.</summary>
+    private static ScriptObject FeatureObject(FeatureModel feature, GenerationContext context)
+    {
+        var featureObject = Imported(feature);
+        var slice = context.Application.ForFeature(feature);
+        featureObject["path"] = slice.ProjectRoot;
+        featureObject["namespace"] = slice.RootNamespace;
+        return featureObject;
+    }
+
+    /// <summary>
+    /// While the returned scope is open, pack templates (overrides and hook fills) see the element being
+    /// generated: <c>feature</c>, and <c>command</c> or <c>query</c> (also as <c>operation</c>) or <c>entity</c>,
+    /// each with its pack keys (<c>ext command "luna-chain/chain"</c>). Generation is sequential, so one scope
+    /// at a time.
+    /// </summary>
+    public IDisposable Within(FeatureModel feature, object? element = null)
+    {
+        if (!HasPacks)
+        {
+            return NoScope.Instance;
+        }
+
+        var scope = new ScriptObject
+        {
+            ["feature"] = _bound?["features"] is ScriptArray features ? features.OfType<ScriptObject>().FirstOrDefault(f => f["name"] as string == feature.Name && f["module"] as string == feature.Module) ?? Imported(feature) : Imported(feature),
+            ["command"] = null,
+            ["query"] = null,
+            ["operation"] = null,
+            ["entity"] = null,
+        };
+        switch (element)
+        {
+            case CommandModel command:
+                scope["command"] = scope["operation"] = Imported(command);
+                break;
+            case QueryModel query:
+                scope["query"] = scope["operation"] = Imported(query);
+                break;
+            case EntityModel entity:
+                scope["entity"] = Imported(entity);
+                break;
+        }
+
+        var previous = _current;
+        _current = scope;
+        return new Scope(() => _current = previous);
+    }
+
+    private sealed class Scope(Action close) : IDisposable
+    {
+        public void Dispose() => close();
+    }
+
+    private sealed class NoScope : IDisposable
+    {
+        public static readonly NoScope Instance = new();
+
+        public void Dispose()
+        {
+        }
+    }
+
+    /// <summary>The NuGet packages the packs need (<c>packages:</c>), by project path, those whose <c>when</c> holds.</summary>
+    public IReadOnlyList<(string ProjectRoot, string Id, string Version, string Pack)> Packages(GenerationContext context)
+    {
+        var result = new List<(string, string, string, string)>();
+        foreach (var (pack, _) in Layers)
+        {
+            foreach (var package in pack.Manifest.Packages)
+            {
+                var entry = new Entry($"{pack.Id}/packages", string.Empty, pack, $"{pack.Id}:{PackEngine.ManifestFileName}");
+                if (package.When is { } when && !IsTrue(Evaluate(entry, $"{{{{ if ({when}) }}}}true{{{{ end }}}}", "when", new ScriptObject(), $"for package {package.Id}")))
+                {
+                    continue;
+                }
+
+                var target = package.Project switch
+                {
+                    "api" => context.Api,
+                    "domain" => context.Domain,
+                    "infrastructure" => context.Infrastructure,
+                    _ => context.Application,
+                };
+                result.Add((target.ProjectRoot, package.Id, package.Version, pack.Id));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// <c>PackRegistrations.cs</c> in the Api project when a pack fills a <c>registrations.*</c> hook: the
+    /// services and request pipeline steps the packs add, run by ASP.NET Core as the app starts
+    /// (docs/plans/024-pattern-packs.md). Null when no pack registers anything.
+    /// </summary>
+    public GeneratedFile? RenderRegistrations(GenerationContext context)
+    {
+        if (!HasPacks || !_fills.Keys.Any(k => k.StartsWith("registrations.", StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
+        var model = new ScriptObject
+        {
+            ["namespace"] = context.Api.RootNamespace,
+            ["has_pipeline"] = _fills.ContainsKey("registrations.app"),
+        };
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var text = RenderEntry(_templates["shared/pack-registrations"], model, used, "for the solution");
+        if (used.Count == 0)
+        {
+            used.UnionWith(_fills.Where(f => f.Key.StartsWith("registrations.", StringComparison.Ordinal)).SelectMany(f => f.Value).Select(e => e.Pack!.Id));
+        }
+
+        return new GeneratedFile($"{context.Api.ProjectRoot}/PackRegistrations.cs", text) { Packs = used.Order(StringComparer.Ordinal).ToArray() };
+    }
+
+    /// <summary>
     /// The files packs add (templates with an <c>id</c>), once per element of their scope, in layer and
     /// model order. <paramref name="solution"/> holds the solution settings as the spec names them.
     /// </summary>
@@ -231,6 +404,7 @@ public sealed class TemplateCatalog
             ["application"] = Target(context.Application),
             ["domain"] = Target(context.Domain),
             ["infrastructure"] = Target(context.Infrastructure),
+            ["tests"] = _tests ?? new ScriptObject(),
         };
         var solutionObject = new ScriptObject();
         foreach (var (key, value) in solution)
@@ -238,14 +412,21 @@ public sealed class TemplateCatalog
             solutionObject[key] = value;
         }
 
+        solutionObject["extensions"] = ExtensionsOf(model) is { } solutionExtensions ? ToScript(solutionExtensions) : new ScriptObject();
+
         foreach (var (template, entry) in _added)
         {
-            foreach (var (scope, where) in Scopes(model, context, template.Scope))
+            foreach (var (scope, where) in Scopes(model, context, template.Scope, template.Element))
             {
                 var globals = new ScriptObject { ["solution"] = solutionObject, ["layout"] = layout };
                 foreach (var (key, value) in scope)
                 {
                     globals[key] = value;
+                }
+
+                foreach (var name in new[] { "feature", "entity", "command", "query", "operation" }.Where(n => !globals.ContainsKey(n)))
+                {
+                    globals[name] = name == "operation" ? globals["command"] ?? globals["query"] : null; // defined, so a template can test it in strict mode
                 }
 
                 var owner = template.Target;
@@ -276,11 +457,21 @@ public sealed class TemplateCatalog
     private static ScriptObject Target(ProjectTarget target) => new() { ["path"] = target.ProjectRoot, ["namespace"] = target.RootNamespace };
 
     /// <summary>The elements a template runs for, each as the variables it sees and a description for messages.</summary>
-    private static IEnumerable<(ScriptObject Variables, string Where)> Scopes(ArchitectModel model, GenerationContext context, PackScope scope)
+    private static IEnumerable<(ScriptObject Variables, string Where)> Scopes(ArchitectModel model, GenerationContext context, PackScope scope, string? element = null)
     {
         if (scope == PackScope.Solution)
         {
             yield return (new ScriptObject(), "for the solution");
+            yield break;
+        }
+
+        if (scope == PackScope.Element)
+        {
+            foreach (var use in ElementUses(model, context, element!))
+            {
+                yield return use;
+            }
+
             yield break;
         }
 
@@ -321,12 +512,174 @@ public sealed class TemplateCatalog
         }
     }
 
+    /// <summary>Each use of a pack key: once per list item, or once for any other value, with the element it is on.</summary>
+    private static IEnumerable<(ScriptObject Variables, string Where)> ElementUses(ArchitectModel model, GenerationContext context, string key)
+    {
+        IEnumerable<(ScriptObject, string)> Uses(Dictionary<string, string>? extensions, ScriptObject owner, string where)
+        {
+            if (extensions is null || !extensions.TryGetValue(key, out var text))
+            {
+                yield break;
+            }
+
+            foreach (var name in new[] { "feature", "entity", "command", "query", "operation" }.Where(n => !owner.ContainsKey(n)))
+            {
+                owner[name] = null; // defined, so a template can test it in strict mode
+            }
+
+            var value = SpecExtensions.Parse(text);
+            if (value is System.Text.Json.Nodes.JsonArray items)
+            {
+                for (var i = 0; i < items.Count; i++)
+                {
+                    var scope = Copy(owner);
+                    scope["element"] = ToScript(items[i]);
+                    scope["element_index"] = i;
+                    scope["element_key"] = key;
+                    yield return (scope, $"for {key}[{i}] on {where}");
+                }
+
+                yield break;
+            }
+
+            var single = Copy(owner);
+            single["element"] = ToScript(value);
+            single["element_index"] = 0;
+            single["element_key"] = key;
+            yield return (single, $"for {key} on {where}");
+        }
+
+        foreach (var use in Uses(model.Extensions, new ScriptObject(), "the solution"))
+        {
+            yield return use;
+        }
+
+        foreach (var feature in model.Features)
+        {
+            var featureObject = Imported(feature);
+            var slice = context.Application.ForFeature(feature);
+            featureObject["path"] = slice.ProjectRoot;
+            featureObject["namespace"] = slice.RootNamespace;
+            var featureName = feature.Module is null ? feature.Name : $"{feature.Module}/{feature.Name}";
+            var owner = new ScriptObject { ["feature"] = featureObject };
+            foreach (var use in Uses(feature.Extensions, owner, $"feature {featureName}"))
+            {
+                yield return use;
+            }
+
+            foreach (var entity in feature.Entities)
+            {
+                foreach (var use in Uses(entity.Extensions, new ScriptObject { ["feature"] = featureObject, ["entity"] = Imported(entity) }, $"entity {entity.Name} in feature {featureName}"))
+                {
+                    yield return use;
+                }
+            }
+
+            foreach (var command in feature.Commands)
+            {
+                foreach (var use in Uses(command.Extensions, new ScriptObject { ["feature"] = featureObject, ["command"] = Imported(command), ["operation"] = Imported(command) }, $"command {command.Name} in feature {featureName}"))
+                {
+                    yield return use;
+                }
+            }
+
+            foreach (var query in feature.Queries)
+            {
+                foreach (var use in Uses(query.Extensions, new ScriptObject { ["feature"] = featureObject, ["query"] = Imported(query), ["operation"] = Imported(query) }, $"query {query.Name} in feature {featureName}"))
+                {
+                    yield return use;
+                }
+            }
+        }
+    }
+
+    private static ScriptObject Copy(ScriptObject source)
+    {
+        var copy = new ScriptObject();
+        foreach (var (key, value) in source)
+        {
+            copy[key] = value;
+        }
+
+        return copy;
+    }
+
     private static ScriptObject Imported(object value)
     {
         var result = new ScriptObject();
         result.Import(value, renamer: StandardMemberRenamer.Rename);
+        if (ExtensionsOf(value) is { } extensions)
+        {
+            result["extensions"] = ToScript(extensions);
+        }
+
         return result;
     }
+
+    /// <summary>The pack keys of a model element, as parsed JSON; null when it has none (or isn't an element).</summary>
+    private static System.Text.Json.Nodes.JsonObject? ExtensionsOf(object? value)
+    {
+        var extensions = value switch
+        {
+            ArchitectModel m => m.Extensions,
+            FeatureModel f => f.Extensions,
+            EntityModel e => e.Extensions,
+            CommandModel c => c.Extensions,
+            QueryModel q => q.Extensions,
+            IDictionary<string, string> d => new Dictionary<string, string>(d),
+            _ => null,
+        };
+        if (extensions is null)
+        {
+            return null;
+        }
+
+        var result = new System.Text.Json.Nodes.JsonObject();
+        foreach (var (key, text) in extensions)
+        {
+            result[key] = SpecExtensions.Parse(text);
+        }
+
+        return result;
+    }
+
+    /// <summary><c>ext owner "pack/key"</c>: the value of a pack key on a feature, entity, command, query or the solution (null when it isn't there).</summary>
+    private static object? Extension(object? owner, string key)
+    {
+        var extensions = owner switch
+        {
+            ScriptObject script when script.TryGetValue("extensions", out var inner) => inner,
+            ScriptObject => null,
+            _ => ExtensionsOf(owner) is { } parsed ? ToScript(parsed) : null,
+        };
+        return extensions switch
+        {
+            ScriptObject found => found.TryGetValue(key, out var value) ? value : null,
+            IDictionary<string, string> raw => raw.TryGetValue(key, out var text) ? ToScript(SpecExtensions.Parse(text)) : null,
+            _ => null,
+        };
+    }
+
+    /// <summary>A JSON value as Scriban sees it: objects as <see cref="ScriptObject"/> (keys as written), lists as <see cref="ScriptArray"/>.</summary>
+    private static object? ToScript(System.Text.Json.Nodes.JsonNode? node) => node switch
+    {
+        null => null,
+        System.Text.Json.Nodes.JsonObject obj => obj.Aggregate(new ScriptObject(), (result, kv) =>
+        {
+            result[kv.Key] = ToScript(kv.Value);
+            return result;
+        }),
+        System.Text.Json.Nodes.JsonArray array => new ScriptArray(array.Select(ToScript)),
+        System.Text.Json.Nodes.JsonValue value => value.GetValueKind() switch
+        {
+            System.Text.Json.JsonValueKind.True => true,
+            System.Text.Json.JsonValueKind.False => false,
+            System.Text.Json.JsonValueKind.Number when ElementSchema.AsDecimal(value) is var n && n % 1 == 0 && n is >= int.MinValue and <= int.MaxValue => (int)n,
+            System.Text.Json.JsonValueKind.Number => ElementSchema.AsDecimal(value),
+            _ => value.GetValue<string>(),
+        },
+        _ => null,
+    };
 
     private static bool IsTrue(string text) => text.Trim() == "true";
 
@@ -404,9 +757,22 @@ public sealed class TemplateCatalog
         if (entry.Pack is not null)
         {
             functions["options"] = _options.TryGetValue(entry.Pack.Id, out var options) ? options : new ScriptObject();
+            functions.Import("ext", new Func<object?, string, object?>(Extension));
+            functions.Import("error", new Func<string, string>(message => throw new TemplateRenderException($"{entry.Pack.DisplayName}: {entry.SourceName}{(where is null ? string.Empty : " " + where)}: {message}")));
+            var adapter = (_bound?["solution"] as ScriptObject)?["adapter"] as string;
+            functions.Import("handler_service", new Func<string, string>(name => adapter == "wolverine" ? name : "_" + name));
         }
 
         context.PushGlobal(functions);
+        if (entry.Pack is not null && _bound is not null)
+        {
+            context.PushGlobal(_bound);
+            if (_current is not null)
+            {
+                context.PushGlobal(_current);
+            }
+        }
+
         context.PushGlobal(variables);
         return context;
     }
@@ -422,11 +788,14 @@ public sealed class TemplateCatalog
         var text = new System.Text.StringBuilder();
         foreach (var fill in fills)
         {
-            var rendered = RenderEntry(fill, model, used, where);
+            var shapedBy = new HashSet<string>(StringComparer.Ordinal);
+            var rendered = RenderEntry(fill, model, shapedBy, where);
             if (rendered.Length == 0)
             {
-                continue;
+                continue; // a fill that adds nothing here doesn't shape this file
             }
+
+            used.UnionWith(shapedBy);
 
             text.Append(rendered);
             if (!rendered.EndsWith('\n'))
@@ -445,7 +814,7 @@ public sealed class TemplateCatalog
         {
             if (inner is TemplateRenderException fill)
             {
-                return new TemplateRenderException($"{fill.Message} (a hook in {entry.SourceName})", fill);
+                return new TemplateRenderException(fill.Message.Contains(entry.SourceName, StringComparison.Ordinal) ? fill.Message : $"{fill.Message} (inside {entry.SourceName})", fill);
             }
         }
 

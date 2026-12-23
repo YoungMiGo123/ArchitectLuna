@@ -30,18 +30,27 @@ using {{ alias }};
 public static class {{ handler_name }}
 {
     {{~ hook "handler.members" ~}}
+    {{~ extra_services = [] ~}}
+    {{~ for service_line in (hook "handler.services" | string.split "\n") ~}}
+    {{~ if (service_line | string.strip) != "" ~}}
+    {{~ extra_services = array.add extra_services (service_line | string.strip) ~}}
+    {{~ end ~}}
+    {{~ end ~}}
     {{~ if is_bespoke ~}}
     public static async Task<{{ result_type }}> Handle(
         {{ message_name }} message,
         {{~ if has_handler_dependency ~}}
         {{ handler_dependency_type }} {{ handler_dependency_param }},
         {{~ end ~}}
+        {{~ for service in extra_services ~}}
+        {{ service }},
+        {{~ end ~}}
         // Add your own services here, each ending with a comma:
         // <architect:region name="services">
         // </architect:region>
         CancellationToken cancellationToken)
     {{~ else ~}}
-    public static async Task<{{ result_type }}> Handle({{ message_name }} message{{ if has_handler_dependency }}, {{ handler_dependency_type }} {{ handler_dependency_param }}{{ end }}, CancellationToken cancellationToken)
+    public static async Task<{{ result_type }}> Handle({{ message_name }} message{{ if has_handler_dependency }}, {{ handler_dependency_type }} {{ handler_dependency_param }}{{ end }}{{ for service in extra_services }}, {{ service }}{{ end }}, CancellationToken cancellationToken)
     {{~ end ~}}
     {
         {{~ if handler_open ~}}

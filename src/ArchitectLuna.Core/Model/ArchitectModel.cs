@@ -58,6 +58,10 @@ public sealed class ArchitectModel
     public List<PackReference>? Packs { get; set; }
 
     public List<FeatureModel> Features { get; init; } = new();
+
+    /// <summary>Pack keys written on this element in the spec (<c>luna-saga/sagas</c>), each value as compact JSON; null for none (docs/plans/024-pattern-packs.md).</summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
+    public Dictionary<string, string>? Extensions { get; set; }
 }
 
 /// <summary>A pack the solution uses: where it comes from, the SHA-256 a downloaded file must have, and option values.</summary>

@@ -1,0 +1,32 @@
+{{~
+client = element
+name = client.name
+operations = (object.has_key client "operations") ? client.operations : []
+~}}
+namespace {{ layout.application.namespace }}.Common.Clients.{{ name }};
+
+/// <summary>
+/// {{ if object.has_key client "description" }}{{ client.description }}{{ else }}The {{ name }} service.{{ end }} Called over HTTP (luna-resilience pack).
+/// Inject it in a handler (luna-resilience/uses: [{{ name }}] on the operation). Every call goes
+/// through the client's retries, timeouts and circuit breaker; when they are spent it throws a
+/// <see cref="DownstreamException"/>. The calls the spec declares are below; add your own in
+/// I{{ name }}Client.Methods.cs. Regenerated on every apply.
+/// </summary>
+public partial interface I{{ name }}Client
+{
+{{~ for op in operations ~}}
+{{~
+  params = regex.matches op.path "\\{([a-z][A-Za-z0-9]*)\\}"
+  has_request = object.has_key op "request"
+  has_response = object.has_key op "response"
+~}}
+    /// <summary>{{ if object.has_key op "description" }}{{ op.description }}{{ else }}{{ op.method }} {{ op.path }}{{ end }}</summary>
+    {{~ if object.has_key op "description" ~}}
+    /// <remarks>{{ op.method }} {{ op.path }}</remarks>
+    {{~ end ~}}
+    {{ has_response ? "Task<" + op.name + "Response>" : "Task" }} {{ op.name }}Async({{ for p in params }}string {{ p[1] }}, {{ end }}{{ if has_request }}{{ op.name }}Request request, {{ end }}CancellationToken cancellationToken = default);
+{{~ if !for.last ~}}
+
+{{~ end ~}}
+{{~ end ~}}
+}

@@ -1,0 +1,50 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
+using Microsoft.AspNetCore.Mvc;
+
+namespace {{ layout.api.namespace }}.Auth;
+
+/// <summary>
+/// Gives 401 and 403 answers an RFC 7807 Problem Details body, like every other error of the Api
+/// (luna-auth pack). The default handler challenges or forbids first, so the status code and the
+/// <c>WWW-Authenticate</c> header stay as the JWT bearer handler sets them; this adds the body with the
+/// same title and code a handler's <c>Error.Unauthorized</c> or <c>Error.Forbidden</c> gets.
+/// </summary>
+public sealed class AuthProblemDetailsHandler : IAuthorizationMiddlewareResultHandler
+{
+    private readonly AuthorizationMiddlewareResultHandler _default = new();
+    private readonly IProblemDetailsService _problemDetails;
+
+    public AuthProblemDetailsHandler(IProblemDetailsService problemDetails)
+    {
+        _problemDetails = problemDetails;
+    }
+
+    public async Task HandleAsync(RequestDelegate next, HttpContext context, AuthorizationPolicy policy, PolicyAuthorizationResult authorizeResult)
+    {
+        await _default.HandleAsync(next, context, policy, authorizeResult);
+        if (context.Response.HasStarted || !(authorizeResult.Challenged || authorizeResult.Forbidden))
+        {
+            return;
+        }
+
+        var status = authorizeResult.Challenged ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden;
+        var problem = authorizeResult.Challenged
+            ? new ProblemDetails
+            {
+                Status = status,
+                Title = "Authentication is required.",
+                Detail = "Send a valid bearer token in the Authorization header.",
+            }
+            : new ProblemDetails
+            {
+                Status = status,
+                Title = "Access to the resource is forbidden.",
+                Detail = "You are signed in, but lack a role, claim or scope this operation needs.",
+            };
+        problem.Extensions["code"] = authorizeResult.Challenged ? "unauthorized" : "forbidden";
+        context.Response.StatusCode = status;
+
+        await _problemDetails.TryWriteAsync(new ProblemDetailsContext { HttpContext = context, ProblemDetails = problem });
+    }
+}

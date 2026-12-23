@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$",
+      "x-pattern-hint": "be a C# name such as Payments"
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*(ms|s|m)$",
+      "x-pattern-hint": "be a duration such as 200ms, 2s or 1m"
+    },
+    "percent": {
+      "type": "string",
+      "pattern": "^(100|[1-9][0-9]?)%$",
+      "x-pattern-hint": "be a percentage from 1% to 100%, such as 50%"
+    },
+    "fieldType": {
+      "type": "string",
+      "pattern": "^(string|Guid|int|long|decimal|double|bool|DateTime|DateTimeOffset|DateOnly|TimeOnly|TimeSpan)\\??(\\[\\])?$",
+      "x-pattern-hint": "be a C# type such as string, long, Guid or decimal (? for optional, [] for a list)"
+    },
+    "fields": {
+      "description": "A JSON body as fields: each key a C# property name (PascalCase), each value its C# type. Sent and read as camelCase JSON.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/fieldType" }
+    },
+    "operation": {
+      "description": "One call the downstream service offers. It becomes a method on the client: <Name>Async.",
+      "type": "object",
+      "required": ["name", "method", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/name", "description": "The method's name, without Async: GetPayment." },
+        "method": { "description": "The HTTP method.", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "path": {
+          "description": "The path under the base address; {name} parts become string parameters of the method: /payments/{paymentId}.",
+          "type": "string",
+          "pattern": "^/([A-Za-z0-9_.~-]+|\\{[a-z][A-Za-z0-9]*\\})?(/([A-Za-z0-9_.~-]+|\\{[a-z][A-Za-z0-9]*\\}))*$",
+          "x-pattern-hint": "be a path such as /payments/{paymentId} (letters, digits, - _ . ~, and {camelCase} parameters)"
+        },
+        "request": { "$ref": "#/$defs/fields", "description": "The JSON body sent (POST, PUT, PATCH only); leave out for none." },
+        "response": { "$ref": "#/$defs/fields", "description": "The JSON body read back; leave out when the call answers with no body." },
+        "description": { "type": "string", "description": "What the call does: the method's XML doc." }
+      }
+    },
+    "client": {
+      "type": "object",
+      "required": ["name", "baseAddress"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/name", "description": "The service's name: I<Name>Client, and the configuration section Resilience:Clients:<Name>." },
+        "baseAddress": {
+          "description": "The service's address. A default: configuration (Resilience:Clients:<Name>:BaseAddress) overrides it per environment.",
+          "type": "string",
+          "pattern": "^https?://[^\\s/]+(/[^\\s]*)?$",
+          "x-pattern-hint": "be an http or https address such as https://payments.internal"
+        },
+        "description": { "type": "string", "description": "What the service is: the client's XML doc." },
+        "retry": {
+          "description": "Retries of a failed call: a network error, a timeout of one attempt, or 408, 429 and 5xx. Default: 3 retries, exponential from 2s, with jitter.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "count": true,
+            "backoff": { "description": "How the wait between retries grows. Default: exponential.", "enum": ["constant", "linear", "exponential"] },
+            "delay": { "$ref": "#/$defs/duration", "description": "The first wait between retries. Default: 2s." },
+            "jitter": { "type": "boolean", "description": "Randomise each wait a little so callers don't retry in step. Default: true." },
+            "unsafeMethods": { "type": "boolean", "description": "Also retry POST, PUT, PATCH and DELETE. Only when the service makes them safe to repeat (an idempotency key). Default: false." }
+          }
+        },
+        "timeout": {
+          "description": "How long a call may take. Default: 10s per attempt, 30s in all.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "attempt": { "$ref": "#/$defs/duration", "description": "One attempt. Default: 10s." },
+            "total": { "$ref": "#/$defs/duration", "description": "The whole call: every attempt and the waits between them. Default: 30s." }
+          }
+        },
+        "circuitBreaker": {
+          "description": "Stops calling a service that keeps failing, so callers fail fast while it recovers. Default: opens at 10% failures of at least 100 calls in 30s, for 5s.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "failureRatio": { "$ref": "#/$defs/percent", "description": "The share of failed attempts that opens the circuit. Default: 10%." },
+            "minimumThroughput": true,
+            "samplingDuration": { "$ref": "#/$defs/duration", "description": "The window the ratio is measured over. Default: 30s." },
+            "breakDuration": { "$ref": "#/$defs/duration", "description": "How long the circuit stays open before one trial call. Default: 5s." }
+          }
+        },
+        "operations": {
+          "description": "The calls the service offers, each a method on the client. Leave out to write every call yourself in the client's Methods files.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/operation" }
+        }
+      }
+    },
+    "clients": {
+      "description": "The HTTP services this one calls.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/client" }
+    },
+    "uses": {
+      "description": "Client names from luna-resilience/clients: the handler gets each one's interface injected.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/name" }
+    }
+  }
+}

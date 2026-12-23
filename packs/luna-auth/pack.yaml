@@ -1,0 +1,89 @@
+id: luna-auth
+version: 1.0.0
+description: Sign-in and permissions declared in the spec. JWT bearer tokens from an OpenID Connect authority (Entra ID, Auth0, Keycloak), named policies (roles, claims, scopes), and per-operation access with feature and solution defaults; Problem Details 401/403, Swagger's bearer scheme and development tokens for local runs and tests.
+engine: ">=1.0 <2.0"
+extends:
+  id: dotnet-api
+  version: ^1.1
+
+elements:
+  schema: schema/elements.schema.json
+  keys:
+    signin:
+      on: solution
+      schema: "#/$defs/signin"
+      description: How callers sign in (authority, audience, claim types, development tokens).
+    policies:
+      on: solution
+      schema: "#/$defs/policies"
+      description: Named policies, each a set of roles, claims and scopes.
+    default:
+      on: [solution, feature, entity]
+      schema: "#/$defs/default"
+      description: What the operations here need unless they say otherwise (an entity's default covers its CRUD operations).
+    requires:
+      on: [command, query]
+      schema: "#/$defs/requirement"
+      description: What this operation needs (anonymous, signedIn, a policy and/or roles).
+
+packages:
+  # The ASP.NET Core JWT bearer handler. 10.0.x runs on net10.0 and net11.0 alike.
+  - { id: Microsoft.AspNetCore.Authentication.JwtBearer, version: 10.0.16, project: api }
+  # Microsoft.IdentityModel.Tokens (under JwtBearer) asks for 10.0.2, which has a known vulnerability (NU1903).
+  - { id: Microsoft.Bcl.Cryptography, version: 10.0.16, project: api }
+
+templates:
+  # Shared helpers (what an operation needs, and why), included by the templates below. Never a file.
+  - id: luna-auth/access
+    path: templates/access.sbn
+    when: "false"
+    output: "luna-auth-access.txt"
+    public: false
+
+  # The Api's sign-in and permission wiring, regenerated on every apply.
+  - id: luna-auth/settings
+    path: templates/settings.cs.sbn
+    output: "{{ layout.api.path }}/Auth/AuthSettings.cs"
+  - id: luna-auth/setup
+    path: templates/setup.cs.sbn
+    output: "{{ layout.api.path }}/Auth/AuthSetup.cs"
+  - id: luna-auth/policies
+    path: templates/policies.cs.sbn
+    output: "{{ layout.api.path }}/Auth/AuthPolicies.cs"
+  - id: luna-auth/scopes
+    path: templates/scopes.cs.sbn
+    output: "{{ layout.api.path }}/Auth/ScopeRequirement.cs"
+  - id: luna-auth/user-claims
+    path: templates/user-claims.cs.sbn
+    output: "{{ layout.api.path }}/Auth/UserClaimsTransformation.cs"
+  - id: luna-auth/problem-details
+    path: templates/problem-details.cs.sbn
+    output: "{{ layout.api.path }}/Auth/AuthProblemDetailsHandler.cs"
+  - id: luna-auth/swagger
+    path: templates/swagger.cs.sbn
+    output: "{{ layout.api.path }}/Auth/BearerSecurityOperationFilter.cs"
+  - id: luna-auth/development-tokens
+    path: templates/development-tokens.cs.sbn
+    when: (object.has_key extensions "luna-auth/signin") && (object.has_key extensions["luna-auth/signin"] "development")
+    output: "{{ layout.api.path }}/Auth/DevelopmentTokens.cs"
+  - id: luna-auth/action-access
+    path: templates/action-access.cs.sbn
+    when: solution.api_style == "controllers"
+    output: "{{ layout.api.path }}/Auth/ActionAccess.cs"
+
+  # A test of the access rules against the running app (WebApplicationFactory).
+  - id: luna-auth/tests
+    path: templates/tests.cs.sbn
+    output: "tests/{{ solution.name }}.Api.Tests/Auth/AccessTests.cs"
+
+  # Per endpoint (Minimal API) or per controller: what each operation needs.
+  - fill: endpoint.metadata
+    path: templates/endpoint-metadata.sbn
+  - fill: controller.attributes
+    path: templates/controller-attributes.sbn
+
+  # AddApiAuth in the app's startup.
+  - fill: registrations.usings
+    path: templates/registrations-usings.sbn
+  - fill: registrations.services
+    path: templates/registrations.sbn

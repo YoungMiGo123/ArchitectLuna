@@ -1,0 +1,64 @@
+# A small bookshop service whose mapping goes through Mapster (luna-mapster pack): the same API as
+# without the pack, byte for byte, with every request, result and response mapped by one compiled
+# Mapster configuration that is checked as the app starts. prove.sh applies it with and without the
+# pack and compares the JSON.
+solution: Bookshop
+adapter: mediator
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-mapster
+    options:
+      projection: mapster          # mapster (default) | stock: how XResult.Projection is built
+
+features:
+  - name: Authors
+    entities:
+      - name: Author
+        fields:
+          - { name: FullName, type: string, rules: [NotEmpty(), MaximumLength(200)] }
+          - Country: string?
+          - BornOn: DateOnly?
+          - SignedAt: DateTime
+
+  - name: Books
+    entities:
+      - name: Book
+        fields:
+          - { name: Title, type: string, rules: [MaximumLength(300)] }
+          - { name: Isbn, type: string, unique: true, rules: [MaximumLength(13)] }
+          - { name: AuthorId, type: Guid, references: Author }
+          - { name: PriceCents, type: long, rules: [GreaterThan(0)] }
+          - Pages: int
+          - Rating: decimal?
+          - WeightKg: double?
+          - PublishedOn: DateOnly
+          - AudioLength: TimeSpan?
+          - { name: InPrint, type: bool, default: true }
+          - { name: Format, type: enum, values: [Hardcover, Paperback, Ebook] }
+          - { name: DiscontinuedAt, type: "DateTimeOffset?", readOnly: true }
+    commands:
+      # Returns the whole book: its result is built with DiscontinueBookResult.From(entity).
+      - name: DiscontinueBook
+        kind: update
+        returns: Book
+        fields: [Reason: string]
+      # Stores nothing: request -> command -> result -> response, all through Mapster.
+      - name: QuoteOrder
+        kind: action
+        fields: [BookId: Guid, Quantity: int]
+        returns: [BookId: Guid, Quantity: int, UnitPriceCents: long, TotalCents: long]
+    queries:
+      # Runs SearchBooksResult.Projection in the database.
+      - name: SearchBooks
+        params: [Format: BookFormat?, MaxPriceCents: long?]
+        returns: Book
+        collection: true
+
+  - name: Branches
+    entities:
+      - name: Branch
+        fields:
+          - { name: Name, type: string, unique: true }
+          - OpensAt: TimeOnly
+          - ClosesAt: TimeOnly
+          - { name: Status, type: enum, values: [Open, Refurbishing, Closed], default: Open }

@@ -1,0 +1,38 @@
+{{~ include "luna-saga/helpers" ~}}
+{{~ saga = element
+    s = saga.steps[step_index]
+    name = luna_step_name s
+    comp = luna_step_compensation s
+    data = saga.name + "Data"
+~}}
+using {{ layout.application.namespace }}.Common.Sagas;
+
+namespace {{ feature.namespace }}.Sagas.{{ saga.name }}.Steps;
+
+/// <summary>
+/// Step {{ step_index + 1 }} of the {{ saga.name }} saga (luna-saga pack){{ if comp }}, undone by {{ comp }} when a later step
+/// fails or the saga times out{{ end }}.
+/// This file is yours: it was written once and is never regenerated. Inject what you need through
+/// the constructor; the step is resolved in a new DI scope for every attempt.
+/// </summary>
+/// <remarks>
+/// It may run again after a crash or an error, so make a second run harmless: key what you create on
+/// <c>context.SagaId</c>. Throw <see cref="SagaStepFailedException"/> to fail for good; other
+/// exceptions are retried{{ if (luna_step_retries s) > 0 }} ({{ luna_step_retries s }} retries){{ else }} when the spec gives the step retries{{ end }}.
+/// </remarks>
+public sealed class {{ name }} : {{ comp ? "ICompensatingSagaStep" : "ISagaStep" }}<{{ data }}>
+{
+    public Task ExecuteAsync(SagaStepContext<{{ data }}> context, CancellationToken cancellationToken)
+    {
+        // Do the step's work. Change context.Data to hand values to later steps: it is saved when this returns.
+        throw new NotImplementedException("Write the {{ name }} step of the {{ saga.name }} saga.");
+    }
+{{~ if comp ~}}
+
+    public Task CompensateAsync(SagaStepContext<{{ data }}> context, CancellationToken cancellationToken)
+    {
+        // {{ comp }}: undo what ExecuteAsync did. It may find nothing to undo; that is fine.
+        throw new NotImplementedException("Write {{ comp }}, which undoes {{ name }}, in the {{ saga.name }} saga.");
+    }
+{{~ end ~}}
+}

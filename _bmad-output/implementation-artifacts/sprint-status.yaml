@@ -179,12 +179,13 @@ development_status:
   14-7-persistence-code-as-templates: backlog
   14-8-adapter-fragments-as-templates-with-hooks: backlog
   14-9-solution-and-project-files-without-dotnet-cli: backlog
-  14-10-pattern-packs: backlog
-  14-11-mapping-as-a-choice: backlog
+  14-10-pattern-packs: done   # pulled forward 2026-12-23 (Martin), plan 024: 7 example packs
+  14-11-mapping-as-a-choice: done   # as the luna-mapster pack, plan 024
   14-12-architecture-packs: backlog
-  14-13-slots-and-library-packs: backlog
+  14-13-slots-and-library-packs: in-progress   # packages + registrations done in plan 024; compose services, health checks, appsettings slots left
   14-14-share-packs-from-git: done   # pulled forward 2026-12-23 with 14.18, plan 023
   14-18-packs-from-nuget-s3-and-azure-blob: done   # added 2026-12-23 (Martin), plan 023
-  14-15-packs-new-test-and-check: backlog
+  14-15-packs-new-test-and-check: in-progress   # packs check done in plan 024; packs new left
+  14-19-the-life-of-a-pack: done   # added 2026-12-23 (Martin), plan 024
   14-16-pack-authoring-guide-mcp-and-skill: backlog
   epic-14-retrospective: optional

@@ -1,0 +1,31 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using {{ layout.application.namespace }}.Common.Results;
+
+namespace {{ layout.application.namespace }}.Common.Auditing;
+
+/// <summary>Reads the audit trail (luna-audit pack). Regenerated on every apply.</summary>
+public interface IAuditTrail
+{
+    /// <summary>An entity's changes, newest first, a page at a time.</summary>
+    /// <param name="entityType">The entity's name, as in the spec: Customer.</param>
+    Task<PagedResult<AuditRecord>> GetHistoryAsync(string entityType, Guid entityId, int page, int pageSize, CancellationToken cancellationToken = default);
+}
+
+/// <summary>One change to an entity: who, when, which action and which fields.</summary>
+public sealed record AuditRecord(
+    Guid Id,
+    string Action,
+    DateTime OccurredAt,
+    string? UserId,
+    string? CorrelationId,
+    IReadOnlyList<AuditChange> Changes);
+
+/// <summary>
+/// One field of a change. Old is left out of a create and New of a delete, and both when the
+/// entity is audited without values; a value that was null is null.
+/// </summary>
+public sealed record AuditChange(
+    string Field,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Old,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? New);

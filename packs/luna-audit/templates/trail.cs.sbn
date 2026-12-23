@@ -1,0 +1,47 @@
+using System.Text.Json;
+using {{ layout.application.namespace }}.Common.Auditing;
+using {{ layout.application.namespace }}.Common.Results;
+using Microsoft.EntityFrameworkCore;
+
+namespace {{ layout.infrastructure.namespace }}.Auditing;
+
+/// <summary>Reads the audit trail from the database (luna-audit pack). Regenerated on every apply.</summary>
+public sealed class AuditTrail : IAuditTrail
+{
+    private readonly IDbContextFactory<global::{{ layout.infrastructure.namespace }}.{{ solution.name }}DbContext> _dbContextFactory;
+
+    public AuditTrail(IDbContextFactory<global::{{ layout.infrastructure.namespace }}.{{ solution.name }}DbContext> dbContextFactory)
+    {
+        _dbContextFactory = dbContextFactory;
+    }
+
+    public async Task<PagedResult<AuditRecord>> GetHistoryAsync(string entityType, Guid entityId, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var history = dbContext.Set<AuditEntry>()
+            .AsNoTracking()
+            .Where(entry => entry.EntityType == entityType && entry.EntityId == entityId);
+
+        var total = await history.LongCountAsync(cancellationToken);
+        var entries = await history
+            .OrderByDescending(entry => entry.OccurredAt)
+            .ThenByDescending(entry => entry.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<AuditRecord>(entries.Select(ToRecord).ToList(), page, pageSize, total);
+    }
+
+    private static AuditRecord ToRecord(AuditEntry entry)
+    {
+        using var changes = JsonDocument.Parse(entry.Changes);
+        var fields = changes.RootElement.EnumerateArray()
+            .Select(change => new AuditChange(
+                change.GetProperty("field").GetString()!,
+                change.TryGetProperty("old", out var old) ? old.Clone() : null,
+                change.TryGetProperty("new", out var value) ? value.Clone() : null))
+            .ToList();
+        return new AuditRecord(entry.Id, entry.Action, entry.OccurredAt, entry.UserId, entry.CorrelationId, fields);
+    }
+}

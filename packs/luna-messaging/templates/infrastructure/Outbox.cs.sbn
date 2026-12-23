@@ -1,0 +1,49 @@
+{{~ clean = solution.architecture == "clean-architecture" ~}}
+{{~ db_type = clean ? ("I" + solution.namespace + "DbContext") : (solution.namespace + "DbContext") ~}}
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using {{ layout.application.namespace }}.Common.Abstractions;
+using {{ layout.application.namespace }}.Common.Messaging;
+{{~ if clean ~}}
+using {{ layout.application.namespace }}.Persistence;
+{{~ end ~}}
+
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>
+/// <see cref="IOutbox"/> on EF Core: the event becomes an <see cref="OutboxMessage"/> tracked by the
+/// caller's own DbContext, so the caller's <c>SaveChangesAsync</c> stores it in the same transaction as
+/// everything else it saves.
+/// </summary>
+public sealed class Outbox : IOutbox
+{
+    private readonly TimeProvider _timeProvider;
+    private readonly IUserContext _userContext;
+
+    public Outbox(TimeProvider timeProvider, IUserContext userContext)
+    {
+        _timeProvider = timeProvider;
+        _userContext = userContext;
+    }
+
+    public void Add<TEvent>({{ db_type }} dbContext, TEvent integrationEvent)
+        where TEvent : IIntegrationEvent
+    {
+        ArgumentNullException.ThrowIfNull(dbContext);
+        ArgumentNullException.ThrowIfNull(integrationEvent);
+        if (dbContext is not DbContext context)
+        {
+            throw new ArgumentException("The outbox needs the EF Core DbContext the handler saves with.", nameof(dbContext));
+        }
+
+        context.Set<OutboxMessage>().Add(new OutboxMessage
+        {
+            // Version 7 ids sort by time, which keeps the unique index compact.
+            MessageId = Guid.CreateVersion7(),
+            Type = TEvent.MessageType,
+            Payload = JsonSerializer.Serialize(integrationEvent, MessagingJson.Options),
+            OccurredAt = _timeProvider.GetUtcNow(),
+            CorrelationId = _userContext.CorrelationId,
+        });
+    }
+}

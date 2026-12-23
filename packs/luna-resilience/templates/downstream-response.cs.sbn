@@ -1,0 +1,41 @@
+{{~ client_ns = (solution.architecture == "vertical-slice" ? layout.application.namespace + ".Common" : layout.infrastructure.namespace) + ".Clients" ~}}
+using System.Net.Http.Json;
+using System.Text.Json;
+using {{ layout.application.namespace }}.Common.Clients;
+
+namespace {{ client_ns }};
+
+/// <summary>
+/// Reads a downstream answer for the typed clients (luna-resilience pack): an error status becomes
+/// a <see cref="DownstreamException"/> (BadResponse, with the status), and a body is read as
+/// camelCase JSON. Use it in your own client methods too. Regenerated on every apply.
+/// </summary>
+public static class DownstreamResponse
+{
+    /// <summary>Throws a <see cref="DownstreamException"/> unless the status is a success.</summary>
+    public static void EnsureSuccess(HttpResponseMessage response, string client)
+    {
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new DownstreamException(client, DownstreamFailure.BadResponse, $"{client} answered {(int)response.StatusCode} {response.ReasonPhrase}.")
+            {
+                StatusCode = response.StatusCode,
+            };
+        }
+    }
+
+    /// <summary>Checks the status, then reads the body as <typeparamref name="T"/>.</summary>
+    public static async Task<T> ReadAsync<T>(HttpResponseMessage response, string client, CancellationToken cancellationToken)
+    {
+        EnsureSuccess(response, client);
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<T>(cancellationToken)
+                ?? throw new DownstreamException(client, DownstreamFailure.BadResponse, $"{client} answered with an empty body.") { StatusCode = response.StatusCode };
+        }
+        catch (JsonException unreadable)
+        {
+            throw new DownstreamException(client, DownstreamFailure.BadResponse, $"{client} answered with a body that is not a {typeof(T).Name}.", unreadable) { StatusCode = response.StatusCode };
+        }
+    }
+}

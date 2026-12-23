@@ -1,0 +1,65 @@
+{{~
+client = element
+name = client.name
+operations = (object.has_key client "operations") ? client.operations : []
+client_ns = (solution.architecture == "vertical-slice" ? layout.application.namespace + ".Common" : layout.infrastructure.namespace) + ".Clients"
+contracts_ns = layout.application.namespace + ".Common.Clients." + name
+sends_json = false
+for op in operations
+  if object.has_key op "request"
+    sends_json = true
+  end
+end
+~}}
+{{~ if sends_json ~}}
+using System.Net.Http.Json;
+{{~ end ~}}
+{{~ if client_ns + "." + name != contracts_ns ~}}
+using {{ contracts_ns }};
+{{~ end ~}}
+
+namespace {{ client_ns }}.{{ name }};
+
+/// <summary>
+/// The typed HTTP client for {{ name }} (luna-resilience pack). The HttpClient it is given already has
+/// the base address (Resilience:Clients:{{ name }}:BaseAddress, default {{ client.baseAddress }}), the
+/// client's own retries, timeouts and circuit breaker, and the handler that turns their failures into
+/// <see cref="{{ layout.application.namespace }}.Common.Clients.DownstreamException"/>. Regenerated on every
+/// apply; your own calls go in {{ name }}Client.Methods.cs.
+/// </summary>
+public sealed partial class {{ name }}Client : I{{ name }}Client
+{
+    /// <summary>The client's name: its settings are under Resilience:Clients:{{ name }}.</summary>
+    public const string ClientName = "{{ name }}";
+
+    private readonly HttpClient _http;
+
+    public {{ name }}Client(HttpClient http)
+    {
+        _http = http;
+    }
+{{~ for op in operations ~}}
+{{~
+  params = regex.matches op.path "\\{([a-z][A-Za-z0-9]*)\\}"
+  has_request = object.has_key op "request"
+  has_response = object.has_key op "response"
+  relative = regex.replace (string.slice op.path 1) "\\{([a-z][A-Za-z0-9]*)\\}" "{Uri.EscapeDataString($1)}"
+  method = op.method == "PATCH" ? "HttpMethod.Patch" : "HttpMethod." + (string.capitalize (string.downcase op.method))
+~}}
+
+    /// <inheritdoc />
+    public async {{ has_response ? "Task<" + op.name + "Response>" : "Task" }} {{ op.name }}Async({{ for p in params }}string {{ p[1] }}, {{ end }}{{ if has_request }}{{ op.name }}Request request, {{ end }}CancellationToken cancellationToken = default)
+    {
+        using var message = new HttpRequestMessage({{ method }}, {{ params.size > 0 ? "$" : "" }}"{{ relative }}");
+        {{~ if has_request ~}}
+        message.Content = JsonContent.Create(request);
+        {{~ end ~}}
+        using var response = await _http.SendAsync(message, cancellationToken);
+        {{~ if has_response ~}}
+        return await DownstreamResponse.ReadAsync<{{ op.name }}Response>(response, ClientName, cancellationToken);
+        {{~ else ~}}
+        DownstreamResponse.EnsureSuccess(response, ClientName);
+        {{~ end ~}}
+    }
+{{~ end ~}}
+}

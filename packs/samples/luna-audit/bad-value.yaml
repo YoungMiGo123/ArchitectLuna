@@ -1,0 +1,11 @@
+# validate should say: 'values' should be true or false, and 'passwordHash' should be a field name.
+solution: Membership
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-audit
+features:
+  - name: Members
+    entities:
+      - name: Member
+        luna-audit/audited: { exclude: [passwordHash], values: sometimes }
+        fields: [FullName: string, PasswordHash: string]

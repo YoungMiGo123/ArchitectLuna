@@ -1,0 +1,208 @@
+{{~ db_context = solution.namespace + "DbContext" ~}}
+{{~ postgres = solution.persistence == "efcore-postgres" ~}}
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>
+/// Sends stored integration events (luna-messaging pack). Every <see cref="OutboxOptions.PollInterval"/>
+/// it takes the oldest unsent messages and hands them to the <see cref="IMessageTransport"/> in order,
+/// marking each one sent once the receiver has accepted it.
+/// </summary>
+/// <remarks>
+/// <para><b>Several instances.</b> Each batch runs in a transaction that first takes a database lock
+{{~ if postgres ~}}
+/// without waiting (a PostgreSQL transaction-level advisory lock): only one instance sends at a time,
+{{~ else ~}}
+/// without waiting (a SQL Server application lock owned by the transaction): only one instance sends at a time,
+{{~ end ~}}
+/// so messages go out once and in order, and the others try again on their next tick. The lock ends
+/// with the transaction, also when the process dies.</para>
+/// <para><b>Restarts.</b> Unsent messages are rows in the database, so they are picked up again after a
+/// restart. A crash between sending and committing sends that batch again: delivery is at least once,
+/// and the receiver's inbox drops the repeat by message id.</para>
+/// <para><b>Failures.</b> A failed message waits <see cref="OutboxOptions.RetryBaseDelay"/>, doubling per
+/// try up to <see cref="OutboxOptions.MaxRetryDelay"/>, and the messages after it wait with it so order
+/// holds. After <see cref="OutboxOptions.MaxAttempts"/> tries it is marked failed (FailedAt, LastError)
+/// and the rest go on.</para>
+/// </remarks>
+public sealed class OutboxDispatcher : BackgroundService
+{
+    private const int MaxErrorLength = 2000;
+
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IMessageTransport _transport;
+    private readonly IOptionsMonitor<MessagingOptions> _options;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<OutboxDispatcher> _logger;
+
+    public OutboxDispatcher(
+        IServiceScopeFactory scopeFactory,
+        IMessageTransport transport,
+        IOptionsMonitor<MessagingOptions> options,
+        TimeProvider timeProvider,
+        ILogger<OutboxDispatcher> logger)
+    {
+        _scopeFactory = scopeFactory;
+        _transport = transport;
+        _options = options;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!_options.CurrentValue.Outbox.Enabled)
+        {
+            _logger.LogInformation("Outbox dispatcher is off (Messaging:Outbox:Enabled is false): stored messages wait for an instance that sends them");
+            return;
+        }
+
+        _logger.LogInformation("Outbox dispatcher started: every {PollInterval}, up to {BatchSize} messages at a time", _options.CurrentValue.Outbox.PollInterval, _options.CurrentValue.Outbox.BatchSize);
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                // A full batch means there may be more: carry on without waiting.
+                while (await DispatchBatchAsync(stoppingToken))
+                {
+                }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                // The database or the lock failed: nothing was marked sent, so the next tick tries again.
+                _logger.LogWarning(ex, "Outbox dispatch failed; trying again in {PollInterval}", _options.CurrentValue.Outbox.PollInterval);
+            }
+
+            try
+            {
+                await Task.Delay(_options.CurrentValue.Outbox.PollInterval, _timeProvider, stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    /// <summary>Sends one batch in one transaction. True when the batch was full and nothing held it up.</summary>
+    private async Task<bool> DispatchBatchAsync(CancellationToken cancellationToken)
+    {
+        var options = _options.CurrentValue.Outbox;
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<{{ db_context }}>>();
+        await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
+
+        // The connection's retry policy needs the whole transaction as one retriable unit.
+        var strategy = dbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async ct =>
+        {
+            dbContext.ChangeTracker.Clear();
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
+            if (!await TryLockAsync(dbContext, ct))
+            {
+                return false; // another instance is sending right now
+            }
+
+            var batch = await dbContext.Set<OutboxMessage>()
+                .Where(m => m.SentAt == null && m.FailedAt == null)
+                .OrderBy(m => m.Sequence)
+                .Take(options.BatchSize)
+                .ToListAsync(ct);
+
+            var heldUp = false;
+            foreach (var message in batch)
+            {
+                var now = _timeProvider.GetUtcNow();
+                if (message.NextAttemptAt > now)
+                {
+                    heldUp = true; // waiting out a retry delay: the messages after it wait too, so order holds
+                    break;
+                }
+
+                if (!await TrySendAsync(message, options, ct))
+                {
+                    heldUp = message.FailedAt is null;
+                    if (heldUp)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            await dbContext.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return !heldUp && batch.Count == options.BatchSize;
+        }, cancellationToken);
+    }
+
+    private async Task<bool> TrySendAsync(OutboxMessage message, OutboxOptions options, CancellationToken cancellationToken)
+    {
+        message.Attempts++;
+        try
+        {
+            await _transport.SendAsync(new OutgoingMessage(message.MessageId, message.Type, message.Payload, message.OccurredAt, message.CorrelationId), cancellationToken);
+            message.SentAt = _timeProvider.GetUtcNow();
+            message.NextAttemptAt = null;
+            message.LastError = null;
+            _logger.LogInformation("Sent {MessageType} {MessageId} (try {Attempt})", message.Type, message.MessageId, message.Attempts);
+            return true;
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            var error = ex.Message.Length <= MaxErrorLength ? ex.Message : ex.Message[..MaxErrorLength];
+            message.LastError = error;
+            if (message.Attempts >= options.MaxAttempts)
+            {
+                message.FailedAt = _timeProvider.GetUtcNow();
+                message.NextAttemptAt = null;
+                _logger.LogError(ex, "Gave up on {MessageType} {MessageId} after {Attempts} tries; it stays in OutboxMessages with FailedAt set", message.Type, message.MessageId, message.Attempts);
+            }
+            else
+            {
+                var delay = RetryDelay(message.Attempts, options);
+                message.NextAttemptAt = _timeProvider.GetUtcNow() + delay;
+                _logger.LogWarning(ex, "Sending {MessageType} {MessageId} failed (try {Attempt} of {MaxAttempts}); next try in {Delay}", message.Type, message.MessageId, message.Attempts, options.MaxAttempts, delay);
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>Base delay doubled per failed try, capped.</summary>
+    private static TimeSpan RetryDelay(int attempts, OutboxOptions options)
+    {
+        var factor = Math.Pow(2, Math.Min(attempts - 1, 30));
+        var delay = TimeSpan.FromTicks((long)Math.Min(options.RetryBaseDelay.Ticks * factor, options.MaxRetryDelay.Ticks));
+        return delay < TimeSpan.Zero ? TimeSpan.Zero : delay;
+    }
+
+    /// <summary>Takes the dispatch lock for this transaction without waiting; false when another instance holds it.</summary>
+    private static async Task<bool> TryLockAsync({{ db_context }} dbContext, CancellationToken cancellationToken)
+    {
+        var connection = dbContext.Database.GetDbConnection();
+        await using DbCommand command = connection.CreateCommand();
+        command.Transaction = dbContext.Database.CurrentTransaction?.GetDbTransaction();
+{{~ if postgres ~}}
+        command.CommandText = "SELECT pg_try_advisory_xact_lock(hashtext('luna-messaging:outbox:{{ solution.name }}'))";
+        return await command.ExecuteScalarAsync(cancellationToken) is true;
+{{~ else ~}}
+        command.CommandText = """
+            DECLARE @result int;
+            EXEC @result = sp_getapplock @Resource = N'luna-messaging:outbox:{{ solution.name }}', @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 0;
+            SELECT @result;
+            """;
+        return await command.ExecuteScalarAsync(cancellationToken) is int result && result >= 0;
+{{~ end ~}}
+    }
+}

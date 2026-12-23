@@ -1,0 +1,19 @@
+{{~ op = command ?? query ~}}
+{{~ message = op.name + (command ? "Command" : "Query") ~}}
+{{~ links = ext op "luna-chain/chain" ~}}
+using {{ layout.application.namespace }}.Common.Chains;
+using {{ feature.namespace }}.{{ op.name }}.Links;
+
+namespace {{ feature.namespace }}.{{ op.name }};
+
+/// <summary>
+/// The {{ op.name }} chain (luna-chain pack): {{ links | array.join " -> " }}, in the spec's order.
+/// The handler runs it before its body. Regenerated on every apply: reorder the links in the spec.
+/// </summary>
+public sealed class {{ op.name }}Chain : Chain<{{ message }}>
+{
+    public {{ op.name }}Chain({{ for link in links }}{{ link }} {{ camel link }}{{ if !for.last }}, {{ end }}{{ end }})
+        : base({{ for link in links }}{{ camel link }}{{ if !for.last }}, {{ end }}{{ end }})
+    {
+    }
+}

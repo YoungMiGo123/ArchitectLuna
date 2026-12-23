@@ -155,6 +155,11 @@ public static class GenerationRunner
         HandEdits.RecordFiles(root, produced, manifest);
         ManifestStore.Save(manifestPath, manifest);
 
+        foreach (var project in PackPackages.Apply(root, ContextFor(model), packs.Catalog))
+        {
+            AnsiConsole.MarkupLineInterpolated($"[green]Updated the packs' packages in {project}.[/]");
+        }
+
         if (overwritten.Count > 0)
         {
             AnsiConsole.MarkupLineInterpolated($"[yellow]Overwrote hand edits outside protected regions in {overwritten.Count} file(s). A copy of each was kept:[/]");
@@ -245,6 +250,7 @@ public static class GenerationRunner
         }
 
         var allEntities = new List<EntityReference>();
+        catalog.Bind(model, generationContext, SolutionVariables(model));
 
         foreach (var feature in model.Features)
         {
@@ -256,16 +262,19 @@ public static class GenerationRunner
 
             foreach (var command in feature.Commands)
             {
+                using var scope = catalog.Within(feature, command);
                 files.AddRange(Naming($"command {command.Name} in feature {feature.Name}", () => adapter.GenerateCommand(generationContext, feature, command, model.ApiStyle)));
             }
 
             foreach (var query in feature.Queries)
             {
+                using var scope = catalog.Within(feature, query);
                 files.AddRange(Naming($"query {query.Name} in feature {feature.Name}", () => adapter.GenerateQuery(generationContext, feature, query, model.ApiStyle)));
             }
 
             if (model.ApiStyle == ApiStyle.Controllers)
             {
+                using var scope = catalog.Within(feature);
                 files.AddRange(Naming($"the controllers of feature {feature.Name}", () => adapter.GenerateControllers(generationContext, feature)));
             }
         }
@@ -284,7 +293,12 @@ public static class GenerationRunner
             }
         }
 
-        var added = catalog.RenderAddedFiles(model, generationContext, SolutionVariables(model));
+        var added = catalog.RenderAddedFiles(model, generationContext, SolutionVariables(model)).ToList();
+        if (catalog.RenderRegistrations(generationContext) is { } registrations)
+        {
+            added.Add(registrations);
+        }
+
         var builtIn = files.Select(f => f.RelativePath).ToHashSet(StringComparer.Ordinal);
         var addedBy = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var file in added)

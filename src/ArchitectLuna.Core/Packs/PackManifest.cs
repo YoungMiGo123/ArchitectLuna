@@ -13,7 +13,24 @@ public sealed record PackManifest(
     PackExtends Extends,
     IReadOnlyList<PackOption> Options,
     IReadOnlyList<PackTemplate> Templates,
-    string? ElementsSchema = null);
+    string? ElementsSchema = null)
+{
+    /// <summary>The spec keys this pack adds (<c>elements.keys</c>), each checked against <see cref="ElementsSchema"/> (story 14.10).</summary>
+    public IReadOnlyList<PackElement> Elements { get; init; } = Array.Empty<PackElement>();
+
+    /// <summary>NuGet packages the pack's code needs, added to the generated projects (docs/plans/024-pattern-packs.md).</summary>
+    public IReadOnlyList<PackPackage> Packages { get; init; } = Array.Empty<PackPackage>();
+}
+
+/// <summary>
+/// A spec key a pack adds: written in the spec as <see cref="Key"/> (<c>pack-id/name</c>) on
+/// any of <see cref="On"/>, its value checked against <see cref="Schema"/> (a JSON pointer into the pack's
+/// elements schema, such as <c>#/$defs/saga</c>; null takes any value).
+/// </summary>
+public sealed record PackElement(string Name, string Key, IReadOnlyList<Spec.SpecLevel> On, string? Schema, string? Description);
+
+/// <summary>A NuGet package a pack's code needs, in one of the generated projects; <see cref="When"/> is a condition over the solution and options.</summary>
+public sealed record PackPackage(string Id, string Version, string Project, string? When = null);
 
 /// <summary>The pack this one builds on, and the versions of it this one works with.</summary>
 public sealed record PackExtends(string Id, PackVersionRange Version);
@@ -54,6 +71,9 @@ public enum PackScope
     Entity,
     Command,
     Query,
+
+    /// <summary>Once per use of a pack key (<see cref="PackTemplate.Element"/>): per item when its value is a list.</summary>
+    Element,
 }
 
 /// <summary>
@@ -68,7 +88,11 @@ public sealed record PackTemplate(
     string? When = null,
     string? Output = null,
     PackOwnership Ownership = PackOwnership.Generated,
-    bool Public = true);
+    bool Public = true)
+{
+    /// <summary>For <see cref="PackScope.Element"/>: the pack key it runs for (<c>luna-saga/sagas</c>).</summary>
+    public string? Element { get; init; }
+}
 
 /// <summary>A pack read from disk: its manifest, its files' text and the hash of all of it.</summary>
 public sealed record LoadedPack(PackManifest Manifest, string Folder, IReadOnlyDictionary<string, string> Files, string ContentHash)

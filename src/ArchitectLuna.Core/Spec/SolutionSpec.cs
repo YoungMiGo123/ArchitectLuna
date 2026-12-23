@@ -34,6 +34,12 @@ public sealed record SolutionSpec(
 
     /// <summary>Packs that change what is generated (docs/plans/020-packs-foundation.md), in layer order. Empty for none.</summary>
     public IReadOnlyList<PackSpec> Packs { get; init; } = Array.Empty<PackSpec>();
+
+    /// <summary>Pack keys written on this element (<c>luna-saga/sagas:</c>), as JSON; null for none (docs/plans/024-pattern-packs.md).</summary>
+    public IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonNode?>? Extensions { get; init; }
+
+    /// <summary>Every pack key in the spec, with where it was written, for the check against the packs' schemas.</summary>
+    public IReadOnlyList<SpecExtensionUse> ExtensionUses { get; init; } = Array.Empty<SpecExtensionUse>();
 }
 
 /// <summary>
@@ -60,13 +66,21 @@ public sealed record FeatureSpec(
     IReadOnlyList<EntitySpec> Entities,
     IReadOnlyList<CommandSpec> Commands,
     IReadOnlyList<QuerySpec> Queries,
-    string? Module = null);
+    string? Module = null)
+{
+    /// <summary>Pack keys written on this element (<c>luna-saga/sagas:</c>), as JSON; null for none (docs/plans/024-pattern-packs.md).</summary>
+    public IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonNode?>? Extensions { get; init; }
+}
 
 /// <summary>
 /// An entity; null <see cref="Behaviours"/> means the defaults (<see cref="Model.EntityBehaviours"/>).
 /// <see cref="RenamedFrom"/> is its previous name, to rename it and keep its table.
 /// </summary>
-public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields, IReadOnlyList<string>? Behaviours = null, string? RenamedFrom = null, NoOverlapSpec? NoOverlap = null);
+public sealed record EntitySpec(string Name, IReadOnlyList<FieldSpec> Fields, IReadOnlyList<string>? Behaviours = null, string? RenamedFrom = null, NoOverlapSpec? NoOverlap = null)
+{
+    /// <summary>Pack keys written on this element (<c>luna-saga/sagas:</c>), as JSON; null for none (docs/plans/024-pattern-packs.md).</summary>
+    public IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonNode?>? Extensions { get; init; }
+}
 
 /// <summary>An entity's <c>noOverlap</c>: the fields a period runs from and to, what groups rows, and whether the end is taken.</summary>
 public sealed record NoOverlapSpec(string From, string To, string? Per = null, bool EndTaken = false);
@@ -88,7 +102,11 @@ public sealed record CommandSpec(
     string? Route,
     string? Returns = null,
     IReadOnlyList<ParamSpec>? ResultFields = null,
-    bool Collection = false);
+    bool Collection = false)
+{
+    /// <summary>Pack keys written on this element (<c>luna-saga/sagas:</c>), as JSON; null for none (docs/plans/024-pattern-packs.md).</summary>
+    public IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonNode?>? Extensions { get; init; }
+}
 
 /// <summary>
 /// A bespoke query. Its result is an entity (<see cref="Returns"/>), its own fields
@@ -101,7 +119,11 @@ public sealed record QuerySpec(
     string? Returns = null,
     IReadOnlyList<ParamSpec>? ResultFields = null,
     bool Collection = false,
-    bool Paged = false);
+    bool Paged = false)
+{
+    /// <summary>Pack keys written on this element (<c>luna-saga/sagas:</c>), as JSON; null for none (docs/plans/024-pattern-packs.md).</summary>
+    public IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonNode?>? Extensions { get; init; }
+}
 
 /// <summary>A query parameter, or a field an operation returns (which has no <see cref="Rules"/>).</summary>
 public sealed record ParamSpec(string Name, string Type, IReadOnlyList<string>? Rules = null);

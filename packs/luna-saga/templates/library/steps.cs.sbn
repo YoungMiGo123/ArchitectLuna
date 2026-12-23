@@ -1,0 +1,73 @@
+namespace {{ layout.application.namespace }}.Common.Sagas;
+
+/// <summary>
+/// One step of a saga (luna-saga pack). The runner calls <see cref="ExecuteAsync"/> once the steps
+/// before it have run, and saves the saga (its data included) as soon as it returns.
+/// </summary>
+/// <remarks>
+/// A step may run more than once: after an error when the spec gives it retries, and after a crash
+/// that came before its result was saved. Write it so that a second run does no harm, for example
+/// by keying what it creates on <see cref="SagaStepContext{TData}.SagaId"/>. Throw
+/// <see cref="SagaStepFailedException"/> to fail it for good (no retries); any other exception is
+/// retried. A step that fails should leave nothing behind: only the steps before it are undone.
+/// </remarks>
+public interface ISagaStep<TData>
+    where TData : class
+{
+    Task ExecuteAsync(SagaStepContext<TData> context, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// A step that can be undone. When a later step fails, or the saga times out, the runner calls
+/// <see cref="CompensateAsync"/> on every step that had finished, last first. Like a step, a
+/// compensation may run more than once, so it must cope with finding nothing left to undo.
+/// </summary>
+public interface ICompensatingSagaStep<TData> : ISagaStep<TData>
+    where TData : class
+{
+    Task CompensateAsync(SagaStepContext<TData> context, CancellationToken cancellationToken);
+}
+
+/// <summary>What a step gets: the saga's id and data, and which attempt this is.</summary>
+public sealed class SagaStepContext<TData>
+    where TData : class
+{
+    public SagaStepContext(Guid sagaId, string sagaName, string stepName, int attempt, TData data)
+    {
+        SagaId = sagaId;
+        SagaName = sagaName;
+        StepName = stepName;
+        Attempt = attempt;
+        Data = data;
+    }
+
+    /// <summary>The saga's id: a good idempotency key for what the step creates elsewhere.</summary>
+    public Guid SagaId { get; }
+
+    public string SagaName { get; }
+
+    public string StepName { get; }
+
+    /// <summary>1 for the first try, 2 for the first retry, and so on.</summary>
+    public int Attempt { get; }
+
+    /// <summary>The saga's data. Change it to hand values to later steps; it is saved when the step returns.</summary>
+    public TData Data { get; }
+}
+
+/// <summary>
+/// Thrown by a step (or compensation) that has failed for good, such as a declined payment: the
+/// runner doesn't retry it and starts undoing the steps before it.
+/// </summary>
+public sealed class SagaStepFailedException : Exception
+{
+    public SagaStepFailedException(string message)
+        : base(message)
+    {
+    }
+
+    public SagaStepFailedException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}

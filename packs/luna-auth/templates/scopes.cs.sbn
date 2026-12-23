@@ -1,0 +1,36 @@
+using Microsoft.AspNetCore.Authorization;
+
+namespace {{ layout.api.namespace }}.Auth;
+
+/// <summary>
+/// The token must carry every one of <see cref="Scopes"/> (luna-auth pack). Scopes are read from the
+/// <c>scope</c> claim (Auth0, Keycloak, Okta) and the <c>scp</c> claim (Entra ID), space-separated or
+/// one per claim.
+/// </summary>
+public sealed class ScopeRequirement : IAuthorizationRequirement
+{
+    public ScopeRequirement(params string[] scopes) => Scopes = scopes;
+
+    public IReadOnlyList<string> Scopes { get; }
+}
+
+/// <summary>Meets a <see cref="ScopeRequirement"/> when the user's token has all of its scopes.</summary>
+public sealed class ScopeRequirementHandler : AuthorizationHandler<ScopeRequirement>
+{
+    private static readonly string[] ScopeClaimTypes = { "scope", "scp" };
+
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ScopeRequirement requirement)
+    {
+        var granted = context.User.Claims
+            .Where(claim => ScopeClaimTypes.Contains(claim.Type, StringComparer.Ordinal))
+            .SelectMany(claim => claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .ToHashSet(StringComparer.Ordinal);
+
+        if (requirement.Scopes.All(granted.Contains))
+        {
+            context.Succeed(requirement);
+        }
+
+        return Task.CompletedTask;
+    }
+}

@@ -149,7 +149,64 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
             });
         });
 
+        changed.AddRange(PackKeyChanges(current, desired));
         return new SpecDiff(added, removed, changed) { Renamed = renamed, RenameErrors = renameErrors };
+    }
+
+    /// <summary>Pack keys (docs/plans/024-pattern-packs.md) added, removed or changed on elements both models have.</summary>
+    private static IEnumerable<string> PackKeyChanges(ArchitectModel current, ArchitectModel desired)
+    {
+        IEnumerable<string> Compare(string where, Dictionary<string, string>? before, Dictionary<string, string>? after)
+        {
+            before ??= new Dictionary<string, string>();
+            after ??= new Dictionary<string, string>();
+            foreach (var key in before.Keys.Union(after.Keys).Order(StringComparer.Ordinal))
+            {
+                var had = before.TryGetValue(key, out var old);
+                var has = after.TryGetValue(key, out var now);
+                if (had != has || old != now)
+                {
+                    yield return $"{key} on {where} {(!had ? "added" : !has ? "removed" : "changed")}";
+                }
+            }
+        }
+
+        var lines = Compare("the solution", current.Extensions, desired.Extensions).ToList();
+        foreach (var feature in desired.Features)
+        {
+            var old = current.Features.FirstOrDefault(f => f.Name == feature.Name && f.Module == feature.Module);
+            if (old is null)
+            {
+                continue;
+            }
+
+            lines.AddRange(Compare($"feature {feature.Name}", old.Extensions, feature.Extensions));
+            foreach (var entity in feature.Entities)
+            {
+                if (old.Entities.FirstOrDefault(e => e.Name == entity.Name) is { } oldEntity)
+                {
+                    lines.AddRange(Compare($"entity {feature.Name}.{entity.Name}", oldEntity.Extensions, entity.Extensions));
+                }
+            }
+
+            foreach (var command in Bespoke(feature.Commands))
+            {
+                if (Bespoke(old.Commands).FirstOrDefault(c => c.Name == command.Name) is { } oldCommand)
+                {
+                    lines.AddRange(Compare($"command {feature.Name}.{command.Name}", oldCommand.Extensions, command.Extensions));
+                }
+            }
+
+            foreach (var query in Bespoke(feature.Queries))
+            {
+                if (Bespoke(old.Queries).FirstOrDefault(q => q.Name == query.Name) is { } oldQuery)
+                {
+                    lines.AddRange(Compare($"query {feature.Name}.{query.Name}", oldQuery.Extensions, query.Extensions));
+                }
+            }
+        }
+
+        return lines;
     }
 
     private static void Match<T>(
@@ -218,6 +275,7 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
                 Name = name ?? entity.Name,
                 Behaviours = entity.Behaviours,
                 NoOverlap = entity.NoOverlap,
+                Extensions = entity.Extensions,
                 Fields = entity.Fields.Select(f => f.References is { } target && renames.TryGetValue(target, out var to)
                     ? new FieldModel
                     {

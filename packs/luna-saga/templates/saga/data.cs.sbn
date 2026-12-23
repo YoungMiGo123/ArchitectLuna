@@ -1,0 +1,32 @@
+{{~ saga = element
+    seen = []
+    lines = []
+    for field in (saga.data ?? [])
+      keys = object.keys field
+      if (array.size keys) != 1
+        error "each data field of saga " + saga.name + " is one 'Name: Type' pair, such as 'OrderId: Guid'; one has " + (array.size keys) + " keys."
+      end
+      name = keys[0]
+      type = field[name]
+      if (array.size (regex.match name `^[A-Z][A-Za-z0-9]*$`)) == 0
+        error "data field '" + name + "' of saga " + saga.name + " should be a C# property name in PascalCase, such as OrderId."
+      end
+      if array.contains seen name
+        error "saga " + saga.name + " has two data fields named " + name + "."
+      end
+      seen = array.add seen name
+      init = (string.ends_with type "[]") ? " = [];" : (type == "string" ? " = string.Empty;" : "")
+      lines = array.add lines ("    public " + type + " " + name + " { get; set; }" + init)
+    end
+~}}
+namespace {{ feature.namespace }}.Sagas.{{ saga.name }};
+
+/// <summary>
+/// The data of the {{ saga.name }} saga (luna-saga pack). Its steps read it and may change it to hand
+/// values on; it is saved as JSON after every step. Regenerated on every apply: change the fields
+/// in the spec. Renaming or retyping a field changes how running sagas' saved data is read.
+/// </summary>
+public sealed record {{ saga.name }}Data
+{
+{{ lines | array.join "\n\n" }}
+}

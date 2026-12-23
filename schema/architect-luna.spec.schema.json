@@ -144,6 +144,11 @@
       }
     }
   },
+  "patternProperties": {
+    "^[a-z0-9][a-z0-9.-]*(/[a-z0-9][a-z0-9.-]*)*/[a-z][a-zA-Z0-9-]*$": {
+      "description": "A key a pack adds, such as luna-saga/sagas: written as <pack id>/<name>. 'architect-luna validate' checks it against the pack's own schema."
+    }
+  },
   "$defs": {
     "identifier": {
       "type": "string",
@@ -300,6 +305,11 @@
             "$ref": "#/$defs/query"
           }
         }
+      },
+      "patternProperties": {
+        "^[a-z0-9][a-z0-9.-]*(/[a-z0-9][a-z0-9.-]*)*/[a-z][a-zA-Z0-9-]*$": {
+          "description": "A key a pack adds, such as luna-saga/sagas: written as <pack id>/<name>. 'architect-luna validate' checks it against the pack's own schema."
+        }
       }
     },
     "entity": {
@@ -367,6 +377,11 @@
               "type": "boolean"
             }
           }
+        }
+      },
+      "patternProperties": {
+        "^[a-z0-9][a-z0-9.-]*(/[a-z0-9][a-z0-9.-]*)*/[a-z][a-zA-Z0-9-]*$": {
+          "description": "A key a pack adds, such as luna-saga/sagas: written as <pack id>/<name>. 'architect-luna validate' checks it against the pack's own schema."
         }
       }
     },
@@ -715,6 +730,11 @@
           "type": "string",
           "pattern": "^/"
         }
+      },
+      "patternProperties": {
+        "^[a-z0-9][a-z0-9.-]*(/[a-z0-9][a-z0-9.-]*)*/[a-z][a-zA-Z0-9-]*$": {
+          "description": "A key a pack adds, such as luna-saga/sagas: written as <pack id>/<name>. 'architect-luna validate' checks it against the pack's own schema."
+        }
       }
     },
     "query": {
@@ -767,6 +787,11 @@
           "description": "Explicit route, e.g. /api/invoices/search. Under /api it gets the apiVersion too, unless it has one. Leave it out to have one inferred.",
           "type": "string",
           "pattern": "^/"
+        }
+      },
+      "patternProperties": {
+        "^[a-z0-9][a-z0-9.-]*(/[a-z0-9][a-z0-9.-]*)*/[a-z][a-zA-Z0-9-]*$": {
+          "description": "A key a pack adds, such as luna-saga/sagas: written as <pack id>/<name>. 'architect-luna validate' checks it against the pack's own schema."
         }
       }
     }

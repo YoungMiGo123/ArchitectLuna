@@ -1,0 +1,33 @@
+{{~
+if command
+  published = ext command "luna-messaging/publishes"
+  if published
+    namespaces = []
+    declared = []
+    for name in published
+      found = false
+      for f in features
+        events = ext f "luna-messaging/events"
+        if events
+          for e in events
+            declared = array.add declared e.name
+            if e.name == name
+              found = true
+              namespaces = array.add namespaces (f.namespace + ".IntegrationEvents")
+            end
+          end
+        end
+      end
+      if !found
+        error ("luna-messaging/publishes on command " + feature.name + "." + command.name + " names '" + name + "', which no feature declares under luna-messaging/events. Declared: " + ((declared | array.uniq | array.size) == 0 ? "none" : (declared | array.uniq | array.join ", ")) + ".")
+      end
+    end
+    namespaces = array.add namespaces (layout.application.namespace + ".Common.Messaging")
+    for ns in (namespaces | array.uniq)
+~}}
+using {{ ns }};
+{{~
+    end
+  end
+end
+~}}

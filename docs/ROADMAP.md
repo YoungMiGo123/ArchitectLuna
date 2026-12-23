@@ -267,6 +267,14 @@
   credential provider, AWS and Azure default credentials, `ARCHITECT_LUNA_PACK_TOKEN_<HOST>`).
   `packs pack --format nupkg` makes a NuGet package. A new store is one `IPackSource` class.
 
+- **Pattern packs and the life of a pack (plan 024, stories 14.10, 14.11, 14.19).** A pack adds its own
+  spec keys (`luna-saga/sagas:` on a feature, `luna-chain/chain:` on a command), checked by `validate`
+  against the pack's JSON Schema with the spec's line, and generates files per use; it can inject
+  services into handlers (`handler.services`), register services (`PackRegistrations.cs`) and add NuGet
+  packages. `packs check` builds and tests a pack and enforces version rules against the published
+  version. Seven example packs, each proven against a running service: luna-chain, luna-saga,
+  luna-messaging (outbox + inbox), luna-auth, luna-resilience, luna-audit, luna-mapster.
+
 ## Near-term — get to a demoable prototype
 
 - **Left from plan 017 (AutoWorkshop).** Filter an entity's list by a link (`GET /vehicles?customerId=`,

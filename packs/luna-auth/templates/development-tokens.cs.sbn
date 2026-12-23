@@ -1,0 +1,82 @@
+using System.Text;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace {{ layout.api.namespace }}.Auth;
+
+/// <summary>
+/// Mints development tokens (luna-auth pack): signed with <c>Authentication:Development:SigningKey</c>,
+/// trusted by the Api only in the Development environment. Use it in tests and local tools; the
+/// pack's README shows how to mint one from a shell. Never needed in production, where tokens come
+/// from the authority.
+/// </summary>
+public static class DevelopmentTokens
+{
+    /// <summary>The HMAC-SHA256 key for a development signing key.</summary>
+    public static SymmetricSecurityKey SigningKeyFrom(string signingKey) => new(Encoding.UTF8.GetBytes(signingKey));
+
+    /// <summary>
+    /// A token for <paramref name="userId"/> with the given roles, scopes and other claims, issued by the
+    /// development issuer for the Api's audience, valid for <paramref name="lifetime"/> (one hour by default).
+    /// </summary>
+    public static string Create(
+        AuthSettings settings,
+        string userId,
+        IEnumerable<string>? roles = null,
+        IEnumerable<string>? scopes = null,
+        IReadOnlyDictionary<string, object>? claims = null,
+        TimeSpan? lifetime = null)
+    {
+        if (!settings.Development.IsEnabled)
+        {
+            throw new InvalidOperationException("Set Authentication:Development:SigningKey to mint development tokens.");
+        }
+
+        var payload = new Dictionary<string, object>(StringComparer.Ordinal) { [settings.UserIdClaimType] = userId };
+        if (roles?.ToArray() is { Length: > 0 } roleList)
+        {
+            AddRoles(payload, settings.RoleClaimType, roleList);
+        }
+
+        if (scopes?.ToArray() is { Length: > 0 } scopeList)
+        {
+            payload["scope"] = string.Join(' ', scopeList);
+        }
+
+        foreach (var (type, value) in claims ?? new Dictionary<string, object>())
+        {
+            payload[type] = value;
+        }
+
+        var now = DateTime.UtcNow;
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = settings.Development.Issuer,
+            Audience = settings.Audience,
+            IssuedAt = now,
+            NotBefore = now,
+            Expires = now.Add(lifetime ?? TimeSpan.FromHours(1)),
+            Claims = payload,
+            SigningCredentials = new SigningCredentials(SigningKeyFrom(settings.Development.SigningKey!), SecurityAlgorithms.HmacSha256),
+        });
+    }
+
+    // Roles go where the Api reads them: a flat claim (roles) or a nested one (realm_access.roles).
+    private static void AddRoles(Dictionary<string, object> payload, string roleClaimType, string[] roles)
+    {
+        var path = roleClaimType.Split('.');
+        if (path.Length == 1 || roleClaimType.Contains("://", StringComparison.Ordinal))
+        {
+            payload[roleClaimType] = roles;
+            return;
+        }
+
+        object nested = roles;
+        for (var i = path.Length - 1; i >= 1; i--)
+        {
+            nested = new Dictionary<string, object> { [path[i]] = nested };
+        }
+
+        payload[path[0]] = nested;
+    }
+}

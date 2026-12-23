@@ -1,0 +1,1 @@
+{{~ for f in features ~}}{{~ if ext f "luna-saga/sagas" ~}}yes{{~ break ~}}{{~ end ~}}{{~ end ~}}

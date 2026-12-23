@@ -1,0 +1,29 @@
+{{~ clean = solution.architecture == "clean-architecture" ~}}
+{{~ db_type = clean ? ("I" + solution.namespace + "DbContext") : (solution.namespace + "DbContext") ~}}
+{{~ db_namespace = clean ? (layout.application.namespace + ".Persistence") : layout.infrastructure.namespace ~}}
+using {{ db_namespace }};
+
+namespace {{ layout.application.namespace }}.Common.Messaging;
+
+/// <summary>
+/// The transactional outbox (luna-messaging pack). <see cref="Add{TEvent}"/> puts the event in the
+/// same DbContext as your changes, so the one <c>SaveChangesAsync</c> that saves them saves the event
+/// too, in one transaction: either both are stored or neither is. A background dispatcher then
+/// delivers stored events in order, retrying until the receiver accepts them.
+/// </summary>
+/// <example>
+/// <code>
+/// dbContext.Orders.Add(order);
+/// outbox.Add(dbContext, new OrderPlaced(order.Id, order.CustomerId, order.TotalCents));
+/// await dbContext.SaveChangesAsync(cancellationToken);
+/// </code>
+/// </example>
+public interface IOutbox
+{
+    /// <summary>
+    /// Adds <paramref name="integrationEvent"/> to <paramref name="dbContext"/>'s unit of work. Call it
+    /// before <c>SaveChangesAsync</c>: an event added after the last save is never stored.
+    /// </summary>
+    void Add<TEvent>({{ db_type }} dbContext, TEvent integrationEvent)
+        where TEvent : IIntegrationEvent;
+}

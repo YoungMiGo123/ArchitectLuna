@@ -1,0 +1,9 @@
+{{~ if command && (ext command "luna-saga/starts") ~}}
+{{~ name = ext command "luna-saga/starts"; saga = handler_service (camel name + "Saga") ~}}
+        // This command starts the {{ name }} saga (luna-saga). In the handler body, either run it now:
+        //     var saga = await {{ saga }}.RunAsync(new {{ name }}Data { ... }, cancellationToken: cancellationToken);
+        // or hand it to the background service and return at once:
+        //     var saga = await {{ saga }}.StartAsync(new {{ name }}Data { ... }, cancellationToken: cancellationToken);
+        // Pass new SagaStartOptions { SagaId = ... } to make a retried request start it only once.
+
+{{~ end ~}}

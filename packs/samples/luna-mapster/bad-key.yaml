@@ -1,0 +1,12 @@
+# Fails validate on purpose: luna-mapster declares no spec keys (it changes how every request,
+# result and response is mapped, not one element), so luna-mapster/ignore is an error.
+solution: Bookshop
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-mapster
+features:
+  - name: Books
+    entities:
+      - name: Book
+        luna-mapster/ignore: [Isbn]
+        fields: [Title: string, Isbn: string]

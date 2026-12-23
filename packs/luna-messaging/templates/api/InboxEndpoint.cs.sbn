@@ -1,0 +1,67 @@
+{{~ route = (options.inboxRoute | string.starts_with "/") ? options.inboxRoute : ("/api/v" + solution.api_version + "/" + options.inboxRoute) ~}}
+using System.Globalization;
+using System.Text;
+using {{ layout.api.namespace }}.Common;
+using {{ layout.infrastructure.namespace }}.Messaging;
+
+namespace {{ layout.api.namespace }}.Messaging;
+
+/// <summary>
+/// The inbox's HTTP endpoint (luna-messaging pack): other services' outboxes POST messages here, with
+/// the message's JSON as the body and its id and type in the <c>Luna-Message-Id</c> and
+/// <c>Luna-Message-Type</c> headers. Answers 200 when the message is processed, and 200 again for a
+/// copy of one already processed, so the sender stops; 4xx when it can't be processed as sent, and 5xx
+/// when the consumer failed, so the sender tries again later.
+/// </summary>
+public sealed class InboxEndpoint : IEndpointDefinition
+{
+    public const string Route = "{{ route }}";
+
+    public void Map(IEndpointRouteBuilder app)
+    {
+        app.MapPost(Route, async (HttpRequest request, InboxProcessor inbox, CancellationToken cancellationToken) =>
+        {
+            if (!Guid.TryParse(request.Headers[MessageSignature.MessageIdHeader], out var messageId) || messageId == Guid.Empty)
+            {
+                return Problem(StatusCodes.Status400BadRequest, $"The {MessageSignature.MessageIdHeader} header must be a GUID.");
+            }
+
+            string type = request.Headers[MessageSignature.MessageTypeHeader].ToString();
+            if (string.IsNullOrWhiteSpace(type))
+            {
+                return Problem(StatusCodes.Status400BadRequest, $"The {MessageSignature.MessageTypeHeader} header is missing.");
+            }
+
+            DateTimeOffset? occurredAt = DateTimeOffset.TryParse(request.Headers[MessageSignature.OccurredAtHeader], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at : null;
+            string? correlationId = request.Headers[MessageSignature.CorrelationIdHeader].ToString() is { Length: > 0 } id ? id : null;
+            string? signature = request.Headers[MessageSignature.SignatureHeader].ToString() is { Length: > 0 } sig ? sig : null;
+
+            using var reader = new StreamReader(request.Body, Encoding.UTF8);
+            var body = await reader.ReadToEndAsync(cancellationToken);
+
+            var result = await inbox.ReceiveAsync(new InboundEnvelope(messageId, type, body, occurredAt, correlationId, signature), cancellationToken);
+            return result.Outcome switch
+            {
+                InboxOutcome.Processed => TypedResults.Ok(new InboxResponse(messageId, "processed")),
+                InboxOutcome.Duplicate => TypedResults.Ok(new InboxResponse(messageId, "duplicate")),
+                InboxOutcome.Unauthorized => Problem(StatusCodes.Status401Unauthorized, result.Detail),
+                InboxOutcome.UnknownType => Problem(StatusCodes.Status422UnprocessableEntity, $"{result.Detail} ({type})"),
+                _ => Problem(StatusCodes.Status400BadRequest, result.Detail),
+            };
+        })
+            .Accepts<object>("application/json")
+            .Produces<InboxResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status500InternalServerError)
+            .WithName("ReceiveMessage")
+            .WithTags("Messaging");
+    }
+
+    private static IResult Problem(int statusCode, string? detail) =>
+        TypedResults.Problem(detail: detail, statusCode: statusCode, title: "The message was refused.");
+}
+
+/// <summary>The inbox's answer: the message id and "processed" or "duplicate".</summary>
+public sealed record InboxResponse(Guid MessageId, string Status);

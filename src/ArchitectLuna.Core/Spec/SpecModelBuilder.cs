@@ -40,6 +40,7 @@ public static class SpecModelBuilder
             Database = new DatabaseSettings { ApplyMode = DatabaseApplyModeParser.Parse(spec.DatabaseApplyMode) },
             ApiVersion = spec.ApiVersion ?? SolutionSpec.DefaultApiVersion,
             Features = new List<FeatureModel>(),
+            Extensions = SpecExtensions.ToModel(spec.Extensions),
         };
 
         var errors = new List<string>();
@@ -60,6 +61,8 @@ public static class SpecModelBuilder
                 continue;
             }
 
+            model.Features.Last(f => f.Name == feature.Name).Extensions = SpecExtensions.ToModel(feature.Extensions);
+
             foreach (var entity in feature.Entities)
             {
                 var duplicateField = entity.Fields.GroupBy(f => f.Name).FirstOrDefault(g => g.Count() > 1);
@@ -70,7 +73,7 @@ public static class SpecModelBuilder
                 }
 
                 Apply(
-                    ModelEditor.AddEntity(model, feature.Name, new EntityModel { Name = entity.Name, Fields = ToFields(entity.Fields), Behaviours = entity.Behaviours?.ToList(), RenamedFrom = entity.RenamedFrom, NoOverlap = entity.NoOverlap is { } o ? new NoOverlapModel { From = o.From, To = o.To, Per = o.Per, EndTaken = o.EndTaken } : null }),
+                    ModelEditor.AddEntity(model, feature.Name, new EntityModel { Name = entity.Name, Fields = ToFields(entity.Fields), Behaviours = entity.Behaviours?.ToList(), RenamedFrom = entity.RenamedFrom, NoOverlap = entity.NoOverlap is { } o ? new NoOverlapModel { From = o.From, To = o.To, Per = o.Per, EndTaken = o.EndTaken } : null, Extensions = SpecExtensions.ToModel(entity.Extensions) }),
                     $"entity '{feature.Name}.{entity.Name}'");
             }
 
@@ -86,6 +89,7 @@ public static class SpecModelBuilder
                         Returns = command.Returns,
                         ResultFields = ToParams(command.ResultFields ?? Array.Empty<ParamSpec>()),
                         IsCollection = command.Collection,
+                        Extensions = SpecExtensions.ToModel(command.Extensions),
                     }),
                     $"command '{feature.Name}.{command.Name}'");
             }
@@ -102,6 +106,7 @@ public static class SpecModelBuilder
                         ResultFields = ToParams(query.ResultFields ?? Array.Empty<ParamSpec>()),
                         IsCollection = query.Collection || query.Paged,
                         IsPaged = query.Paged,
+                        Extensions = SpecExtensions.ToModel(query.Extensions),
                     }),
                     $"query '{feature.Name}.{query.Name}'");
             }

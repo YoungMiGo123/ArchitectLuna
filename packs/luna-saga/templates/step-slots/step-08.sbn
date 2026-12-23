@@ -1,0 +1,2 @@
+{{~ step_index = 7 ~}}
+{{ include "luna-saga/step" }}

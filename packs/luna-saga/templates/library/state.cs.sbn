@@ -1,0 +1,100 @@
+{{~ if solution.persistence != "efcore-postgres" && solution.persistence != "efcore-sqlserver" ~}}
+{{~ error "luna-saga keeps saga state in the solution's database through EF Core: set persistence to efcore-postgres or efcore-sqlserver (it is '" + solution.persistence + "')." ~}}
+{{~ end ~}}
+using System.Text.Json;
+using {{ layout.application.namespace }}.Common.Sagas;
+
+namespace {{ layout.infrastructure.namespace }}.Sagas;
+
+/// <summary>
+/// One saga as saved in the Sagas table (luna-saga pack). The runner saves it before and after
+/// every step, so a saga that stops half way (a crash, a deploy) carries on from its last saved step.
+/// </summary>
+public sealed class SagaState
+{
+    /// <summary>The longest error kept in <see cref="LastError"/> and in the history.</summary>
+    public const int MaxErrorLength = 2000;
+
+    public Guid Id { get; set; }
+
+    /// <summary>The saga's name (its definition), such as OrderFulfilment.</summary>
+    public string SagaType { get; set; } = string.Empty;
+
+    public SagaStatus Status { get; set; }
+
+    /// <summary>
+    /// While Running: the index of the next step to run. While Compensating: the index of the next
+    /// step to undo (-1 once there is none left).
+    /// </summary>
+    public int CurrentStep { get; set; }
+
+    public string? CurrentStepName { get; set; }
+
+    /// <summary>The saga's data as JSON, as the last finished step left it.</summary>
+    public string Data { get; set; } = "{}";
+
+    /// <summary>The history as a JSON list of <see cref="SagaHistoryEntry"/>.</summary>
+    public string History { get; set; } = "[]";
+
+    public string? LastError { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public DateTimeOffset? CompletedAt { get; set; }
+
+    /// <summary>When the saga times out; null when it has no timeout.</summary>
+    public DateTimeOffset? TimeoutAt { get; set; }
+
+    /// <summary>When it timed out: set as compensation starts because of the timeout.</summary>
+    public DateTimeOffset? TimedOutAt { get; set; }
+
+    /// <summary>The runner working on the saga (machine/process/instance).</summary>
+    public string? LeaseOwner { get; set; }
+
+    /// <summary>Until when <see cref="LeaseOwner"/> may work on it undisturbed; after that another runner may take it over.</summary>
+    public DateTimeOffset? LeaseExpiresAt { get; set; }
+
+    /// <summary>Optimistic concurrency: raised on every save, so two runners never both save a saga.</summary>
+    public long Version { get; set; }
+
+    public bool IsFinished => Status is not (SagaStatus.Running or SagaStatus.Compensating);
+
+    public IReadOnlyList<SagaHistoryEntry> ReadHistory() =>
+        JsonSerializer.Deserialize<List<SagaHistoryEntry>>(History, SagaJson.Options) ?? new List<SagaHistoryEntry>();
+
+    public void AddHistory(DateTimeOffset at, SagaHistoryAction action, string step = "", int attempt = 0, string? detail = null, double? durationMs = null)
+    {
+        var history = JsonSerializer.Deserialize<List<SagaHistoryEntry>>(History, SagaJson.Options) ?? new List<SagaHistoryEntry>();
+        history.Add(new SagaHistoryEntry(at, action, step, attempt, Truncate(detail), durationMs is { } ms ? Math.Round(ms, 1) : null));
+        History = JsonSerializer.Serialize(history, SagaJson.Options);
+    }
+
+    public SagaSnapshot ToSnapshot()
+    {
+        using var data = JsonDocument.Parse(Data);
+        return new SagaSnapshot(
+            Id,
+            SagaType,
+            Status,
+            CurrentStep,
+            CurrentStepName,
+            data.RootElement.Clone(),
+            ReadHistory(),
+            LastError,
+            CreatedAt,
+            UpdatedAt,
+            CompletedAt,
+            TimeoutAt);
+    }
+
+    public static string? Truncate(string? text) =>
+        text is { Length: > MaxErrorLength } ? text[..MaxErrorLength] : text;
+}
+
+/// <summary>The JSON settings of saga history (the same as saga data).</summary>
+internal static class SagaJson
+{
+    public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+}

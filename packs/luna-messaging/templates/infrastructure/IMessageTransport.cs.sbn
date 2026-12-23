@@ -1,0 +1,26 @@
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>
+/// Delivers one stored message (luna-messaging pack). The default, <see cref="HttpMessageTransport"/>,
+/// posts it to the receiving service's inbox endpoint. To use a broker instead (RabbitMQ, Azure Service
+/// Bus, Kafka, ...), implement this interface with the broker's client and register it after the pack
+/// (<c>services.AddSingleton&lt;IMessageTransport, MyBrokerTransport&gt;()</c>); the last registration wins.
+/// </summary>
+/// <remarks>
+/// Return only once the broker or receiver has accepted the message, and throw when it hasn't: the
+/// dispatcher then tries again later. A message can be delivered more than once (a crash after sending
+/// but before the dispatcher records it), so receivers must tolerate redelivery, which the inbox does by
+/// <see cref="OutgoingMessage.MessageId"/>.
+/// </remarks>
+public interface IMessageTransport
+{
+    Task SendAsync(OutgoingMessage message, CancellationToken cancellationToken);
+}
+
+/// <summary>A stored message on its way out.</summary>
+public sealed record OutgoingMessage(
+    Guid MessageId,
+    string Type,
+    string Payload,
+    DateTimeOffset OccurredAt,
+    string? CorrelationId);

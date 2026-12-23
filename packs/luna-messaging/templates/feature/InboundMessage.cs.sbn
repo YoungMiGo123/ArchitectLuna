@@ -1,0 +1,33 @@
+{{~
+func field_list(fields, record, where)
+  result = []
+  for f in fields
+    keys = object.keys f
+    if keys.size != 1
+      error ("luna-messaging: each field of " + where + " is one 'Name: Type' pair, such as 'OrderId: Guid'; one has " + keys.size + " keys (" + (keys | array.join ", ") + ").")
+    end
+    name = keys[0]
+    if (regex.match name "^[A-Z][A-Za-z0-9_]*$" | array.size) == 0
+      error ("luna-messaging: field '" + name + "' of " + where + " must be a PascalCase C# name such as OrderId.")
+    end
+    if name == record
+      error ("luna-messaging: " + where + " can't have a field named '" + name + "'. Pick another name.")
+    end
+    result = array.add result (f[name] + " " + name)
+  end
+  ret result
+end
+wire = (element | object.has_key "type") ? element.type : element.message
+if element.message == element.consumer
+  error ("luna-messaging: the consumer of " + element.message + " in feature " + feature.name + " needs a name of its own, such as Handle" + element.message + ".")
+end
+params = field_list element.fields element.message ("consumed message " + element.message + " in feature " + feature.name)
+~}}
+namespace {{ feature.namespace }}.Inbound;
+
+/// <summary>
+/// The "{{ wire }}" message as the {{ feature.name }} feature receives it (luna-messaging pack), read
+/// from the inbound message's JSON body. <see cref="{{ element.consumer }}"/> handles it.
+/// </summary>
+/// <remarks>Regenerated on every apply: change its fields under luna-messaging/consumes in the spec.</remarks>
+public sealed record {{ element.message }}({{ params | array.join ", " }});

@@ -1,0 +1,14 @@
+# validate should say: unknown key 'circutBreaker', did you mean 'circuitBreaker'.
+solution: Storefront
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-resilience
+luna-resilience/clients:
+  - name: Payments
+    baseAddress: https://payments.internal
+    circutBreaker: { failureRatio: 50%, breakDuration: 3s }
+features:
+  - name: Orders
+    entities:
+      - name: Order
+        fields: [CustomerEmail: string]

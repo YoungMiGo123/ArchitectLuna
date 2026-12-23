@@ -1,0 +1,7 @@
+{{~ if command && (ext command "luna-messaging/publishes") ~}}
+{{~ events = ext command "luna-messaging/publishes" ~}}
+        // luna-messaging: this command publishes {{ events | array.join ", " }}. Add each event to the outbox before
+        // SaveChangesAsync, so it is saved in the same transaction as your changes, or not at all:
+        //     {{ handler_service "outbox" }}.Add(dbContext, new {{ events[0] }}(...));
+
+{{~ end ~}}

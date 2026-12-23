@@ -1,0 +1,155 @@
+id: luna-messaging
+version: 1.0.0
+description: Transactional outbox and idempotent inbox. Integration events are saved in the same transaction as the data that caused them and delivered by a background dispatcher; inbound messages are recorded by id and processed exactly once. EF Core on PostgreSQL or SQL Server.
+engine: ">=1.0 <2.0"
+extends:
+  id: dotnet-api
+  version: ^1.1
+
+options:
+  inboxRoute:
+    type: string
+    default: messages/inbox
+    description: Route of the inbound message endpoint. Relative to the API's versioned base (/api/v1/), or absolute when it starts with '/'.
+
+elements:
+  schema: schema/elements.schema.json
+  keys:
+    events:
+      on: feature
+      schema: "#/$defs/events"
+      description: Integration events this feature publishes, each with its payload fields.
+    publishes:
+      on: command
+      schema: "#/$defs/publishes"
+      description: The integration events this command publishes through the outbox (declared under luna-messaging/events on a feature).
+    consumes:
+      on: feature
+      schema: "#/$defs/consumes"
+      description: Messages this feature consumes from the inbox, each with its payload fields and the consumer class that runs once per message.
+
+packages:
+  # Binding the Messaging section. Clean Architecture only: in a vertical slice everything is in the Api
+  # project, whose ASP.NET Core framework has it already.
+  - { id: Microsoft.Extensions.Options.ConfigurationExtensions, version: 10.0.16, project: infrastructure, when: 'solution.architecture == "clean-architecture"' }
+
+templates:
+  # The contracts handlers and consumers use (Application).
+  - id: luna-messaging/integration-event
+    path: templates/application/IIntegrationEvent.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.application.path }}/Common/Messaging/IIntegrationEvent.cs"
+  - id: luna-messaging/outbox-contract
+    path: templates/application/IOutbox.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.application.path }}/Common/Messaging/IOutbox.cs"
+  - id: luna-messaging/consumer-contract
+    path: templates/application/IMessageConsumer.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.application.path }}/Common/Messaging/IMessageConsumer.cs"
+
+  # The library (Infrastructure): tables, outbox, dispatcher, transport, inbox, cleanup, wiring.
+  - id: luna-messaging/options
+    path: templates/infrastructure/MessagingOptions.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/MessagingOptions.cs"
+  - id: luna-messaging/json
+    path: templates/infrastructure/MessagingJson.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/MessagingJson.cs"
+  - id: luna-messaging/outbox-message
+    path: templates/infrastructure/OutboxMessage.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/OutboxMessage.cs"
+  - id: luna-messaging/inbox-message
+    path: templates/infrastructure/InboxMessage.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/InboxMessage.cs"
+  - id: luna-messaging/outbox-message-configuration
+    path: templates/infrastructure/OutboxMessageConfiguration.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/OutboxMessageConfiguration.cs"
+  - id: luna-messaging/inbox-message-configuration
+    path: templates/infrastructure/InboxMessageConfiguration.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/InboxMessageConfiguration.cs"
+  - id: luna-messaging/outbox
+    path: templates/infrastructure/Outbox.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/Outbox.cs"
+  - id: luna-messaging/dispatcher
+    path: templates/infrastructure/OutboxDispatcher.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/OutboxDispatcher.cs"
+  - id: luna-messaging/transport
+    path: templates/infrastructure/IMessageTransport.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/IMessageTransport.cs"
+  - id: luna-messaging/http-transport
+    path: templates/infrastructure/HttpMessageTransport.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/HttpMessageTransport.cs"
+  - id: luna-messaging/signature
+    path: templates/infrastructure/MessageSignature.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/MessageSignature.cs"
+  - id: luna-messaging/inbound-route
+    path: templates/infrastructure/InboundRoute.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/InboundRoute.cs"
+  - id: luna-messaging/inbox-processor
+    path: templates/infrastructure/InboxProcessor.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/InboxProcessor.cs"
+  - id: luna-messaging/cleanup
+    path: templates/infrastructure/MessagingCleanup.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/MessagingCleanup.cs"
+  - id: luna-messaging/registration
+    path: templates/infrastructure/MessagingRegistration.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/MessagingRegistration.cs"
+  # From the spec: which consumer runs for which inbound message type. Regenerated on every apply.
+  - id: luna-messaging/message-routes
+    path: templates/infrastructure/MessageRoutes.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.infrastructure.path }}/Messaging/MessageRoutes.cs"
+
+  # The inbound endpoint (Api): a Minimal API endpoint, or a controller with apiStyle controllers.
+  - id: luna-messaging/inbox-endpoint
+    path: templates/api/InboxEndpoint.cs.sbn
+    when: (features | array.size > 0) && solution.api_style != "controllers"
+    output: "{{ layout.api.path }}/Messaging/InboxEndpoint.cs"
+  - id: luna-messaging/inbox-controller
+    path: templates/api/InboxController.cs.sbn
+    when: (features | array.size > 0) && solution.api_style == "controllers"
+    output: "{{ layout.api.path }}/Messaging/InboxController.cs"
+
+  # Per declared event: its record. Regenerated on every apply: change the fields in the spec.
+  - id: luna-messaging/event
+    path: templates/feature/Event.cs.sbn
+    for: luna-messaging/events
+    output: "{{ feature.path }}/IntegrationEvents/{{ element.name }}.cs"
+
+  # Per consumed message: its record (regenerated) and its consumer (written once, then yours).
+  - id: luna-messaging/inbound-message
+    path: templates/feature/InboundMessage.cs.sbn
+    for: luna-messaging/consumes
+    output: "{{ feature.path }}/Inbound/{{ element.message }}.cs"
+  - id: luna-messaging/consumer
+    path: templates/feature/Consumer.cs.sbn
+    for: luna-messaging/consumes
+    ownership: once
+    output: "{{ feature.path }}/Inbound/{{ element.consumer }}.cs"
+
+  # A command that publishes gets the outbox, the events' namespace and a reminder of how to add them.
+  - fill: handler.usings
+    path: templates/hooks/handler-usings.sbn
+  - fill: handler.services
+    path: templates/hooks/handler-services.sbn
+  - fill: handler.before-body
+    path: templates/hooks/handler-before-body.sbn
+
+  # Everything above in DI, with the Messaging section of appsettings.
+  - fill: registrations.services
+    path: templates/hooks/registrations.sbn

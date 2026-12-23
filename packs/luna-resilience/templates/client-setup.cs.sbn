@@ -1,0 +1,94 @@
+{{~
+# A setting of the spec, or its default when the spec leaves it out.
+func opt(o, key, fallback)
+  if o == null
+    ret fallback
+  end
+  if object.has_key o key
+    ret o[key]
+  end
+  ret fallback
+end
+
+# "200ms", "2s", "1m" as milliseconds, and as C#.
+func to_ms(d)
+  if string.ends_with d "ms"
+    ret (string.slice d 0 (d.size - 2)) | string.to_int
+  end
+  if string.ends_with d "s"
+    ret ((string.slice d 0 (d.size - 1)) | string.to_int) * 1000
+  end
+  ret ((string.slice d 0 (d.size - 1)) | string.to_int) * 60000
+end
+
+func cs_duration(d)
+  if string.ends_with d "ms"
+    ret "TimeSpan.FromMilliseconds(" + (string.slice d 0 (d.size - 2)) + ")"
+  end
+  if string.ends_with d "s"
+    ret "TimeSpan.FromSeconds(" + (string.slice d 0 (d.size - 1)) + ")"
+  end
+  ret "TimeSpan.FromMinutes(" + (string.slice d 0 (d.size - 1)) + ")"
+end
+
+# Counts are checked here: the spec schema can't check numbers yet (see the pack's README).
+func whole(value, what, lowest, highest)
+  if (object.typeof value) != "number" || value != (math.floor value) || value < lowest || value > highest
+    error "luna-resilience/clients " + element.name + ": " + what + " is " + value + "; it should be a whole number from " + lowest + " to " + highest + "."
+  end
+  ret value
+end
+
+client = element
+name = client.name
+app_ns = layout.application.namespace
+client_ns = (solution.architecture == "vertical-slice" ? app_ns + ".Common" : layout.infrastructure.namespace) + ".Clients"
+retry = opt client "retry" null
+timeout = opt client "timeout" null
+breaker = opt client "circuitBreaker" null
+retry_count = whole (opt retry "count" 3) "retry.count" 0 10
+backoff = opt retry "backoff" "exponential"
+delay = opt retry "delay" "2s"
+attempt = opt timeout "attempt" "10s"
+total = opt timeout "total" "30s"
+ratio = opt breaker "failureRatio" "10%"
+throughput = whole (opt breaker "minimumThroughput" 100) "circuitBreaker.minimumThroughput" 2 100000
+sampling = opt breaker "samplingDuration" "30s"
+breaking = opt breaker "breakDuration" "5s"
+if (to_ms total) < (to_ms attempt)
+  error "luna-resilience/clients " + name + ": timeout.total (" + total + ") is shorter than timeout.attempt (" + attempt + "); the total covers every attempt, so make it at least as long."
+end
+if (to_ms sampling) < 500 || (to_ms breaking) < 500
+  error "luna-resilience/clients " + name + ": circuitBreaker.samplingDuration and breakDuration must be at least 500ms."
+end
+percent = (string.slice ratio 0 (ratio.size - 1)) | string.to_int
+~}}
+using Polly;
+
+namespace {{ layout.api.namespace }}.Common.Resilience.Clients;
+
+/// <summary>
+/// Registers the {{ name }} client (luna-resilience pack) with the settings the spec gives it. Any of
+/// them can be overridden in configuration under Resilience:Clients:{{ name }}, in the same shape
+/// (for example Resilience__Clients__{{ name }}__BaseAddress). Regenerated on every apply: change
+/// the client in the spec (luna-resilience/clients).
+/// </summary>
+public sealed class {{ name }}ClientSetup : IResilientClientSetup
+{
+    public void Register(IServiceCollection services, IConfiguration configuration) =>
+        services.AddResilientClient<global::{{ app_ns }}.Common.Clients.{{ name }}.I{{ name }}Client, global::{{ client_ns }}.{{ name }}.{{ name }}Client>(configuration, "{{ name }}", options =>
+        {
+            options.BaseAddress = new Uri("{{ client.baseAddress }}");
+            options.Retry.Count = {{ retry_count }};
+            options.Retry.Backoff = DelayBackoffType.{{ backoff | string.capitalize }};
+            options.Retry.Delay = {{ cs_duration delay }};
+            options.Retry.Jitter = {{ (opt retry "jitter" true) ? "true" : "false" }};
+            options.Retry.UnsafeMethods = {{ (opt retry "unsafeMethods" false) ? "true" : "false" }};
+            options.Timeout.Attempt = {{ cs_duration attempt }};
+            options.Timeout.Total = {{ cs_duration total }};
+            options.CircuitBreaker.FailureRatio = {{ percent == 100 ? "1.0" : (percent < 10 ? "0.0" + percent : "0." + percent) }}; // {{ ratio }}
+            options.CircuitBreaker.MinimumThroughput = {{ throughput }};
+            options.CircuitBreaker.SamplingDuration = {{ cs_duration sampling }};
+            options.CircuitBreaker.BreakDuration = {{ cs_duration breaking }};
+        });
+}

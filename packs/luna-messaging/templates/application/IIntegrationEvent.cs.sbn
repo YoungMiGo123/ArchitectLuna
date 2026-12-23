@@ -1,0 +1,15 @@
+{{~ if solution.persistence != "efcore-postgres" && solution.persistence != "efcore-sqlserver" ~}}
+{{~ error ("luna-messaging keeps its outbox and inbox in the solution's database, so it needs persistence efcore-postgres or efcore-sqlserver (this spec has " + solution.persistence + ").") ~}}
+{{~ end ~}}
+namespace {{ layout.application.namespace }}.Common.Messaging;
+
+/// <summary>
+/// An integration event: a fact this service tells other services about (luna-messaging pack). Each
+/// one is declared under <c>luna-messaging/events</c> in the spec and generated as a record.
+/// Publish it with <see cref="IOutbox"/>, in the same unit of work as the change it describes.
+/// </summary>
+public interface IIntegrationEvent
+{
+    /// <summary>The name the event travels under: the <c>Luna-Message-Type</c> header receivers route on.</summary>
+    static abstract string MessageType { get; }
+}

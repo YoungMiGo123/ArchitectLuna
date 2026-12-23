@@ -1,0 +1,11 @@
+namespace {{ layout.application.namespace }}.Common.Clients.{{ element.name }};
+
+/// <summary>
+/// Your own {{ element.name }} calls (luna-resilience pack). This file is yours: it was written once and is
+/// never regenerated. Declare a method here and implement it in {{ element.name }}Client.Methods.cs; it goes
+/// through the same retries, timeouts and circuit breaker as the calls the spec declares.
+/// </summary>
+public partial interface I{{ element.name }}Client
+{
+    // Task<bool> IsHealthyAsync(CancellationToken cancellationToken = default);
+}

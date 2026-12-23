@@ -1,0 +1,20 @@
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>
+/// A message this service has processed (luna-messaging pack), keyed by the sender's message id. It is
+/// saved in the same transaction as the consumer's changes, so its presence means "done": a redelivery
+/// with the same id is acknowledged and not processed again.
+/// </summary>
+public sealed class InboxMessage
+{
+    public Guid MessageId { get; set; }
+
+    public string Type { get; set; } = string.Empty;
+
+    /// <summary>The consumer that ran.</summary>
+    public string Consumer { get; set; } = string.Empty;
+
+    public DateTimeOffset ProcessedAt { get; set; }
+
+    public string? CorrelationId { get; set; }
+}

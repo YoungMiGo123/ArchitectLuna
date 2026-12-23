@@ -1,0 +1,118 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Options;
+
+namespace {{ layout.api.namespace }}.Auth;
+
+/// <summary>
+/// Gives every signed-in request the standard claim types the rest of the Api reads (luna-auth pack):
+/// <see cref="ClaimTypes.NameIdentifier"/>, <see cref="ClaimTypes.Name"/>, <see cref="ClaimTypes.Email"/>
+/// and <see cref="ClaimTypes.Role"/>, which <c>IUserContext</c> returns as the user's id, e-mail and roles.
+/// They are copied from the token's claims named in <see cref="AuthSettings"/> into a second identity;
+/// the token's own identity is left as it is. Roles may sit in a nested claim
+/// (<c>realm_access.roles</c>) or a JSON array.
+/// </summary>
+public sealed class UserClaimsTransformation : IClaimsTransformation
+{
+    /// <summary>The authentication type of the identity this adds; its presence means the work is done.</summary>
+    public const string IdentityType = "luna-auth";
+
+    private readonly AuthSettings _settings;
+
+    public UserClaimsTransformation(IOptions<AuthSettings> settings)
+    {
+        _settings = settings.Value;
+    }
+
+    public Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
+    {
+        // ASP.NET Core may call this more than once per request.
+        if (principal.Identity?.IsAuthenticated != true || principal.Identities.Any(identity => identity.AuthenticationType == IdentityType))
+        {
+            return Task.FromResult(principal);
+        }
+
+        var claims = new List<Claim>();
+        Copy(principal, _settings.UserIdClaimType, ClaimTypes.NameIdentifier, claims);
+        Copy(principal, _settings.NameClaimType, ClaimTypes.Name, claims);
+        Copy(principal, _settings.EmailClaimType, ClaimTypes.Email, claims);
+        if (_settings.RoleClaimType != ClaimTypes.Role)
+        {
+            claims.AddRange(RolesOf(principal, _settings.RoleClaimType).Distinct(StringComparer.Ordinal).Select(role => new Claim(ClaimTypes.Role, role)));
+        }
+
+        var transformed = principal.Clone();
+        transformed.AddIdentity(new ClaimsIdentity(claims, IdentityType, ClaimTypes.Name, ClaimTypes.Role));
+        return Task.FromResult(transformed);
+    }
+
+    /// <summary>The user's roles from <paramref name="roleClaimType"/>: one claim per role, a JSON array, or a dotted path into a JSON claim.</summary>
+    public static IEnumerable<string> RolesOf(ClaimsPrincipal principal, string roleClaimType)
+    {
+        var direct = principal.FindAll(roleClaimType).ToList();
+        if (direct.Count > 0)
+        {
+            return direct.SelectMany(claim => ValuesOf(claim.Value));
+        }
+
+        // A nested claim: realm_access.roles is the "roles" member of the JSON "realm_access" claim.
+        var path = roleClaimType.Split('.');
+        if (path.Length < 2 || principal.FindFirst(path[0]) is not { } outer)
+        {
+            return Array.Empty<string>();
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(outer.Value);
+            var element = document.RootElement;
+            foreach (var step in path.Skip(1))
+            {
+                if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(step, out element))
+                {
+                    return Array.Empty<string>();
+                }
+            }
+
+            return StringsOf(element);
+        }
+        catch (JsonException)
+        {
+            return Array.Empty<string>();
+        }
+    }
+
+    private static void Copy(ClaimsPrincipal principal, string from, string to, List<Claim> claims)
+    {
+        if (from != to && principal.FindFirst(from)?.Value is { Length: > 0 } value)
+        {
+            claims.Add(new Claim(to, value));
+        }
+    }
+
+    private static IEnumerable<string> ValuesOf(string value)
+    {
+        if (!value.StartsWith('['))
+        {
+            return new[] { value };
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(value);
+            return StringsOf(document.RootElement);
+        }
+        catch (JsonException)
+        {
+            return new[] { value };
+        }
+    }
+
+    private static List<string> StringsOf(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Array => element.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!).ToList(),
+        JsonValueKind.String => new List<string> { element.GetString()! },
+        _ => new List<string>(),
+    };
+}

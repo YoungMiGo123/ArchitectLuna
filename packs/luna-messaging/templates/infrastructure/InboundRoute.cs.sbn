@@ -1,0 +1,56 @@
+{{~ clean = solution.architecture == "clean-architecture" ~}}
+{{~ db_type = clean ? ("I" + solution.namespace + "DbContext") : (solution.namespace + "DbContext") ~}}
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using {{ layout.application.namespace }}.Common.Messaging;
+{{~ if clean ~}}
+using {{ layout.application.namespace }}.Persistence;
+{{~ end ~}}
+
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>
+/// How the inbox handles one inbound message type: which record the body is read into and which
+/// consumer runs (luna-messaging pack). <see cref="MessageRoutes"/> holds one per <c>luna-messaging/consumes</c>
+/// entry in the spec.
+/// </summary>
+public sealed class InboundRoute
+{
+    private readonly Func<string, object> _read;
+    private readonly Func<IServiceProvider, object, InboundEnvelope, {{ db_type }}, CancellationToken, Task> _consume;
+
+    private InboundRoute(Type consumerType, Func<string, object> read, Func<IServiceProvider, object, InboundEnvelope, {{ db_type }}, CancellationToken, Task> consume)
+    {
+        ConsumerType = consumerType;
+        _read = read;
+        _consume = consume;
+    }
+
+    public Type ConsumerType { get; }
+
+    /// <summary>A route that reads the body as <typeparamref name="TMessage"/> and runs <typeparamref name="TConsumer"/>.</summary>
+    public static InboundRoute For<TMessage, TConsumer>()
+        where TMessage : class
+        where TConsumer : class, IMessageConsumer<TMessage> =>
+        new(
+            typeof(TConsumer),
+            body => JsonSerializer.Deserialize<TMessage>(body, MessagingJson.Options) ?? throw new JsonException("The message body is empty."),
+            (services, message, envelope, dbContext, cancellationToken) => services.GetRequiredService<TConsumer>().ConsumeAsync(
+                new ConsumeContext<TMessage>((TMessage)message, envelope.MessageId, envelope.Type, envelope.OccurredAt, envelope.CorrelationId, dbContext),
+                cancellationToken));
+
+    /// <summary>Reads the body; throws <see cref="JsonException"/> when it doesn't fit the message's record.</summary>
+    public object Read(string body) => _read(body);
+
+    public Task ConsumeAsync(IServiceProvider services, object message, InboundEnvelope envelope, {{ db_type }} dbContext, CancellationToken cancellationToken) =>
+        _consume(services, message, envelope, dbContext, cancellationToken);
+}
+
+/// <summary>An inbound message as it arrived: the headers and the raw body.</summary>
+public sealed record InboundEnvelope(
+    Guid MessageId,
+    string Type,
+    string Body,
+    DateTimeOffset? OccurredAt,
+    string? CorrelationId,
+    string? Signature);

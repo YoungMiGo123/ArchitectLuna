@@ -1,0 +1,81 @@
+# An order service whose fulfilment is a saga (luna-saga pack): reserve the stock, charge the
+# payment, book the shipment, mark the order fulfilled. When a step fails for good, or the saga
+# runs past its timeout, the steps already done are undone, last first.
+solution: Shop
+adapter: mediator
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-saga
+
+features:
+  - name: Catalog
+    entities:
+      - name: Product
+        fields:
+          - { name: Sku, type: string, rules: [NotEmpty(), MaximumLength(40)], unique: true }
+          - { name: Name, type: string, rules: [NotEmpty(), MaximumLength(200)] }
+          - { name: Available, type: int, rules: [GreaterThanOrEqualTo(0)] }
+
+  - name: Orders
+    entities:
+      - name: Order
+        fields:
+          - CustomerId: Guid
+          - { name: Sku, type: string, rules: [MaximumLength(40)] }
+          - Quantity: int
+          - AmountCents: long
+          - { name: ShipTo, type: string, rules: [MaximumLength(2)] }
+          - { name: Status, type: enum, values: [Placed, Fulfilled, Cancelled], default: Placed, readOnly: true }
+      - name: StockReservation
+        fields:
+          - OrderId: Guid
+          - { name: Sku, type: string, rules: [MaximumLength(40)] }
+          - Quantity: int
+          - { name: Released, type: bool, readOnly: true }
+      - name: Payment
+        fields:
+          - OrderId: Guid
+          - AmountCents: long
+          - { name: Status, type: enum, values: [Captured, Refunded], default: Captured, readOnly: true }
+      - name: Shipment
+        fields:
+          - OrderId: Guid
+          - { name: Carrier, type: string, rules: [MaximumLength(40)] }
+          - { name: Status, type: enum, values: [Booked, Cancelled], default: Booked, readOnly: true }
+    commands:
+      # Creates the order and starts its fulfilment saga (the saga's id is the order's id).
+      - name: PlaceOrder
+        kind: action
+        luna-saga/starts: OrderFulfilment
+        fields:
+          - CustomerId: Guid
+          - { name: Sku, type: string, rules: [NotEmpty(), MaximumLength(40)] }
+          - { name: Quantity, type: int, rules: [GreaterThan(0)] }
+          - { name: AmountCents, type: long, rules: [GreaterThan(0)] }
+          - { name: ShipTo, type: string, rules: ["Length(2, 2)"] }
+          - { name: Carrier, type: string, rules: [NotEmpty(), MaximumLength(40)] }
+          - WaitForFulfilment: bool        # true: run the saga in the request; false: hand it to the background service
+          - ShipWithinSeconds: int?        # this order's own deadline, in place of the saga's 2 minutes
+        returns:
+          - OrderId: Guid
+          - SagaId: Guid
+          - SagaStatus: string
+    luna-saga/sagas:
+      - name: OrderFulfilment
+        description: Fulfils a placed order; a failed or late order is cancelled and everything it took is given back.
+        data:
+          - OrderId: Guid
+          - Sku: string
+          - Quantity: int
+          - AmountCents: long
+          - ShipTo: string
+          - Carrier: string
+          - PaymentId: Guid?
+          - ShipmentId: Guid?
+          - Notes: string[]
+        steps:
+          - { name: ReserveStock, compensate: ReleaseStock }
+          - { name: ChargePayment, compensate: RefundPayment, retries: 2x }
+          - { name: BookShipment, compensate: CancelShipment, timeout: 20s }
+          - MarkOrderFulfilled
+        timeout: 2m

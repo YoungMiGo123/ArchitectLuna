@@ -143,7 +143,7 @@ public sealed class PackLoaderTests
     [InlineData("id: acme/x\nversion: 1.0.0\ntemplates:\n  - override: shared/validator\n    path: t.sbn\n    for: entity", "templates[0].for: only a new template", null)]
     [InlineData("id: acme/x\nversion: 1.0.0\ntemplates:\n  - id: other/thing\n    path: t.sbn\n    output: a.cs", "a new template's id starts with the pack's id", null)]
     [InlineData("id: acme/x\nversion: 1.0.0\ntemplates:\n  - id: acme/x/thing\n    path: t.sbn", "templates[0].output: required for a new template", null)]
-    [InlineData("id: acme/x\nversion: 1.0.0\ntemplates:\n  - id: acme/x/thing\n    path: t.sbn\n    output: a.cs\n    for: everything", "'everything' should be solution, feature, entity, command or query", null)]
+    [InlineData("id: acme/x\nversion: 1.0.0\ntemplates:\n  - id: acme/x/thing\n    path: t.sbn\n    output: a.cs\n    for: everything", "'everything' should be solution, feature, entity, command, query or a pack key", null)]
     [InlineData("id: acme/x\nversion: 1.0.0\ntemplates:\n  - override: a\n    fill: b\n    path: t.sbn", "needs exactly one of 'override'", null)]
     [InlineData("id: acme/x\nversion: 1.0.0\noptions:\n  flag: { type: boolean, default: maybe }", "options.flag.default: 'maybe' should be true or false", null)]
     [InlineData("id: acme/x\nversion: 1.0.0\ntemplates:\n  - override: shared/validator\n    path: missing.sbn", "templates[0].path: 'missing.sbn' is not a file in the pack", null)]

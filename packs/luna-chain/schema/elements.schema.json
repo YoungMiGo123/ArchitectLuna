@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "linkName": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9_]*$",
+      "x-pattern-hint": "be a C# class name such as CheckCreditLimit"
+    },
+    "chain": {
+      "description": "The links, in the order they run: each a C# class name. Write them once; reorder here to reorder the chain.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/linkName" }
+    }
+  }
+}

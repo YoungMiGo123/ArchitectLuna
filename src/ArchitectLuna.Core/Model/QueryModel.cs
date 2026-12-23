@@ -50,4 +50,8 @@ public sealed class QueryModel
     /// NotImplementedException body, persistence or not.
     /// </summary>
     public string? EntityName { get; init; }
+
+    /// <summary>Pack keys written on this element in the spec (<c>luna-saga/sagas</c>), each value as compact JSON; null for none (docs/plans/024-pattern-packs.md).</summary>
+    [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
+    public Dictionary<string, string>? Extensions { get; set; }
 }

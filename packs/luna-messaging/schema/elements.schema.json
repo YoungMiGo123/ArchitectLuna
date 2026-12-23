@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "className": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9_]*$",
+      "x-pattern-hint": "be a C# class name such as OrderPlaced or ReserveStock"
+    },
+    "wireType": {
+      "description": "The name the message travels under (the Luna-Message-Type header). Default: the record's name. Give a stable one, such as orders.order-placed.v1, when other teams depend on it.",
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.:-]*$",
+      "x-pattern-hint": "be a message type such as OrderPlaced or orders.order-placed.v1 (letters, digits, '.', ':', '-', '_')"
+    },
+    "typeName": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_.]*(<[A-Za-z0-9_.?, ]+>)?(\\[\\])?\\??$",
+      "x-pattern-hint": "be a C# type such as Guid, string, long, decimal?, DateTimeOffset or List<string>"
+    },
+    "field": {
+      "description": "One payload field, written 'Name: Type', for example 'OrderId: Guid'.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/typeName" }
+    },
+    "fields": {
+      "description": "The payload fields, in order, each 'Name: Type' (for example [OrderId: Guid, TotalCents: long]).",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/field" }
+    },
+    "event": {
+      "description": "An integration event this feature publishes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "fields"],
+      "properties": {
+        "name": { "$ref": "#/$defs/className", "description": "The event's record name, a past-tense fact such as OrderPlaced." },
+        "type": { "$ref": "#/$defs/wireType" },
+        "description": { "type": "string", "description": "What happened, for the record's doc comment." },
+        "fields": { "$ref": "#/$defs/fields" }
+      }
+    },
+    "events": {
+      "description": "The integration events this feature publishes.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/event" }
+    },
+    "publishes": {
+      "description": "The events this command publishes, by name, each declared under luna-messaging/events on a feature.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/className" }
+    },
+    "consume": {
+      "description": "A message this feature consumes, and the consumer that runs once per message id.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message", "consumer", "fields"],
+      "properties": {
+        "message": { "$ref": "#/$defs/className", "description": "The inbound message's record name, such as OrderPlaced." },
+        "type": { "$ref": "#/$defs/wireType" },
+        "consumer": { "$ref": "#/$defs/className", "description": "The consumer class, written once and then yours, such as ReserveStock." },
+        "description": { "type": "string", "description": "What the consumer does, for its doc comment." },
+        "fields": { "$ref": "#/$defs/fields" }
+      }
+    },
+    "consumes": {
+      "description": "The messages this feature consumes from the inbox.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/consume" }
+    }
+  }
+}

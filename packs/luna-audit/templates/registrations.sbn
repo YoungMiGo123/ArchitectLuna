@@ -1,0 +1,2 @@
+            // luna-audit: the audit trail's interceptor and reader.
+            global::{{ layout.infrastructure.namespace }}.Auditing.AuditRegistration.AddAuditTrail(services);

@@ -17,11 +17,14 @@ public sealed record PackLoadResult(LoadedPack? Pack, IReadOnlyList<string> Erro
 /// </summary>
 public static partial class PackLoader
 {
-    private static readonly string[] RootKeys = { "id", "version", "description", "engine", "extends", "options", "templates", "elements" };
+    private static readonly string[] RootKeys = { "id", "version", "description", "engine", "extends", "options", "templates", "elements", "packages" };
     private static readonly string[] ExtendsKeys = { "id", "version" };
     private static readonly string[] OptionKeys = { "type", "default", "values", "description" };
     private static readonly string[] TemplateKeys = { "id", "override", "fill", "path", "for", "when", "output", "ownership", "public" };
-    private static readonly string[] ElementKeys = { "schema" };
+    private static readonly string[] ElementKeys = { "schema", "keys" };
+    private static readonly string[] ElementKeyKeys = { "on", "schema", "description" };
+    private static readonly string[] PackageKeys = { "id", "version", "project", "when" };
+    private static readonly string[] PackageProjects = { "api", "application", "domain", "infrastructure" };
 
     /// <summary>Most files and bytes a pack may hold: a pack is templates and settings, not a library.</summary>
     public const int MaxFiles = 2000;
@@ -63,6 +66,10 @@ public static partial class PackLoader
             if (manifest.ElementsSchema is { } schema && !files.ContainsKey(schema))
             {
                 errors.Add($"{PackEngine.ManifestFileName}: elements.schema: '{schema}' is not a file in the pack.");
+            }
+            else
+            {
+                errors.AddRange(PackElements.CheckSchema(manifest, files));
             }
         }
 
@@ -216,6 +223,7 @@ public static partial class PackLoader
         }
 
         string? elements = null;
+        var elementKeys = new List<PackElement>();
         if (Child(root, "elements") is { } elementsNode)
         {
             if (elementsNode is not YamlMappingNode elementsMap)
@@ -226,7 +234,48 @@ public static partial class PackLoader
             {
                 CheckKeys(elementsMap, "elements", ElementKeys, Error);
                 elements = RelativePath(Scalar(elementsMap, "schema"), "elements.schema", Error);
+                if (Child(elementsMap, "keys") is { } keysNode)
+                {
+                    if (keysNode is not YamlMappingNode keysMap)
+                    {
+                        Error(keysNode, "elements.keys", "should be a mapping of key names, e.g. 'sagas: { on: feature, schema: \"#/$defs/sagas\" }'.");
+                    }
+                    else
+                    {
+                        foreach (var (key, value) in keysMap.Children)
+                        {
+                            if (ReadElement(((YamlScalarNode)key).Value ?? string.Empty, value, id?.Value ?? string.Empty, elements, Error) is { } element)
+                            {
+                                elementKeys.Add(element);
+                            }
+                        }
+                    }
+                }
             }
+        }
+
+        var packages = new List<PackPackage>();
+        if (Child(root, "packages") is { } packagesNode)
+        {
+            if (packagesNode is not YamlSequenceNode packageList)
+            {
+                Error(packagesNode, "packages", "should be a list such as '- { id: Polly.Core, version: 8.5.2, project: infrastructure }'.");
+            }
+            else
+            {
+                for (var i = 0; i < packageList.Children.Count; i++)
+                {
+                    if (ReadPackage(packageList.Children[i], $"packages[{i}]", Error) is { } package)
+                    {
+                        packages.Add(package);
+                    }
+                }
+            }
+        }
+
+        foreach (var template in templates.Where(t => t.Scope == PackScope.Element && !Spec.SpecExtensions.IsPackKey(t.Element)))
+        {
+            errors.Add($"{file}: templates: 'for: {template.Element}' should be solution, feature, entity, command, query or a pack key such as {id?.Value}/sagas.");
         }
 
         if (errors.Count > start)
@@ -234,7 +283,97 @@ public static partial class PackLoader
             return null;
         }
 
-        return new PackManifest(id!.Value!, version, Scalar(root, "description")?.Value, engine, extends, options, templates, elements);
+        return new PackManifest(id!.Value!, version, Scalar(root, "description")?.Value, engine, extends, options, templates, elements)
+        {
+            Elements = elementKeys,
+            Packages = packages,
+        };
+    }
+
+    private static PackElement? ReadElement(string name, YamlNode node, string packId, string? schemaFile, Action<YamlNode, string, string> error)
+    {
+        var field = $"elements.keys.{name}";
+        if (!ElementNamePattern().IsMatch(name))
+        {
+            error(node, field, "a key name is letters, digits and '-', starting with a lower-case letter, such as sagas.");
+            return null;
+        }
+
+        if (node is not YamlMappingNode map)
+        {
+            error(node, field, "should be a mapping such as '{ on: feature, schema: \"#/$defs/sagas\" }'.");
+            return null;
+        }
+
+        CheckKeys(map, field, ElementKeyKeys, error);
+        var onNode = Child(map, "on");
+        var onTexts = onNode switch
+        {
+            YamlScalarNode { Value: { } one } => new List<string> { one },
+            YamlSequenceNode many when many.Children.All(c => c is YamlScalarNode) => many.Children.Select(c => ((YamlScalarNode)c).Value ?? string.Empty).ToList(),
+            _ => new List<string>(),
+        };
+        var on = new List<Spec.SpecLevel>();
+        foreach (var onText in onTexts)
+        {
+            if (!Enum.TryParse<Spec.SpecLevel>(onText, ignoreCase: true, out var level) || onText != onText.ToLowerInvariant())
+            {
+                error(map, $"{field}.on", $"'{onText}' should be solution, feature, entity, command or query: where the key is written in the spec.");
+                return null;
+            }
+
+            on.Add(level);
+        }
+
+        if (on.Count == 0)
+        {
+            error(map, $"{field}.on", "required: where the key is written in the spec: solution, feature, entity, command or query, or a list of them such as [command, query].");
+            return null;
+        }
+
+        var schema = Scalar(map, "schema")?.Value;
+        if (schema is not null && (!schema.StartsWith("#", StringComparison.Ordinal) || schemaFile is null))
+        {
+            error(map, $"{field}.schema", schemaFile is null
+                ? "needs 'elements.schema': the JSON Schema file this points into."
+                : $"'{schema}' should point into elements.schema, such as \"#/$defs/{name}\".");
+            return null;
+        }
+
+        return new PackElement(name, $"{packId}/{name}", on, schema, Scalar(map, "description")?.Value);
+    }
+
+    private static PackPackage? ReadPackage(YamlNode node, string field, Action<YamlNode, string, string> error)
+    {
+        if (node is not YamlMappingNode map)
+        {
+            error(node, field, "should be a mapping such as '{ id: Polly.Core, version: 8.5.2, project: infrastructure }'.");
+            return null;
+        }
+
+        CheckKeys(map, field, PackageKeys, error);
+        var id = Scalar(map, "id")?.Value;
+        var version = Scalar(map, "version")?.Value;
+        var project = Scalar(map, "project")?.Value ?? "application";
+        if (id is null || !PackageIdPattern().IsMatch(id))
+        {
+            error(map, $"{field}.id", $"'{id}' should be a NuGet package id such as Polly.Core.");
+            return null;
+        }
+
+        if (version is null || !PackVersion.TryParse(version.Split('-')[0], out _))
+        {
+            error(map, $"{field}.version", $"'{version}' should be an exact version such as 8.5.2: packs pin their packages.");
+            return null;
+        }
+
+        if (!PackageProjects.Contains(project, StringComparer.Ordinal))
+        {
+            error(map, $"{field}.project", $"'{project}' should be one of: {string.Join(", ", PackageProjects)} (in a vertical slice they are all the Api project).");
+            return null;
+        }
+
+        return new PackPackage(id, version, project, Scalar(map, "when")?.Value);
     }
 
     private static PackExtends? ReadExtends(YamlNode node, Action<YamlNode, string, string> error)
@@ -344,11 +483,17 @@ public static partial class PackLoader
         }
 
         var scope = PackScope.Solution;
+        string? element = null;
         if (Scalar(map, "for") is { } forNode)
         {
-            if (!Enum.TryParse<PackScope>(forNode.Value, ignoreCase: true, out scope) || forNode.Value != forNode.Value?.ToLowerInvariant())
+            if (Spec.SpecExtensions.IsPackKey(forNode.Value))
             {
-                error(forNode, $"{field}.for", $"'{forNode.Value}' should be solution, feature, entity, command or query.");
+                scope = PackScope.Element;
+                element = forNode.Value;
+            }
+            else if (!Enum.TryParse<PackScope>(forNode.Value, ignoreCase: true, out scope) || forNode.Value != forNode.Value?.ToLowerInvariant() || scope == PackScope.Element)
+            {
+                error(forNode, $"{field}.for", $"'{forNode.Value}' should be solution, feature, entity, command, query or a pack key such as {packId}/sagas.");
             }
         }
 
@@ -383,7 +528,7 @@ public static partial class PackLoader
             }
         }
 
-        return path is null ? null : new PackTemplate(kind, target, path, scope, Scalar(map, "when")?.Value, output, ownership, isPublic);
+        return path is null ? null : new PackTemplate(kind, target, path, scope, Scalar(map, "when")?.Value, output, ownership, isPublic) { Element = element };
 
         PackOwnership Invalid(YamlNode at, string name, string message)
         {
@@ -433,6 +578,12 @@ public static partial class PackLoader
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]*$")]
     private static partial Regex OptionNamePattern();
+
+    [GeneratedRegex("^[a-z][a-zA-Z0-9-]*$")]
+    private static partial Regex ElementNamePattern();
+
+    [GeneratedRegex("^[A-Za-z0-9_][A-Za-z0-9_.-]*$")]
+    private static partial Regex PackageIdPattern();
 }
 
 /// <summary>Option values: checked against the pack's declared type and allowed values.</summary>

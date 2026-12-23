@@ -1,0 +1,26 @@
+{{~ if (include "luna-saga/any") == "yes" ~}}
+{{~ app = layout.application.namespace + ".Common.Sagas"; infra = layout.infrastructure.namespace + ".Sagas" ~}}
+            // luna-saga: the saga runner, its background service and its settings (the "Sagas" section).
+            services.AddOptions<global::{{ infra }}.SagaOptions>()
+                .Bind(configuration.GetSection(global::{{ infra }}.SagaOptions.SectionName))
+                .Validate(options => options.IsValid, "The Sagas settings need positive intervals, MaxConcurrency and BatchSize, and MaxRetryDelay >= RetryDelay.")
+                .ValidateOnStart();
+            global::Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(services, TimeProvider.System);
+            services.AddSingleton<global::{{ infra }}.SagaWakeUp>();
+            services.AddSingleton<global::{{ infra }}.SagaRunner>();
+            services.AddSingleton<global::{{ app }}.ISagaRunner>(provider => provider.GetRequiredService<global::{{ infra }}.SagaRunner>());
+            services.AddHostedService<global::{{ infra }}.SagaWorker>();
+            global::OpenTelemetry.Trace.OpenTelemetryDependencyInjectionTracingServiceCollectionExtensions.ConfigureOpenTelemetryTracerProvider(services, tracing => tracing.AddSource(global::{{ infra }}.SagaRunner.Tracing.Name));
+{{~ for f in features ~}}
+{{~ for saga in (ext f "luna-saga/sagas") ?? [] ~}}
+{{~ ns = f.namespace + ".Sagas." + saga.name ~}}
+            // luna-saga: the {{ saga.name }} saga, its starter and its steps.
+            services.AddSingleton<global::{{ ns }}.{{ saga.name }}SagaDefinition>();
+            services.AddSingleton<global::{{ app }}.ISagaDefinition>(provider => provider.GetRequiredService<global::{{ ns }}.{{ saga.name }}SagaDefinition>());
+            services.AddSingleton<global::{{ ns }}.{{ saga.name }}Saga>();
+{{~ for s in saga.steps ~}}
+            services.AddScoped<global::{{ ns }}.Steps.{{ (object.typeof s) == 'string' ? s : s.name }}>();
+{{~ end ~}}
+{{~ end ~}}
+{{~ end ~}}
+{{~ end ~}}

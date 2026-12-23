@@ -194,3 +194,66 @@ public sealed class PacksPackCommand : Command<PacksPackSettings>
         return ExitCodes.Ok;
     }
 }
+
+public sealed class PacksCheckSettings : PacksJsonSettings
+{
+    [CommandArgument(0, "<folder>")]
+    [Description("The pack folder (the one with pack.yaml).")]
+    public required string Folder { get; init; }
+
+    [CommandOption("-s|--spec <SPEC>")]
+    [Description("A fixture spec that uses the pack: validated and rendered with it in memory. Repeat for more.")]
+    public string[] Specs { get; init; } = Array.Empty<string>();
+
+    [CommandOption("--previous <SOURCE>")]
+    [Description("The version published before (a folder, or a source such as nuget:acme.saga@1.2.0 or https://.../acme-saga-1.2.0.zip): says whether this version number fits the change.")]
+    public string? Previous { get; init; }
+
+    [CommandOption("--feed <FEED>")]
+    [Description("With --previous nuget:<id>@<version>: the feed it was published to (an address, a nuget.config source name or a folder). Default: nuget.org.")]
+    public string? Feed { get; init; }
+}
+
+/// <summary>`packs check`: a pack's build and test step, before it is packed and published.</summary>
+public sealed class PacksCheckCommand : Command<PacksCheckSettings>
+{
+    protected override int Execute(CommandContext context, PacksCheckSettings settings, CancellationToken cancellationToken)
+    {
+        if (settings.Json)
+        {
+            CliOutput.UseJson();
+        }
+
+        var result = PackCheck.Run(settings.Folder, settings.Specs, settings.Previous, settings.Feed);
+        if (settings.Json)
+        {
+            var json = CliOutput.Envelope("packs check", result.ExitCode);
+            json["id"] = result.Id;
+            json["version"] = result.Version;
+            json["neededVersion"] = result.NeededVersion;
+            json["lines"] = CliOutput.Strings(result.Lines);
+            json["errors"] = CliOutput.Strings(result.Errors);
+            CliOutput.WriteJson(json);
+            return result.ExitCode;
+        }
+
+        foreach (var line in result.Lines)
+        {
+            AnsiConsole.MarkupLineInterpolated($"{line}");
+        }
+
+        if (result.Errors.Count > 0)
+        {
+            AnsiConsole.MarkupLineInterpolated($"[red]{settings.Folder} isn't ready to publish:[/]");
+            foreach (var error in result.Errors)
+            {
+                AnsiConsole.MarkupLineInterpolated($"  [red]- {error}[/]");
+            }
+
+            return result.ExitCode;
+        }
+
+        AnsiConsole.MarkupLineInterpolated($"[green]{result.Id} {result.Version} is ready: architect-luna packs pack {settings.Folder} --format nupkg (or zip).[/]");
+        return ExitCodes.Ok;
+    }
+}

@@ -1,0 +1,18 @@
+# validate should say: the delay should be a duration such as 200ms, and FETCH isn't an HTTP method.
+solution: Storefront
+persistence: efcore-postgres
+packs:
+  - source: ../../luna-resilience
+luna-resilience/clients:
+  - name: Payments
+    baseAddress: https://payments.internal
+    retry: { count: 3, delay: 2 seconds }
+    operations:
+      - name: GetCharge
+        method: FETCH
+        path: /charges/{chargeId}
+features:
+  - name: Orders
+    entities:
+      - name: Order
+        fields: [CustomerEmail: string]

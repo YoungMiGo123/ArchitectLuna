@@ -1,0 +1,69 @@
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>
+/// Settings of the luna-messaging pack, from the <c>Messaging</c> section of configuration
+/// (appsettings.json, or environment variables such as <c>Messaging__Outbox__DefaultDestination</c>).
+/// Every setting has a default that suits production; only the destinations need setting.
+/// </summary>
+public sealed class MessagingOptions
+{
+    public const string SectionName = "Messaging";
+
+    /// <summary>
+    /// Shared secret for HMAC-SHA256 message signatures (the <c>Luna-Signature</c> header). When set,
+    /// outgoing messages are signed and the inbox refuses unsigned or wrongly signed ones. Keep it in a
+    /// secret store, never in appsettings.json.
+    /// </summary>
+    public string? SigningKey { get; set; }
+
+    public OutboxOptions Outbox { get; set; } = new();
+
+    public CleanupOptions Cleanup { get; set; } = new();
+}
+
+/// <summary>How stored integration events are delivered.</summary>
+public sealed class OutboxOptions
+{
+    /// <summary>Run the dispatcher in this process. Turn it off to run it elsewhere, or to hold messages back.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>How often the dispatcher looks for messages to send.</summary>
+    public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>The most messages sent in one transaction.</summary>
+    public int BatchSize { get; set; } = 20;
+
+    /// <summary>Tries before a message is marked failed and set aside (it stays in the table, with its last error).</summary>
+    public int MaxAttempts { get; set; } = 10;
+
+    /// <summary>The wait after the first failed try; each later one doubles it, up to <see cref="MaxRetryDelay"/>.</summary>
+    public TimeSpan RetryBaseDelay { get; set; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>The longest wait between two tries.</summary>
+    public TimeSpan MaxRetryDelay { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>How long one delivery may take before it counts as failed.</summary>
+    public TimeSpan SendTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Where messages go when <see cref="Destinations"/> doesn't name their type: an inbox URL.</summary>
+    public string? DefaultDestination { get; set; }
+
+    /// <summary>Message type → inbox URL, for messages that go somewhere other than <see cref="DefaultDestination"/>.</summary>
+    public Dictionary<string, string> Destinations { get; set; } = new(StringComparer.Ordinal);
+}
+
+/// <summary>Removing old outbox and inbox rows.</summary>
+public sealed class CleanupOptions
+{
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>How often old rows are removed.</summary>
+    public TimeSpan Interval { get; set; } = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// How long sent outbox rows and inbox rows are kept. An inbox row is what stops a redelivered
+    /// message from running twice, so keep it longer than any sender may redeliver. Failed outbox rows
+    /// are never removed: they wait for someone to look at them.
+    /// </summary>
+    public TimeSpan Retention { get; set; } = TimeSpan.FromDays(7);
+}

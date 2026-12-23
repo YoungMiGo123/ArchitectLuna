@@ -1,0 +1,37 @@
+using {{ layout.api.namespace }}.Responses;
+using {{ layout.api.namespace }}.Results;
+using {{ layout.application.namespace }}.Common.Results;
+using {{ layout.application.namespace }}.Common.Sagas;
+using Microsoft.AspNetCore.Mvc;
+
+namespace {{ layout.api.namespace }}.Sagas;
+
+/// <summary>
+/// GET /api/v{{ solution.api_version }}/sagas/{id}: a saga's state, data and history (luna-saga pack).
+/// It shows saga data as saved: secure it (or set the pack's endpoint option to false) when that
+/// data must not be read over the API.
+/// </summary>
+[ApiController]
+[Route("api/v{{ solution.api_version }}/sagas")]
+public sealed class SagasController : ControllerBase
+{
+    private readonly ISagaRunner _sagas;
+
+    public SagasController(ISagaRunner sagas)
+    {
+        _sagas = sagas;
+    }
+
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType(typeof(ApiResponse<SagaSnapshot>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    public async Task<IActionResult> GetSaga(Guid id, CancellationToken cancellationToken)
+    {
+        var saga = await _sagas.FindAsync(id, cancellationToken);
+        var result = saga is null
+            ? Result<SagaSnapshot>.Failure(Error.NotFound($"There is no saga with id {id}."))
+            : Result<SagaSnapshot>.Success(saga);
+        return result.ToOkActionResponse(value => value);
+    }
+}

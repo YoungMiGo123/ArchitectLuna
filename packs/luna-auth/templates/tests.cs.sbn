@@ -1,0 +1,167 @@
+{{~ include "luna-auth/access" ~}}
+{{~ signin = luna_solution_key("luna-auth/signin") ~}}
+{{~ development = signin != null && (object.has_key signin "development") ~}}
+using System.Net;
+{{~ if development ~}}
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+{{~ end ~}}
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.Extensions.DependencyInjection;
+{{~ if development ~}}
+using Microsoft.Extensions.Options;
+using {{ layout.application.namespace }}.Common.Abstractions;
+using {{ layout.api.namespace }}.Auth;
+{{~ end ~}}
+using Xunit;
+
+namespace {{ solution.namespace }}.Api.Tests.Auth;
+
+/// <summary>
+/// The spec's access rules (luna-auth pack), checked against the running app: health checks need no
+/// token, every protected operation answers 401 without one{{ if development }}, operations that need a policy
+/// or role answer 403 to a token without it, and a development token signs the user in with their id
+/// and roles{{ end }}. Regenerated on every apply.
+/// </summary>
+public sealed class AccessTests : IClassFixture<WebApplicationFactory<Program>>
+{
+{{~ if development ~}}
+    // A development signing key for these tests only (development tokens are trusted in Development).
+    private const string TestSigningKey = "luna-auth-tests-only-signing-key-0123456789";
+
+{{~ end ~}}
+    private readonly WebApplicationFactory<Program> _factory;
+
+    public AccessTests(WebApplicationFactory<Program> factory)
+    {
+{{~ if development ~}}
+        _factory = factory.WithWebHostBuilder(builder => builder.UseSetting("Authentication:Development:SigningKey", TestSigningKey));
+{{~ else ~}}
+        _factory = factory;
+{{~ end ~}}
+    }
+
+    [Fact]
+    public async Task Health_checks_need_no_token()
+    {
+        var response = await _factory.CreateClient().GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Protected_operations_answer_401_without_a_token()
+    {
+        var client = _factory.CreateClient();
+        var failures = new List<string>();
+        foreach (var endpoint in ProtectedEndpoints())
+        {
+            var response = await client.SendAsync(new HttpRequestMessage(endpoint.Method, endpoint.Path));
+            if (response.StatusCode != HttpStatusCode.Unauthorized || response.Content.Headers.ContentType?.MediaType != "application/problem+json")
+            {
+                failures.Add($"{endpoint.Method} {endpoint.Path} answered {(int)response.StatusCode} {response.Content.Headers.ContentType?.MediaType}");
+            }
+        }
+
+        Assert.True(failures.Count == 0, "Expected 401 Problem Details: " + string.Join("; ", failures));
+    }
+{{~ if development ~}}
+
+    [Fact]
+    public async Task Operations_with_a_policy_or_role_answer_403_to_a_token_without_it()
+    {
+        var client = _factory.CreateClient();
+        var token = DevelopmentTokens.Create(Settings(), "user-without-roles");
+        var failures = new List<string>();
+        foreach (var endpoint in ProtectedEndpoints().Where(endpoint => endpoint.Restricted))
+        {
+            var request = new HttpRequestMessage(endpoint.Method, endpoint.Path);
+            request.Headers.Authorization = new("Bearer", token);
+            var response = await client.SendAsync(request);
+            if (response.StatusCode != HttpStatusCode.Forbidden)
+            {
+                failures.Add($"{endpoint.Method} {endpoint.Path} answered {(int)response.StatusCode}");
+            }
+        }
+
+        Assert.True(failures.Count == 0, "Expected 403: " + string.Join("; ", failures));
+    }
+
+    [Fact]
+    public async Task A_development_token_signs_the_user_in_with_their_id_and_roles()
+    {
+        var token = DevelopmentTokens.Create(Settings(), "user-1", roles: new[] { "tester" });
+        using var scope = _factory.Services.CreateScope();
+        var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        context.Request.Headers.Authorization = $"Bearer {token}";
+
+        var result = await context.AuthenticateAsync();
+
+        Assert.True(result.Succeeded, result.Failure?.Message);
+        context.User = result.Principal!;
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = context;
+        var user = scope.ServiceProvider.GetRequiredService<IUserContext>();
+        Assert.Equal("user-1", user.UserId);
+        Assert.Contains("tester", user.Roles);
+        Assert.True(context.User.IsInRole("tester"));
+    }
+
+    [Fact]
+    public async Task A_token_signed_with_another_key_is_refused()
+    {
+        var settings = Settings();
+        var stranger = new AuthSettings
+        {
+            Audience = settings.Audience,
+            Development = new DevelopmentTokenSettings { SigningKey = new string('x', 48), Issuer = settings.Development.Issuer },
+        };
+        using var scope = _factory.Services.CreateScope();
+        var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        context.Request.Headers.Authorization = $"Bearer {DevelopmentTokens.Create(stranger, "intruder")}";
+
+        var result = await context.AuthenticateAsync();
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Principal?.FindFirstValue(ClaimTypes.NameIdentifier));
+    }
+
+    private AuthSettings Settings() => _factory.Services.GetRequiredService<IOptions<AuthSettings>>().Value;
+{{~ end ~}}
+
+    /// <summary>Every endpoint that needs a signed-in caller, with a request path that fills its route values.</summary>
+    private IEnumerable<(HttpMethod Method, string Path, bool Restricted)> ProtectedEndpoints()
+    {
+        var endpoints = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>();
+        foreach (var endpoint in endpoints)
+        {
+            var metadata = endpoint.Metadata;
+            var authorizeData = metadata.GetOrderedMetadata<IAuthorizeData>();
+            var policies = metadata.GetOrderedMetadata<AuthorizationPolicy>();
+            if ((authorizeData.Count == 0 && policies.Count == 0) || metadata.GetMetadata<IAllowAnonymous>() is not null)
+            {
+                continue;
+            }
+
+            var restricted = authorizeData.Any(data => !string.IsNullOrEmpty(data.Policy) || !string.IsNullOrEmpty(data.Roles))
+                || policies.Any(policy => policy.Requirements.Any(requirement => requirement is not Microsoft.AspNetCore.Authorization.Infrastructure.DenyAnonymousAuthorizationRequirement));
+            foreach (var method in metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? Array.Empty<string>())
+            {
+                yield return (new HttpMethod(method), PathOf(endpoint.RoutePattern), restricted);
+            }
+        }
+    }
+
+    private static string PathOf(RoutePattern pattern) =>
+        "/" + string.Join('/', pattern.PathSegments.Select(segment => string.Concat(segment.Parts.Select(part => part switch
+        {
+            RoutePatternLiteralPart literal => literal.Content,
+            RoutePatternSeparatorPart separator => separator.Content,
+            RoutePatternParameterPart => "00000000-0000-0000-0000-000000000001",
+            _ => string.Empty,
+        }))));
+}

@@ -28,7 +28,35 @@ public sealed class {{ handler_name }} : IRequestHandler<{{ message_name }}, {{ 
     // Add your own services here:
     // <architect:region name="services">
     {{~ end ~}}
+    {{~ extra_services = [] ~}}
+    {{~ for service_line in (hook "handler.services" | string.split "\n") ~}}
+    {{~ if (service_line | string.strip) != "" ~}}
+    {{~ extra_services = array.add extra_services (service_line | string.strip) ~}}
+    {{~ end ~}}
+    {{~ end ~}}
+    {{~ if extra_services.size > 0 ~}}
     {{~ if has_handler_dependency ~}}
+    private readonly {{ handler_dependency_type }} _{{ handler_dependency_param }};
+    {{~ end ~}}
+    {{~ for service in extra_services ~}}
+    {{~ service_name = service | string.split " " | array.last ~}}
+    private readonly {{ service | string.slice 0 (service.size - service_name.size - 1) }} _{{ service_name }};
+    {{~ end ~}}
+
+    public {{ handler_name }}({{ if has_handler_dependency }}{{ handler_dependency_type }} {{ handler_dependency_param }}, {{ end }}{{ extra_services | array.join ", " }})
+    {
+        {{~ if has_handler_dependency ~}}
+        _{{ handler_dependency_param }} = {{ handler_dependency_param }};
+        {{~ end ~}}
+        {{~ for service in extra_services ~}}
+        {{~ service_name = service | string.split " " | array.last ~}}
+        _{{ service_name }} = {{ service_name }};
+        {{~ end ~}}
+    }
+    {{~ if !is_bespoke ~}}
+
+    {{~ end ~}}
+    {{~ else if has_handler_dependency ~}}
     private readonly {{ handler_dependency_type }} _{{ handler_dependency_param }};
 
     public {{ handler_name }}({{ handler_dependency_type }} {{ handler_dependency_param }})

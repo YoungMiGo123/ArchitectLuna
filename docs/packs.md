@@ -16,6 +16,66 @@ NuGet feed, Amazon S3 or Azure Blob Storage (*Using packs from a spec*). Design 
 [plan 023](plans/023-pack-sources.md). The working example is
 [`packs/examples/house-rules`](../packs/examples/house-rules).
 
+A pack can also **add its own keys to the spec**, so a whole pattern (a saga, an outbox, a chain of
+responsibility, sign-in rules) is declared where it is used and generated from there, with its
+packages and service wiring (*Pattern packs* below, [plan 024](plans/024-pattern-packs.md)). That
+makes a pack a team's core library: built and versioned on its own, imported by every service.
+
+## The life of a pack
+
+A pack is a library like any other: it lives in its own repository, is built and tested there, gets
+a semantic version, is published to a store, and is imported by version into the services that use
+it. A service only moves to a new version when it says so. Proven end to end by
+[`packs/samples/lifecycle/prove.sh`](../packs/samples/lifecycle/prove.sh).
+
+1. **Write it in its own repository**, outside any service: `pack.yaml`, `templates/`, a JSON Schema
+   for its spec keys, a README, and one or more fixture specs that use it (in a folder beside the
+   pack, not inside it: a pack holds no scripts).
+2. **Build and test it** with `architect-luna packs check ./acme-patterns --spec ./fixtures/orders.yaml`:
+   the pack loads and layers over the built-in pack (every template parses, every id, hook and key it
+   names exists), and each fixture spec validates and renders with it. Then `apply` a fixture into a
+   scratch folder and `dotnet build`/`dotnet test` it, as the example packs' `prove.sh` scripts do.
+3. **Version it** (`version:` in pack.yaml, semantic): `packs check --previous <the published version>`
+   compares the two and refuses a number too low for the change:
+   - **major**: something a spec or another pack uses was removed or narrowed (a spec key, a level a
+     key may sit on, an option or option value, a public template id);
+   - **minor**: something was added (a key, an option, a template, a package), a default changed, or
+     the keys' schema changed (make it major if the schema now refuses a value it took before);
+   - **patch**: only template text changed, which changes the generated code.
+
+   ```bash
+   architect-luna packs check ./acme-patterns --previous nuget:acme.patterns@1.0.0 --feed https://pkgs.example.com/nuget/v3/index.json
+   # Since acme-patterns 1.0.0: a minor change.
+   #   spec key acme-patterns/purpose was added
+   # - version 1.0.1 is too low: after 1.0.0, a minor change needs 1.1.0 or later.
+   ```
+4. **Publish it**: `packs pack ./acme-patterns --format nupkg` and `dotnet nuget push` to any feed
+   (Azure Artifacts, GitHub Packages, nuget.org, a folder); or `--format zip` for a web server, S3 or
+   Azure Blob; or tag the git repository (*Sharing a pack*).
+5. **Import it** in a service by version range: `packs: [{ source: nuget:acme.patterns, version: 1.*, feed: acme }]`.
+   The first `apply` resolves the range and pins the exact version and its SHA-256 in
+   `.architect/packs.lock` (commit it).
+6. **Publish a new version**: every service stays on the version its lock pins, `apply --locked`
+   passes in CI and its generated code doesn't change, until the service runs
+   `architect-luna packs update acme-patterns` on purpose. The next `apply` then generates with the
+   new version (and `plan` shows the files it changes first).
+
+## Example packs
+
+Real, documented packs in this repository, each with a sample service and a `prove.sh` that builds
+and runs it against Postgres (see each README for what was proven):
+
+| Pack | What it adds | Spec keys |
+|---|---|---|
+| [`luna-chain`](../packs/luna-chain) | chain of responsibility: an operation's ordered links run before its handler | `luna-chain/chain` (command, query) |
+| [`luna-saga`](../packs/luna-saga) | orchestrated sagas: steps, compensation, state saved after each step, timeouts, resume after a crash | `luna-saga/sagas` (feature), `luna-saga/starts` (command) |
+| [`luna-messaging`](../packs/luna-messaging) | transactional outbox and idempotent inbox, with a dispatcher, an HTTP transport and cleanup | `luna-messaging/events`, `luna-messaging/consumes` (feature), `luna-messaging/publishes` (command) |
+| [`luna-auth`](../packs/luna-auth) | JWT bearer sign-in from an OIDC authority, named policies, per-operation access with defaults | `luna-auth/signin`, `luna-auth/policies` (solution), `luna-auth/default` (solution, feature, entity), `luna-auth/requires` (command, query) |
+| [`luna-resilience`](../packs/luna-resilience) | typed HTTP clients with retries, timeouts and a circuit breaker each | `luna-resilience/clients` (solution), `luna-resilience/uses` (command, query) |
+| [`luna-audit`](../packs/luna-audit) | an audit trail of entity changes in the same transaction, with a history endpoint | `luna-audit/audited` (entity) |
+| [`luna-mapster`](../packs/luna-mapster) | request, response and result mapping through Mapster, same JSON | none (an option) |
+| [`examples/house-rules`](../packs/examples/house-rules) | the small first example: an override, hook fills and added files | none |
+
 ## Your first pack in five minutes
 
 1. Make a folder next to your spec, `packs/house-rules/`, with this `pack.yaml`:
@@ -140,6 +200,87 @@ Sprint 6 (stories 14.5 to 14.9).
 Functions: `pascal`, `camel`, `kebab`, `snake`, `plural`, `hook "name"`, plus Scriban's own
 (`string.upcase`, `array.size`, ...). `include "id"` includes any template by id, through the same
 layers.
+
+## Pattern packs: your own spec keys
+
+A pack can add keys to the spec, so a pattern is declared where it is used and generated from there
+(story 14.10, [plan 024](plans/024-pattern-packs.md)). A key is written `<pack id>/<name>`:
+
+```yaml
+features:
+  - name: Loans
+    commands:
+      - name: ApproveLoan
+        kind: update
+        luna-chain/chain: [CheckCreditLimit, CheckFraudScore]   # a key of the luna-chain pack
+```
+
+The pack declares each key, where it may be written, and a JSON Schema for its value:
+
+```yaml
+# pack.yaml
+elements:
+  schema: schema/elements.schema.json     # JSON Schema; each key points into it
+  keys:
+    chain:                                # the spec key luna-chain/chain
+      on: [command, query]                # solution | feature | entity | command | query (one or a list)
+      schema: "#/$defs/chain"
+      description: The operation's links, in the order they run.
+```
+
+- `validate`, `plan` and `apply` check every pack key: it must belong to a pack in `packs:`, be one
+  that pack declares, sit where the pack says, and match its schema. Errors name the spec line, with a
+  "did you mean" for a misspelt key or value. The schema subset: `type`, `properties`, `required`,
+  `additionalProperties`, `items`, `enum`, `const`, `pattern` (with `x-pattern-hint` for the message),
+  `minLength`/`maxLength`, `minItems`/`maxItems`, `uniqueItems`, `minimum`/`maximum`, `oneOf`/`anyOf`
+  and local `$ref`.
+- The value is kept in `.architect/model.yaml` (as JSON under `extensions`), compared by `plan`
+  ("luna-chain/chain on command Loans.ApproveLoan changed") and written back by `spec export`.
+- A template `for: <key>` runs once per use of the key, and once per item when the value is a list:
+  it sees `element` (the item or value), `element_index`, `element_key` and the element the key is on
+  (`feature`, and `entity`, `command`, `query` or `operation`; the others are null). Its files are
+  generated files: remove the key and they are removed through the removal guard.
+- Any pack template can read a key with `ext <element> "<key>"`, which is null when the key isn't
+  there: `{{ if ext command "luna-chain/chain" }}`. `command`, `query` and `entity` templates use it in
+  `when:` to run only for elements that have the key.
+
+## Packages, wiring and handler services
+
+Generated code from a pack usually needs a library, a registration, or a service in the handler.
+
+```yaml
+packages:                                  # added to the generated projects on every apply
+  - { id: Polly.Core, version: 8.5.2, project: infrastructure }   # api | application | domain | infrastructure
+  - { id: Mapster, version: 7.4.0, project: application, when: options.mapster }
+templates:
+  - fill: registrations.services           # services and configuration are in scope
+    path: templates/registrations.sbn
+  - fill: handler.services                 # one "Type name" per line
+    path: templates/handler-services.sbn
+  - fill: handler.before-body
+    path: templates/handler-before-body.sbn
+```
+
+- **Packages** go in one `<ItemGroup Label="architect-luna packs">` per project file, rewritten on
+  every apply and removed when no pack asks for a package there. A package the project already
+  references elsewhere is left out of it. Versions are exact: packs pin what they use. In a vertical
+  slice every project is the Api project.
+- **Registrations**: when a pack fills `registrations.services` (or `registrations.app`, request
+  pipeline steps ahead of the app's own), the Api project gets `PackRegistrations.cs`, an ASP.NET Core
+  hosting startup that registers them as the app starts, in `WebApplicationFactory` tests too. Program.cs
+  is never edited. Use full type names (`global::Acme.Application.Features...`) or `registrations.usings`.
+- **Handler services**: each line of a `handler.services` fill becomes a constructor parameter and a
+  `_name` field (Mediator) or a `Handle` parameter (Wolverine). Refer to it with
+  `{{ handler_service "name" }}`, which gives the right one for the adapter. In a bespoke handler the
+  services sit in its `services` region: an untouched region gets them on the next apply; one you
+  edited is kept, and apply names it as stale.
+- `error "message"` stops the run with the pack, file and element: use it for a combination the pack
+  doesn't support (`{{ if solution.persistence == "none" }}{{ error "luna-saga needs a database" }}{{ end }}`).
+
+Every pack template (overrides and fills too) sees `solution`, `layout`, `features` (each with `path`
+and `namespace` of its Application slice) and, while a command, query or controller is generated,
+`feature` and `command`/`query`/`operation`. The worked example is
+[`packs/luna-chain`](../packs/luna-chain).
 
 ## Rules the engine enforces
 
@@ -322,7 +463,10 @@ CI (`.github/workflows/ci.yml`) starts both emulators for the fast tests.
 
 ## Testing a pack
 
-Until `packs test` arrives (story 14.15): keep a small spec next to the pack, run
-`architect-luna plan --json` to see the files it shapes, `apply` into a scratch folder and
-`dotnet build` it. The repo's own end-to-end test does exactly this for the example pack
-(`tests/ArchitectLuna.EndToEnd.Tests/PackApplyEndToEndTests.cs`).
+`architect-luna packs check <folder> --spec <fixture.yaml>` (repeat `--spec` for more fixtures, add
+`--json` for CI) loads the pack, layers it over the built-in pack, and validates and renders each
+fixture with it in memory, without writing anything: the fast loop. Then `apply` a fixture into a
+scratch folder and `dotnet build` and `dotnet test` it, and run it: each example pack's
+`packs/samples/<pack>/prove.sh` does exactly that, with the HTTP checks that prove the pattern. In
+this repository `PatternPackTests` renders every example pack's sample specs on each test run, and
+`PackApplyEndToEndTests` builds the house-rules example.

@@ -1,0 +1,482 @@
+{{~ db_context = solution.name + "DbContext" ~}}
+using System.Diagnostics;
+using {{ layout.application.namespace }}.Common.Sagas;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace {{ layout.infrastructure.namespace }}.Sagas;
+
+/// <summary>
+/// Runs sagas (luna-saga pack). It runs a saga's steps in order and saves the saga before and after
+/// every step, so a saga that stops half way carries on from its last saved step. When a step fails
+/// for good (after its retries) or the saga times out, it undoes the steps already done, last first.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A runner owns a saga through a lease (<see cref="SagaState.LeaseOwner"/> and
+/// <see cref="SagaState.LeaseExpiresAt"/>), renewed before every step for the step's timeout plus
+/// <see cref="SagaOptions.LeaseDuration"/>. When a runner dies, the lease runs out and the background
+/// service (<see cref="SagaWorker"/>), on any instance, takes the saga over. Every save checks
+/// <see cref="SagaState.Version"/>, so two runners never both move a saga on.
+/// </para>
+/// <para>
+/// Steps run in a new DI scope per attempt, with a token that is cancelled when the attempt runs past
+/// its timeout, the saga runs past its own, or the app stops. When the app stops, the saga is left
+/// Running with its lease given up, for the next instance to resume.
+/// </para>
+/// </remarks>
+public sealed partial class SagaRunner : ISagaRunner
+{
+    /// <summary>Every step and compensation runs in a span of this source.</summary>
+    public static readonly ActivitySource Tracing = new("Luna.Sagas");
+
+    private readonly IServiceScopeFactory _scopes;
+    private readonly Dictionary<string, ISagaDefinition> _definitions;
+    private readonly SagaOptions _options;
+    private readonly TimeProvider _clock;
+    private readonly IHostApplicationLifetime _lifetime;
+    private readonly SagaWakeUp _wakeUp;
+    private readonly ILogger<SagaRunner> _logger;
+    private readonly string _instance;
+
+    public SagaRunner(
+        IServiceScopeFactory scopes,
+        IEnumerable<ISagaDefinition> definitions,
+        IOptions<SagaOptions> options,
+        TimeProvider clock,
+        IHostApplicationLifetime lifetime,
+        SagaWakeUp wakeUp,
+        ILogger<SagaRunner> logger)
+    {
+        _scopes = scopes;
+        _definitions = definitions.ToDictionary(definition => definition.Name, StringComparer.Ordinal);
+        _options = options.Value;
+        _clock = clock;
+        _lifetime = lifetime;
+        _wakeUp = wakeUp;
+        _logger = logger;
+        var instance = $"{Environment.MachineName}/{Environment.ProcessId}/{Guid.NewGuid():N}";
+        _instance = instance.Length > 200 ? instance[^200..] : instance;
+    }
+
+    /// <summary>The names of the sagas this app can run.</summary>
+    public IReadOnlyCollection<string> SagaTypes => _definitions.Keys;
+
+    public Task<SagaSnapshot> RunAsync<TData>(SagaDefinition<TData> saga, TData data, SagaStartOptions? options = null, CancellationToken cancellationToken = default)
+        where TData : class =>
+        StartCoreAsync(saga, data, options, runNow: true, cancellationToken);
+
+    public Task<SagaSnapshot> StartAsync<TData>(SagaDefinition<TData> saga, TData data, SagaStartOptions? options = null, CancellationToken cancellationToken = default)
+        where TData : class =>
+        StartCoreAsync(saga, data, options, runNow: false, cancellationToken);
+
+    public async Task<SagaSnapshot?> FindAsync(Guid sagaId, CancellationToken cancellationToken = default)
+    {
+        await using var scope = _scopes.CreateAsyncScope();
+        await using var db = await CreateDbContextAsync(scope, cancellationToken);
+        var state = await db.Set<SagaState>().AsNoTracking().FirstOrDefaultAsync(saga => saga.Id == sagaId, cancellationToken);
+        return state?.ToSnapshot();
+    }
+
+    /// <summary>
+    /// Takes over an unfinished saga whose lease has run out (or that nobody has run yet) and runs it
+    /// on. False when there is nothing to do: it is finished, unknown to this app, or another runner has it.
+    /// </summary>
+    public async Task<bool> ResumeAsync(Guid sagaId, CancellationToken stoppingToken)
+    {
+        await using var scope = _scopes.CreateAsyncScope();
+        await using var db = await CreateDbContextAsync(scope, stoppingToken);
+        var state = await db.Set<SagaState>().FirstOrDefaultAsync(saga => saga.Id == sagaId, stoppingToken);
+        if (state is null || state.IsFinished || !_definitions.TryGetValue(state.SagaType, out var definition))
+        {
+            return false;
+        }
+
+        var now = _clock.GetUtcNow();
+        if (state.LeaseExpiresAt is { } lease && lease > now)
+        {
+            return false;
+        }
+
+        // A saga that had an owner was interrupted (a crash, a deploy); one without was started for the background service.
+        var previousOwner = state.LeaseOwner;
+        state.LeaseOwner = _instance;
+        state.LeaseExpiresAt = now + _options.LeaseDuration;
+        if (previousOwner is not null)
+        {
+            state.AddHistory(now, SagaHistoryAction.Resumed, state.CurrentStepName ?? string.Empty, detail: $"taken over from {previousOwner}");
+        }
+
+        try
+        {
+            await SaveAsync(db, state, stoppingToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false; // another instance took it first
+        }
+
+        if (previousOwner is not null)
+        {
+            LogResumed(_logger, state.SagaType, state.Id, state.Status, state.CurrentStepName);
+        }
+
+        await RunLoopAsync(db, state, definition, stoppingToken);
+        return true;
+    }
+
+    private async Task<SagaSnapshot> StartCoreAsync<TData>(SagaDefinition<TData> saga, TData data, SagaStartOptions? options, bool runNow, CancellationToken cancellationToken)
+        where TData : class
+    {
+        ArgumentNullException.ThrowIfNull(saga);
+        ArgumentNullException.ThrowIfNull(data);
+        if (!_definitions.TryGetValue(saga.Name, out var definition))
+        {
+            throw new InvalidOperationException($"The {saga.Name} saga isn't registered: its registration is in PackRegistrations.cs (luna-saga pack).");
+        }
+
+        await using var scope = _scopes.CreateAsyncScope();
+        await using var db = await CreateDbContextAsync(scope, cancellationToken);
+        if (options?.SagaId is { } requestedId &&
+            await db.Set<SagaState>().AsNoTracking().FirstOrDefaultAsync(existing => existing.Id == requestedId, cancellationToken) is { } existing)
+        {
+            return SameSaga(existing, saga.Name);
+        }
+
+        var now = _clock.GetUtcNow();
+        var timeout = options?.Timeout ?? saga.Timeout;
+        var state = new SagaState
+        {
+            Id = options?.SagaId ?? Guid.CreateVersion7(),
+            SagaType = saga.Name,
+            Status = SagaStatus.Running,
+            CurrentStep = 0,
+            CurrentStepName = saga.Steps[0].Name,
+            Data = saga.Serialize(data),
+            CreatedAt = now,
+            UpdatedAt = now,
+            TimeoutAt = timeout is { } limit ? now + limit : null,
+            LeaseOwner = runNow ? _instance : null,
+            LeaseExpiresAt = runNow ? now + _options.LeaseDuration : null,
+        };
+        state.AddHistory(now, SagaHistoryAction.Started, detail: runNow ? "run by the caller" : "handed to the background service");
+        db.Add(state);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException) when (options?.SagaId is { } racedId)
+        {
+            // Another caller started the same saga id a moment earlier: theirs stands.
+            db.ChangeTracker.Clear();
+            var winner = await db.Set<SagaState>().AsNoTracking().FirstAsync(existing => existing.Id == racedId, cancellationToken);
+            return SameSaga(winner, saga.Name);
+        }
+
+        LogStarted(_logger, saga.Name, state.Id, runNow ? "now" : "in the background");
+        if (!runNow)
+        {
+            _wakeUp.Signal();
+            return state.ToSnapshot();
+        }
+
+        await RunLoopAsync(db, state, definition, _lifetime.ApplicationStopping);
+        return state.ToSnapshot();
+    }
+
+    private static SagaSnapshot SameSaga(SagaState existing, string sagaName) =>
+        existing.SagaType == sagaName
+            ? existing.ToSnapshot()
+            : throw new InvalidOperationException($"Saga {existing.Id} is a {existing.SagaType} saga, not a {sagaName} saga.");
+
+    /// <summary>Moves the saga on until it is finished, the app stops or another runner takes it.</summary>
+    private async Task RunLoopAsync({{ db_context }} db, SagaState state, ISagaDefinition definition, CancellationToken stoppingToken)
+    {
+        try
+        {
+            while (!state.IsFinished)
+            {
+                if (state.Status == SagaStatus.Running)
+                {
+                    await RunNextStepAsync(db, state, definition, stoppingToken);
+                }
+                else
+                {
+                    await CompensateNextStepAsync(db, state, definition, stoppingToken);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            await GiveUpLeaseAsync(db, state);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            LogLeaseLost(_logger, state.SagaType, state.Id);
+        }
+    }
+
+    private async Task RunNextStepAsync({{ db_context }} db, SagaState state, ISagaDefinition definition, CancellationToken stoppingToken)
+    {
+        var index = state.CurrentStep;
+        if (index >= definition.Steps.Count)
+        {
+            await FinishAsync(db, state, SagaStatus.Completed, SagaHistoryAction.Completed, null, stoppingToken);
+            return;
+        }
+
+        var step = definition.Steps[index];
+        var stepTimeout = step.Timeout ?? _options.DefaultStepTimeout;
+        for (var attempt = 1; ; attempt++)
+        {
+            var now = _clock.GetUtcNow();
+            if (state.TimeoutAt is { } due && due <= now)
+            {
+                await BeginCompensationAsync(db, state, index, timedOut: true, $"The saga timed out at {due:O} before {step.Name} finished.", stoppingToken);
+                return;
+            }
+
+            state.CurrentStepName = step.Name;
+            state.LeaseOwner = _instance;
+            state.LeaseExpiresAt = now + stepTimeout + _options.LeaseDuration;
+            state.AddHistory(now, SagaHistoryAction.StepStarted, step.Name, attempt);
+            await SaveAsync(db, state, stoppingToken);
+
+            using var attemptTimeout = new CancellationTokenSource(stepTimeout, _clock);
+            using var sagaTimeout = state.TimeoutAt is { } deadline
+                ? new CancellationTokenSource(Max(deadline - now, TimeSpan.Zero), _clock)
+                : new CancellationTokenSource();
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, attemptTimeout.Token, sagaTimeout.Token);
+            using var span = StartSpan(state, definition, step.Name, "execute", attempt);
+            var started = Stopwatch.GetTimestamp();
+            string error;
+            bool permanent;
+            try
+            {
+                await using var stepScope = _scopes.CreateAsyncScope();
+                state.Data = await definition.ExecuteStepAsync(stepScope.ServiceProvider, index, state.Id, attempt, state.Data, linked.Token);
+                var tookMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                state.AddHistory(_clock.GetUtcNow(), SagaHistoryAction.StepCompleted, step.Name, attempt, durationMs: tookMs);
+                state.CurrentStep = index + 1;
+                state.CurrentStepName = index + 1 < definition.Steps.Count ? definition.Steps[index + 1].Name : null;
+                await SaveAsync(db, state, stoppingToken);
+                LogStepCompleted(_logger, state.SagaType, state.Id, step.Name, attempt, tookMs);
+                return;
+            }
+            catch (Exception exception) when (!(exception is OperationCanceledException && stoppingToken.IsCancellationRequested))
+            {
+                (error, permanent) = Describe(exception, attemptTimeout, stepTimeout, sagaTimeout);
+                span?.SetStatus(ActivityStatusCode.Error, error);
+                state.AddHistory(_clock.GetUtcNow(), SagaHistoryAction.StepFailed, step.Name, attempt, error, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            }
+
+            if (sagaTimeout.IsCancellationRequested)
+            {
+                LogStepFailed(_logger, state.SagaType, state.Id, step.Name, attempt, error, false);
+                await BeginCompensationAsync(db, state, index, timedOut: true, $"The saga timed out during {step.Name}.", stoppingToken);
+                return;
+            }
+
+            var retry = !permanent && attempt <= step.Retries;
+            LogStepFailed(_logger, state.SagaType, state.Id, step.Name, attempt, error, retry);
+            if (!retry)
+            {
+                await BeginCompensationAsync(db, state, index, timedOut: false, $"{step.Name} failed: {error}", stoppingToken);
+                return;
+            }
+
+            await WaitBeforeRetryAsync(db, state, attempt, stoppingToken);
+        }
+    }
+
+    private async Task CompensateNextStepAsync({{ db_context }} db, SagaState state, ISagaDefinition definition, CancellationToken stoppingToken)
+    {
+        // Steps without a compensation have nothing to undo.
+        while (state.CurrentStep >= 0 && !definition.Steps[state.CurrentStep].CanCompensate)
+        {
+            state.CurrentStep--;
+        }
+
+        if (state.CurrentStep < 0)
+        {
+            var timedOut = state.TimedOutAt is not null;
+            await FinishAsync(db, state, timedOut ? SagaStatus.TimedOut : SagaStatus.Compensated, SagaHistoryAction.Compensated, null, stoppingToken);
+            return;
+        }
+
+        var index = state.CurrentStep;
+        var step = definition.Steps[index];
+        var compensation = step.Compensation!;
+        var stepTimeout = step.Timeout ?? _options.DefaultStepTimeout;
+        for (var attempt = 1; ; attempt++)
+        {
+            var now = _clock.GetUtcNow();
+            state.CurrentStepName = compensation;
+            state.LeaseOwner = _instance;
+            state.LeaseExpiresAt = now + stepTimeout + _options.LeaseDuration;
+            state.AddHistory(now, SagaHistoryAction.CompensationStarted, compensation, attempt);
+            await SaveAsync(db, state, stoppingToken);
+
+            using var attemptTimeout = new CancellationTokenSource(stepTimeout, _clock);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, attemptTimeout.Token);
+            using var span = StartSpan(state, definition, compensation, "compensate", attempt);
+            var started = Stopwatch.GetTimestamp();
+            string error;
+            bool permanent;
+            try
+            {
+                await using var stepScope = _scopes.CreateAsyncScope();
+                state.Data = await definition.CompensateStepAsync(stepScope.ServiceProvider, index, state.Id, attempt, state.Data, linked.Token);
+                var tookMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                state.AddHistory(_clock.GetUtcNow(), SagaHistoryAction.CompensationCompleted, compensation, attempt, durationMs: tookMs);
+                state.CurrentStep = index - 1;
+                await SaveAsync(db, state, stoppingToken);
+                LogCompensated(_logger, state.SagaType, state.Id, compensation, step.Name, attempt);
+                return;
+            }
+            catch (Exception exception) when (!(exception is OperationCanceledException && stoppingToken.IsCancellationRequested))
+            {
+                (error, permanent) = Describe(exception, attemptTimeout, stepTimeout, null);
+                span?.SetStatus(ActivityStatusCode.Error, error);
+                state.AddHistory(_clock.GetUtcNow(), SagaHistoryAction.CompensationFailed, compensation, attempt, error, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            }
+
+            if (permanent || attempt > step.Retries)
+            {
+                // Nothing more can be done on its own: the steps from here down are still done.
+                var message = $"{compensation} (undoing {step.Name}) failed: {error}. Steps not undone: {string.Join(", ", definition.Steps.Take(index + 1).Where(s => s.CanCompensate).Select(s => s.Name))}.";
+                LogCompensationFailed(_logger, state.SagaType, state.Id, message);
+                state.LastError = SagaState.Truncate(message);
+                await FinishAsync(db, state, SagaStatus.Failed, SagaHistoryAction.Failed, message, stoppingToken);
+                return;
+            }
+
+            LogStepFailed(_logger, state.SagaType, state.Id, compensation, attempt, error, true);
+            await WaitBeforeRetryAsync(db, state, attempt, stoppingToken);
+        }
+    }
+
+    /// <summary>Starts undoing the steps before <paramref name="failedStep"/>, last first.</summary>
+    private async Task BeginCompensationAsync({{ db_context }} db, SagaState state, int failedStep, bool timedOut, string reason, CancellationToken stoppingToken)
+    {
+        var now = _clock.GetUtcNow();
+        state.Status = SagaStatus.Compensating;
+        state.CurrentStep = failedStep - 1;
+        state.CurrentStepName = null;
+        state.LastError = SagaState.Truncate(reason);
+        if (timedOut)
+        {
+            state.TimedOutAt = now;
+            state.AddHistory(now, SagaHistoryAction.TimedOut, detail: reason);
+        }
+
+        await SaveAsync(db, state, stoppingToken);
+        LogCompensating(_logger, state.SagaType, state.Id, reason);
+    }
+
+    private async Task FinishAsync({{ db_context }} db, SagaState state, SagaStatus status, SagaHistoryAction action, string? detail, CancellationToken stoppingToken)
+    {
+        var now = _clock.GetUtcNow();
+        state.Status = status;
+        state.CurrentStepName = null;
+        state.CompletedAt = now;
+        state.LeaseOwner = null;
+        state.LeaseExpiresAt = null;
+        state.AddHistory(now, action, detail: detail);
+        await SaveAsync(db, state, stoppingToken);
+        LogFinished(_logger, state.SagaType, state.Id, status);
+    }
+
+    /// <summary>Saves the failed attempt and waits before the next one, holding the lease meanwhile.</summary>
+    private async Task WaitBeforeRetryAsync({{ db_context }} db, SagaState state, int attempt, CancellationToken stoppingToken)
+    {
+        var delay = TimeSpan.FromTicks(Math.Min(_options.MaxRetryDelay.Ticks, _options.RetryDelay.Ticks * (1L << Math.Min(attempt - 1, 20))));
+        state.LeaseExpiresAt = _clock.GetUtcNow() + delay + _options.LeaseDuration;
+        await SaveAsync(db, state, stoppingToken);
+        await Task.Delay(delay, _clock, stoppingToken);
+    }
+
+    /// <summary>The app is stopping: leave the saga Running and let the next instance take it at once.</summary>
+    private async Task GiveUpLeaseAsync({{ db_context }} db, SagaState state)
+    {
+        try
+        {
+            state.LeaseExpiresAt = _clock.GetUtcNow();
+            state.AddHistory(_clock.GetUtcNow(), SagaHistoryAction.Interrupted, state.CurrentStepName ?? string.Empty, detail: "the app stopped");
+            await SaveAsync(db, state, CancellationToken.None);
+            LogInterrupted(_logger, state.SagaType, state.Id, state.CurrentStepName);
+        }
+        catch (Exception exception) when (exception is DbUpdateException or InvalidOperationException)
+        {
+            // The lease runs out on its own; the saga is resumed then.
+            LogLeaseNotReleased(_logger, exception, state.SagaType, state.Id);
+        }
+    }
+
+    private async Task SaveAsync({{ db_context }} db, SagaState state, CancellationToken cancellationToken)
+    {
+        state.UpdatedAt = _clock.GetUtcNow();
+        state.Version++;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task<{{ db_context }}> CreateDbContextAsync(AsyncServiceScope scope, CancellationToken cancellationToken) =>
+        await scope.ServiceProvider.GetRequiredService<IDbContextFactory<{{ db_context }}>>().CreateDbContextAsync(cancellationToken);
+
+    private static (string Error, bool Permanent) Describe(Exception exception, CancellationTokenSource attemptTimeout, TimeSpan stepTimeout, CancellationTokenSource? sagaTimeout) => exception switch
+    {
+        SagaStepFailedException failed => (failed.Message, true),
+        OperationCanceledException when sagaTimeout?.IsCancellationRequested == true => ("cut off: the saga timed out", true),
+        OperationCanceledException when attemptTimeout.IsCancellationRequested => ($"timed out after {stepTimeout}", false),
+        _ => ($"{exception.GetType().Name}: {exception.Message}", false),
+    };
+
+    private static Activity? StartSpan(SagaState state, ISagaDefinition definition, string name, string action, int attempt)
+    {
+        var span = Tracing.StartActivity($"saga {definition.Name} {action} {name}");
+        span?.SetTag("saga.id", state.Id);
+        span?.SetTag("saga.type", definition.Name);
+        span?.SetTag("saga.step", name);
+        span?.SetTag("saga.action", action);
+        span?.SetTag("saga.attempt", attempt);
+        return span;
+    }
+
+    private static TimeSpan Max(TimeSpan left, TimeSpan right) => left > right ? left : right;
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Saga {SagaType} {SagaId} started, running {Where}")]
+    private static partial void LogStarted(ILogger logger, string sagaType, Guid sagaId, string where);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Saga {SagaType} {SagaId} resumed ({Status}, at {Step})")]
+    private static partial void LogResumed(ILogger logger, string sagaType, Guid sagaId, SagaStatus status, string? step);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Saga {SagaType} {SagaId}: {Step} done (attempt {Attempt}, {DurationMs:0.0} ms)")]
+    private static partial void LogStepCompleted(ILogger logger, string sagaType, Guid sagaId, string step, int attempt, double durationMs);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saga {SagaType} {SagaId}: {Step} failed (attempt {Attempt}, retrying: {Retrying}): {Error}")]
+    private static partial void LogStepFailed(ILogger logger, string sagaType, Guid sagaId, string step, int attempt, string error, bool retrying);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saga {SagaType} {SagaId} compensating: {Reason}")]
+    private static partial void LogCompensating(ILogger logger, string sagaType, Guid sagaId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Saga {SagaType} {SagaId}: {Compensation} undid {Step} (attempt {Attempt})")]
+    private static partial void LogCompensated(ILogger logger, string sagaType, Guid sagaId, string compensation, string step, int attempt);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Saga {SagaType} {SagaId} failed and needs attention: {Message}")]
+    private static partial void LogCompensationFailed(ILogger logger, string sagaType, Guid sagaId, string message);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Saga {SagaType} {SagaId} finished: {Status}")]
+    private static partial void LogFinished(ILogger logger, string sagaType, Guid sagaId, SagaStatus status);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Saga {SagaType} {SagaId} interrupted at {Step} as the app stops; it will be resumed")]
+    private static partial void LogInterrupted(ILogger logger, string sagaType, Guid sagaId, string? step);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saga {SagaType} {SagaId} could not give up its lease; it is resumed once the lease runs out")]
+    private static partial void LogLeaseNotReleased(ILogger logger, Exception exception, string sagaType, Guid sagaId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saga {SagaType} {SagaId} was taken over by another runner (its lease ran out); this runner stops")]
+    private static partial void LogLeaseLost(ILogger logger, string sagaType, Guid sagaId);
+}

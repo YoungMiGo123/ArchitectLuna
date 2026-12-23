@@ -1,0 +1,166 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using {{ layout.application.namespace }}.Common.Abstractions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+
+namespace {{ layout.infrastructure.namespace }}.Auditing;
+
+/// <summary>
+/// Writes the audit trail (luna-audit pack). Just before a SaveChanges, it reads the change
+/// tracker and adds an <see cref="AuditEntry"/> for every audited entity that is created, updated or
+/// deleted (a soft delete counts as deleted). The entries are saved by that same SaveChanges, so
+/// they commit or roll back with the change they describe. Fields the spec excludes, the key and the
+/// stamp fields (CreatedAt, UpdatedBy, CorrelationId, IsDeleted, ...) are never written; an update
+/// that changes nothing else writes no entry. One instance per DbContext options, which are scoped,
+/// so <see cref="IUserContext"/> is the current request's. Regenerated on every apply.
+/// </summary>
+public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private readonly IUserContext _userContext;
+    private readonly IDateTimeProvider _clock;
+
+    public AuditSaveChangesInterceptor(IUserContext userContext, IDateTimeProvider clock)
+    {
+        _userContext = userContext;
+        _clock = clock;
+    }
+
+    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+    {
+        Record(eventData.Context);
+        return base.SavingChanges(eventData, result);
+    }
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        Record(eventData.Context);
+        return base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    private void Record(DbContext? context)
+    {
+        if (context is null)
+        {
+            return;
+        }
+
+        // SaveChanges detects changes after this runs; the entries must see them now.
+        context.ChangeTracker.DetectChanges();
+
+        var entries = new List<AuditEntry>();
+        var now = _clock.UtcNow;
+        foreach (var entry in context.ChangeTracker.Entries())
+        {
+            if (!AuditedEntities.TryGetPolicy(entry.Metadata.ClrType, out var policy))
+            {
+                continue;
+            }
+
+            var action = ActionOf(entry, policy);
+            if (action is null)
+            {
+                continue;
+            }
+
+            var changes = ChangesOf(entry, action.Value, policy, out var count);
+            if (action == AuditAction.Updated && count == 0)
+            {
+                continue; // only ignored or excluded fields changed
+            }
+
+            entries.Add(new AuditEntry
+            {
+                Id = Guid.CreateVersion7(),
+                EntityType = policy.EntityType,
+                EntityId = (Guid)entry.Property("Id").CurrentValue!,
+                Action = action.Value.ToString(),
+                Changes = changes,
+                UserId = _userContext.UserId,
+                CorrelationId = _userContext.CorrelationId,
+                OccurredAt = now,
+            });
+        }
+
+        if (entries.Count > 0)
+        {
+            context.AddRange(entries);
+        }
+    }
+
+    private static AuditAction? ActionOf(EntityEntry entry, AuditPolicy policy) => entry.State switch
+    {
+        EntityState.Added => AuditAction.Created,
+        EntityState.Deleted => AuditAction.Deleted,
+        EntityState.Modified when policy.SoftDelete && IsBeingSoftDeleted(entry) => AuditAction.Deleted,
+        EntityState.Modified => AuditAction.Updated,
+        _ => null,
+    };
+
+    private static bool IsBeingSoftDeleted(EntityEntry entry)
+    {
+        var isDeleted = entry.Property("IsDeleted");
+        return isDeleted.IsModified && isDeleted.CurrentValue is true && isDeleted.OriginalValue is false;
+    }
+
+    /// <summary>The changed fields as the JSON array stored in <see cref="AuditEntry.Changes"/>.</summary>
+    private static string ChangesOf(EntityEntry entry, AuditAction action, AuditPolicy policy, out int count)
+    {
+        count = 0;
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartArray();
+            foreach (var property in entry.Properties)
+            {
+                var field = property.Metadata.Name;
+                if (!policy.Records(field))
+                {
+                    continue;
+                }
+
+                if (action == AuditAction.Updated && (!property.IsModified || Equals(property.OriginalValue, property.CurrentValue)))
+                {
+                    continue;
+                }
+
+                count++;
+                json.WriteStartObject();
+                json.WriteString("field", field);
+                if (policy.KeepValues)
+                {
+                    if (action != AuditAction.Created)
+                    {
+                        json.WritePropertyName("old");
+                        JsonSerializer.Serialize(json, property.OriginalValue, JsonOptions);
+                    }
+
+                    if (action != AuditAction.Deleted)
+                    {
+                        json.WritePropertyName("new");
+                        JsonSerializer.Serialize(json, property.CurrentValue, JsonOptions);
+                    }
+                }
+
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    private enum AuditAction
+    {
+        Created,
+        Updated,
+        Deleted,
+    }
+}

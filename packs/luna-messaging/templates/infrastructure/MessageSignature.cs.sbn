@@ -1,0 +1,38 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace {{ layout.infrastructure.namespace }}.Messaging;
+
+/// <summary>
+/// The headers a message travels with over HTTP, and its HMAC-SHA256 signature (luna-messaging pack).
+/// The signature covers the id, the type and the body, so none of them can be changed on the way.
+/// </summary>
+public static class MessageSignature
+{
+    public const string MessageIdHeader = "Luna-Message-Id";
+    public const string MessageTypeHeader = "Luna-Message-Type";
+    public const string OccurredAtHeader = "Luna-Occurred-At";
+    public const string SignatureHeader = "Luna-Signature";
+    public const string CorrelationIdHeader = "X-Correlation-ID";
+
+    /// <summary>The signature header's value: <c>sha256=</c> and the lower-case hex HMAC.</summary>
+    public static string Compute(string signingKey, Guid messageId, string type, string body)
+    {
+        var data = Encoding.UTF8.GetBytes($"{messageId:D}.{type}.{body}");
+        var hash = HMACSHA256.HashData(Encoding.UTF8.GetBytes(signingKey), data);
+        return "sha256=" + Convert.ToHexStringLower(hash);
+    }
+
+    /// <summary>Whether <paramref name="signature"/> is right for the message, compared in constant time.</summary>
+    public static bool IsValid(string signingKey, Guid messageId, string type, string body, string? signature)
+    {
+        if (string.IsNullOrEmpty(signature))
+        {
+            return false;
+        }
+
+        var expected = Encoding.ASCII.GetBytes(Compute(signingKey, messageId, type, body));
+        var actual = Encoding.ASCII.GetBytes(signature.Trim());
+        return CryptographicOperations.FixedTimeEquals(expected, actual);
+    }
+}

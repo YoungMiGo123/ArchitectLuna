@@ -1,0 +1,51 @@
+id: luna-chain
+version: 1.0.0
+description: Chain of responsibility. An operation's ordered links, each of which handles the request, stops it with an error or passes it on, run before the handler body.
+engine: ">=1.0 <2.0"
+extends:
+  id: dotnet-api
+  version: ^1.1
+
+elements:
+  schema: schema/elements.schema.json
+  keys:
+    chain:
+      on: [command, query]
+      schema: "#/$defs/chain"
+      description: The operation's links, in the order they run before its handler.
+
+templates:
+  # The library: IChainLink<T> and Chain<T>, once per solution.
+  - id: luna-chain/library
+    path: templates/library.cs.sbn
+    when: features | array.size > 0
+    output: "{{ layout.application.path }}/Common/Chains/Chain.cs"
+
+  # Per operation with a chain: the chain itself, links in spec order. Regenerated on every apply.
+  - id: luna-chain/command-chain
+    path: templates/operation-chain.cs.sbn
+    for: command
+    when: ext command "luna-chain/chain"
+    output: "{{ feature.path }}/{{ command.name }}/{{ command.name }}Chain.cs"
+  - id: luna-chain/query-chain
+    path: templates/operation-chain.cs.sbn
+    for: query
+    when: ext query "luna-chain/chain"
+    output: "{{ feature.path }}/{{ query.name }}/{{ query.name }}Chain.cs"
+
+  # Per link: a class of the team's own, written once and then theirs.
+  - id: luna-chain/link
+    path: templates/link.cs.sbn
+    for: luna-chain/chain
+    ownership: once
+    output: "{{ feature.path }}/{{ operation.name }}/Links/{{ element }}.cs"
+
+  # The handler gets its chain and runs it first.
+  - fill: handler.services
+    path: templates/handler-services.sbn
+  - fill: handler.before-body
+    path: templates/handler-before-body.sbn
+
+  # Every chain and link in DI.
+  - fill: registrations.services
+    path: templates/registrations.sbn

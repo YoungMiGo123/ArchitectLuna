@@ -13,6 +13,9 @@ public sealed class SpecSource
 
     internal void Add(object element, string path, YamlNode node) => _places[element] = (path, node);
 
+    /// <summary>Every pack key read so far, from the spec and the files it includes (docs/plans/024-pattern-packs.md).</summary>
+    public List<SpecExtensionUse> ExtensionUses { get; } = new();
+
     /// <summary>
     /// A diagnostic at <paramref name="element"/>, or at a value inside it: <c>"type"</c>, or
     /// <c>"rules", 0</c>. A step that isn't written in the spec is skipped, so the nearest place that is counts.

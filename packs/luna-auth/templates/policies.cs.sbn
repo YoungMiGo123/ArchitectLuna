@@ -1,0 +1,73 @@
+{{~ include "luna-auth/access" ~}}
+{{~ policies = luna_solution_key("luna-auth/policies") ~}}
+{{~ names = [] ~}}
+{{~ if policies != null ~}}
+{{~ names = object.keys policies ~}}
+{{~ end ~}}
+{{~ constants = [] ~}}
+{{~ for name in names ~}}
+{{~ if (regex.match name "^[a-z][a-z0-9]*(-[a-z0-9]+)*$") | array.size == 0 ~}}
+{{~ error ("luna-auth/policies: '" + name + "' should be a kebab-case policy name such as payroll-admin.") ~}}
+{{~ end ~}}
+{{~ if constants | array.contains (pascal name) ~}}
+{{~ error ("luna-auth/policies: '" + name + "' gives the constant AuthPolicies." + (pascal name) + ", like another policy; rename one.") ~}}
+{{~ end ~}}
+{{~ constants = constants | array.add (pascal name) ~}}
+{{~ claim_map = policies[name] ~}}
+{{~ if object.has_key claim_map "claims" ~}}
+{{~ for claim_type in (object.keys claim_map.claims) ~}}
+{{~ if (regex.match claim_type "^[^\\s\"\\\\]+$") | array.size == 0 ~}}
+{{~ error ("luna-auth/policies: " + name + " has claim type '" + claim_type + "', which should have no spaces, quotes or backslashes.") ~}}
+{{~ end ~}}
+{{~ end ~}}
+{{~ end ~}}
+{{~ end ~}}
+using Microsoft.AspNetCore.Authorization;
+
+namespace {{ layout.api.namespace }}.Auth;
+
+/// <summary>
+/// The spec's named policies (luna-auth/policies). Every policy needs a signed-in user first.
+/// Use a name in your own code with <c>[Authorize(Policy = AuthPolicies.X)]</c> or
+/// <c>IAuthorizationService.AuthorizeAsync(user, AuthPolicies.X)</c>. Regenerated on every apply:
+/// change the policies in the spec.
+/// </summary>
+public static class AuthPolicies
+{
+{{~ for name in names ~}}
+{{~ p = policies[name] ~}}
+    /// <summary>{{ if object.has_key p "description" }}{{ p.description | html.escape }}{{ else }}The {{ name }} policy.{{ end }}</summary>
+    public const string {{ pascal name }} = "{{ name }}";
+
+{{~ end ~}}
+    /// <summary>Adds every policy to the authorization options.</summary>
+    public static void Register(AuthorizationOptions options)
+    {
+{{~ if names.size == 0 ~}}
+        // No policies in the spec yet: add them under luna-auth/policies.
+{{~ end ~}}
+{{~ for name in names ~}}
+{{~ p = policies[name] ~}}
+{{~ if !for.first ~}}
+
+{{~ end ~}}
+        options.AddPolicy({{ pascal name }}, policy =>
+        {
+            policy.RequireAuthenticatedUser();
+{{~ if object.has_key p "roles" ~}}
+            policy.RequireRole({{ for r in p.roles }}"{{ r }}"{{ if !for.last }}, {{ end }}{{ end }});
+{{~ end ~}}
+{{~ if object.has_key p "claims" ~}}
+{{~ claim_types = object.keys p.claims ~}}
+{{~ for claim in claim_types ~}}
+{{~ values = p.claims[claim] ~}}
+            policy.RequireClaim("{{ claim }}"{{ for v in values }}, "{{ v }}"{{ end }});
+{{~ end ~}}
+{{~ end ~}}
+{{~ if object.has_key p "scopes" ~}}
+            policy.AddRequirements(new ScopeRequirement({{ for s in p.scopes }}"{{ s }}"{{ if !for.last }}, {{ end }}{{ end }}));
+{{~ end ~}}
+        });
+{{~ end ~}}
+    }
+}
