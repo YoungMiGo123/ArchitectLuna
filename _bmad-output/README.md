@@ -32,3 +32,8 @@ Statuses used in `sprint-status.yaml`:
 - Epics: `backlog` → `in-progress` → `done`
 - Stories: `backlog` → `ready-for-dev` → `in-progress` → `review` → `done`
 - Retrospectives: `optional` → `done`
+
+## Direction
+
+Since 2026-12-23: C# production ready first (run, deploy, harden, extend safely), languages and
+modules parked. See `docs/plans/018-csharp-production-ready.md`.

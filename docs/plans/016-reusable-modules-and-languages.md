@@ -1,6 +1,8 @@
 # Plan 016: Reusable modules from a core repo, in any language
 
-- **Status:** Proposed. Nothing here is built yet. The decisions at the end need an answer before step 1.
+- **Status:** Parked 2026-12-23. Martin put C# production readiness first; see
+  [plan 018](018-csharp-production-ready.md) for what of this plan is scheduled (markers) or kept as
+  plumbing, and what waits. The decisions at the end are not needed until languages or modules resume.
 - **Complexity:** L (spec format, resolver, generation pipeline, language seam)
 - **Author:** Claude Opus 5.6
 - **Date started:** 2026-12-22

@@ -1,6 +1,6 @@
 # Story 6.1: A header on every generated file
 
-Status: backlog
+Status: ready-for-dev
 
 ## Story
 
@@ -36,3 +36,4 @@ See Story 6.1 in `../planning-artifacts/epics.md` (Epic 6) — kept there as the
 | Date | Change |
 |---|---|
 | 2026-12-22 | Story created (backlog) |
+| 2026-12-23 | Scheduled for Sprint 5, track C (plan 018) |

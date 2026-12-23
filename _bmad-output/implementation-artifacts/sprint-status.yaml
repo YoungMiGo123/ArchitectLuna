@@ -50,9 +50,11 @@ development_status:
   # apps start outside Development; #21/#22 plans 012-013; #23 plans 014-015 (links, enums, returns:,
   # storage in hand-written handlers, Migrations project, unique, default, kind: action, ...).
 
-  # Epics 3, 5 and 6 wait on Martin's answers to plan 016's "Decisions needed" (and on choosing
-  # between plan 016 and the unmerged template-packs design on branch claude/project-thread-bupy9l).
-  # Epic 3: Language-neutral core (multi-language readiness) — stories only, not scheduled yet.
+  # Direction 2026-12-23 (Martin; docs/plans/018): C# production ready first. No second language yet.
+  # Plan 016 and the template-packs design (branch claude/project-thread-bupy9l) are parked; their
+  # decisions are no longer needed for anything scheduled. Markers (6.1-6.4) are scheduled; 3.4-3.6
+  # become plumbing story 13.4.
+  # Epic 3: Language-neutral core — PARKED (backlog) until C# is proven.
   epic-3: backlog
   3-1-neutral-field-type-vocabulary: backlog
   3-2-neutral-validation-rule-vocabulary: backlog
@@ -67,7 +69,7 @@ development_status:
   3-11-packs-as-separate-programs: backlog
   epic-3-retrospective: optional
 
-  # Epic 5: Reusable modules from a core repo — stories only, not scheduled yet.
+  # Epic 5: Reusable modules from a core repo — PARKED (backlog) until after the pilot (13.5).
   epic-5: backlog
   5-1-module-manifest: backlog
   5-2-import-modules-with-a-lock-file: backlog
@@ -79,16 +81,16 @@ development_status:
   5-8-modules-as-packages: backlog
   epic-5-retrospective: optional
 
-  # Epic 6: Markers for generated code — stories only, not scheduled yet.
+  # Epic 6: Markers for generated code — 6.1-6.4 Sprint 5 track C; 6.5 folded into 13.4.
   epic-6: backlog
-  6-1-header-on-generated-files: backlog
-  6-2-record-where-each-file-came-from: backlog
-  6-3-markers-that-tools-understand: backlog
-  6-4-warn-before-editing-generated-code: backlog
+  6-1-header-on-generated-files: ready-for-dev
+  6-2-record-where-each-file-came-from: ready-for-dev
+  6-3-markers-that-tools-understand: ready-for-dev
+  6-4-warn-before-editing-generated-code: ready-for-dev
   6-5-markers-in-every-language: backlog
   epic-6-retrospective: optional
 
-  # Epic 7: Versions and upgrades — stories only, not scheduled yet.
+  # Epic 7: Versions and upgrades — 7.1-7.5 proposed for Sprint 6 (plan 018); 7.6-7.9 later.
   epic-7: backlog
   7-1-record-the-luna-version: backlog
   7-2-version-rules-and-changelog: backlog
@@ -133,3 +135,30 @@ development_status:
   10-1-sql-server-at-runtime: ready-for-dev
   10-2-install-and-run-on-mac-and-windows: backlog
   epic-10-retrospective: optional
+
+  # Sprint 5 (proposed, after Sprint 4; sprint-5.md) and Sprint 6 (proposed) — docs/plans/018.
+  # Epic 11: Run and deploy a generated service end to end. 11.1-11.4 Sprint 5 track A.
+  epic-11: backlog
+  11-1-integration-tests-on-a-real-database: ready-for-dev
+  11-2-migrations-as-a-deploy-step: ready-for-dev
+  11-3-generated-ci-pipeline: ready-for-dev
+  11-4-deploy-to-azure-container-apps: ready-for-dev
+  11-5-prove-it-deployed-and-torn-down: backlog
+  epic-11-retrospective: optional
+
+  # Epic 12: Production hardening. 12.1-12.3 Sprint 5 track B.
+  epic-12: backlog
+  12-1-authentication-and-authorization: ready-for-dev
+  12-2-rate-limits-cors-and-security-headers: ready-for-dev
+  12-3-concurrency-and-timeouts: ready-for-dev
+  12-4-observability-checked-end-to-end: backlog
+  epic-12-retrospective: optional
+
+  # Epic 13: Extend existing solutions safely. 13.1 Sprint 5 track C; 13.2-13.5 Sprint 6.
+  epic-13: backlog
+  13-1-render-every-file-then-write: ready-for-dev
+  13-2-team-template-overrides: backlog
+  13-3-extension-points-outside-generated-files: backlog
+  13-4-language-plumbing-one-seam-for-csharp: backlog
+  13-5-day-to-day-pilot: backlog
+  epic-13-retrospective: optional

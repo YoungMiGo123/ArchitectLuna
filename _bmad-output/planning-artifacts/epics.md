@@ -231,6 +231,9 @@ transactions on Postgres/SQL Server/Marten; health probes; samples
 > How this joins up with modules imported from a core repo, and the order of work across both:
 > `docs/plans/016-reusable-modules-and-languages.md`.
 
+> **Parked 2026-12-23** (plan 018): no second language until C# is proven. Stories 3.4 and 3.5 survive
+> as plumbing in story 13.4 (one seam, C# only); 3.6 is folded into 13.4; the rest wait.
+
 Make Core language-independent so Java, Python, TypeScript, ... can be added as language packs
 without changing Core. Covers PRD FR19–FR24. Backlog — stories only, implementation scheduled
 separately. Each L-sized story gets its plan in `docs/plans/` before work starts.
@@ -377,6 +380,8 @@ As a developer of another language, I want to write its pack in that language, s
 
 ## Epic 5: Reusable modules from a core repo
 
+> **Parked 2026-12-23** (plan 018): revisit after the day-to-day pilot (13.5).
+
 Keep business modules (billing, bookings, identity) in one core repo, import them into any solution by
 name and version, and generate them in that solution's language. Covers PRD FR25–FR31. Backlog. Design,
 safety rules and open decisions: `docs/plans/016-reusable-modules-and-languages.md`.
@@ -475,7 +480,7 @@ As a platform developer, I want modules that must be the same everywhere (auth, 
 
 Anyone opening a file should see at once whether Luna generated it, which parts are theirs, and where
 to make a change instead. Today a generated file says nothing: only `.architect/manifest.json` knows.
-Covers PRD FR32–FR35. Backlog; can be done before Epics 3 and 5.
+Covers PRD FR32–FR35. 6.1–6.4 scheduled for Sprint 5 track C (plan 018); 6.5 is folded into 13.4.
 
 ### Story 6.1: A header on every generated file
 
@@ -536,7 +541,7 @@ As a platform developer, I want each language pack to use the same header and re
 Luna will keep changing after solutions are made with it. Today nothing records which version made a
 solution, `apply` with a newer Luna quietly brings its new output, and files written once (`Program.cs`,
 project files, the exception handler) never get later fixes. This epic gives Luna versions people can rely
-on and a reviewed way to move a solution from one to the next. Covers PRD FR37–FR43. Backlog.
+on and a reviewed way to move a solution from one to the next. Covers PRD FR37–FR43. 7.1–7.5 proposed for Sprint 6 (plan 018); 7.6–7.9 backlog.
 
 Do 7.1 first, before many more solutions exist: a solution made without a recorded version can only be
 guessed at later. 7.2 costs little and can go with it. 7.3 and 7.4 come next; the rest builds on them.
@@ -748,3 +753,96 @@ As a developer choosing SQL Server, I want proof it runs, so that I'm not the fi
 ### Story 10.2: Install and run on macOS and Windows
 
 - **Given** the getting-started steps for macOS and Windows in `docs/guide/getting-started.md`, **when** followed on each system, **then** a sample applies, builds, tests and runs. The steps were written but never run on those systems.
+
+## Epic 11: Run and deploy a generated service end to end
+
+A generated service goes from `apply` to running in Azure through a pipeline, with nothing written by
+hand. Design: `docs/plans/018-csharp-production-ready.md` ("The default deploy path"). Covers PRD
+FR45–FR49. Sprint 5 track A (11.1–11.4); 11.5 Sprint 6.
+
+### Story 11.1: Integration tests on a real database
+
+As a developer, I want generated tests that call the API against a real database, so that `dotnet test` proves CRUD, links, unique (409) and migrations, not just that the app starts.
+
+- **Given** EF Core (PostgreSQL or SQL Server) or Marten, **then** the test project starts the database in a throwaway container (Testcontainers), applies the migrations and calls every generated endpoint.
+- **Given** no container runtime, **then** these tests are skipped with a message, and the fast tests still run.
+
+### Story 11.2: Migrations as a deploy step
+
+As the person who deploys, I want the database changed by the pipeline before the new version starts, so that production never migrates itself at startup.
+
+- **Given** EF Core, **then** the solution can build a migration bundle (or an idempotent SQL script) with one documented command, and the pipeline runs it before the deploy.
+- **Given** `database.applyMode: on-startup`, **then** it runs in Development only; production refuses it with a clear log line.
+
+### Story 11.3: A generated CI pipeline
+
+As a developer, I want every generated solution to come with a working pipeline, so that each push is built, tested and packaged.
+
+- **Given** `ci: github-actions` (the default), **then** `.github/workflows/` builds, runs fast and integration tests, and builds and pushes the container image, tagged with the commit.
+- **Given** `ci: azure-devops`, **then** `azure-pipelines.yml` does the same; **given** `ci: none`, nothing is written.
+- **Given** the pipeline file was edited, **then** `apply` keeps the edits (written once, or protected regions).
+
+### Story 11.4: Deploy to Azure Container Apps
+
+As the person who deploys, I want one documented path from the pipeline to a running service, so that a new service is live the day it is built.
+
+- **Given** `deploy: azure-container-apps`, **then** the AppHost is ready for `azd` (Container Apps, Azure Database for PostgreSQL or Azure SQL, Key Vault for the connection string), and the pipeline deploys on the main branch after the migration step, signing in by OpenID Connect.
+- **Given** the README, **then** it lists the one-time setup (subscription, `azd init`, pipeline secrets) and the environment variables for running the image anywhere else.
+- L: needs its own plan in `docs/plans/` first (spec keys, what is written once).
+
+### Story 11.5: Prove it: AutoWorkshop deployed and torn down
+
+- **Given** an Azure subscription, **when** AutoWorkshop is pushed, **then** the pipeline deploys it, the health and CRUD checks pass against the public address, and the environment is deleted afterwards. Needs a subscription from Martin.
+
+## Epic 12: Production hardening
+
+What a service needs before real users and data. Plan 018. Covers PRD FR50–FR53. Sprint 5 track B
+(12.1–12.3); 12.4 Sprint 6.
+
+### Story 12.1: Authentication and authorization
+
+As a developer, I want to say in the spec who may call what, so that a generated service isn't open to anyone.
+
+- **Given** `auth: { type: jwt, authority: ..., audience: ... }` (Entra ID or any OpenID Connect issuer), **then** every endpoint requires a valid token unless marked `public: true`.
+- **Given** `policy: <name>` on a feature or operation, **then** the endpoint requires it, and the policy is defined in a protected region.
+- **Given** the generated tests, **then** they get a test token, and a call without one answers 401.
+
+### Story 12.2: Rate limits, CORS and security headers
+
+- **Given** a generated service, **then** it has a default rate limit, CORS from configuration (none allowed by default), security headers, a request size limit and HTTPS redirection outside Development, each changeable in configuration.
+
+### Story 12.3: Concurrency and timeouts
+
+- **Given** `concurrency: true` on an entity, **then** it gets a row version; an update with a stale version answers 409.
+- **Given** a request, **then** it has a configurable timeout, and shutdown waits for requests in flight.
+
+### Story 12.4: Observability checked end to end
+
+- **Given** the deployed service, **then** traces, metrics and logs arrive in Application Insights (or any OpenTelemetry endpoint) with the correlation id, and the README says where to look.
+
+## Epic 13: Extend existing solutions safely
+
+A solution is changed for years after `apply` first wrote it. Plan 018. Covers PRD FR54–FR57.
+
+### Story 13.1: Render every file, then write
+
+- **Given** a template that fails while rendering, **then** `apply` writes nothing and names the template and the entity; today earlier files are already written (found in the template-packs spike). Sprint 5 track C.
+
+### Story 13.2: Team template overrides
+
+As a team, I want to change the shape of generated code without forking the tool, so that our conventions are in every solution.
+
+- **Given** `templates: ./luna-templates` in the spec, **then** a template there with the same id as a built-in one is used instead; an unknown id is an error; removing the folder restores the built-in output exactly. Sprint 6.
+
+### Story 13.3: Extension points outside generated files
+
+- **Given** an entity or operation, **then** custom code can live in a partial class or a hook file that `apply` never writes, so most changes need no protected region. Sprint 6.
+
+### Story 13.4: Language plumbing: one seam for C#
+
+- **Given** today's generation, **then** the C# specifics (types, file layout, comment syntax for markers and regions) sit behind one interface, with no change to any generated file. No second language. Replaces 3.4, 3.5 and 3.6 for now. Sprint 6.
+
+### Story 13.5: Day-to-day pilot
+
+- **Given** one real service built and run with the tool for a few weeks, **then** every gap found is a story, and languages are reconsidered only after it. Sprint 6.
+
