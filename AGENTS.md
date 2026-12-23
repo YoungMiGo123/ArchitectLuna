@@ -95,7 +95,8 @@ features:
 `features:` is for throwaway specs, or when the person asks for a single file.
 
 **Packs** (`docs/packs.md`) change what is generated: a team's templates replace built-in ones by id,
-fill hooks, or add files. Only add a pack the person asked for; never edit `.architect/packs.lock` by
+fill hooks, or add files, and a pack can add its own spec keys (`<pack id>/<name>`, such as
+`luna-saga/sagas:` on a feature; each pack's README lists them; `validate` checks them). Only add a pack the person asked for; never edit `.architect/packs.lock` by
 hand (`architect-luna packs update` accepts pack changes); a pack template that fails stops `apply`
 before anything is written, so fix the template it names.
 
@@ -210,7 +211,8 @@ Targets .NET 10. E2E tests shell out to the real `dotnet` CLI.
    no `packs:` produces byte-for-byte the same output (golden corpus). Where packs come from is
    `ArchitectLuna.PackSources` (plan 023): a store is one `IPackSource` in `PackSourceRegistry`;
    sign-in only from the environment, every remote pack pinned in the lock. Packs carry no executable
-   code, and a failing template writes nothing.
+   code, and a failing template writes nothing. Pack spec keys, `handler.services`, `registrations.*`
+   and `packages:` (plan 024) exist only when a spec uses packs: no-pack output stays byte-identical.
 
 ## Conventions
 

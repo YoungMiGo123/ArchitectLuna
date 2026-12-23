@@ -375,9 +375,18 @@ exactly and work offline; `packs update` moves the pins on purpose.
   SHA-256 for sharing.
 - Built-in template ids: `mediator/handler`, `mediator/message`, `wolverine/handler`,
   `wolverine/message`, `shared/validator`, `shared/command-endpoint`, `shared/query-endpoint`,
-  `shared/feature-controller`, `shared/record`, `shared/mappings`. Hooks: `handler.usings`,
-  `handler.members`, `handler.before-body`, `validator.rules`, `endpoint.metadata`,
-  `controller.attributes`, `mappings.members`.
+  `shared/feature-controller`, `shared/record`, `shared/mappings`, `shared/pack-registrations`.
+  Hooks: `handler.usings`, `handler.members`, `handler.before-body`, `handler.services`,
+  `validator.rules`, `endpoint.metadata`, `controller.attributes`, `mappings.members`,
+  `registrations.usings`, `registrations.services`, `registrations.app`.
+- **Pack keys**: a pack can add spec keys, written `<pack id>/<name>` on the solution, a feature, an
+  entity, a command or a query, such as `luna-chain/chain: [CheckCreditLimit, CheckFraudScore]` on a
+  command. `validate` checks each against the pack's schema (with the line and a "did you mean"); the
+  pack's README lists its keys. Write only keys of packs the spec lists.
+- `packs check <folder> --spec <fixture>` builds and tests a pack before publishing it;
+  `--previous <published version>` refuses a version number too low for the change.
+- Example packs in the ArchitectLuna repository (`packs/`): luna-chain (chain of responsibility),
+  luna-saga, luna-messaging (outbox and inbox), luna-auth, luna-resilience, luna-audit, luna-mapster.
 - A template that fails stops `apply` before anything is written. Authoring guide: `docs/packs.md`.
 
 ## Guardrails

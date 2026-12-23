@@ -952,6 +952,14 @@ As a team, I want to import a pack from a web address, so that someone can try a
 
 - **Given** `source: git+https://host/org/repo.git` with `ref: v1.4.0` and `path: acme` (plan 023), **then** the commit is resolved, cached outside the solution, recorded in the lock, used offline once cached, and a moved tag is caught by the hash. The developer's own git sign-in is used and never stored.
 
+### Story 14.19: The life of a pack: build, version, publish, import, update
+
+As a team, I want to build our core patterns as packs in their own repository, version them, publish them and import them by version in our services, so that a pack is a library like any other.
+
+- **Given** a pack and its fixture specs, **then** `packs check` loads it, layers it over the built-in pack and renders each fixture, writing nothing.
+- **Given** the previously published version, **then** `packs check --previous` says whether the change is major, minor or patch and refuses a version number too low for it.
+- **Given** a service importing the pack by range from a NuGet feed, **then** a newer published version changes nothing until `packs update`, and `apply --locked` passes. Plan 024.
+
 ### Story 14.18: Packs from NuGet, S3 and Azure Blob Storage, with private sign-in
 
 As a team, I want to keep packs wherever we keep things (a repo server, a NuGet feed, S3, Azure Blob

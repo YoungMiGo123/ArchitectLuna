@@ -273,3 +273,67 @@ public sealed class PatternPackTests
         }
     }
 }
+
+/// <summary>`packs check` (plan 024, story 14.19): load, layer, render fixtures, and version rules against the published version.</summary>
+public sealed class PackCheckTests
+{
+    private const string V1 = """
+        id: acme-rules
+        version: 1.0.0
+        options:
+          strict: { type: boolean, default: true }
+        elements:
+          schema: schema.json
+          keys:
+            rule: { on: command, schema: "#/$defs/rule" }
+        templates:
+          - fill: handler.before-body
+            path: before.sbn
+        """;
+
+    private static string Pack(PackWorkspace workspace, string name, string yaml, string before = "") =>
+        workspace.Pack(name, yaml, ("schema.json", "{ \"$defs\": { \"rule\": { \"type\": \"string\" } } }"), ("before.sbn", before));
+
+    [Theory]
+    [InlineData("version: 1.0.1", "", "", "1.0.1", null)]                                       // template text only: a patch
+    [InlineData("version: 1.0.1", "rule: { on: command, schema: \"#/$defs/rule\" }", "rule: { on: command, schema: \"#/$defs/rule\" }\n    note: { on: query }", "1.1.0", "a minor change needs 1.1.0")]
+    [InlineData("version: 1.1.0", "rule: { on: command, schema: \"#/$defs/rule\" }", "rule: { on: query, schema: \"#/$defs/rule\" }", "2.0.0", "a major change needs 2.0.0")]
+    [InlineData("version: 2.0.0", "options:\n  strict: { type: boolean, default: true }\n", "", "2.0.0", null)]   // an option removed: major, and 2.0.0 is enough
+    public void VersionRules_RefuseANumberTooLowForTheChange(string version, string from, string to, string needed, string? error)
+    {
+        using var workspace = new PackWorkspace();
+        var previous = Pack(workspace, "v1", V1);
+        var nextYaml = V1.Replace("version: 1.0.0", version);
+        if (from.Length > 0)
+        {
+            nextYaml = nextYaml.Replace(from, to);
+        }
+
+        var next = Pack(workspace, "next", nextYaml, "        // changed\n");
+        var result = PackCheck.Run(next, Array.Empty<string>(), previous);
+        Assert.Equal(needed, result.NeededVersion);
+        if (error is null)
+        {
+            Assert.True(result.Errors.Count == 0, string.Join("\n", result.Errors));
+        }
+        else
+        {
+            Assert.Contains(result.Errors, e => e.Contains(error, StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void AFixtureThatDoesntUseThePack_OrDoesntRender_IsAnError()
+    {
+        using var workspace = new PackWorkspace();
+        var folder = Pack(workspace, "acme-rules", V1, "{{ no_such_variable }}\n");
+        var spec = Path.Combine(workspace.Root, "fixture.yaml");
+        File.WriteAllText(spec, "solution: Shop\npersistence: in-memory\npacks:\n  - source: ./acme-rules\nfeatures:\n  - name: Orders\n    entities:\n      - name: Order\n        fields: [Number: string]\n");
+        var result = PackCheck.Run(folder, new[] { spec }, null);
+        Assert.Contains(result.Errors, e => e.Contains("no_such_variable", StringComparison.Ordinal));
+
+        var other = Path.Combine(workspace.Root, "other.yaml");
+        File.WriteAllText(other, "solution: Shop\npersistence: in-memory\nfeatures: []\n");
+        Assert.Contains(PackCheck.Run(Pack(workspace, "fine", V1), new[] { other }, null).Errors, e => e.Contains("doesn't use acme-rules", StringComparison.Ordinal));
+    }
+}

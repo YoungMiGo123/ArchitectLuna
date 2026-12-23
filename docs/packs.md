@@ -16,6 +16,66 @@ NuGet feed, Amazon S3 or Azure Blob Storage (*Using packs from a spec*). Design 
 [plan 023](plans/023-pack-sources.md). The working example is
 [`packs/examples/house-rules`](../packs/examples/house-rules).
 
+A pack can also **add its own keys to the spec**, so a whole pattern (a saga, an outbox, a chain of
+responsibility, sign-in rules) is declared where it is used and generated from there, with its
+packages and service wiring (*Pattern packs* below, [plan 024](plans/024-pattern-packs.md)). That
+makes a pack a team's core library: built and versioned on its own, imported by every service.
+
+## The life of a pack
+
+A pack is a library like any other: it lives in its own repository, is built and tested there, gets
+a semantic version, is published to a store, and is imported by version into the services that use
+it. A service only moves to a new version when it says so. Proven end to end by
+[`packs/samples/lifecycle/prove.sh`](../packs/samples/lifecycle/prove.sh).
+
+1. **Write it in its own repository**, outside any service: `pack.yaml`, `templates/`, a JSON Schema
+   for its spec keys, a README, and one or more fixture specs that use it (in a folder beside the
+   pack, not inside it: a pack holds no scripts).
+2. **Build and test it** with `architect-luna packs check ./acme-patterns --spec ./fixtures/orders.yaml`:
+   the pack loads and layers over the built-in pack (every template parses, every id, hook and key it
+   names exists), and each fixture spec validates and renders with it. Then `apply` a fixture into a
+   scratch folder and `dotnet build`/`dotnet test` it, as the example packs' `prove.sh` scripts do.
+3. **Version it** (`version:` in pack.yaml, semantic): `packs check --previous <the published version>`
+   compares the two and refuses a number too low for the change:
+   - **major**: something a spec or another pack uses was removed or narrowed (a spec key, a level a
+     key may sit on, an option or option value, a public template id);
+   - **minor**: something was added (a key, an option, a template, a package), a default changed, or
+     the keys' schema changed (make it major if the schema now refuses a value it took before);
+   - **patch**: only template text changed, which changes the generated code.
+
+   ```bash
+   architect-luna packs check ./acme-patterns --previous nuget:acme.patterns@1.0.0 --feed https://pkgs.example.com/nuget/v3/index.json
+   # Since acme-patterns 1.0.0: a minor change.
+   #   spec key acme-patterns/purpose was added
+   # - version 1.0.1 is too low: after 1.0.0, a minor change needs 1.1.0 or later.
+   ```
+4. **Publish it**: `packs pack ./acme-patterns --format nupkg` and `dotnet nuget push` to any feed
+   (Azure Artifacts, GitHub Packages, nuget.org, a folder); or `--format zip` for a web server, S3 or
+   Azure Blob; or tag the git repository (*Sharing a pack*).
+5. **Import it** in a service by version range: `packs: [{ source: nuget:acme.patterns, version: 1.*, feed: acme }]`.
+   The first `apply` resolves the range and pins the exact version and its SHA-256 in
+   `.architect/packs.lock` (commit it).
+6. **Publish a new version**: every service stays on the version its lock pins, `apply --locked`
+   passes in CI and its generated code doesn't change, until the service runs
+   `architect-luna packs update acme-patterns` on purpose. The next `apply` then generates with the
+   new version (and `plan` shows the files it changes first).
+
+## Example packs
+
+Real, documented packs in this repository, each with a sample service and a `prove.sh` that builds
+and runs it against Postgres (see each README for what was proven):
+
+| Pack | What it adds | Spec keys |
+|---|---|---|
+| [`luna-chain`](../packs/luna-chain) | chain of responsibility: an operation's ordered links run before its handler | `luna-chain/chain` (command, query) |
+| [`luna-saga`](../packs/luna-saga) | orchestrated sagas: steps, compensation, state saved after each step, timeouts, resume after a crash | `luna-saga/sagas` (feature), `luna-saga/starts` (command) |
+| [`luna-messaging`](../packs/luna-messaging) | transactional outbox and idempotent inbox, with a dispatcher, an HTTP transport and cleanup | `luna-messaging/events`, `luna-messaging/consumes` (feature), `luna-messaging/publishes` (command) |
+| [`luna-auth`](../packs/luna-auth) | JWT bearer sign-in from an OIDC authority, named policies, per-operation access with defaults | `luna-auth/signin`, `luna-auth/policies` (solution), `luna-auth/default` (solution, feature, entity), `luna-auth/requires` (command, query) |
+| [`luna-resilience`](../packs/luna-resilience) | typed HTTP clients with retries, timeouts and a circuit breaker each | `luna-resilience/clients` (solution), `luna-resilience/uses` (command, query) |
+| [`luna-audit`](../packs/luna-audit) | an audit trail of entity changes in the same transaction, with a history endpoint | `luna-audit/audited` (entity) |
+| [`luna-mapster`](../packs/luna-mapster) | request, response and result mapping through Mapster, same JSON | none (an option) |
+| [`examples/house-rules`](../packs/examples/house-rules) | the small first example: an override, hook fills and added files | none |
+
 ## Your first pack in five minutes
 
 1. Make a folder next to your spec, `packs/house-rules/`, with this `pack.yaml`:
@@ -403,7 +463,10 @@ CI (`.github/workflows/ci.yml`) starts both emulators for the fast tests.
 
 ## Testing a pack
 
-Until `packs test` arrives (story 14.15): keep a small spec next to the pack, run
-`architect-luna plan --json` to see the files it shapes, `apply` into a scratch folder and
-`dotnet build` it. The repo's own end-to-end test does exactly this for the example pack
-(`tests/ArchitectLuna.EndToEnd.Tests/PackApplyEndToEndTests.cs`).
+`architect-luna packs check <folder> --spec <fixture.yaml>` (repeat `--spec` for more fixtures, add
+`--json` for CI) loads the pack, layers it over the built-in pack, and validates and renders each
+fixture with it in memory, without writing anything: the fast loop. Then `apply` a fixture into a
+scratch folder and `dotnet build` and `dotnet test` it, and run it: each example pack's
+`packs/samples/<pack>/prove.sh` does exactly that, with the HTTP checks that prove the pattern. In
+this repository `PatternPackTests` renders every example pack's sample specs on each test run, and
+`PackApplyEndToEndTests` builds the house-rules example.
