@@ -3,7 +3,8 @@
 - **Status:** Proposed 2026-12-23 (Martin set the direction). Next sprint after Sprint 4: Sprint 5.
 - **Complexity:** L (roadmap; each story that is L gets its own plan before it starts)
 - **Replaces for now:** the order of work in [plan 016](016-reusable-modules-and-languages.md) and the
-  template-packs design on branch `claude/project-thread-bupy9l` (both parked, not deleted)
+  template-packs design on branch `claude/project-thread-bupy9l` (plan 016 parked; the packs design
+  brought back, C# only, as plan 019)
 - **Stories:** Epics 11, 12, 13 (new), Epic 6 and Epic 7 (existing), in
   `_bmad-output/planning-artifacts/epics.md`
 
