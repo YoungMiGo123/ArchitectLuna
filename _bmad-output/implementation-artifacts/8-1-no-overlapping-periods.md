@@ -1,6 +1,6 @@
 # Story 8.1: No overlapping periods (`noOverlap`)
 
-Status: backlog
+Status: ready-for-dev
 
 ## Story
 
@@ -22,6 +22,7 @@ See Story 8.1 in `../planning-artifacts/epics.md` (Epic 8) — kept there as the
 - Requirements: `../planning-artifacts/prd.md`, Initiative 7 (FR44).
 - Until then, the by-hand way for PostgreSQL is in `docs/guide/cookbook.md`.
 - L per `docs/workflow/feature-workflow.md`: needs a plan in `docs/plans/` first.
+- Sprint 4, track A (`sprint-4.md`): the same thread as 9.3, both change list and write paths per provider.
 
 ## Dev Agent Record
 
@@ -36,3 +37,4 @@ See Story 8.1 in `../planning-artifacts/epics.md` (Epic 8) — kept there as the
 | Date | Change |
 |---|---|
 | 2026-12-22 | Story created (backlog) |
+| 2026-12-23 | Proposed for Sprint 4, track A (ready-for-dev) |

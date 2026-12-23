@@ -666,7 +666,8 @@ As a developer, I want to say in the spec that two bookings of the same machine 
 ## Epic 9: Evolving a solution safely
 
 Gaps found by building `samples/auto-workshop` from scratch with the tool alone and growing it over three
-rounds (docs/plans/017-evolving-a-solution-safely.md). Sprint 3.
+rounds (docs/plans/017-evolving-a-solution-safely.md). Sprint 3 (9.1, 9.2, 9.4–9.9 done, PR #24); 9.3 and
+9.10–9.13 (the gaps plan 017 left open) are proposed for Sprint 4.
 
 ### Story 9.1: Results built from entities survive entity changes
 
@@ -706,3 +707,44 @@ As a developer, I want a result that returns an entity to be built by generated 
 ### Story 9.9: The AutoWorkshop sample
 
 - **Given** `samples/auto-workshop`, **then** its recipe applies three spec versions with hand-written handlers, builds after each, and renames a column without losing data.
+
+### Story 9.10: Rename an entity and keep its table
+
+As a developer, I want to rename an entity without losing its rows, so that a better name doesn't cost data (plan 017, gap 13).
+
+- **Given** an entity with `renamedFrom: OldName`, **then** `apply` needs no `--allow-removals`, and the EF Core migration renames the table (and its keys, indexes and links) instead of dropping and creating it.
+- **Given** links to the renamed entity, **then** their `references` follow the new name, or the spec is invalid with line and column.
+- **Given** Marten, **then** the guide says what happens to stored documents.
+
+### Story 9.11: Column size from maximum length
+
+As a developer, I want `MaximumLength(n)` to size the column, so that the database enforces what the validator checks (plan 017, gap 14).
+
+- **Given** a string field with `MaximumLength(n)`, **then** EF Core maps it to `varchar(n)` (`nvarchar(n)` on SQL Server) and `apply` adds the migration.
+- **Given** a shorter length on an existing field, **then** `plan` and `apply` warn that existing values may not fit.
+
+### Story 9.12: Faster smoke test
+
+- **Given** a generated solution with no database running, **then** its smoke test finishes in seconds, not ~60 s (it waits on the database check today) (plan 017, gap 12).
+
+### Story 9.13: Fix the two plan-output tests
+
+- **Given** `RemovalMessageTests.Plan_AsksForTheFlag_OnlyWhenApplyWouldRefuse`, **then** it passes on master. Today both cases fail (the recorded console output doesn't hold "1 to delete"), so the Template suite is 729 of 731.
+- The test checks the printed plan without relying on the shared console recording.
+
+## Epic 10: Proven on every database and platform it claims
+
+The tool builds code for options it has never run. Covers what was built but not proven at runtime.
+GitHub Actions stay manual-only by Martin's choice (2026-12-22), so these runs are by hand or by a thread.
+
+### Story 10.1: SQL Server at runtime
+
+As a developer choosing SQL Server, I want proof it runs, so that I'm not the first to find out (plan 014 and 015 known limits: "SQL Server was built, never run").
+
+- **Given** `persistence: efcore-sqlserver` in both layouts, **when** the solution runs through its AppHost on a fresh SQL Server, **then** migrations apply, CRUD, links, unique (409), enums and a hand-written handler work.
+- **Given** a rename and a removal, **then** the migrations behave as on PostgreSQL.
+- Findings are fixed or written into `docs/guide/known-limits.md`.
+
+### Story 10.2: Install and run on macOS and Windows
+
+- **Given** the getting-started steps for macOS and Windows in `docs/guide/getting-started.md`, **when** followed on each system, **then** a sample applies, builds, tests and runs. The steps were written but never run on those systems.
