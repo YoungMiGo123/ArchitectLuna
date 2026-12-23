@@ -1,0 +1,29 @@
+name: ServiceJobs
+entities:
+  - name: ServiceJob
+    fields:
+      - { name: VehicleId, type: Guid, references: Vehicle }
+      - Description: string
+      - Notes: string?
+      - { name: BookedFor, type: DateTimeOffset, index: true }
+      - { name: LabourCents, type: long, rules: [GreaterThanOrEqualTo(0)] }
+      - { name: Status, type: enum, values: [Booked, InProgress, Completed, Cancelled], default: Booked, readOnly: true }
+      - { name: CompletedAt, type: DateTimeOffset?, readOnly: true }
+      - { name: MechanicId, type: Guid?, references: Technician }
+  - name: JobPart
+    fields:
+      - { name: ServiceJobId, type: Guid, references: ServiceJob }
+      - { name: PartId, type: Guid, references: Part }
+      - { name: Quantity, type: int, rules: [GreaterThan(0)] }
+      - UnitPriceCents: long
+commands:
+  - { name: StartJob, kind: update, returns: ServiceJob }
+  - { name: CompleteJob, kind: update, returns: ServiceJob }
+queries:
+  - name: ListJobsForVehicle
+    params: [VehicleId: Guid]
+    returns: ServiceJob
+    collection: true
+  - name: GetJobCost
+    params: [Id: Guid]
+    returns: [LabourCents: long, PartsCents: long, TotalCents: long]

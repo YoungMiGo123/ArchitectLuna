@@ -9,6 +9,7 @@ public sealed class PartConfiguration : IEntityTypeConfiguration<Part>
     public void Configure(EntityTypeBuilder<Part> builder)
     {
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Sku).HasMaxLength(40);
         builder.Property(x => x.StockQuantity).HasDefaultValue(0).ValueGeneratedNever();
         builder.HasIndex(x => x.Sku).IsUnique();
 

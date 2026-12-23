@@ -9,7 +9,7 @@ entities:
       - { name: LabourCents, type: long, rules: [GreaterThanOrEqualTo(0)] }
       - { name: Status, type: enum, values: [Booked, InProgress, Completed, Cancelled], default: Booked, readOnly: true }
       - { name: CompletedAt, type: DateTimeOffset?, readOnly: true }
-      - { name: MechanicId, type: Guid?, references: Mechanic }
+      - { name: MechanicId, type: Guid?, references: Technician }
   - name: JobPart
     fields:
       - { name: ServiceJobId, type: Guid, references: ServiceJob }

@@ -55,7 +55,7 @@ public partial class _20261223023640_UpdateSchema : Migration
             columns: table => new
             {
                 Id = table.Column<Guid>(type: "uuid", nullable: false),
-                Sku = table.Column<string>(type: "text", nullable: false),
+                Sku = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                 Name = table.Column<string>(type: "text", nullable: false),
                 PriceCents = table.Column<long>(type: "bigint", nullable: false),
                 StockQuantity = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),

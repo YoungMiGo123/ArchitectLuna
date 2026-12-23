@@ -30,9 +30,9 @@ public sealed class UpdateServiceJobHandler : IRequestHandler<UpdateServiceJobCo
             return Result<UpdateServiceJobResult>.Failure(Error.Validation($"Vehicle '{message.VehicleId}' was not found."));
         }
 
-        if (message.MechanicId is not null && !await dbContext.Mechanics.AnyAsync(x => x.Id == message.MechanicId.Value, cancellationToken))
+        if (message.MechanicId is not null && !await dbContext.Technicians.AnyAsync(x => x.Id == message.MechanicId.Value, cancellationToken))
         {
-            return Result<UpdateServiceJobResult>.Failure(Error.Validation($"Mechanic '{message.MechanicId}' was not found."));
+            return Result<UpdateServiceJobResult>.Failure(Error.Validation($"Technician '{message.MechanicId}' was not found."));
         }
 
         entity.VehicleId = message.VehicleId;

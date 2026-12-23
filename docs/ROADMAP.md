@@ -244,11 +244,16 @@
   renames a column with its data; `index: true`; warnings for rows a schema change fills; number rules on
   small types; `spec init --framework`; clean .NET 11 builds. Proven by `samples/auto-workshop`.
 
+- **Entity renames and column sizes (plan 017, gaps 13 and 14; Sprint 4 track B).** `renamedFrom` on an entity
+  renames its table with its rows, keys and indexes (EF Core) and moves hand-written regions to the renamed
+  files; `MaximumLength(n)` sizes a string's column (`varchar(n)`/`nvarchar(n)`), with a `column-shortened`
+  warning when a limit gets smaller.
+
 ## Near-term — get to a demoable prototype
 
 - **Left from plan 017 (AutoWorkshop).** Filter an entity's list by a link (`GET /vehicles?customerId=`,
-  story 9.3) so "X's Ys" needs no hand-written query; rename an entity (its table) with its rows;
-  `MaximumLength` sizing the column; a generated smoke test that doesn't wait ~60 s on a missing database.
+  story 9.3) so "X's Ys" needs no hand-written query; a generated smoke test that doesn't wait ~60 s on a
+  missing database.
 
 - **Language-neutral Core (before the first non-C# language).** Core still carries C# in its
   vocabulary: field types are C# names (`Guid`, `long`, `DateTime?`, CRUD's `Id: Guid`), rules are
@@ -285,8 +290,8 @@
   add-entity form doesn't yet cover any of it.
 
 - **Spec follow-ups (from plan 007).** Spec support in `ArchitectLuna.Ui` (it could use the JSON
-  Schema from plan 008); identity-preserving renames (today a rename is a removal plus
-  an addition).
+  Schema from plan 008); identity-preserving renames of features, commands and queries (fields
+  and entities have `renamedFrom`; anything else renamed is a removal plus an addition).
 - **Automatic MediatR → Mediator migration for existing projects.** Today `generate` stops with
   step-by-step guidance; an automated move fits the `adapter switch` item.
 - **YamlDotNet 16.2.0 has a known high-severity advisory** (GHSA-r5w3-c3gf-w53h, NuGet warning

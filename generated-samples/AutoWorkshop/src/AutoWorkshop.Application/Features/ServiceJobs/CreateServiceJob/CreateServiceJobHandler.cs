@@ -25,9 +25,9 @@ public sealed class CreateServiceJobHandler : IRequestHandler<CreateServiceJobCo
             return Result<CreateServiceJobResult>.Failure(Error.Validation($"Vehicle '{message.VehicleId}' was not found."));
         }
 
-        if (message.MechanicId is not null && !await dbContext.Mechanics.AnyAsync(x => x.Id == message.MechanicId.Value, cancellationToken))
+        if (message.MechanicId is not null && !await dbContext.Technicians.AnyAsync(x => x.Id == message.MechanicId.Value, cancellationToken))
         {
-            return Result<CreateServiceJobResult>.Failure(Error.Validation($"Mechanic '{message.MechanicId}' was not found."));
+            return Result<CreateServiceJobResult>.Failure(Error.Validation($"Technician '{message.MechanicId}' was not found."));
         }
 
         var entity = new ServiceJob

@@ -46,7 +46,8 @@ partial class _20261223023616_Initial
 
                 b.Property<string>("FullName")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
                 b.Property<string>("Phone")
                     .HasColumnType("text");
@@ -142,7 +143,8 @@ partial class _20261223023616_Initial
 
                 b.Property<string>("Registration")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
 
                 b.Property<DateTime?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");

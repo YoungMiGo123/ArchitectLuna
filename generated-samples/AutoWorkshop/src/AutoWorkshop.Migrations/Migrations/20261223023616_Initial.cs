@@ -16,7 +16,7 @@ public partial class _20261223023616_Initial : Migration
             columns: table => new
             {
                 Id = table.Column<Guid>(type: "uuid", nullable: false),
-                FullName = table.Column<string>(type: "text", nullable: false),
+                FullName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 Email = table.Column<string>(type: "text", nullable: false),
                 Phone = table.Column<string>(type: "text", nullable: true),
                 CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
@@ -36,7 +36,7 @@ public partial class _20261223023616_Initial : Migration
             {
                 Id = table.Column<Guid>(type: "uuid", nullable: false),
                 CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
-                Registration = table.Column<string>(type: "text", nullable: false),
+                Registration = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                 Make = table.Column<string>(type: "text", nullable: false),
                 Model = table.Column<string>(type: "text", nullable: false),
                 Year = table.Column<int>(type: "integer", nullable: false),

@@ -16,7 +16,7 @@ partial class AutoWorkshopDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223023728_UpdateSchema3";
+    public override string LastMigrationId => "20261223102217_RenameMechanicToTechnician";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -48,7 +48,8 @@ partial class AutoWorkshopDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("FullName")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
 
                 b.Property<string>("MobileNumber")
                     .IsRequired()
@@ -115,39 +116,6 @@ partial class AutoWorkshopDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("JobParts");
             });
 
-        modelBuilder.Entity("AutoWorkshop.Domain.Entities.Mechanic", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
-
-                b.Property<string>("CorrelationId")
-                    .HasColumnType("text");
-
-                b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("CreatedBy")
-                    .HasColumnType("text");
-
-                b.Property<string>("FullName")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<long>("HourlyRateCents")
-                    .HasColumnType("bigint");
-
-                b.Property<DateTime?>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("UpdatedBy")
-                    .HasColumnType("text");
-
-                b.HasKey("Id");
-
-                b.ToTable("Mechanics");
-            });
-
         modelBuilder.Entity("AutoWorkshop.Domain.Entities.Part", b =>
             {
                 b.Property<Guid>("Id")
@@ -172,7 +140,8 @@ partial class AutoWorkshopDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Sku")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
 
                 b.Property<int>("StockQuantity")
                     .HasColumnType("integer")
@@ -251,6 +220,40 @@ partial class AutoWorkshopDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ServiceJobs");
             });
 
+        modelBuilder.Entity("AutoWorkshop.Domain.Entities.Technician", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("CorrelationId")
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CreatedBy")
+                    .HasColumnType("text");
+
+                b.Property<string>("FullName")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<long>("HourlyRateCents")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("UpdatedBy")
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.ToTable("Technicians");
+            });
+
         modelBuilder.Entity("AutoWorkshop.Domain.Entities.Vehicle", b =>
             {
                 b.Property<Guid>("Id")
@@ -281,7 +284,8 @@ partial class AutoWorkshopDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Registration")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
 
                 b.Property<DateTime?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
@@ -323,7 +327,7 @@ partial class AutoWorkshopDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("AutoWorkshop.Domain.Entities.ServiceJob", b =>
             {
-                b.HasOne("AutoWorkshop.Domain.Entities.Mechanic", null)
+                b.HasOne("AutoWorkshop.Domain.Entities.Technician", null)
                     .WithMany()
                     .HasForeignKey("MechanicId")
                     .OnDelete(DeleteBehavior.Restrict);

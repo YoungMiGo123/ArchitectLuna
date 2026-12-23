@@ -6,7 +6,7 @@ namespace AutoWorkshop.Application.Persistence;
 public interface IAutoWorkshopDbContext : IAsyncDisposable
 {
     DbSet<Customer> Customers { get; }
-    DbSet<Mechanic> Mechanics { get; }
+    DbSet<Technician> Technicians { get; }
     DbSet<Part> Parts { get; }
     DbSet<ServiceJob> ServiceJobs { get; }
     DbSet<JobPart> JobParts { get; }
