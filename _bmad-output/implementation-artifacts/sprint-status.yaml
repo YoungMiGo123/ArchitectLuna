@@ -165,12 +165,14 @@ development_status:
   epic-13-retrospective: optional
 
   # Epic 14: Packs: extensible generation, C# only (docs/plans/019). Martin 2026-12-23.
-  # Sprint 5 track D: 14.1-14.4 (+13.1). Sprint 6 track E: 14.5-14.9; track F: 14.10-14.12, 14.14-14.16.
+  # Sprint 5 track D: 14.1-14.4, 14.17 (+13.1). Sprint 6 track E: 14.5-14.9; F: 14.10-14.12, 14.15, 14.16; G: 14.14.
+  # Martin 2026-12-23: packs from local folders or a URL, so teams can prototype, import and build quickly.
   epic-14: backlog
   14-1-golden-output-corpus: ready-for-dev
   14-2-pack-manifest-and-loader: ready-for-dev
   14-3-template-lookup-by-id-hooks-and-overrides: ready-for-dev
-  14-4-packs-in-the-spec-and-a-lock-file: ready-for-dev
+  14-4-packs-in-the-spec-and-a-lock-file: ready-for-dev   # includes the local prototype loop
+  14-17-packs-from-a-url: ready-for-dev
   14-5-built-in-dotnet-api-pack: backlog
   14-6-foundation-and-project-files-as-templates: backlog
   14-7-persistence-code-as-templates: backlog

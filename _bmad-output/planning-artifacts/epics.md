@@ -851,8 +851,9 @@ As a team, I want to change the shape of generated code without forking the tool
 Teams build, share and import packs that change what Luna generates: patterns (saga, chain of
 responsibility), mapping, house rules and whole architectures, without forking the tool. Design:
 `docs/plans/019-packs-extensible-generation.md`, building on the 2026-12-22 template-packs design
-(`docs/plans/019-packs-background-design.md`). Covers PRD FR58–FR65. Sprint 5 track D (14.1–14.4,
-with 13.1); Sprint 6 tracks E (14.5–14.9) and F (14.10–14.12, 14.14–14.16); 14.13 later.
+(`docs/plans/019-packs-background-design.md`). Covers PRD FR58–FR66. Sprint 5 track D
+(14.1–14.4 and 14.17, with 13.1); Sprint 6 tracks E (14.5–14.9), F (14.10–14.12, 14.15, 14.16) and
+G (14.14); 14.13 later.
 
 ### Story 14.1: Golden output corpus
 
@@ -877,12 +878,14 @@ As a team, I want my pack's templates and hooks to win over the base's by id, so
 - **Given** a pack template with an unknown variable, **then** rendering fails with pack, template, line and variable.
 - **Given** no packs, **then** the golden corpus is unchanged. (Absorbs 13.2.)
 
-### Story 14.4: Packs in the spec and a lock file
+### Story 14.4: Packs in the spec, a lock file, and the local prototype loop
 
-As a developer, I want my solution's packs pinned with a content hash, so that output changes only when I decide.
+As a developer, I want to point my spec at a pack folder on my machine and re-apply as I change it, so that I can prototype a pack and build with it without publishing anything.
 
-- **Given** `packs:` (built-in and local folders), **then** `apply` writes `.architect/packs.lock` (id, version, source, hash), including `dotnet-api`.
-- **Given** a changed local pack, **then** `apply` stops and says how to accept it; `packs update` shows which files would change; `packs list` shows each pack and what it overrides.
+- **Given** `packs: [{ source: ../my-packs/saga }]` (a relative or absolute folder), **then** `apply` loads it straight from the folder, and `.architect/packs.lock` records id, version, source and content hash, including `dotnet-api`.
+- **Given** an edit in that local folder, **when** `apply` runs again, **then** the new pack content is used with no publish step, and `plan` and `apply` say which pack changed and which files change because of it.
+- **Given** `--locked` (for CI), **then** any pack whose content differs from the lock stops the run and names it; `packs update` accepts changes on purpose.
+- **Given** `packs list`, **then** each pack, version, source, hash and what it overrides is shown.
 - **Given** no `packs:`, **then** behaviour and output are exactly as today.
 
 ### Story 14.5: The built-in `dotnet-api` pack replaces the registries
@@ -930,6 +933,15 @@ As a team, I want to define the projects, folders and layering our code is gener
 ### Story 14.13: Slots and library packs
 
 - **Given** slots for packages, registrations, middleware, settings sections, compose services and health checks, **then** a library pack (example: Redis cache) adds them, two packs' contributions are ordered the same on every run, and removing the pack removes them. Later.
+
+### Story 14.17: Packs from a URL
+
+As a team, I want to import a pack from a web address, so that someone can try a pack without cloning anything.
+
+- **Given** `source: https://host/path/acme-saga-1.2.0.zip` (a zip or tar.gz with `pack.yaml` at its root), **then** `apply` downloads it once into a cache outside the solution, checks it, and records the address, version and SHA-256 in the lock; later runs use the cache, also offline.
+- **Given** `sha256:` in the spec or a lock entry, **when** the downloaded file differs, **then** the run stops before anything is written and names the pack.
+- **Given** `packs pack <folder>`, **then** it writes that archive with its checksum, ready to put on any web server or release page.
+- Only https; a file that holds anything that would run is refused; packs stay declarative.
 
 ### Story 14.14: Share packs from git
 

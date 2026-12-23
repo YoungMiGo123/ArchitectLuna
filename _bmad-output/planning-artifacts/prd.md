@@ -286,7 +286,8 @@ able to setup like project templates that will define how their code should be g
 ## Functional requirements
 
 - **FR58** A team can build a pack (templates, hooks, options, spec keys) without forking the tool.
-- **FR59** A solution imports packs from a local folder or git, pinned in a lock file with a content hash.
+- **FR59** A solution imports packs from a local folder, a URL or git, pinned in a lock file with a content hash.
+- **FR66** A pack in a local folder is used as it is edited, so a team can prototype a pack and build with it without publishing it; CI can refuse any pack that differs from the lock.
 - **FR60** A pack can add spec keys for a pattern (saga, chain of responsibility) and generate code for each use.
 - **FR61** Mapping is a choice: the stock mapping by default, or a mapping pack.
 - **FR62** An architecture pack defines the projects, folders and layering code is generated into.

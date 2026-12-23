@@ -1,4 +1,4 @@
-# Story 14.4: Packs in the spec and a lock file
+# Story 14.4: Packs in the spec, a lock file and the local prototype loop
 
 Status: ready-for-dev
 
@@ -9,7 +9,9 @@ See Story 14.4 in `../planning-artifacts/epics.md` (Epic 14) — kept there as t
 ## Tasks / Subtasks
 
 - [ ] `packs:` in the spec, schema and `spec export`
-- [ ] `.architect/packs.lock` with content hash, built-in pack included
+- [ ] Local folder source (relative or absolute), read fresh on every `apply`: edit, re-apply, build, no publish step
+- [ ] `.architect/packs.lock` with content hash, built-in pack included; `plan`/`apply` say which pack changed and which files follow
+- [ ] `--locked` for CI: stop when a pack differs from the lock
 - [ ] `packs list` and `packs update`; MCP tools
 - [ ] No `packs:` means no change
 
@@ -33,3 +35,4 @@ See Story 14.4 in `../planning-artifacts/epics.md` (Epic 14) — kept there as t
 | Date | Change |
 |---|---|
 | 2026-12-23 | Story created for Sprint 5 |
+| 2026-12-23 | Local prototype loop made explicit (Martin: prototype, import and build quickly) |
