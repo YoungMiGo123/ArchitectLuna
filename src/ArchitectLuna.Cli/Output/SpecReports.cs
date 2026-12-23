@@ -195,6 +195,10 @@ public static class SpecReports
         return json;
     }
 
+    /// <summary>The plan's file counts for an existing solution; asks for --allow-removals only when apply would refuse.</summary>
+    public static string FilesLine(SpecPlanner.FilePlan files, int exitCode) =>
+        $"{files.Create.Count} new, {files.Regenerate} regenerated (hand-edited regions kept), {files.Delete.Count} to delete{(exitCode != ExitCodes.Ok ? " (needs --allow-removals)" : string.Empty)}.";
+
     public static void PrintPlan(SpecApplier.Assessment a, SpecPlanner.FilePlan? files, IReadOnlyList<EndpointInfo> endpoints, bool allowRemovals)
     {
         var file = a.SpecFileName;
@@ -243,7 +247,7 @@ public static class SpecReports
             }
             else
             {
-                AnsiConsole.MarkupLineInterpolated($"[bold]Files:[/] {files.Create.Count} new, {files.Regenerate} regenerated (hand-edited regions kept), {files.Delete.Count} to delete{(a.ExitCode != ExitCodes.Ok ? " (needs --allow-removals)" : string.Empty)}.");
+                AnsiConsole.MarkupLineInterpolated($"[bold]Files:[/] {FilesLine(files, a.ExitCode)}");
                 PrintCapped("new", files.Create);
                 foreach (var d in files.Delete.Where(d => d.HandEdited))
                 {
