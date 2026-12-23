@@ -23,8 +23,8 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 
 | Story | Title | Track | Status |
 |---|---|---|---|
-| 9.3 | Filter lists by a link | A | ready-for-dev |
-| 8.1 | No overlapping periods (`noOverlap`) | A | ready-for-dev |
+| 9.3 | Filter lists by a link | A | done |
+| 8.1 | No overlapping periods (`noOverlap`) | A | done |
 | 9.10 | Rename an entity and keep its table | B | done |
 | 9.11 | Column size from maximum length | B | done |
 | 9.13 | Fix the two plan-output tests | C | ready-for-dev |
@@ -43,3 +43,4 @@ A and B both regenerate samples: merge one, then regenerate the other's samples 
 | Story | Commit | Notes |
 |---|---|---|
 | 9.10, 9.11 | `44bb7f4`, `b895fe1`, `bfb796d` | track B: entity `renamedFrom` (snapshot rename, moved regions), `HasMaxLength`, `column-shortened`; samples regenerated |
+| 9.3, 8.1 | PR #29 | track A: every link filters its list (`?customerId=`, plan 021; AutoWorkshop round 6 drops its two hand-written list queries); `noOverlap` (plan 022: PostgreSQL exclusion constraint, SQL Server and Marten locks, sample equipment-rental) |

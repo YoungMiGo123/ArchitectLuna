@@ -6,7 +6,7 @@ using Xunit;
 namespace ArchitectLuna.Template.Tests;
 
 /// <summary>
-/// Story 9.3 (docs/plans/020-filter-lists-by-link.md): an entity's paged list takes each of its links as an
+/// Story 9.3 (docs/plans/021-filter-lists-by-link.md): an entity's paged list takes each of its links as an
 /// optional query-string filter (<c>GET /api/v1/vehicles?customerId=...</c>), with every adapter, provider and
 /// API style, and without changing a route.
 /// </summary>

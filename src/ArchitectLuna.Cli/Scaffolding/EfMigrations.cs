@@ -233,7 +233,7 @@ public static class EfMigrations
     }
 
     /// <summary>
-    /// noOverlap on PostgreSQL (docs/plans/021). EF Core has no exclusion constraints, so the entity's configuration
+    /// noOverlap on PostgreSQL (docs/plans/022). EF Core has no exclusion constraints, so the entity's configuration
     /// declares an index under the constraint's name (<c>EX_&lt;Table&gt;_NoOverlap</c>); a new rule, a changed group
     /// or a removed one then adds a migration. Here each CreateIndex of such an index becomes the SQL that adds
     /// the constraint (which brings its own index), each DropIndex drops the constraint, and a rename between

@@ -3,7 +3,7 @@ using YamlDotNet.Serialization;
 namespace ArchitectLuna.Core.Model;
 
 /// <summary>
-/// An entity's rule that two of its rows can't cover the same time (docs/plans/021-no-overlapping-periods.md):
+/// An entity's rule that two of its rows can't cover the same time (docs/plans/022-no-overlapping-periods.md):
 /// the period from <see cref="From"/> to <see cref="To"/> of one row may not overlap another's, among rows
 /// with the same <see cref="Per"/> value (or among all rows when it is null). Soft-deleted rows don't count.
 /// </summary>

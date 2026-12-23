@@ -12,9 +12,9 @@ See Story 9.3 in `../planning-artifacts/epics.md` (Epic 9) — kept there as the
 
 ## Tasks / Subtasks
 
-- [x] Plan: `docs/plans/020-filter-lists-by-link.md` (no route-inference change was needed)
+- [x] Plan: `docs/plans/021-filter-lists-by-link.md` (no route-inference change was needed)
 - [x] Optional query parameter per `references` field on the paged list
-- [x] Tests per adapter and provider; AutoWorkshop uses it in place of its hand-written query (round 5)
+- [x] Tests per adapter and provider; AutoWorkshop uses it in place of its hand-written query (round 6)
 - [x] Guide, schema, MCP (serves the guide and schema) and sample
 
 ## Dev Notes
@@ -36,7 +36,7 @@ Claude Opus 5.5 (Sprint 4, track A)
 - Proven by `ListFilterTests` (2 adapters x 4 providers x 2 API styles) and by running generated solutions
   (in-memory, EF Core + PostgreSQL, Marten + PostgreSQL): all, one filter, two filters, paging, a bad id (400).
 - A link can't be named `Page` or `PageSize` (new validation error).
-- AutoWorkshop round 5 drops `ListVehiclesForCustomer` and `ListJobsForVehicle`.
+- AutoWorkshop round 6 drops `ListVehiclesForCustomer` and `ListJobsForVehicle`.
 
 ### File List
 
@@ -46,12 +46,12 @@ Claude Opus 5.5 (Sprint 4, track A)
 - `src/ArchitectLuna.Persistence.EfCore/EfCorePersistenceGenerator.cs`, `.InMemory/InMemoryPersistenceGenerator.cs`,
   `.Marten/MartenPersistenceGenerator.cs`
 - `tests/ArchitectLuna.Template.Tests/ListFilterTests.cs` (new)
-- Guide, `docs/guide/spec-reference.md`, `docs/guide/known-limits.md`, skill, schema, `docs/plans/020-filter-lists-by-link.md`
-- `samples/auto-workshop/` (round 5), `generated-samples/AutoWorkshop/`
+- Guide, `docs/guide/spec-reference.md`, `docs/guide/known-limits.md`, skill, schema, `docs/plans/021-filter-lists-by-link.md`
+- `samples/auto-workshop/` (round 6), `generated-samples/AutoWorkshop/`
 
 ## Change Log
 
 | Date | Change |
 |---|---|
 | 2026-12-23 | Story created |
-| 2026-12-23 | Done on Sprint 4 track A (plan 020) |
+| 2026-12-23 | Done on Sprint 4 track A (plan 021) |

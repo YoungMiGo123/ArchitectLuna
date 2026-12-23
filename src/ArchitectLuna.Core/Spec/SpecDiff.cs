@@ -217,6 +217,7 @@ public sealed record SpecDiff(IReadOnlyList<string> Added, IReadOnlyList<string>
             {
                 Name = name ?? entity.Name,
                 Behaviours = entity.Behaviours,
+                NoOverlap = entity.NoOverlap,
                 Fields = entity.Fields.Select(f => f.References is { } target && renames.TryGetValue(target, out var to)
                     ? new FieldModel
                     {

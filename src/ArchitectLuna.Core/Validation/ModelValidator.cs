@@ -238,7 +238,7 @@ public static partial class ModelValidator
             ? $" It was renamed to '{renamed.Name}': write '{renamed.Name}'."
             : string.Empty;
 
-    /// <summary>The types a <c>noOverlap</c> period can be of (docs/plans/019).</summary>
+    /// <summary>The types a <c>noOverlap</c> period can be of (docs/plans/022).</summary>
     public static readonly IReadOnlyList<string> PeriodTypes = new[] { "DateOnly", "DateTime", "DateTimeOffset" };
 
     private static void ValidateNoOverlap(FeatureModel feature, EntityModel entity, List<string> errors)
@@ -318,7 +318,7 @@ public static partial class ModelValidator
                         errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' references an entity, so its type must be Guid or Guid?, not '{field.Type}'.");
                     }
 
-                    // A link is also a filter on the entity's list, next to Page and PageSize (docs/plans/020).
+                    // A link is also a filter on the entity's list, next to Page and PageSize (docs/plans/021).
                     if (field.Name is "Page" or "PageSize")
                     {
                         errors.Add($"entity '{feature.Name}.{entity.Name}': field '{field.Name}' references an entity, so it filters the list; rename it, because the list already has a '{field.Name}' for paging.");

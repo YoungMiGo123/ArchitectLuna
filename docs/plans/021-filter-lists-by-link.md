@@ -1,4 +1,4 @@
-# Plan 020: Filter lists by a link
+# Plan 021: Filter lists by a link
 
 - **Status:** Done
 - **Complexity:** L (a new file under `ArchitectLuna.Core/Generation/`; spans both adapters, four providers and both API styles)
@@ -26,7 +26,7 @@ matches, and filters combine. No hand-written code, no new route.
 | `ArchitectLuna.Cli` (commands, registries, scaffolder) | Guide text only. |
 | `ArchitectLuna.Ui` | None. |
 | Tests | `Template.Tests/ListFilterTests.cs` (37 cases: 2 adapters × 4 providers × 2 API styles, routes unchanged, binding, soft delete, local-name clash). |
-| Docs / samples | Guide, `docs/guide/spec-reference.md`, `docs/guide/known-limits.md`, skill, schema; AutoWorkshop round 5 drops its two hand-written list queries; generated samples regenerated. |
+| Docs / samples | Guide, `docs/guide/spec-reference.md`, `docs/guide/known-limits.md`, skill, schema; AutoWorkshop round 6 drops its two hand-written list queries; generated samples regenerated. |
 
 ## Design decisions
 
@@ -60,7 +60,7 @@ matches, and filters combine. No hand-written code, no new route.
 2. **Adapters** — `MediatorAdapter.GenerateQuery`, `WolverineAdapter.GenerateQuery` — verify: `ListFilterTests`.
 3. **Providers** — EF Core, Marten, in-memory paged bodies — verify: `ListFilterTests`; generate and build
    one solution per provider; run them and list with and without filters.
-4. **Docs and sample** — guide, spec reference, known limits, skill, schema; AutoWorkshop round 5;
+4. **Docs and sample** — guide, spec reference, known limits, skill, schema; AutoWorkshop round 6;
    `samples/regenerate.sh`.
 
 ## Test plan
@@ -72,7 +72,7 @@ matches, and filters combine. No hand-written code, no new route.
   mediator/efcore-postgres/controllers, wolverine/efcore-sqlserver/minimal API) build; the first three
   ran against PostgreSQL 17 (in-memory needs none) and answered: all 3 vehicles; `?customerId=` 2 and 1;
   `?mechanicId=` 1; both filters 0; `?customerId=&page=2&pageSize=1` total 2, one item; `?customerId=nope` 400.
-- AutoWorkshop's recipe (round 5) checks the filters are on both lists and that the solution builds.
+- AutoWorkshop's recipe (round 6) checks the filters are on both lists and that the solution builds.
 
 ## Out of scope
 
